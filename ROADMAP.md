@@ -1,0 +1,301 @@
+# Wire Up on Laravel Rust: port roadmap
+
+Written 2026-12-02 against Wire Up v0.9.6 (PHP, Laravel 13, Livewire 4, Flux Pro) and the Laravel Rust first beta released 2026-12-01. The PHP app at `../wire-up` stays the product. This document is the brief for the Rust rewrite: what exists today, what the framework gives you, what you have to build, and in which order.
+
+The port is two rewrites in one. The backend moves from PHP to Rust, and the admin moves from Livewire plus Flux to Inertia plus React. Nothing from Composer carries over. Treat the PHP codebase as the specification and the site bundle format as the compatibility contract.
+
+## Fixed decisions
+
+These were settled before writing this document. Change them only on purpose.
+
+- Repo `wire-up-dev/wire-up-rs`, crate `wireup`, domain wireup.rs. The PHP repo keeps the bare `wire-up` name.
+- Target version to port: v0.9.6. Features added to the PHP app after that date are out of scope until the port reaches parity with v0.9.6.
+- App code is Rust on Laravel Rust. Admin is Inertia with React and TypeScript. Public site is MiniJinja templates, not Inertia (see "Public site rendering" below).
+- Database: PostgreSQL first (framework default and what its test harness needs), SQLite second, MySQL third. The PHP app's CI tests MySQL 8.4 and PostgreSQL 17 on top of SQLite.
+- Compatibility contract: the site bundle (`SiteBundle` format v1: `manifest.json` + `site.json` + media files) exported by the PHP app must import into the Rust app without conversion. That means identical table names, column names, JSON shapes for `blocks.content`, `record_types.fields`, `records.data`, `pages.metadata`, `settings.value` and `mediables.crop`. The bundle is also how a real site will move between the two apps, so it doubles as the end-to-end test.
+- Secrets are not migrated. The PHP app encrypts secret settings with Laravel's `Crypt` (AES-256-CBC plus HMAC, base64 JSON envelope). Bundles exported without secrets are the import path, and owners re-enter API keys. Do not try to make the Rust decryptor byte-compatible.
+- Signed image URLs (`/img/{options}/{path}`) do not need to stay byte-compatible with Laravel's signature. A ported site regenerates them on first render.
+- No commits without an explicit go-ahead. One-line commit messages. No explanatory comments in code. Brand copy says "Wire Up" without a hyphen.
+
+## What Wire Up is, in numbers
+
+| Thing | Count in v0.9.6 |
+| --- | --- |
+| PHP and Blade source | ~75,000 lines (371 PHP files, 267 Blade views) |
+| Migrations | 49 (frozen since v0.1.0, additive only, no `down()`) |
+| Models | 26, no soft deletes anywhere |
+| Enums | 16 (ContentStatus, BlockType, FieldType, ActivityEvent with 66 cases, ...) |
+| Block types | 27 |
+| Record field types | 20 |
+| Admin routes | 104 |
+| Settings tabs | 22 across 8 sections |
+| Services | 75 classes in `app/Services` |
+| Integrations | 15 (`app/Integrations`), 14 secret keys |
+| MCP tools | 48, plus 1 resource and 1 prompt |
+| Jobs | 7 |
+| Notifications | 10 |
+| Artisan commands | 20 |
+| Test files | 361 (Pest), 100% line and type coverage enforced |
+
+## What the framework gives you and what it does not
+
+Verified against the Laravel Rust docs on 2026-12-02. "Documented" means the docs describe it; "missing" means the docs do not mention it or the page 404s. The framework is 0.x, so re-check each item when you reach it.
+
+| Area | Status | Notes for the port |
+| --- | --- | --- |
+| Routing, route model binding, groups, domains, resource routes | Documented | `route!(handler)` instead of named routes. No runtime route registration, so the locale prefix must be a path parameter validated in middleware, not a per-locale route group as in PHP. |
+| Middleware, trusted proxies, security headers, body limits | Documented | `LimitUploads` default 16 MB and 20 files; raise for media. |
+| Validation, form requests, file uploads | Documented | No custom rule types; use `invalid!` for business checks. |
+| Models, relationships, eager loading, JSON columns, events and hooks | Documented | Structs with `#[model]`, `create!`/`update!` macros, no `$fillable`, no cast system (types carry meaning), `Json<T>` for JSON columns, polymorphic relations exist. Bulk operations skip hooks. No soft deletes (not needed). |
+| Migrations | Documented | Forward-only, no rollback, matches Wire Up's own policy. JSON column types are on a separate schema builder page, check it. |
+| Database drivers | Documented | PostgreSQL, MySQL, MariaDB, SQLite via Cargo features. Raw SQL is not translated between engines. |
+| Queues | Documented | database, redis, sqs, sync drivers; retries, backoff, delays, batching, debouncing, failed jobs. No unique-job feature; use a cache lock. |
+| Scheduling | Documented | UTC only; `without_overlapping` and `on_one_runner` need database or redis cache. |
+| Cache and atomic locks | Documented | memory, database, redis. No file store, no tags. Locks exist (needed for the update lock). |
+| Sessions, cookies, CSRF | Partially documented | The sessions page 404s. `web` route group gives sessions and encrypted cookies. |
+| Auth: login, registration, remember me, guards | Documented | Session guard plus custom request guards (use one for MCP bearer tokens). |
+| Password reset, email verification | Documented | Both queued, tokens in cache, 60-minute expiry. |
+| Authorization | Documented | Policies with `#[policy]`, `user.can(...)`, `before` hooks. No gate-by-string API, so Wire Up's `resource.action` ability strings become a custom `Authorizable` implementation. |
+| Social login | Documented | Google, GitHub, Microsoft built in. Wire Up does not use social login; skip. |
+| Two-factor TOTP, recovery codes | Missing | Build on a TOTP crate. Port Fortify's replay protection (cache the last accepted timestamp per code). |
+| Passkeys / WebAuthn | Missing | Build on `webauthn-rs`. Keep the "passkey session satisfies the 2FA requirement" rule. |
+| Rate limiting | Documented | Token bucket per user or IP, custom keys, manual `attempt`/`hit`/`clear`. Login throttling is hand-written (same as Wire Up today). |
+| Hashing | Documented | Bcrypt only. PHP Wire Up also uses bcrypt, so imported users could keep passwords, but users are not in the bundle anyway. |
+| Encryption | Documented | `Encrypted<T>` model fields, AES-256-CBC default, key rotation. Use it for secret settings and webhook secrets. |
+| Signed and temporary signed URLs | Documented | Use for draft previews, image transforms, verification links. |
+| Mail | Documented, with a gap | Resend and SES built in, failover, attachments, queued. No SMTP transport. Wire Up's mail card offers Gmail, SendGrid, Mailgun, Mandrill, Resend and custom SMTP, all over SMTP, so an SMTP `Transport` on `lettre` is required. No markdown mail. |
+| Notifications | Documented | mail, SMS, Slack channels. No database channel (not used). Slack channel exists, Wire Up posts to incoming webhooks through an SSRF guard, keep that guard. |
+| Events and listeners | Documented | Background listeners are in-memory and lost on crash; use queued listeners where PHP used `afterCommit` queued jobs. |
+| HTTP client | Documented | Retries, streaming, SSE, multipart, fakes. Enough for Stripe webhooks verification, Pexels, GA4, newsletter providers, outgoing webhooks. |
+| Filesystem | Documented | local, public, s3 disks; temporary URLs; `storage::fake`. 8 MiB limit on `get`, stream larger files. |
+| Image processing | Missing | Build on the `image` crate plus a WebP encoder. HEIC needs libheif bindings; make it optional like Imagick is today. |
+| Views | Documented | MiniJinja: extends, blocks, includes, macros as components, filters, fragments. No translation helper. Auto-escaped. |
+| Inertia | Documented | React examples only; shared props, `useForm`, deferred and optional props, partial reloads, SSR, error pages. Vue and Svelte are mentioned but not documented. |
+| Localisation / translations | Missing | The docs page 404s. Build the locale registry, the URL prefix handling, and a `t()` template function backed by the `ui_translations` setting. |
+| Logging and error handling | Documented | `tracing`, daily files, JSON format, Sentry via a tracing layer, custom error pages, `with_errors` hooks. |
+| Console commands | Documented | `src/console`, `laravel <command>`. |
+| Testing | Documented | `#[laravel::test]`, HTTP assertions, `assert_inertia`, `refresh_database` (PostgreSQL and MySQL), fakes for mail, queue, notifications, HTTP, storage, time travel. No browser testing; keep Playwright through Node for the few UI flows that need it. |
+| Deployment | Documented | One release binary run from a folder with `public/`, `resources/views/`, `storage/`; migrations embedded; `SERVER_HOST`/`SERVER_PORT`; process manager plus one cron. |
+| MCP server | Missing | Build on the official Rust MCP SDK (`rmcp`): stdio and streamable HTTP transports. |
+| AI agent SDK | Missing | No equivalent of `laravel/ai`. Build a small agent loop over the provider HTTP APIs (Anthropic, OpenAI, Gemini, OpenRouter) with tool calling and streaming. |
+| Stripe / billing | Missing | No Cashier. Build on `async-stripe` (checkout sessions, webhooks, refunds, billing portal, subscriptions). |
+| Feature flags, workflows, "agent skills" per app | Documented | Not needed for the port. |
+
+## Public site rendering
+
+Decision: render the visitor site with MiniJinja on the server, with Alpine (or small vanilla scripts) for interactivity, exactly the split the PHP app has today between Blade and Alpine. Reasons: the guest page cache stores whole HTML responses, SEO needs server HTML without an SSR process, `Accept: text/markdown` and the `llms.txt` outputs are server-side, and the 27 block templates port almost line for line from Blade to Jinja.
+
+The PHP site has five Livewire islands that need a replacement:
+
+| Island | Replacement |
+| --- | --- |
+| `site.contact-form` | Plain form POST with server validation and a redirect back with errors and a success flash; progressive `fetch` enhancement optional. Keep honeypot, minimum fill time, rate limit, Turnstile. |
+| `site.newsletter-signup` | Same pattern. |
+| `site.record-collection` (load more) | Server-rendered pages; "load more" fetches a MiniJinja fragment (`fragment("results")`) and appends it. |
+| `site.record-search` | GET form with `?q=`; fragment for live results. |
+| `site.booking` (five-step wizard) | The one piece that justifies a React island. Mount a small React app into the block's container, talk to JSON endpoints for availability and submission. |
+
+The admin is Inertia. Pick one React component library early and stay with it; shadcn/ui on Radix plus Tailwind 4 is the obvious fit for the Flux look. Flux Pro components in use today that need a React equivalent: editor (Tiptap, use `@tiptap/react`), command palette, color picker, pillbox (tag input), calendar and date picker, chart, modal, toast, dropdown, table, tabs, switch, badge, tooltip.
+
+## Phases
+
+Each phase has a gate. Do not start the next phase before the gate passes. Phases 1 and 2 are the foundation and are serial; after that, 3 to 5 touch different areas and could be parallel sessions if the schema is stable.
+
+### Phase 0: project skeleton
+
+- `laravel new` with the defaults (Inertia, React, TypeScript, Tailwind, Vite). Postgres via Herd if available, otherwise SQLite, say which.
+- Crate layout: one application crate. Modules mirror the PHP app: `models`, `actions`, `services`, `http/handlers`, `http/middleware`, `jobs`, `console`, `mcp`, `ai`, `integrations`.
+- CI on GitHub Actions: `cargo test` on PostgreSQL, SQLite and MySQL service containers; `cargo clippy -D warnings`; `cargo fmt --check`; `npm run build`; a coverage gate (`cargo-llvm-cov`) that starts at the real number and only moves up.
+- Decide the ability-string authorization layer (see Phase 2) and the locale URL strategy (Phase 1) in code before writing handlers, since every handler depends on both.
+- Gate: app boots, migrations run on all three databases, a smoke test passes in CI.
+
+### Phase 1: content model and public site
+
+Port in this order, each with tests:
+
+1. Tables and models: `locales` (seed the 62 rows), `settings`, `users` and `roles` (minimal, for userstamps), `pages`, `record_types`, `records`, `blocks`, `translations`, `slugs`, `categories`, `categorizables`, `media`, `mediables`, `revisions`, `redirects`, `not_found_paths`. Keep every column name. Polymorphic `*_type` columns store the short aliases from `config/models.php` (`page`, `record`, `media`, ...), not type names.
+2. Model behaviours from the PHP traits: `HasTranslations` (translated attributes read and written through `translations` rows, with locale fallback), `HasSlugs` (per-locale slugs, `-N` suffixing, reserved slugs, unique retry), `HasBlocks` (ordered blocks, replace-list semantics, HTML sanitising on save), `HasMedia` (role, locale, crop, position on the pivot), `HasCategories`, `HasPublishing` (statuses draft, published, private; `scheduled` is never stored, it is `published` with a future `published_at`; `published_locales` in metadata), `HasRevisions` (key-sorted snapshot, sha256 dedupe, keep 50, baseline revision before first edit), `HasUserstamps`, `HasSeo` (noindex, members_only), `ClearsPageCache`.
+3. Settings: one row per key, JSON value, loaded once and cached, `Encrypted<T>` for the 14 secret keys, the three kinds (secret, private, exported). Port `SettingsService` as a typed reader.
+4. Localisation: active and published locales, default locale unprefixed, other locales as the first path segment, RTL flag, `t()` MiniJinja function backed by `ui_translations`, the `UiStrings` catalogue (scan the Jinja templates instead of Blade).
+5. Theme: `ThemeCss` (the `--wire-*` token CSS), the 10 presets, Google Fonts URL, dark-mode inline script with the `wireup-scheme` storage key, `site.css` with the `.wire-*` classes.
+6. Layout: header (4 layouts, sticky, transparent, theme toggle, language picker, cart icon, mobile menu), footer (4 layouts, social links, credit), sidebars from custom menus, `MenuResolver` (page, custom link, group heading, account item types; icons, badges), per-page layout options (hide header or footer, background, custom CSS, structured data).
+7. Blocks: all 27 block templates, `BlockType::defaultContent()` shapes verbatim, `BlockSchema` validation, `BlockHtmlSanitizer` allow-list, `BlockColor`, `BlockHeading`, `BlockMarkdown`. Media inside blocks is an inline snapshot (`MediaItem`), not a foreign key.
+8. Records on the public site: detail page with main and sidebar field placement, listing page at the type's prefix (12 per page), breadcrumbs, previous and next, the `collection` and `search` blocks with `RecordCollectionQuery` and `SiteSearchQuery`.
+9. SEO: `SeoService` (canonical, robots, description fallback, OG and Twitter tags, hreflang, JSON-LD graph with Organization, WebSite, WebPage, BreadcrumbList plus custom structured data), `sitemap.xml`, `robots.txt`, `llms.txt`, `llms-full.txt`, `MarkdownForAgents` middleware.
+10. Redirects: `ServeRedirects` global middleware with wildcards, hit counts, 404 logging, slug release on rename, `RedirectHomepageSlug`, `LocaleRedirect`.
+11. Themed error pages (403, 404, 500, 503) plus a static fallback, and the unpublished-content notice for staff and signed preview links; members-only content redirects guests to login.
+12. Guest page cache: same cacheability rules (GET, guest, only `page` query param, empty cart, no flash), version-counter invalidation, TTL shortened to the next scheduled publish, `X-Page-Cache` header.
+13. Site bundle import (`SiteImporter`, `inspect` and `import`, re-sanitising HTML and SVG) and export (`SiteExporter`), bundle format v1 unchanged. Import runs as a queued job with a cache-backed state machine.
+
+Gate: export wire-up.dev (or any of the six live sites) from the PHP app without secrets, import it into the Rust app, and compare the rendered HTML of every published page. Differences should be limited to asset hashes and signed URLs. Markdown output and sitemap must match exactly.
+
+### Phase 2: authentication, roles, admin shell
+
+- Login (email and password, remember me, 5 attempts per email and IP, lockout activity), registration behind `allow_registration`, forgot and reset password (two brokers: users at 60 minutes, invitations at 7 days), email verification (informational, no `verified` gate), logout redirect rule (staff to login, members to home), `LogOutInactiveUsers`, `TrackUserAccess`.
+- Two-factor TOTP with confirm step, recovery codes (single use), replay protection, `require_two_factor` site setting, `RequireTwoFactor` middleware with the passkey-session exemption.
+- Passkeys: registration (current password required), sign-in with 10 attempts per IP, `auth.passkey` session flag, activity entries.
+- Roles: `roles` table with `key`, `abilities` JSON list, `bypass`, `is_protected`; the six presets (owner, admin, editor, author, member, developer); `PermissionRegistry` with dynamic `records.{type}.{action}` abilities; one global check (developer ability, bypass, `role.hasAbility`); `UserGuard` escalation rules (subset-of-own-abilities, last full-access user, developer-only management); impersonation of members with a session key and a banner.
+- MCP access tokens: `wu_` prefix, sha256 hash, read/edit/full levels, expiry, last-used throttle. Build the request guard now, the server comes in Phase 6.
+- Activity log: `activities` table, `ActivityEvent` enum (66 cases), `ActivityArea` filter, 180-day prune, and the activity settings tab (area, person and search filters).
+- Users admin: index with active filter, enable and disable, invite modal that sends the invitation mail, edit page (photo, name, email, password, allow login, role, resend invite, log in as). Roles settings tab with the permission matrix from `PermissionRegistry`, custom roles, protected presets hidden or locked as today.
+- Public member account page (`/account`): details, verify email, password, 2FA and passkeys, delete account, logout. Bookings and subscriptions sections are added in Phase 7.
+- Admin shell in Inertia: layout with sidebar (badges for unread inbox, orders awaiting fulfilment, updates), header with the ⌘K command palette (pages, each record type, categories, bookings, users, go-to destinations), profile dropdown, settings navigation from `SettingsNavigation` (8 sections, conditional tabs), toasts, breadcrumbs, dirty-form warning on navigation, persisted media library and record library modals (empty shells at this phase), account pages (profile, password, security with 2FA, passkeys and tokens, appearance).
+- Auth page layouts: simple, card, split, split-card, with side image.
+
+Gate: a developer can sign in with 2FA or a passkey, invite a staff user, assign a role, and reach every settings tab as a placeholder page; abilities are enforced by tests on every admin route.
+
+### Phase 3: admin editors
+
+The largest frontend phase. Everything here is React.
+
+- Pages index and records index: search, status filter, dynamic filters and columns from field flags, sorting, pagination, bulk publish, unpublish, add to category, delete; duplicate modal; CSV export; filters kept in the URL.
+- Block builder: ordered collapsible block cards with drag-and-drop (`dnd-kit`), expand and collapse all, per-block menu (add above or below, duplicate, delete with confirm), anchor field with uniqueness, block picker with search and the "from another page" copy source, item lists with add, remove and reorder, per-item media, record picker for collection and booking blocks, contact form field builder with custom fields and reordering.
+- Per-block settings forms for all 27 types, matching `components/admin/blocks/*`.
+- Rich text: Tiptap in React with the Wire Up marks (`Badge`, `TextColor` with theme tokens), heading, lists, alignment, links, paste cleaning, source view textarea.
+- Translated fields: one editing locale at a time (`locale` URL param), locale badges, errors reveal the locale that has them.
+- SEO panel (title, slug, description, OG image with desktop and mobile crops, noindex), layout panel, status and schedule, members-only, per-locale live switches, categories pillbox with inline create.
+- Save model: explicit Update, concurrency check with a content hash (xxh128 over row, blocks, translations), revision on every save, history modal with restore-into-form and discard.
+- Preview: cached snapshot rendered in the public layout inside an iframe with desktop, tablet and mobile widths; temporary signed draft links valid 7 days.
+- Record fields: the 20 field types with `components/admin/fields/*` equivalents, main, sidebar and hidden placement, stock field for sellable types.
+- Media library modal: upload with client-side analysis (dimensions, duration and thumbnail for audio and video, PDF first page via pdfjs, MD5 via spark-md5 for duplicate checks), drag-and-drop, private upload, search, type and usage filters, load more, shift-click range selection, select all shown, max selection, info panel, edit alt text and access, download, delete blocked while in use with usage labels, Pexels tab.
+- Media selector field: attach, reorder, caption, crop modal (cropperjs 2, named variants with ratio, size, quality and format), remove.
+- Record library modal and selector field.
+- Redirects admin: redirects tab with wildcard rules, 301 or 302, hits and last used, add and edit modal, CSV import; not-found tab with one-click redirect creation.
+- Categories, menus builder (per locale, drag-and-drop, four item types, appearance and badge options, custom-menu display options), content types builder (presets, reorderable types and fields, every field flag, "type in use" guard), translations tab with autosave on blur and progress, settings tabs: general, identity (with search and social previews), social, cookie consent (with preview), design (presets, 24 colour slots, fonts, sizes, header and footer options, logos, auth layout, custom CSS), developer-only structured data guard.
+
+Gate: rebuild one of the six live sites from scratch through the Rust admin only, with no MCP, and export a bundle that imports cleanly into the PHP app.
+
+### Phase 4: media pipeline
+
+- Upload action: MD5 dedupe on `etag`, MIME allow-list per `MediaType`, extension from MIME, `media/{uuid}_{slug}.{ext}` naming, SVG sanitising (port the enshrined rule set on top of a Rust HTML sanitiser, there is no drop-in crate), HEIC to JPEG as an optional feature behind libheif, image dimensions, client thumbnails stored as files, private documents on the private disk, upload limit from a config cap.
+- Disks: `media` (public or s3) and `private_media` (local), temporary URLs, private file route with `no-store`.
+- Transforms: `/img/{options}/{path}` signed route, options `w`, `h` (cap 1920), `crop=W-H-X-Y`, `q`, `fm`; WebP default for raster sources; SVG passthrough with the sandbox CSP; GIF passthrough; disk cache keyed by sha256 of path and options with atomic writes and mtime-touch for LRU; 30-per-IP miss rate limit; 30-day immutable cache headers; `srcset()` helpers capped at crop or original width; prune command with a 512 MB cap.
+- OG images: replace the Playwright screenshot with a pure-Rust renderer (`resvg` plus `fontdb` drawing the card as SVG) so servers need no Chromium. Same output path layout and the same serving rules (live in locale, not members-only, record has a detail page), fallback to a generated card when no image is uploaded.
+- Usage guard: pivot rows, filename references inside `blocks.content`, `pages.metadata`, `records.metadata` and `settings.value`; delete refuses while in use and purges transform cache entries.
+- Server import folder (`media_import_path`) for the `list-import-files` and `upload-media` tools and the `media:import` command, the only route for SVG, HEIC, video, audio and documents over MCP.
+- Pexels search and import with attribution metadata. URL import through the SSRF guard (`PublicUrlGuard`: block private and reserved ranges, DNS pinning, byte cap, timeout).
+
+Gate: the Phase 1 bundle import, now with media, renders every image through the transform route with crops applied, and the PHP app's `srcset` widths match.
+
+### Phase 5: forms, inbox, mail and outbound integrations
+
+- Mail: SMTP transport on `lettre` registered as a custom `Transport`, the mail integration card with its presets, test send; Resend over the built-in transport when chosen.
+- Contact form and newsletter endpoints: submissions table, honeypot, minimum fill time, rate limits, Turnstile verification, notification to the block recipient or site contact (mail and Slack), auto-reply throttled per hour, newsletter push job to Mailchimp, Kit or Buttondown with double opt-in and retryable-failure logic.
+- Inbox admin: list with unread filter, CSV export, bulk read and delete, detail with newsletter retry.
+- Outgoing webhooks: `webhooks` and `webhook_deliveries`, the 10 events, HMAC signature header set, 5 tries with the fixed backoff list, SSRF guard, admin CRUD with secret shown once, test ping, deliveries log and re-send.
+- Error reports: `error_logs` upsert by fingerprint, reopen on recurrence, email and Slack with per-fingerprint and global hourly throttles, the developer-only error log UI with "copy for AI".
+- Slack webhook channel, Turnstile, Google Maps key, Sentry via a tracing layer, the integrations page with cards and modals, `IntegrationTester` for each.
+- Cookie consent banner with the `wireup-consent` storage key and consent-gated head and body scripts.
+
+Gate: a contact form submission from the public site lands in the inbox, emails the owner, auto-replies, fires a signed webhook, and posts to Slack, all verified by tests with fakes and one real SMTP send.
+
+### Phase 6: MCP server and AI assistant
+
+This is the product's differentiator. Port it as thin adapters over the actions from Phases 1 to 5, exactly as the PHP tools are.
+
+- Server on `rmcp`: stdio transport for local agents (`wireup mcp:start`), streamable HTTP at `/mcp` behind the token guard (feature toggle `remote_mcp_enabled`, HTTPS required in production, 20 auth failures per minute per IP, 120 requests per minute per token).
+- The 48 tools, grouped: pages (9), content types (3), records (6), categories (2), media (6), Pexels (2), verification (`render-page`, `read-webpage`), redirects (3), settings (4), menus (3), translations (4), search and replace (2), orders (2, local only). Keep every tool name, argument name and error message; agents and the published docs depend on them.
+- The `block-types` resource and the `replicate-site` prompt, and the server instructions text.
+- Strict arguments: refuse unknown keys with the "takes: a (required), b" message. Hidden tools still resolve so callers get a clear refusal.
+- Remote access levels (`read` for the 17 read tools, `full` for confirmable tools, `edit` otherwise), role-ability mapping per tool and argument, developer-only structured data, per-token tool list.
+- `render-page` needs a headless browser; keep it optional and shell out to Playwright through Node when present, the same limitation as today.
+- Revision source context (`agent`, `assistant`, `editor`, `system`).
+- AI assistant: provider catalogue (Anthropic, OpenAI, Gemini, OpenRouter) with live model lists, a streaming agent loop with tool calling, the tool bridge (confirmation tools never execute and return `awaiting_confirmation`, draft-only tools strip `publish` and `status`, role-checked tools reuse the MCP ability mapping), built-in skills from `resources/skills/*/SKILL.md` plus owner-written guides (max 20), conversation storage in the two `agent_*` tables, SSE streaming to the Inertia chat panel with tool chips and approve or reject cards, 4,000-character prompt cap, 20 messages per minute.
+
+Gate: Claude Code connected over stdio runs the `replicate-site` playbook against the Rust app end to end, and the same token-scoped tests the PHP app has (visible tool lists per level, refusals, strict args) pass.
+
+### Phase 7: shop and bookings
+
+- Stripe on `async-stripe`: integration card that creates the webhook endpoint through the API, checkout sessions with shipping countries and rates and Stripe Tax, webhook handling for the four checkout events, `charge.refunded`, and subscription and customer events, SCA payment page, billing portal link.
+- Orders: `orders` and `order_items` in minor units, statuses, idempotent fulfil and reconcile, stock reservation and release, oversold flag, refund with optional restock, abandoned-order prune, reconcile command every 5 minutes, customer and owner notifications.
+- Cart: session cart, quantity caps from stock, buy box with subscribe for recurring products.
+- Admin: orders index with filters and CSV, order detail, fulfil, cancel, refund modal; shop settings tab.
+- Bookings: availability engine (weekly hours, step, buffer, notice, cutoff, closed ranges), 5-minute claim cells with a unique `starts_at` to prevent double booking, paid bookings holding the slot while payment is pending, manage page by token with cancel and move, ICS for customers and the owner feed, reminders command, clash detection, admin index with add booking and blocked time, detail with move, bookings settings tab, owner and customer notifications.
+- The booking React island on the public site.
+
+Gate: a paid booking and a product order complete against Stripe test mode, webhooks reconcile them, refunds restock, and the PHP app's order and booking tests have Rust equivalents.
+
+### Phase 8: operations
+
+The deployment model changes here, and that is deliberate.
+
+- Self-update: the PHP app pulls a signed git tag, runs Composer, installs prebuilt assets and migrates. The Rust app ships a release binary plus a `build.tar.gz` of frontend assets. Update flow: check GitHub releases for the newest tag, require a signed checksum (keep the `ssh-keygen -Y` signature scheme and `allowed_signers` so one release key serves both apps), download binary and assets, verify, snapshot the current binary and `public/build`, take a database dump, swap, run embedded migrations, restart under the process manager, write the version file, send the completion mail. Rollback on failure: restore the previous binary and assets, restore the dump. Same cache-backed state machine, same stalled detection, same server-wide `flock` so sites on one host update one at a time, same maintenance except-list for admin and Stripe paths. The update must run outside the request as a child process so it survives the binary swap.
+- Installer: `wireup install` (locale, app key, SQLite file if chosen, migrate, storage link, assets, first admin), `wireup admin`.
+- Backups: zip with database dump (`pg_dump`, `mysqldump`, SQLite `VACUUM INTO`), files, manifest; retention; before-update dumps; off-site copy to any S3-compatible bucket with path-style endpoints; fetch and restore commands; failure notifications; backups settings tab with polling.
+- Scheduler: the same staggered minute (`crc32(base_path) % 60`), reconcile orders and booking reminders every 5 minutes, the daily prune set, backups at 03:MM, scheduler heartbeat for the health check. The `system` queue drained by the scheduler so long jobs need only a cron.
+- Updates settings tab (check now, changelog, update now with progress polling, bring site back online, auto-update toggle), monitoring tab (Sentry, health: heartbeat, waiting jobs, failed jobs), developer tabs, export and import tab with queued import and polling.
+- Bot blocking middleware equivalent to `laravel-bot-block` (probe patterns, IP and URI allow-lists, monitor key header).
+- Visitor counter and the dashboard (health warnings, stat cards, panels).
+
+Gate: install on a clean Ubuntu VM with systemd and nginx, update from one tagged release to the next with a deliberate migration failure that triggers rollback, restore a backup, and confirm the six-site cron pattern works with the server lock.
+
+### Phase 9: parity audit and release
+
+- Analytics tab on the GA4 Data API, help page, remaining settings.
+- Walk the PHP test suite file by file (361 files) and confirm each behaviour has a Rust test or a written reason it does not apply.
+- Coverage gate at 100% line coverage, matching the PHP project's rule.
+- Release pipeline: tag, build binaries for Linux x86_64 and aarch64 and the assets tarball, draft release, local `release:sign` step, publish.
+- Documentation on wireup.rs: install, update, differences from the PHP app.
+
+## Known hard problems
+
+Listed so the first session does not rediscover them.
+
+- Locale-prefixed routing. PHP registers the route group with a runtime prefix from the request. Rust routes are static. Model the locale as an optional first segment, validate it against active locales in middleware, and give the default locale no prefix. Every `route!` call needs the locale injected.
+- The ability-string gate. All authorization in Wire Up is `user.can("records.product.edit")` with dynamic keys, not typed policies. Implement `Authorizable` for `User` with a string-based method and keep policies for nothing else.
+- MiniJinja has no translation function. `t()` must be registered as a function that reads the DB overrides layered on the English source, and `UiStrings` must scan `.html` templates for its catalogue.
+- Blocks with HTML. `BlockHtmlSanitizer` allow-lists tags and attributes per field; port its rules exactly, since sanitised output is stored and compared by revision hash.
+- SVG sanitising. No maintained Rust crate matches enshrined's rules. Write one on an HTML and XML sanitiser and test it against the PHP fixtures.
+- HEIC conversion. Requires libheif. Keep it an optional Cargo feature and reject HEIC with a friendly message without it, like the PHP app does without Imagick.
+- OG images and `render-page`. Both use headless Chromium today. OG cards can move to `resvg`. `render-page` cannot, keep it optional.
+- SMTP. Not in the framework. `lettre` behind the `Transport` trait, with the six provider presets.
+- Two-factor and passkeys. Both are packages in PHP. Budget real time for the WebAuthn flow, the fake authenticator for tests, and the options-in-session race the PHP app already fixed.
+- No AI SDK. The assistant is an agent loop with streaming and tool calls over four provider APIs, plus skills loading. Scope it as a small library inside the crate.
+- No Cashier. Subscriptions, customer sync and the billing portal are hand-built on `async-stripe`.
+- Self-update becomes binary replacement. Simpler than git plus Composer, but it is a different operational story. The signing scheme can be shared with the PHP app.
+- Unique jobs. The framework has no `ShouldBeUnique`; use cache locks with explicit release, and remember the stale-lock force-release the PHP app does with pid and host.
+- `afterCommit` semantics. The PHP app dispatches jobs after commit everywhere that matters (OG generation, webhooks, newsletter). The Rust queue docs mention transactional dispatch; verify it covers nested transactions before relying on it.
+- The page cache TTL depends on the next scheduled publish, and invalidation is a version counter so old entries are orphaned, not deleted. Keep both.
+- Revisions hash a recursively key-sorted JSON snapshot. Serialise with sorted keys or the hashes will never match the PHP app's.
+- Postgres sequences after import (`DatabaseSequences`) and the SQLite versus MySQL JSON `LIKE` case-folding in record search.
+- Bundle import re-sanitises every block's HTML and every SVG. Do the same, since bundles come from outside.
+
+## Deliberately not ported
+
+- Anything Livewire- or Flux-specific: temp upload cleanup (`wireup:clean-temp`), `forceAssetInjection` in the page cache, `wire:navigate` rules, `@persist`.
+- Route caching concerns. The PHP app runs `optimize --except=routes` because of the locale prefix. Not relevant.
+- Nightwatch (PHP-only agent), Laravel Boost, Debugbar, Blaze, Rector, Pint. Rust equivalents are clippy, rustfmt and the Sentry tracing layer.
+- Social login, even though the framework ships it. Wire Up has never offered it.
+- Laravel's `Crypt` envelope compatibility and signed URL compatibility, per the fixed decisions.
+
+## Crates to evaluate first
+
+Candidates only. Check each on crates.io for maintenance and licence before depending on it.
+
+| Need | Candidate |
+| --- | --- |
+| MCP server (stdio and HTTP) | `rmcp` (official Rust SDK) |
+| Stripe | `async-stripe` |
+| WebAuthn | `webauthn-rs` |
+| TOTP | `totp-rs` |
+| Image decoding and resizing | `image`, `fast_image_resize` |
+| WebP encoding | `webp` or `image`'s encoder |
+| HEIC (optional) | `libheif-rs` |
+| SVG rendering for OG cards | `resvg`, `usvg`, `fontdb` |
+| HTML sanitising | `ammonia` (plus a custom SVG rule set) |
+| HTML to Markdown | `htmd` or `html2md` |
+| SMTP | `lettre` |
+| Zip and tar for bundles, backups and assets | `zip`, `tar`, `flate2` |
+| Hashing for revisions and tokens | `sha2`, `xxhash-rust`, `hmac` |
+| Money | `rust_decimal` (minor-unit integers in the DB as today) |
+| ICS files | `icalendar` |
+| CSV export | `csv` |
+| Markdown rendering (help, assistant output) | `pulldown-cmark` |
+| S3 off-site backups | the framework's `s3` feature |
+
+## How to use this document in the first session
+
+1. Read the fixed decisions and Phase 0, then open the PHP repo read-only for the specification: `database/migrations`, `app/Models`, `app/Traits`, `app/Enums/BlockType.php`, `app/Services/SiteBundle.php`, `resources/views/components/site/blocks`.
+2. Do Phase 0 and the first four items of Phase 1 before any frontend work.
+3. Export a bundle from the PHP app early (`php artisan wireup:export`) and keep it as a fixture. It is the gate for Phase 1 and the regression test for everything after.
+4. When the framework docs and this document disagree, the docs win; when the PHP code and this document disagree, the code wins. Update this file when that happens.
