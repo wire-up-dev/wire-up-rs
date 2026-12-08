@@ -45,6 +45,20 @@ pub struct User {
     pub role: BelongsTo<Option<Role>>,
 }
 
+impl User {
+    pub async fn can_access_admin(&self) -> laravel::Result<bool> {
+        let Some(role_id) = self.role_id else {
+            return Ok(false);
+        };
+
+        Ok(Role::query()
+            .filter(Role::id.eq(role_id))
+            .first()
+            .await?
+            .is_some_and(|role| role.can_access_admin()))
+    }
+}
+
 #[factory(User)]
 pub struct UserFactory;
 

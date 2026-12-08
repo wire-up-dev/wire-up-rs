@@ -1,3 +1,4 @@
+use laravel::axum::extract::OriginalUri;
 use laravel::http::{Method, Next, middleware};
 use laravel::prelude::*;
 
@@ -35,7 +36,8 @@ pub async fn set_locale(request: Request, next: Next) -> Response {
         Some(query) => format!("{stripped}?{query}"),
         None => stripped,
     };
-    if let Ok(uri) = target.parse() {
+    if let Ok(uri) = target.parse::<laravel::axum::http::Uri>() {
+        request.extensions_mut().insert(OriginalUri(uri.clone()));
         *request.uri_mut() = uri;
     }
 

@@ -21,6 +21,12 @@ pub struct Role {
     pub users: HasMany<User>,
 }
 
+impl Role {
+    pub fn can_access_admin(&self) -> bool {
+        self.bypass || !self.abilities.0.is_empty()
+    }
+}
+
 #[factory(Role)]
 pub struct RoleFactory;
 

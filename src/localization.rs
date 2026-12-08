@@ -147,7 +147,7 @@ pub async fn locale_direction(code: Option<&str>) -> &'static str {
 fn split_url(url: &str) -> (&str, &str, &str) {
     let path_start = url.find("://").map_or(0, |scheme_end| {
         url[scheme_end + 3..]
-            .find('/')
+            .find(['/', '?', '#'])
             .map_or(url.len(), |slash| scheme_end + 3 + slash)
     });
     let rest = &url[path_start..];

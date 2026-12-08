@@ -143,12 +143,77 @@ async fn language_urls(seo: &Seo, content: Option<Crumbable<'_>>) -> laravel::Re
     Ok(seo.hreflang_alternates(content).await?.into_iter().collect())
 }
 
-async fn render_page(page: Page, auth: Auth<User>, request: Request) -> laravel::Result<Response> {
+pub const PAGE_UNPUBLISHED: &str = "This page is not published";
+
+pub const RECORD_UNPUBLISHED: &str = "This record is not published";
+
+pub const RECORD_UNREACHABLE: &str = "This content type has no detail pages, so visitors cannot reach this";
+
+async fn is_privileged(auth: &Auth<User>, request: &Request) -> laravel::Result<bool> {
+    if request.has_valid_signature() {
+        return Ok(true);
+    }
+
+    match auth.user().await? {
+        Some(user) => user.can_access_admin().await,
+        None => Ok(false),
+    }
+}
+
+async fn login_redirect(request: &Request) -> laravel::Result<Response> {
+    let origin = request.origin();
+    let path_and_query = request
+        .uri()
+        .path_and_query()
+        .map_or_else(|| request.path().to_owned(), ToString::to_string);
+    let intended = format!("{origin}{}", localization::url(&path_and_query).await);
+
+    request.session()?.put("url.intended", intended);
+
+    Ok(Redirect::to(format!("{origin}/login")).into_response())
+}
+
+pub async fn error_page(code: u16, current: &CurrentRequest) -> laravel::Result<Response> {
+    let (title, message) = match code {
+        403 => ("Access denied", "You don’t have permission to view this page."),
+        _ => (
+            "Page not found",
+            "The page you are looking for doesn’t exist or has been moved.",
+        ),
+    };
+    let mut site = site_view::build(normalize_layout(&Value::Null), &BTreeMap::new(), current).await?;
+    site.footer = None;
+    site.left_sidebars.clear();
+    site.right_sidebars.clear();
+
+    Ok(view(
+        "site.error",
+        data! {
+            site => site,
+            code => code,
+            title => localization::t(title).await,
+            message => localization::t(message).await,
+        },
+    )
+    .into_response()
+    .with_status(code))
+}
+
+async fn render_page(
+    page: Page,
+    notice: Option<&'static str>,
+    auth: Auth<User>,
+    request: Request,
+) -> laravel::Result<Response> {
     let origin = request.origin();
     let current = current_request(&auth, &request).await?;
     let content = blocks::page_content(BlockOwner::Page(&page), &site_request(&request, &current)).await?;
 
     if wants_markdown(&request) {
+        if notice.is_some() {
+            return Err(laravel::abort(404));
+        }
+
         return markdown_for(
             Subject::Page(&page),
             page.is_members_only(),
@@ -182,6 +247,7 @@ async fn render_page(page: Page, auth: Auth<User>, request: Request) -> laravel:
             description => description,
             seo => head,
             content => content,
+            notice => notice,
         },
     )
     .into_response()
@@ -189,10 +255,18 @@ async fn render_page(page: Page, auth: Auth<User>, request: Request) -> laravel:
 }
 
 pub async fn home(auth: Auth<User>, request: Request) -> laravel::Result<Response> {
+    let privileged = is_privileged(&auth, &request).await?;
     let settings = SiteSettings::current().await?;
-    let Some(home) = settings.home_page(true).await? else {
+    let Some(home) = settings.home_page(!privileged).await? else {
         return Err(laravel::abort(404));
     };
+
+    if privileged {
+        let notice = (!home.is_live_in_locale(None).await?).then_some(PAGE_UNPUBLISHED);
+
+        return render_page(home, notice, auth, request).await;
+    }
+
     let Some(page) = Page::query()
         .filter(Page::id.eq(home.id) & Page::published_in_locale(None).await?)
         .first()
@@ -201,7 +275,7 @@ pub async fn home(auth: Auth<User>, request: Request) -> laravel::Result<Respons
         return Err(laravel::abort(404));
     };
 
-    render_page(page, auth, request).await
+    render_page(page, None, auth, request).await
 }
 
 pub async fn page(Params(slug): Params<String>, auth: Auth<User>, request: Request) -> laravel::Result<Response> {
@@ -213,13 +287,24 @@ pub async fn page(Params(slug): Params<String>, auth: Auth<User>, request: Reque
         return Ok(Redirect::to(target).status(301).into_response());
     }
 
-    let page = Page::query()
-        .filter(Page::for_slug(&slug, None, "") & Page::published_in_locale(None).await?)
-        .first()
-        .await?;
+    let privileged = is_privileged(&auth, &request).await?;
+    let mut matching = Page::for_slug(&slug, None, "");
+    if !privileged {
+        matching &= Page::published_in_locale(None).await?;
+    }
 
-    if let Some(page) = page {
-        return render_page(page, auth, request).await;
+    if let Some(page) = Page::query().filter(matching).first().await? {
+        if privileged {
+            let notice = (!page.is_live_in_locale(None).await?).then_some(PAGE_UNPUBLISHED);
+
+            return render_page(page, notice, auth, request).await;
+        }
+
+        if page.is_members_only() && !wants_markdown(&request) && !auth.check().await? {
+            return login_redirect(&request).await;
+        }
+
+        return render_page(page, None, auth, request).await;
     }
 
     let Some(record_type) = RecordType::query()
@@ -287,27 +372,43 @@ pub async fn record(
         return Err(laravel::abort(404));
     };
 
-    if !record_type.has_detail_page {
+    let privileged = is_privileged(&auth, &request).await?;
+
+    if !record_type.has_detail_page && !privileged {
         return Err(laravel::abort(404));
     }
 
-    let Some(record) = Record::query()
-        .filter(
-            Record::record_type_id.eq(record_type.id)
-                & Record::for_slug(&slug, None, &record_type.slug_prefix)
-                & Record::published_in_locale(None).await?,
-        )
-        .first()
-        .await?
-    else {
+    let mut matching =
+        Record::record_type_id.eq(record_type.id) & Record::for_slug(&slug, None, &record_type.slug_prefix);
+    if !privileged {
+        matching &= Record::published_in_locale(None).await?;
+    }
+
+    let Some(record) = Record::query().filter(matching).first().await? else {
         return Err(laravel::abort(404));
     };
+
+    let notice = if !record_type.has_detail_page {
+        Some(RECORD_UNREACHABLE)
+    } else if privileged && !record.is_live_in_locale(None).await? {
+        Some(RECORD_UNPUBLISHED)
+    } else {
+        None
+    };
+
+    if !privileged && record.is_members_only() && !wants_markdown(&request) && !auth.check().await? {
+        return login_redirect(&request).await;
+    }
 
     let origin = request.origin();
     let current = current_request(&auth, &request).await?;
     let content = blocks::page_content(BlockOwner::Record(&record), &site_request(&request, &current)).await?;
 
     if wants_markdown(&request) {
+        if notice.is_some() {
+            return Err(laravel::abort(404));
+        }
+
         return markdown_for(
             Subject::Record(&record, &record_type),
             record.is_members_only(),
@@ -348,6 +449,7 @@ pub async fn record(
             record => record_view::detail(&record, &record_type).await?,
             trail => trail,
             content => content,
+            notice => notice,
         },
     )
     .into_response()

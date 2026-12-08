@@ -5,6 +5,7 @@ pub mod html_markdown;
 pub mod media_urls;
 pub mod menu_resolver;
 pub mod page_cache;
+pub mod previews;
 pub mod record_collection_query;
 pub mod record_field_text;
 pub mod record_neighbour_query;
