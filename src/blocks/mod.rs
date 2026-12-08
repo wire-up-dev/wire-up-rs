@@ -1,6 +1,8 @@
 pub mod color;
 mod data;
 pub mod heading;
+pub mod markdown;
+pub mod schema;
 pub mod template;
 mod types;
 mod view;

@@ -48,7 +48,9 @@ async fn render(app: &Application, blocks: Vec<BlockInput>) -> String {
     let response = app.get("/").await;
     assert_eq!(response.status(), 200);
 
-    response.text()
+    let html = response.text();
+    html.split_once("<body")
+        .map_or(html.clone(), |(_, body)| body.to_owned())
 }
 
 fn list_fields(block_type: BlockType) -> Vec<(String, Map<String, Value>)> {

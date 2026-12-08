@@ -10,6 +10,7 @@ pub struct Crumb {
     pub url: Option<String>,
 }
 
+#[derive(Clone, Copy)]
 pub enum Crumbable<'a> {
     Page(&'a Page),
     Record(&'a Record),
@@ -75,4 +76,35 @@ async fn record_type_crumb(record: &Record) -> laravel::Result<Crumb> {
             None
         },
     })
+}
+
+pub async fn schema_items(
+    content: Crumbable<'_>,
+    current_url: &str,
+    origin: &str,
+) -> laravel::Result<Vec<serde_json::Value>> {
+    let crumbs = trail(content, true, "").await?;
+    let last = crumbs.len().saturating_sub(1);
+
+    Ok(crumbs
+        .into_iter()
+        .enumerate()
+        .map(|(index, crumb)| {
+            let mut item = serde_json::json!({
+                "@type": "ListItem",
+                "position": index + 1,
+                "name": crumb.label,
+            });
+            let url = match crumb.url {
+                Some(url) if url.starts_with('/') => format!("{origin}{url}"),
+                Some(url) => url,
+                None if index == last => current_url.to_owned(),
+                None => String::new(),
+            };
+            if !url.is_empty() {
+                item["item"] = url.into();
+            }
+            item
+        })
+        .collect())
 }

@@ -406,17 +406,21 @@ fn poster_url(block: Value, path: String, options: Kwargs) -> Result<Value, Erro
     let params = ImageParams::from(&options)?;
     options.assert_all_used()?;
 
-    if !is_video(block.clone(), path.clone()) {
-        let image = lookup(&content(&block), &path).unwrap_or_default();
-        return Ok(build_image_url(&image, &params).map_or(Value::from(()), Value::from));
+    Ok(poster_url_for(&block, &path, params).map_or(Value::from(()), Value::from))
+}
+
+fn poster_url_for(block: &Value, path: &str, params: ImageParams) -> Option<String> {
+    if !is_video(block.clone(), path.to_owned()) {
+        let image = lookup(&content(block), path).unwrap_or_default();
+        return build_image_url(&image, &params);
     }
 
-    let thumbnail = lookup(&content(&block), &format!("{path}.thumbnail"))
+    let thumbnail = lookup(&content(block), &format!("{path}.thumbnail"))
         .and_then(|thumbnail| thumbnail.as_str().map(str::to_owned))
         .unwrap_or_default();
 
     if thumbnail.is_empty() {
-        return Ok(Value::from(()));
+        return None;
     }
 
     let options = format!(
@@ -427,13 +431,13 @@ fn poster_url(block: Value, path: String, options: Kwargs) -> Result<Value, Erro
         params.format.unwrap_or_else(|| image_format_for(&thumbnail).to_owned())
     );
 
-    Ok(Value::from(
+    Some(
         ImageRequest {
             source: thumbnail,
             options,
         }
         .url(),
-    ))
+    )
 }
 
 pub fn media_url(source: &str) -> String {
@@ -686,6 +690,38 @@ fn custom_aspect(text: &str) -> Option<(u32, u32)> {
     Some((parse(left)?, parse(right)?))
 }
 
+pub enum VideoEmbed {
+    Native(String),
+    Provider(&'static str, String),
+}
+
+fn video_embed(block: &Value) -> Option<VideoEmbed> {
+    let content = content(block);
+    let source = lookup(&content, "source")
+        .as_ref()
+        .and_then(scalar)
+        .filter(|source| !source.is_empty());
+
+    if source.as_deref().unwrap_or("upload") == "upload" {
+        return file_url_for(block, "video").map(VideoEmbed::Native);
+    }
+
+    let url = lookup(&content, "url")
+        .as_ref()
+        .and_then(scalar)
+        .unwrap_or_default()
+        .trim()
+        .to_owned();
+
+    if url.is_empty() {
+        None
+    } else if let Some((provider, id)) = parse_video_url(&url) {
+        Some(VideoEmbed::Provider(provider, id))
+    } else {
+        Some(VideoEmbed::Native(url))
+    }
+}
+
 fn video_player(block: Value) -> Value {
     let content = content(&block);
     let get = |key: &str| lookup(&content, key).unwrap_or_default();
@@ -726,14 +762,10 @@ fn video_player(block: Value) -> Value {
         _ => "aspect-video",
     };
 
-    let source = scalar(&get("source")).filter(|source| !source.is_empty());
-    let embed = if source.as_deref().unwrap_or("upload") == "upload" {
-        file_url_for(&block, "video").map(|src| ("native", src))
-    } else {
-        let url = scalar(&get("url")).unwrap_or_default().trim().to_owned();
-        if url.is_empty() {
-            None
-        } else if let Some((provider, id)) = parse_video_url(&url) {
+    let embed = match video_embed(&block) {
+        None => None,
+        Some(VideoEmbed::Native(src)) => Some(("native", src)),
+        Some(VideoEmbed::Provider(provider, id)) => {
             let mut params: Vec<(&str, String)> = Vec::new();
             if provider == "youtube" {
                 params.extend([
@@ -777,8 +809,6 @@ fn video_player(block: Value) -> Value {
                     format!("https://player.vimeo.com/video/{id}?{}", query(&params)),
                 ))
             }
-        } else {
-            Some(("native", url))
         }
     };
 
@@ -968,4 +998,79 @@ fn number_format(value: Value) -> String {
     let whole = format!("{}", rounded.abs());
 
     format!("{}{}", if rounded < 0.0 { "-" } else { "" }, group_digits(&whole))
+}
+
+pub struct BlockReader {
+    block: Value,
+}
+
+impl BlockReader {
+    pub fn new(view: &super::BlockView) -> Self {
+        Self {
+            block: Value::from_serialize(view),
+        }
+    }
+
+    pub fn text(&self, path: &str) -> String {
+        text(self.block.clone(), path.to_owned())
+    }
+
+    pub fn plain(&self, path: &str) -> String {
+        plain(self.block.clone(), path.to_owned(), None)
+    }
+
+    pub fn value(&self, path: &str) -> Option<serde_json::Value> {
+        lookup(&content(&self.block), path).and_then(|value| to_json(&value))
+    }
+
+    pub fn item_keys(&self, path: &str) -> Vec<String> {
+        items(self.block.clone(), path.to_owned())
+            .into_iter()
+            .filter_map(|pair| {
+                let key = pair.get_item_by_index(0).ok()?;
+                let item = pair.get_item_by_index(1).ok()?;
+                (item.kind() == ValueKind::Map).then(|| scalar(&key).unwrap_or_default())
+            })
+            .collect()
+    }
+
+    fn params(width: i64, height: Option<i64>) -> ImageParams {
+        ImageParams {
+            width: Some(width),
+            height,
+            quality: None,
+            format: None,
+            crop: "default".to_owned(),
+        }
+    }
+
+    pub fn image_url(&self, path: &str, width: i64, height: Option<i64>) -> Option<String> {
+        let image = lookup(&content(&self.block), path).unwrap_or_default();
+
+        build_image_url(&image, &Self::params(width, height))
+    }
+
+    pub fn image_alt(&self, path: &str) -> String {
+        image_alt(self.block.clone(), path.to_owned())
+    }
+
+    pub fn is_video(&self, path: &str) -> bool {
+        is_video(self.block.clone(), path.to_owned())
+    }
+
+    pub fn poster_url(&self, path: &str, width: i64) -> Option<String> {
+        poster_url_for(&self.block, path, Self::params(width, None))
+    }
+
+    pub fn file_url(&self, path: &str) -> Option<String> {
+        file_url_for(&self.block, path)
+    }
+
+    pub fn cta_url(&self, path: &str) -> Option<String> {
+        cta_url_for(&self.block, path)
+    }
+
+    pub fn video_embed(&self) -> Option<VideoEmbed> {
+        video_embed(&self.block)
+    }
 }

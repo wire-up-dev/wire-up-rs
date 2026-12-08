@@ -26,6 +26,7 @@ pub struct BlockView {
     pub private_sources: Vec<String>,
     pub maps_key: String,
     pub data: Value,
+    pub created_at: String,
 }
 
 #[derive(Clone, Copy)]
@@ -153,6 +154,7 @@ pub async fn page_content(owner: BlockOwner<'_>, request: &SiteRequest) -> larav
 
         blocks.push(BlockView {
             id: row.id,
+            created_at: crate::services::seo::atom(row.created_at),
             data,
             view: block_type.map(BlockType::frontend_view).unwrap_or_default(),
             r#type: row.r#type,

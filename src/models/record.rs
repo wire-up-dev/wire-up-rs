@@ -161,7 +161,21 @@ impl HasCategories for Record {}
 
 impl HasRevisions for Record {}
 
-impl HasSeo for Record {}
+impl HasSeo for Record {
+    fn lead_text(&self, locale: &str) -> String {
+        match self
+            .data
+            .as_ref()
+            .and_then(|data| data.get("overview"))
+            .and_then(|overview| overview.get(locale))
+        {
+            Some(serde_json::Value::String(overview)) => {
+                crate::services::html_markdown::decode_entities(&behaviours::strip_tags(overview))
+            }
+            _ => String::new(),
+        }
+    }
+}
 
 #[factory(Record)]
 pub struct RecordFactory;

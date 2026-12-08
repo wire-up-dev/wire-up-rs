@@ -488,6 +488,13 @@ const MONTHS: [&str; 12] = [
 ];
 
 impl DateTimeParts {
+    pub fn atom(&self) -> String {
+        format!(
+            "{:04}-{:02}-{:02}T{:02}:{:02}:00+00:00",
+            self.year, self.month, self.day, self.hour, self.minute
+        )
+    }
+
     pub fn long_date(&self) -> String {
         format!("{} {}, {}", MONTHS[(self.month - 1) as usize], self.day, self.year)
     }

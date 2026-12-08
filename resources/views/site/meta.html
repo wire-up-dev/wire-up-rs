@@ -1,0 +1,21 @@
+<meta name="robots" content="{{ seo.robots }}">
+<link rel="canonical" href="{{ seo.canonical }}">
+{% if seo.description %}<meta name="description" content="{{ seo.description }}">{% endif %}
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="{{ site.site_name }}">
+<meta property="og:title" content="{{ seo.og_title }}">
+{% if seo.description %}<meta property="og:description" content="{{ seo.description }}">{% endif %}
+<meta property="og:url" content="{{ seo.canonical }}">
+<meta property="og:locale" content="{{ seo.og_locale }}">
+{% if seo.og_image %}<meta property="og:image" content="{{ seo.og_image }}">{% endif %}
+<meta name="twitter:card" content="{{ "summary_large_image" if seo.og_image else "summary" }}">
+<meta name="twitter:title" content="{{ seo.og_title }}">
+{% if seo.description %}<meta name="twitter:description" content="{{ seo.description }}">{% endif %}
+{% if seo.og_image %}<meta name="twitter:image" content="{{ seo.og_image }}">{% endif %}
+{% for alternate in seo.alternates %}<link rel="alternate" hreflang="{{ alternate.code }}" href="{{ alternate.href }}">
+{% endfor %}
+{% if seo.theme_color and seo.dark_theme_color %}<meta name="theme-color" media="(prefers-color-scheme: light)" content="{{ seo.theme_color }}">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="{{ seo.dark_theme_color }}">
+{% elif seo.theme_color %}<meta name="theme-color" content="{{ seo.theme_color }}">
+{% endif %}
+<script type="application/ld+json">{{ seo.json_ld|safe }}</script>

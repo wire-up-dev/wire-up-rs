@@ -11,6 +11,7 @@
     {% if site.consent %}<template data-consent="head">{% include "site.head-scripts" %}</template>{% else %}{% include "site.head-scripts" %}{% endif %}
     {% with theme = site.theme %}{% include "site.theme" %}{% endwith %}
     <title>{% if title %}{{ title }} | {% endif %}{{ site.site_name }}</title>
+    {% if seo is defined %}{% include "site.meta" %}{% endif %}
 </head>
 <body class="antialiased font-(family-name:--wire-body-font) bg-(--wire-body-bg) text-(--wire-body-text){% if site.layout.background_image %} bg-cover bg-center bg-no-repeat{% endif %}"{% if site.body_style %} style="{{ site.body_style }}"{% endif %}>
     {% if site.layout.custom_css %}<style>{{ site.layout.custom_css|safe }}</style>{% endif %}

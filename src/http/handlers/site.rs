@@ -4,12 +4,14 @@ use laravel::auth::Auth;
 use laravel::prelude::*;
 use serde_json::Value;
 
-use crate::blocks::{self, BlockOwner, SiteRequest};
+use crate::blocks::{self, BlockOwner, PageContent, SiteRequest};
 use crate::localization;
-use crate::models::behaviours::{Content, normalize_layout};
+use crate::models::behaviours::{Content, HasSeo, normalize_layout};
 use crate::models::{HasPublishing, HasSlugs, HasTranslations, Page, Record, RecordType, User};
 use crate::services::breadcrumbs::{self, Crumbable};
+use crate::services::content_markdown::{self, Subject};
 use crate::services::record_view;
+use crate::services::seo::Seo;
 use crate::services::site_settings::SiteSettings;
 use crate::services::site_view::{self, CurrentRequest};
 
@@ -72,21 +74,118 @@ fn decode(text: &str) -> String {
     String::from_utf8_lossy(&decoded).into_owned()
 }
 
+fn canonical(current: &CurrentRequest, origin: &str) -> String {
+    if current.path == "/" {
+        origin.to_owned()
+    } else {
+        current.url.clone()
+    }
+}
+
+pub fn prefers_markdown(accept: Option<&str>) -> bool {
+    let mut accepted: Vec<(usize, f32, String)> = accept
+        .unwrap_or_default()
+        .split(',')
+        .enumerate()
+        .filter_map(|(index, part)| {
+            let mut pieces = part.split(';');
+            let media = pieces.next()?.trim().to_ascii_lowercase();
+            let quality = pieces
+                .filter_map(|piece| piece.trim().strip_prefix("q="))
+                .find_map(|quality| quality.trim().parse::<f32>().ok())
+                .unwrap_or(1.0);
+            (!media.is_empty()).then_some((index, quality, media))
+        })
+        .collect();
+    accepted.sort_by(|left, right| right.1.total_cmp(&left.1).then(left.0.cmp(&right.0)));
+
+    for (_, _, media) in accepted {
+        if media == "*/*" || media == "*" {
+            return false;
+        }
+        for candidate in ["text/html", "text/markdown"] {
+            if media == candidate || media == "text/*" {
+                return candidate == "text/markdown";
+            }
+        }
+    }
+
+    false
+}
+
+fn wants_markdown(request: &Request) -> bool {
+    matches!(request.method().as_str(), "GET" | "HEAD") && prefers_markdown(request.header("accept"))
+}
+
+fn markdown_response(body: String) -> Response {
+    body.into_response()
+        .with_header("content-type", "text/markdown; charset=UTF-8")
+        .with_header("vary", "Accept")
+}
+
+async fn markdown_for(
+    subject: Subject<'_>,
+    members_only: bool,
+    current: &CurrentRequest,
+    content: &PageContent,
+    origin: &str,
+) -> laravel::Result<Response> {
+    if members_only && !current.signed_in {
+        return Err(laravel::abort(404));
+    }
+
+    Ok(markdown_response(
+        content_markdown::render(subject, &content.blocks, origin).await?,
+    ))
+}
+
+async fn language_urls(seo: &Seo, content: Option<Crumbable<'_>>) -> laravel::Result<BTreeMap<String, String>> {
+    Ok(seo.hreflang_alternates(content).await?.into_iter().collect())
+}
+
 async fn render_page(page: Page, auth: Auth<User>, request: Request) -> laravel::Result<Response> {
+    let origin = request.origin();
     let current = current_request(&auth, &request).await?;
-    let site = site_view::build(page.resolved_layout(), &BTreeMap::new(), &current).await?;
     let content = blocks::page_content(BlockOwner::Page(&page), &site_request(&request, &current)).await?;
+
+    if wants_markdown(&request) {
+        return markdown_for(
+            Subject::Page(&page),
+            page.is_members_only(),
+            &current,
+            &content,
+            &origin,
+        )
+        .await;
+    }
+
+    let seo = Seo::new(&origin).await?;
+    let subject = Some(Crumbable::Page(&page));
+    let site = site_view::build(page.resolved_layout(), &language_urls(&seo, subject).await?, &current).await?;
+    let title = page.translation("title").await?;
+    let description = page.translation("description").await?;
+    let head = seo
+        .head(
+            subject,
+            &canonical(&current, &origin),
+            &title,
+            &description,
+            &content.blocks,
+        )
+        .await?;
 
     Ok(view(
         "site.page",
         data! {
             site => site,
-            title => page.translation("title").await?,
-            description => page.translation("description").await?,
+            title => title,
+            description => description,
+            seo => head,
             content => content,
         },
     )
-    .into_response())
+    .into_response()
+    .with_header("vary", "Accept"))
 }
 
 pub async fn home(auth: Auth<User>, request: Request) -> laravel::Result<Response> {
@@ -127,8 +226,18 @@ pub async fn page(Params(slug): Params<String>, auth: Auth<User>, request: Reque
 }
 
 async fn record_index(record_type: RecordType, auth: Auth<User>, request: Request) -> laravel::Result<Response> {
+    if wants_markdown(&request) {
+        return Err(laravel::abort(404));
+    }
+
+    let origin = request.origin();
     let current = current_request(&auth, &request).await?;
     let site = site_view::build(normalize_layout(&Value::Null), &BTreeMap::new(), &current).await?;
+    let title = record_type.display_name().await?;
+    let head = Seo::new(&origin)
+        .await?
+        .head(None, &canonical(&current, &origin), &title, "", &[])
+        .await?;
     let records = Record::query()
         .filter(Record::record_type_id.eq(record_type.id) & Record::published_in_locale(None).await?)
         .order_by(Record::published_at.desc())
@@ -145,14 +254,16 @@ async fn record_index(record_type: RecordType, auth: Auth<User>, request: Reques
         "site.record-index",
         data! {
             site => site,
-            title => record_type.display_name().await?,
+            title => title,
             description => "",
+            seo => head,
             key => format!("index-{}", record_type.id),
             records => cards,
             pages => pages,
         },
     )
-    .into_response())
+    .into_response()
+    .with_header("vary", "Accept"))
 }
 
 pub async fn record(
@@ -184,9 +295,35 @@ pub async fn record(
         return Err(laravel::abort(404));
     };
 
+    let origin = request.origin();
     let current = current_request(&auth, &request).await?;
-    let site = site_view::build(record.resolved_layout(), &BTreeMap::new(), &current).await?;
     let content = blocks::page_content(BlockOwner::Record(&record), &site_request(&request, &current)).await?;
+
+    if wants_markdown(&request) {
+        return markdown_for(
+            Subject::Record(&record, &record_type),
+            record.is_members_only(),
+            &current,
+            &content,
+            &origin,
+        )
+        .await;
+    }
+
+    let seo = Seo::new(&origin).await?;
+    let subject = Some(Crumbable::Record(&record));
+    let site = site_view::build(record.resolved_layout(), &language_urls(&seo, subject).await?, &current).await?;
+    let title = record.translation("title").await?;
+    let description = record.translation("description").await?;
+    let head = seo
+        .head(
+            subject,
+            &canonical(&current, &origin),
+            &title,
+            &description,
+            &content.blocks,
+        )
+        .await?;
     let trail = if record_type.breadcrumbs {
         breadcrumbs::trail(Crumbable::Record(&record), true, "").await?
     } else {
@@ -197,12 +334,49 @@ pub async fn record(
         "site.record",
         data! {
             site => site,
-            title => record.translation("title").await?,
-            description => record.translation("description").await?,
+            title => title,
+            description => description,
+            seo => head,
             record => record_view::detail(&record, &record_type).await?,
             trail => trail,
             content => content,
         },
     )
-    .into_response())
+    .into_response()
+    .with_header("vary", "Accept"))
+}
+
+fn text_response(body: String, content_type: &'static str) -> Response {
+    body.into_response().with_header("content-type", content_type)
+}
+
+pub async fn robots(request: Request) -> laravel::Result<Response> {
+    let body = if SiteSettings::current().await?.noindex() {
+        "User-agent: *\nDisallow: /\n".to_owned()
+    } else {
+        format!(
+            "User-agent: *\nDisallow:\n\nSitemap: {}/sitemap.xml\n",
+            request.origin()
+        )
+    };
+
+    Ok(text_response(body, "text/plain; charset=UTF-8"))
+}
+
+pub async fn sitemap(request: Request) -> laravel::Result<Response> {
+    let body = Seo::new(&request.origin()).await?.sitemap_xml().await?;
+
+    Ok(text_response(body, "application/xml; charset=UTF-8"))
+}
+
+pub async fn llms(request: Request) -> laravel::Result<Response> {
+    let body = Seo::new(&request.origin()).await?.llms_txt().await?;
+
+    Ok(text_response(body, "text/plain; charset=UTF-8"))
+}
+
+pub async fn llms_full(request: Request) -> laravel::Result<Response> {
+    let body = Seo::new(&request.origin()).await?.llms_full_txt().await?;
+
+    Ok(text_response(body, "text/plain; charset=UTF-8"))
 }
