@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use app::blocks::template::{parse_video_url, srcset};
-use app::blocks::{BlockType, color, heading};
+use app::blocks::{BlockType, color, heading, page_content};
 use app::localization;
 use app::models::behaviours::{BlockInput, HasBlocks};
 use app::models::{HasSlugs, HasTranslations, Locale, Media, Page};
@@ -463,7 +463,6 @@ async fn interactive_blocks_render_their_data_hooks(app: Application) {
     assert_eq!(html.matches("size-5 text-amber-400").count(), 5);
     assert_eq!(html.matches("size-5 text-current/20").count(), 0);
     assert!(html.contains(r#"class="language-plaintext">&lt;b&gt;hi&lt;/b&gt;</code>"#));
-    assert!(html.contains("resources/js/code.ts"));
 }
 
 #[laravel::test]
@@ -528,4 +527,13 @@ async fn block_text_falls_back_to_the_default_locale(app: Application) {
     .await;
 
     app.get("/fr").await.assert_ok().assert_see("dix").assert_see("Years");
+}
+
+#[laravel::test]
+async fn only_pages_with_a_code_block_load_the_highlighter(_: Application) {
+    let with_code = page_with_blocks("Docs", vec![input("code", json!({ "code": "fn main() {}" }))]).await;
+    let without_code = page_with_blocks("About", vec![input("rich-text", json!({}))]).await;
+
+    assert!(page_content(&with_code, "page").await.unwrap().has_code);
+    assert!(!page_content(&without_code, "page").await.unwrap().has_code);
 }
