@@ -17,6 +17,7 @@ async fn activate(codes: &[&str]) {
     update!(Locale::query().filter(Locale::code.is_in(codes.iter().copied())) { active: true })
         .await
         .unwrap();
+    localization::flush_locales().await;
 }
 
 fn texts(entries: &[(&str, &[(&str, &str)])]) -> TranslatedTexts {

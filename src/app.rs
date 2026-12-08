@@ -1,7 +1,8 @@
 use laravel::foundation::ApplicationBuilder;
 use laravel::{Application, inertia, model};
 
-use crate::http::middleware::{HandleInertiaRequests, example_middleware};
+use crate::http::middleware::{HandleInertiaRequests, example_middleware, set_locale, share_locale};
+use crate::localization;
 use crate::models::User;
 use crate::routes;
 
@@ -21,9 +22,16 @@ pub fn configure() -> ApplicationBuilder {
                 .channels(routes::channels::routes)
                 .health("/up");
         })
+        .with_views(|views, _| {
+            views.minijinja(|environment| {
+                environment.add_function("t", localization::template_t);
+            });
+        })
         .with_middleware(|middleware, _| {
+            middleware.append(set_locale);
             middleware.web(|web| {
-                web.append(inertia::middleware(HandleInertiaRequests))
+                web.append(share_locale)
+                    .append(inertia::middleware(HandleInertiaRequests))
                     .append(example_middleware);
             });
         })

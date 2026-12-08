@@ -420,6 +420,7 @@ async fn interface_translation_locales_put_the_default_last(_: Application) {
     update!(Locale::query().filter(Locale::code.is_in(["fr", "de"])) { active: true })
         .await
         .unwrap();
+    localization::flush_locales().await;
 
     let locales = site(json!({})).interface_translation_locales().await.unwrap();
 

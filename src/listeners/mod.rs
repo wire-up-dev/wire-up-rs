@@ -1,10 +1,12 @@
 mod clear_page_cache;
+mod flush_locales;
 
 use laravel::event::{Event, listener};
 
 use crate::events::ExampleEvent;
 
 pub use clear_page_cache::*;
+pub use flush_locales::*;
 
 #[listener]
 pub async fn handle_example(event: Event<ExampleEvent>) {
