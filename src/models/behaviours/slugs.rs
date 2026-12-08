@@ -7,6 +7,7 @@ use laravel::str::Str;
 use crate::localization;
 use crate::models::Slug;
 use crate::models::behaviours::{HasTranslations, pick_translation};
+use crate::services::redirects;
 
 pub const RESERVED_PAGE_SLUGS: [&str; 18] = [
     "admin",
@@ -138,11 +139,21 @@ pub trait HasSlugs: HasTranslations {
         base_path: &str,
     ) -> impl Future<Output = laravel::Result<()>> + Send {
         async move {
+            let existing = Slug::query()
+                .filter(self.slug_owner() & Slug::locale.eq(locale))
+                .first()
+                .await?;
+            let moved = existing.is_none_or(|row| row.slug != slug || row.base_path != base_path);
+
             Slug::update_or_create(
                 self.slug_owner() & Slug::locale.eq(locale),
                 create!(Slug { slug, base_path, .. }),
             )
             .await?;
+
+            if moved {
+                redirects::release(&[redirects::localized_path(locale, &[base_path, slug])]).await?;
+            }
 
             Ok(())
         }

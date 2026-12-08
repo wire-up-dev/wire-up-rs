@@ -205,6 +205,14 @@ pub async fn home(auth: Auth<User>, request: Request) -> laravel::Result<Respons
 }
 
 pub async fn page(Params(slug): Params<String>, auth: Auth<User>, request: Request) -> laravel::Result<Response> {
+    if let Some(home) = SiteSettings::current().await?.home_page(true).await?
+        && home.slug().await? == slug
+    {
+        let target = format!("{}{}", request.origin(), localization::url("/").await);
+
+        return Ok(Redirect::to(target).status(301).into_response());
+    }
+
     let page = Page::query()
         .filter(Page::for_slug(&slug, None, "") & Page::published_in_locale(None).await?)
         .first()

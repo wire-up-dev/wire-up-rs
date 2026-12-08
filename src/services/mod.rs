@@ -10,6 +10,7 @@ pub mod record_field_text;
 pub mod record_neighbour_query;
 pub mod record_schema;
 pub mod record_view;
+pub mod redirects;
 pub mod seo;
 pub mod settings;
 pub mod site_search_query;
