@@ -1,0 +1,35 @@
+use laravel::event::{Event, listener};
+use laravel::model::{Created, Deleted, Updated};
+
+use crate::models::{Page, Record};
+use crate::services::page_cache;
+
+#[listener]
+pub async fn page_created(_: Event<Created<Page>>) -> laravel::Result<()> {
+    page_cache::flush().await
+}
+
+#[listener]
+pub async fn page_updated(_: Event<Updated<Page>>) -> laravel::Result<()> {
+    page_cache::flush().await
+}
+
+#[listener]
+pub async fn page_deleted(_: Event<Deleted<Page>>) -> laravel::Result<()> {
+    page_cache::flush().await
+}
+
+#[listener]
+pub async fn record_created(_: Event<Created<Record>>) -> laravel::Result<()> {
+    page_cache::flush().await
+}
+
+#[listener]
+pub async fn record_updated(_: Event<Updated<Record>>) -> laravel::Result<()> {
+    page_cache::flush().await
+}
+
+#[listener]
+pub async fn record_deleted(_: Event<Deleted<Record>>) -> laravel::Result<()> {
+    page_cache::flush().await
+}

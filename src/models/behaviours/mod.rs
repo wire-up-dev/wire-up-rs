@@ -1,0 +1,89 @@
+mod blocks;
+mod categories;
+mod media;
+mod publishing;
+mod revisions;
+mod seo;
+mod slugs;
+mod translations;
+pub mod userstamps;
+
+use laravel::model::{Column, Model, MorphType};
+use laravel::time::Timestamp;
+use serde_json::Value;
+
+pub use blocks::{BlockEntry, BlockInput, HasBlocks};
+pub use categories::HasCategories;
+pub use media::{HasMedia, ImageRequest, MediaItemInput, crop_string};
+pub use publishing::{HasPublishing, PublishingStatus};
+pub use revisions::{HasRevisions, REVISIONS_KEPT, RevisionSource, normalize_snapshot};
+pub use seo::{HasSeo, excerpt};
+pub use slugs::{HasSlugs, RESERVED_PAGE_SLUGS};
+pub use translations::{HasTranslations, TranslatedTexts, pick_translation};
+
+use crate::models::{Blockable, Categorizable, ContentStatus, MediaOwner, Revisionable, Sluggable, Translatable};
+
+pub trait Content: Model<Key = i64> + Send + Sync + 'static {
+    fn key(&self) -> i64;
+
+    fn key_column() -> Column<Self, i64>;
+
+    fn status_column() -> Column<Self, ContentStatus>;
+
+    fn published_at_column() -> Column<Self, Option<Timestamp>>;
+
+    fn metadata_column() -> Column<Self, Option<Value>>;
+
+    fn metadata(&self) -> Option<&Value>;
+
+    fn status(&self) -> ContentStatus;
+
+    fn published_at(&self) -> Option<Timestamp>;
+
+    fn created_by(&self) -> Option<i64>;
+
+    fn updated_by(&self) -> Option<i64>;
+
+    fn updated_at(&self) -> Timestamp;
+
+    fn translatable() -> MorphType<Translatable>;
+
+    fn sluggable() -> MorphType<Sluggable>;
+
+    fn blockable() -> MorphType<Blockable>;
+
+    fn revisionable() -> MorphType<Revisionable>;
+
+    fn media_owner() -> MorphType<MediaOwner>;
+
+    fn categorizable() -> MorphType<Categorizable>;
+
+    fn revision_data(&self) -> Option<Value> {
+        None
+    }
+}
+
+pub async fn delete_owned<C>(content: &C) -> laravel::Result<()>
+where
+    C: HasTranslations + HasSlugs + HasBlocks + HasRevisions + HasMedia + HasCategories,
+{
+    content.delete_translations().await?;
+    content.delete_slugs().await?;
+    content.delete_blocks().await?;
+    content.delete_revisions().await?;
+    content.detach_media().await?;
+    content.detach_categories().await?;
+
+    Ok(())
+}
+
+pub(crate) fn truthy(value: &Value) -> bool {
+    match value {
+        Value::Null => false,
+        Value::Bool(flag) => *flag,
+        Value::Number(number) => number.as_f64().is_some_and(|number| number != 0.0),
+        Value::String(text) => !text.is_empty() && text != "0",
+        Value::Array(items) => !items.is_empty(),
+        Value::Object(map) => !map.is_empty(),
+    }
+}

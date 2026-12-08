@@ -1,17 +1,26 @@
-use laravel::model::{BelongsTo, Faker, IntoCreate, MorphMany, MorphToMany, create, factory, model};
+use laravel::model::{
+    BelongsTo, Changes, Column, Draft, Faker, Hooks, IntoCreate, MorphMany, MorphToMany, MorphType, create, factory,
+    model,
+};
 use laravel::time::Timestamp;
+use serde_json::{Value, json};
 
+use crate::models::behaviours::{
+    self, Content, HasBlocks, HasCategories, HasMedia, HasPublishing, HasRevisions, HasSeo, HasSlugs, HasTranslations,
+    userstamps,
+};
 use crate::models::{
-    Block, Categorizing, Category, ContentStatus, Mediable, RecordType, Revision, Slug, Translation, User,
+    Block, Blockable, Categorizable, Categorizing, Category, ContentStatus, MediaOwner, Mediable, RecordType, Revision,
+    Revisionable, Slug, Sluggable, Translatable, Translation, User,
 };
 
-#[model]
+#[model(hooks)]
 pub struct Record {
     pub id: i64,
     pub record_type_id: i64,
-    pub data: Option<serde_json::Value>,
+    pub data: Option<Value>,
     pub stock: Option<u32>,
-    pub metadata: Option<serde_json::Value>,
+    pub metadata: Option<Value>,
     #[default]
     pub status: ContentStatus,
     pub published_at: Option<Timestamp>,
@@ -39,6 +48,120 @@ pub struct Record {
     #[belongs_to(foreign_key = "updated_by")]
     pub editor: BelongsTo<Option<User>>,
 }
+
+impl Hooks for Record {
+    async fn creating(draft: &mut Draft<Self>) -> laravel::Result<()> {
+        userstamps::stamp_creating(draft, Record::created_by, Record::updated_by);
+
+        Ok(())
+    }
+
+    async fn updating(&mut self, _: &Changes<Self>) -> laravel::Result<()> {
+        userstamps::stamp_updating(&mut self.updated_by);
+
+        Ok(())
+    }
+
+    async fn deleting(&self) -> laravel::Result<()> {
+        behaviours::delete_owned(self).await
+    }
+}
+
+impl Content for Record {
+    fn key(&self) -> i64 {
+        self.id
+    }
+
+    fn key_column() -> Column<Self, i64> {
+        Record::id
+    }
+
+    fn status_column() -> Column<Self, ContentStatus> {
+        Record::status
+    }
+
+    fn published_at_column() -> Column<Self, Option<Timestamp>> {
+        Record::published_at
+    }
+
+    fn metadata_column() -> Column<Self, Option<Value>> {
+        Record::metadata
+    }
+
+    fn metadata(&self) -> Option<&Value> {
+        self.metadata.as_ref()
+    }
+
+    fn status(&self) -> ContentStatus {
+        self.status
+    }
+
+    fn published_at(&self) -> Option<Timestamp> {
+        self.published_at
+    }
+
+    fn created_by(&self) -> Option<i64> {
+        self.created_by
+    }
+
+    fn updated_by(&self) -> Option<i64> {
+        self.updated_by
+    }
+
+    fn updated_at(&self) -> Timestamp {
+        self.updated_at
+    }
+
+    fn translatable() -> MorphType<Translatable> {
+        MorphType::of::<Record>()
+    }
+
+    fn sluggable() -> MorphType<Sluggable> {
+        MorphType::of::<Record>()
+    }
+
+    fn blockable() -> MorphType<Blockable> {
+        MorphType::of::<Record>()
+    }
+
+    fn revisionable() -> MorphType<Revisionable> {
+        MorphType::of::<Record>()
+    }
+
+    fn media_owner() -> MorphType<MediaOwner> {
+        MorphType::of::<Record>()
+    }
+
+    fn categorizable() -> MorphType<Categorizable> {
+        MorphType::of::<Record>()
+    }
+
+    fn revision_data(&self) -> Option<Value> {
+        Some(self.data.clone().unwrap_or_else(|| json!({})))
+    }
+}
+
+impl HasTranslations for Record {
+    const TRANSLATED_ATTRIBUTES: &'static [&'static str] = &["title", "description"];
+}
+
+impl HasSlugs for Record {
+    async fn slug_base_path(&self) -> laravel::Result<String> {
+        Ok(RecordType::query().find_or_fail(self.record_type_id).await?.slug_prefix)
+    }
+}
+
+impl HasPublishing for Record {}
+
+impl HasBlocks for Record {}
+
+impl HasMedia for Record {}
+
+impl HasCategories for Record {}
+
+impl HasRevisions for Record {}
+
+impl HasSeo for Record {}
 
 #[factory(Record)]
 pub struct RecordFactory;

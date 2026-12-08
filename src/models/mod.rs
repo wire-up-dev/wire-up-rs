@@ -1,3 +1,4 @@
+pub mod behaviours;
 mod block;
 mod category;
 mod content_status;
@@ -16,6 +17,10 @@ mod slug;
 mod translation;
 mod user;
 
+pub use behaviours::{
+    BlockEntry, BlockInput, Content, HasBlocks, HasCategories, HasMedia, HasPublishing, HasRevisions, HasSeo, HasSlugs,
+    HasTranslations, ImageRequest, MediaItemInput, PublishingStatus, RevisionSource, TranslatedTexts,
+};
 pub use block::{Block, BlockFactory, Blockable};
 pub use category::{Categorizable, Categorizing, Category, CategoryFactory};
 pub use content_status::ContentStatus;
