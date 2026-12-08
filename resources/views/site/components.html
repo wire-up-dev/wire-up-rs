@@ -1,0 +1,178 @@
+{% macro badge(text, color="zinc", shape="pill") -%}
+{% if text %}<span class="font-semibold
+    {%- if shape == "pill" %} ms-1.5 inline-block rounded-full px-2 py-0.5 align-middle text-[0.6875em] leading-tight{% endif %}
+    {%- if shape == "chip" %} shrink-0 rounded-(--wire-radius) px-1.5 py-0.5 text-xs{% endif %}
+    {%- if color == "primary" %} bg-(--wire-primary-bg) text-(--wire-primary-text)
+    {%- elif color == "green" %} bg-green-600/15 text-green-700 dark:bg-green-400/20 dark:text-green-300
+    {%- elif color == "red" %} bg-red-600/15 text-red-700 dark:bg-red-400/20 dark:text-red-300
+    {%- elif color == "amber" %} bg-amber-600/15 text-amber-700 dark:bg-amber-400/20 dark:text-amber-300
+    {%- elif color == "blue" %} bg-blue-600/15 text-blue-700 dark:bg-blue-400/20 dark:text-blue-300
+    {%- elif color == "purple" %} bg-purple-600/15 text-purple-700 dark:bg-purple-400/20 dark:text-purple-300
+    {%- else %} bg-current/10{% endif %}">{{ text }}</span>{% endif %}
+{%- endmacro %}
+
+{% macro logout_form(url, label, button_class) -%}
+<form method="POST" action="{{ url }}" class="contents">{{ csrf_field() }}<button type="submit" class="{{ button_class }}">{{ label }}</button></form>
+{%- endmacro %}
+
+{% macro brand(logo, logo_dark, name, size="md", height=none) -%}
+{% set light = logo or logo_dark %}
+{% set dark = logo_dark or logo %}
+{% set img_class = ("" if height else ("h-6" if size == "sm" else ("h-14" if size == "lg" else "h-8"))) ~ " w-auto object-contain" %}
+<a href="/" class="inline-flex items-center" aria-label="{{ name }}">
+    {% if light %}
+    <img src="{{ light }}" alt="{{ name }}" class="{{ img_class }}{% if light != dark %} dark:hidden{% endif %}"{% if height %} style="height:{{ height }}px"{% endif %}>
+    {% if light != dark %}<img src="{{ dark }}" alt="{{ name }}" class="{{ img_class }} hidden dark:block"{% if height %} style="height:{{ height }}px"{% endif %}>{% endif %}
+    {% else %}
+    <span class="{% if size == "sm" %}text-sm{% elif size == "lg" %}text-xl{% else %}text-base{% endif %} font-bold tracking-tight">{{ name }}</span>
+    {% endif %}
+</a>
+{%- endmacro %}
+
+{% macro nav(items, size="md", hover="opacity", class="") -%}
+{% set links = items|rejectattr("type", "equalto", "heading")|list %}
+{% if links %}
+<nav class="flex flex-wrap items-center gap-6 {{ class }}">
+    {% for item in links %}
+    {% if item.appearance == "icon" and item.icon_svg %}
+    <a href="{{ item.url }}" aria-label="{{ item.label }}" title="{{ item.label }}"{% if item.target == "_blank" %} target="_blank" rel="noopener noreferrer"{% endif %} class="inline-flex items-center transition
+        {%- if size == "sm" %} [&>svg]:size-5{% elif size == "md" %} [&>svg]:size-6{% elif size == "lg" %} [&>svg]:size-7{% endif %}
+        {%- if hover == "opacity" %} hover:opacity-70{% endif %}
+        {%- if hover == "scale" or hover == "underline" %} hover:scale-105{% endif %}">{{ item.icon_svg|safe }}</a>
+    {% else %}
+    {% set is_button = item.appearance == "button" %}
+    {% set item_class -%}
+        font-medium transition
+        {%- if is_button %} rounded-(--wire-btn-radius) px-4 py-2 bg-(--wire-primary-bg) text-(--wire-primary-text){% endif %}
+        {%- if size == "sm" %} text-sm{% elif size == "md" %} text-base{% elif size == "lg" %} text-lg{% endif %}
+        {%- if hover == "opacity" %} hover:opacity-70{% endif %}
+        {%- if hover == "underline" and not is_button %} hover:underline{% endif %}
+        {%- if hover == "underline" and is_button %} hover:opacity-90{% endif %}
+        {%- if hover == "scale" %} hover:scale-105{% endif %}
+    {%- endset %}
+    {% if item.type == "logout" %}
+    {{ logout_form(item.url, item.label, item_class) }}
+    {% else %}
+    <a href="{{ item.url }}"{% if item.target == "_blank" %} target="_blank" rel="noopener noreferrer"{% endif %} class="{{ item_class }}">{{ item.label }}{{ badge(item.badge, item.badge_color) }}</a>
+    {% endif %}
+    {% endif %}
+    {% endfor %}
+</nav>
+{% endif %}
+{%- endmacro %}
+
+{% macro navlist(groups) -%}
+{% if groups %}
+<nav class="flex flex-col gap-6" data-scroll-spy>
+    {% for group in groups %}
+    <div>
+        {% if group.heading %}<p class="mb-2 text-xs font-semibold tracking-wide uppercase opacity-60">{{ group.heading }}</p>{% endif %}
+        {% if group.items %}
+        <div class="flex flex-col gap-px border-s border-current/15">
+            {% for item in group.items %}
+            {% if item.type == "logout" %}
+            {{ logout_form(item.url, item.label, "-ms-px flex w-full items-center gap-2.5 border-s-2 border-transparent py-1.5 ps-4 text-start text-sm opacity-70 transition hover:opacity-100") }}
+            {% else %}
+            <a href="{{ item.url }}"{% if item.target == "_blank" %} target="_blank" rel="noopener noreferrer"{% endif %}{% if item.fragment %} data-spy="{{ item.fragment }}"{% elif item.active %} aria-current="page"{% endif %} class="-ms-px flex items-center gap-2.5 border-s-2 border-transparent py-1.5 ps-4 text-sm opacity-70 transition hover:opacity-100 aria-[current]:border-(--wire-accent) aria-[current]:font-medium aria-[current]:opacity-100">
+                {% if item.icon %}{{ icon(item.icon, variant="micro", class="size-4 shrink-0") }}{% endif %}
+                <span class="min-w-0 flex-1 truncate">{{ item.label }}</span>
+                {{ badge(item.badge, item.badge_color, "chip") }}
+            </a>
+            {% endif %}
+            {% endfor %}
+        </div>
+        {% endif %}
+    </div>
+    {% endfor %}
+</nav>
+{% endif %}
+{%- endmacro %}
+
+{% macro sidebar(menu, index) -%}
+{% set right = menu.display.position == "right" %}
+<aside data-site-sidebar class="w-full{% if menu.display.sticky %} md:sticky md:top-24 md:self-start{% endif %}">
+    <div class="hidden md:block">
+        <div{% if menu.display.background %} class="rounded-(--wire-radius) bg-(--wire-card-bg) p-6 text-(--wire-card-text)"{% endif %}>
+            {{ navlist(menu.groups) }}
+        </div>
+    </div>
+    {% if menu.display.mobile == "collapse" %}
+    <nav class="flex flex-wrap items-center gap-x-6 gap-y-2 md:hidden{% if right %} justify-end{% endif %}">
+        {% for item in menu.links %}
+        {% set item_class = "text-sm transition " ~ ("font-medium underline underline-offset-8" if item.active else "opacity-70 hover:opacity-100") %}
+        {% if item.type == "logout" %}
+        {{ logout_form(item.url, item.label, item_class) }}
+        {% else %}
+        <a href="{{ item.url }}"{% if item.target == "_blank" %} target="_blank" rel="noopener noreferrer"{% endif %}{% if item.active %} aria-current="page"{% endif %} class="{{ item_class }}">{{ item.label }}{{ badge(item.badge, item.badge_color) }}</a>
+        {% endif %}
+        {% endfor %}
+    </nav>
+    {% elif menu.display.mobile == "toggle" %}
+    {% set drawer = "sidebar-" ~ menu.display.position ~ "-" ~ index %}
+    <button type="button" data-dialog-open="{{ drawer }}" aria-controls="{{ drawer }}" aria-expanded="false" class="flex items-center gap-2 text-sm md:hidden rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current{% if right %} ms-auto{% endif %}">
+        {{ icon("bars-3", class="size-5 shrink-0") }}
+        {% if menu.active_item %}
+        {% if menu.active_group %}<span class="opacity-70">{{ menu.active_group }}</span>{{ icon("chevron-right", variant="micro", class="size-3 shrink-0 opacity-50") }}{% endif %}
+        <span class="font-medium">{{ menu.active_item }}</span>
+        {% else %}
+        <span class="font-medium">{{ menu.fallback_label }}</span>
+        {% endif %}
+    </button>
+    <dialog id="{{ drawer }}" class="fixed inset-y-0 m-0 h-dvh max-h-none w-72 max-w-[80vw] overflow-y-auto bg-(--wire-card-bg) px-6 py-6 text-(--wire-card-text) shadow-xl transition-[translate,display,overlay] transition-discrete duration-300 backdrop:bg-black/40 open:translate-x-0 md:hidden {% if right %}start-auto end-0 translate-x-full starting:open:translate-x-full{% else %}start-0 end-auto -translate-x-full starting:open:-translate-x-full{% endif %}">
+        <div class="flex flex-col gap-6">
+            <div class="flex {% if right %}justify-start{% else %}justify-end{% endif %}">
+                <button type="button" data-dialog-close aria-label="{{ t("Close menu") }}" class="rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current">{{ icon("x-mark", class="size-6") }}</button>
+            </div>
+            {{ navlist(menu.groups) }}
+        </div>
+    </dialog>
+    {% endif %}
+</aside>
+{%- endmacro %}
+
+{% macro language_picker(languages, align="end") -%}
+{% if languages|length > 1 %}
+{% set current = languages|selectattr("current")|first %}
+<details data-dropdown class="relative">
+    <summary class="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-sm text-sm font-medium text-(--wire-header-text) transition-opacity hover:opacity-70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current [&::-webkit-details-marker]:hidden" aria-label="{{ t("Language") }}">
+        {{ icon("globe-alt", variant="micro", class="size-4 shrink-0") }}
+        <span>{{ current.label if current else "" }}</span>
+        {{ icon("chevron-down", variant="micro", class="size-4 shrink-0") }}
+    </summary>
+    <div class="absolute top-full z-50 mt-2 min-w-40 rounded-lg border border-(--wire-body-text)/15 bg-(--wire-body-bg) p-1 shadow-lg {% if align == "start" %}start-0{% else %}end-0{% endif %}">
+        {% for language in languages %}
+        <a href="{{ language.url }}" hreflang="{{ language.code }}"{% if language.current %} aria-current="true"{% endif %} class="flex rounded-md px-2 py-1.5 text-sm text-(--wire-body-text) hover:bg-(--wire-body-text)/10 aria-[current]:bg-(--wire-body-text)/10">{{ language.label }}</a>
+        {% endfor %}
+    </div>
+</details>
+{% endif %}
+{%- endmacro %}
+
+{% macro theme_toggle(enabled) -%}
+{% if enabled %}
+<button type="button" onclick="window.wireupToggleScheme && window.wireupToggleScheme()" aria-label="{{ t("Toggle light and dark theme") }}" title="{{ t("Toggle theme") }}" class="inline-flex items-center justify-center rounded-(--wire-btn-radius) p-1.5 text-current transition hover:opacity-70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current">
+    {{ icon("moon", variant="mini", class="size-5 shrink-0 dark:hidden") }}
+    {{ icon("sun", variant="mini", class="hidden size-5 shrink-0 dark:block") }}
+</button>
+{% endif %}
+{%- endmacro %}
+
+{% macro social(links, class="") -%}
+{% if links %}
+<div class="flex items-center gap-4 {{ class }}">
+    {% for link in links %}
+    <a href="{{ link.url }}" target="_blank" rel="noopener noreferrer" class="opacity-70 transition-opacity hover:opacity-100" aria-label="{{ link.label }}">
+        <span class="block size-5 bg-current mask-contain mask-center mask-no-repeat" style="mask-image:url('{{ link.icon_url }}'); -webkit-mask-image:url('{{ link.icon_url }}');"></span>
+    </a>
+    {% endfor %}
+</div>
+{% endif %}
+{%- endmacro %}
+
+{% macro footer_credit(text, url) -%}
+{% if url %}<a href="{{ url }}" target="_blank" rel="noopener" data-footer-credit class="hover:underline">{{ text }}</a>{% else %}<span data-footer-credit>{{ text }}</span>{% endif %}
+{%- endmacro %}
+
+{% macro cookie_settings_link(label) -%}
+<button type="button" onclick="window.wireupConsent && window.wireupConsent.open()" data-cookie-settings class="cursor-pointer hover:underline">{{ label }}</button>
+{%- endmacro %}

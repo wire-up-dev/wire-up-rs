@@ -1,0 +1,44 @@
+{% from "site.components" import sidebar %}
+<!DOCTYPE html>
+<html lang="{{ locale }}" dir="{{ locale_dir }}" class="[scrollbar-gutter:stable] scroll-smooth">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    {% if site.favicon %}<link rel="icon" href="{{ site.favicon }}">{% else %}<link rel="icon" href="/favicon.ico">{% endif %}
+    <meta name="apple-mobile-web-app-title" content="{{ site.site_name }}">
+    {{ vite("resources/css/site.css", "resources/js/site.ts") }}
+    {% if site.consent %}<template data-consent="head">{% include "site.head-scripts" %}</template>{% else %}{% include "site.head-scripts" %}{% endif %}
+    {% with theme = site.theme %}{% include "site.theme" %}{% endwith %}
+    <title>{% if title %}{{ title }} | {% endif %}{{ site.site_name }}</title>
+</head>
+<body class="antialiased font-(family-name:--wire-body-font) bg-(--wire-body-bg) text-(--wire-body-text){% if site.layout.background_image %} bg-cover bg-center bg-no-repeat{% endif %}"{% if site.body_style %} style="{{ site.body_style }}"{% endif %}>
+    {% if site.layout.custom_css %}<style>{{ site.layout.custom_css|safe }}</style>{% endif %}
+    <div class="flex min-h-screen flex-col">
+        {% if site.header %}{% include "site.header" %}{% endif %}
+        {% set has_sidebar = site.left_sidebars or site.right_sidebars %}
+        <main class="flex-1 flex flex-col{% if not has_sidebar %} overflow-y-auto{% endif %}">
+            {% if has_sidebar %}
+            <div class="mx-auto flex w-full max-w-(--wire-container) flex-col gap-8 py-10 md:flex-row">
+                {% if site.left_sidebars %}
+                <div class="flex shrink-0 flex-col gap-8 px-(--wire-gutter) md:w-1/6 md:pe-0">
+                    {% for menu in site.left_sidebars %}{{ sidebar(menu, loop.index) }}{% endfor %}
+                </div>
+                {% endif %}
+                <div class="min-w-0 flex-1 max-md:order-last">
+            {% endif %}
+            {% block content %}{% endblock %}
+            {% if has_sidebar %}
+                </div>
+                {% if site.right_sidebars %}
+                <div class="flex shrink-0 flex-col gap-8 px-(--wire-gutter) md:w-1/6 md:ps-0">
+                    {% for menu in site.right_sidebars %}{{ sidebar(menu, loop.index) }}{% endfor %}
+                </div>
+                {% endif %}
+            </div>
+            {% endif %}
+        </main>
+        {% if site.footer %}{% include "site.footer" %}{% endif %}
+    </div>
+    {% if site.body_scripts %}{% if site.consent %}<template data-consent="body">{{ site.body_scripts|safe }}</template>{% else %}{{ site.body_scripts|safe }}{% endif %}{% endif %}
+</body>
+</html>

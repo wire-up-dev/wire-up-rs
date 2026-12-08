@@ -1,0 +1,77 @@
+{% from "site.components" import brand, nav, social, footer_credit, cookie_settings_link %}
+{% set f = site.footer %}
+{% set made_with %}<a href="https://wire-up.dev" target="_blank" rel="noopener noreferrer" class="hover:underline">{{ t("Made with Wire Up") }}</a>{% endset %}
+<footer data-site-footer data-layout="{{ f.layout }}" class="text-(--wire-footer-text){% if not f.transparent %} bg-(--wire-footer-bg){% endif %}">
+    {% if f.layout == "centered" %}
+    <div class="mx-auto max-w-3xl px-6 py-10 text-center">
+        <div class="flex justify-center">{{ brand(f.logo, f.logo_dark, f.brand) }}</div>
+        {{ nav(f.items, class="mt-4 justify-center") }}
+        {{ social(f.social, "mt-4 justify-center") }}
+        <div class="mt-6 border-t border-current/10 pt-4 text-[length:calc(var(--wire-body-size)*0.75)] opacity-70">
+            &copy; {{ f.year }} {{ f.brand }} &nbsp;|&nbsp;
+            {% if f.credit %}{{ footer_credit(f.credit, f.credit_url) }} &nbsp;|&nbsp;{% endif %}
+            {{ made_with }}
+            {% if f.consent_link %}&nbsp;|&nbsp; {{ cookie_settings_link(f.consent_link) }}{% endif %}
+        </div>
+    </div>
+    {% elif f.layout == "columns" %}
+    <div class="mx-auto max-w-(--wire-container) px-(--wire-gutter)">
+        <div class="grid gap-8 py-12 sm:grid-cols-2 md:grid-cols-3">
+            <div class="space-y-4">
+                {{ brand(f.logo, f.logo_dark, f.brand) }}
+                {% if f.tagline %}<p class="max-w-xs text-sm opacity-70">{{ f.tagline }}</p>{% endif %}
+                {{ social(f.social) }}
+            </div>
+            {% if f.items %}
+            <div class="md:col-span-2">
+                {% if f.grouped %}
+                <div class="grid gap-8 sm:grid-cols-2 md:grid-cols-3">
+                    {% for group in f.groups %}
+                    <div class="space-y-3">
+                        {% if group.heading %}<p class="text-xs font-semibold tracking-wide uppercase opacity-60">{{ group.heading }}</p>{% endif %}
+                        {{ nav(group.items, class="flex-col items-start gap-3") }}
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                {{ nav(f.items, class="flex-col items-start gap-3 md:flex-row md:flex-wrap md:gap-x-10") }}
+                {% endif %}
+            </div>
+            {% endif %}
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-4 border-t border-current/10 py-4 text-[length:calc(var(--wire-body-size)*0.75)] opacity-70">
+            <span>&copy; {{ f.year }} {{ f.brand }}. {{ t("All Rights Reserved") }}</span>
+            <span{% if f.consent_link or f.credit %} class="flex flex-wrap items-center gap-4"{% endif %}>
+                {% if f.consent_link %}{{ cookie_settings_link(f.consent_link) }}{% endif %}
+                {% if f.credit %}{{ footer_credit(f.credit, f.credit_url) }}{% endif %}
+                {{ made_with }}
+            </span>
+        </div>
+    </div>
+    {% elif f.layout == "minimal" %}
+    <div class="mx-auto max-w-(--wire-container) px-(--wire-gutter) py-6 text-center text-[length:calc(var(--wire-body-size)*0.75)] opacity-70">
+        &copy; {{ f.year }} {{ f.brand }} &nbsp;|&nbsp;
+        {% if f.credit %}{{ footer_credit(f.credit, f.credit_url) }} &nbsp;|&nbsp;{% endif %}
+        {{ made_with }}
+        {% if f.consent_link %}&nbsp;|&nbsp; {{ cookie_settings_link(f.consent_link) }}{% endif %}
+    </div>
+    {% else %}
+    <div class="mx-auto max-w-(--wire-container) px-(--wire-gutter)">
+        <div class="flex flex-wrap items-start justify-between gap-6 py-10">
+            <div class="space-y-4">
+                {{ brand(f.logo, f.logo_dark, f.brand) }}
+                {{ social(f.social) }}
+            </div>
+            {{ nav(f.items) }}
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-4 border-t border-current/10 py-4 text-[calc(var(--wire-body-size)*0.85)] opacity-70">
+            <span>&copy; {{ f.year }} {{ f.brand }}. {{ t("All Rights Reserved") }}</span>
+            <span{% if f.consent_link or f.credit %} class="flex flex-wrap items-center gap-4"{% endif %}>
+                {% if f.consent_link %}{{ cookie_settings_link(f.consent_link) }}{% endif %}
+                {% if f.credit %}{{ footer_credit(f.credit, f.credit_url) }}{% endif %}
+                {{ made_with }}
+            </span>
+        </div>
+    </div>
+    {% endif %}
+</footer>

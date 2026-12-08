@@ -1,3 +1,3 @@
 pub mod admin;
+pub mod site;
 pub mod ui;
-pub mod welcome;

@@ -1,5 +1,6 @@
 mod blocks;
 mod categories;
+mod layout;
 mod media;
 mod publishing;
 mod revisions;
@@ -14,7 +15,8 @@ use serde_json::Value;
 
 pub use blocks::{BlockEntry, BlockInput, HasBlocks};
 pub use categories::HasCategories;
-pub use media::{HasMedia, ImageRequest, MediaItemInput, crop_string};
+pub use layout::{PageLayout, normalize_layout, sanitize_custom_css};
+pub use media::{HasMedia, ImageRequest, MediaItemInput, crop_string, image_format_for};
 pub use publishing::{HasPublishing, PublishingStatus};
 pub use revisions::{HasRevisions, REVISIONS_KEPT, RevisionSource, normalize_snapshot};
 pub use seo::{HasSeo, excerpt};
@@ -57,6 +59,12 @@ pub trait Content: Model<Key = i64> + Send + Sync + 'static {
     fn media_owner() -> MorphType<MediaOwner>;
 
     fn categorizable() -> MorphType<Categorizable>;
+
+    fn resolved_layout(&self) -> PageLayout {
+        self.metadata()
+            .and_then(|metadata| metadata.get("layout"))
+            .map_or_else(PageLayout::default, normalize_layout)
+    }
 
     fn revision_data(&self) -> Option<Value> {
         None

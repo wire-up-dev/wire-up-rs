@@ -15,6 +15,8 @@ pub const BUILTIN_MENUS: [&str; 2] = ["header", "footer"];
 
 pub const SOCIAL_PLATFORMS: [&str; 7] = ["facebook", "linkedin", "github", "x", "youtube", "instagram", "tiktok"];
 
+pub const AUTH_LINK_PREFIX: &str = "auth:";
+
 pub const SOCIAL_ICON_VARIANTS: [&str; 2] = ["solid", "outline"];
 
 pub struct Currency {
@@ -449,6 +451,14 @@ impl SiteSettings {
 
     pub fn allows_registration(&self) -> bool {
         self.flag("allow_registration", false)
+    }
+
+    pub async fn resolve_auth_link(&self, value: &str) -> Option<String> {
+        match value {
+            "auth:login" => Some(localization::url("/login").await),
+            "auth:register" if self.allows_registration() => Some(localization::url("/register").await),
+            _ => None,
+        }
     }
 
     pub fn caches_pages(&self) -> bool {

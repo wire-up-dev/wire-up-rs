@@ -1,0 +1,275 @@
+use std::collections::BTreeMap;
+
+use app::localization;
+use app::models::behaviours::normalize_layout;
+use app::models::{HasSlugs, HasTranslations, Locale, Page, User};
+use app::services::menu_resolver::MenuResolver;
+use app::services::settings;
+use app::services::site_settings::SiteSettings;
+use laravel::model::update;
+use laravel::testing::prelude::*;
+use serde_json::{Value, json};
+
+async fn page(title: &str, layout: Value) -> Page {
+    let page = Page::factory()
+        .published()
+        .state(move |page, _| {
+            page.metadata(Some(
+                json!({ "layout": layout.clone(), "published_locales": ["en", "fr"] }),
+            ))
+        })
+        .create()
+        .await
+        .unwrap();
+    page.store_translations(&BTreeMap::from([(
+        "title".to_owned(),
+        BTreeMap::from([("en".to_owned(), title.to_owned())]),
+    )]))
+    .await
+    .unwrap();
+    page.set_slugs().await.unwrap();
+
+    page
+}
+
+async fn configure(entries: Value) {
+    settings::set(entries.as_object().cloned().unwrap().into_iter().collect::<Vec<_>>())
+        .await
+        .unwrap();
+}
+
+fn menu(key: &str, items: Value) -> Value {
+    json!({ "key": key, "items": { "en": items } })
+}
+
+#[laravel::test]
+async fn the_header_lists_resolved_menu_items(app: Application) {
+    page("Home", json!({})).await;
+    let about = page("About", json!({})).await;
+    let draft = Page::factory().create().await.unwrap();
+    configure(json!({
+        "header_layout": "split",
+        "menus": [menu("header", json!([
+            { "type": "page", "label": "About us", "page_id": about.id, "badge": "New", "badgeColor": "green", "icon": "home" },
+            { "type": "page", "label": "Hidden draft", "page_id": draft.id },
+            { "type": "link", "label": "Docs", "url": "https://docs.example.com", "target": "_blank", "badgeColor": "neon" },
+            { "type": "link", "label": "Pricing", "url": "/pricing", "appearance": "button" },
+            { "type": "link", "label": "", "url": "/empty" },
+            { "type": "page", "label": "Sign up", "page_id": "auth:register" },
+        ]))],
+    }))
+    .await;
+
+    app.get("/about")
+        .await
+        .assert_ok()
+        .assert_see_html(r#"data-layout="split""#)
+        .assert_see_html(r#"href="/about""#)
+        .assert_see("About us")
+        .assert_see("New")
+        .assert_see_html(r#"href="https://docs.example.com" target="_blank" rel="noopener noreferrer""#)
+        .assert_see("Pricing")
+        .assert_dont_see("Hidden draft")
+        .assert_dont_see_html(r#"href="/empty""#)
+        .assert_dont_see_html(r#"href="/register""#)
+        .assert_see_html(r#"data-dialog-open="site-menu""#);
+}
+
+#[laravel::test]
+async fn account_items_follow_the_visitor_and_registration(app: Application) {
+    page("Home", json!({})).await;
+    configure(json!({ "menus": [menu("header", json!([{ "type": "account" }]))] })).await;
+
+    app.get("/")
+        .await
+        .assert_see_html(r#"href="/login""#)
+        .assert_dont_see_html(r#"href="/register""#);
+
+    configure(json!({ "allow_registration": true })).await;
+    app.get("/").await.assert_see_html(r#"href="/register""#);
+
+    let user = User::factory().create().await.unwrap();
+    app.get("/")
+        .acting_as(&user)
+        .await
+        .assert_see_html(r#"href="/account""#)
+        .assert_see_html(r#"action="/logout""#)
+        .assert_dont_see_html(r#"href="/login""#);
+}
+
+#[laravel::test]
+async fn the_resolver_validates_icons_badges_and_appearance(_: Application) {
+    configure(json!({ "menus": [menu("footer", json!([
+        { "type": "heading", "label": "Company" },
+        { "type": "link", "label": "Blog", "url": "/blog", "icon": "not-an-icon", "badge": "3", "badgeColor": "neon" },
+        { "type": "link", "label": "Shop", "url": "/shop", "icon": "home", "badgeColor": "blue", "appearance": "icon" },
+        { "type": "link", "label": "Chat", "url": "/chat", "appearance": "icon", "icon_svg": "<svg></svg>" },
+        { "type": "page", "label": "Gone", "page_id": 999_999 },
+    ]))] }))
+    .await;
+    let settings = SiteSettings::current().await.unwrap();
+
+    let items = MenuResolver::new(&settings, false).menu("footer").await.unwrap();
+
+    let summary: Vec<_> = items
+        .iter()
+        .map(|item| {
+            (
+                item.r#type.as_str(),
+                item.label.as_str(),
+                item.appearance.as_str(),
+                item.icon.as_deref(),
+                item.badge_color.as_str(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        summary,
+        vec![
+            ("heading", "Company", "link", None, "zinc"),
+            ("link", "Blog", "link", None, "zinc"),
+            ("link", "Shop", "link", Some("home"), "blue"),
+            ("link", "Chat", "icon", None, "zinc"),
+        ]
+    );
+    assert_eq!(items[3].icon_svg, "<svg></svg>");
+    assert!(
+        MenuResolver::new(&settings, false)
+            .menu_for_display("missing")
+            .await
+            .unwrap()
+            .is_none()
+    );
+}
+
+#[laravel::test]
+async fn menus_fall_back_to_the_default_locale_and_list_languages(app: Application) {
+    update!(Locale::query().filter(Locale::code.eq("fr")) { active: true })
+        .await
+        .unwrap();
+    localization::flush_locales().await;
+    page("Home", json!({})).await;
+    configure(json!({ "menus": [menu("header", json!([{ "type": "link", "label": "Contact", "url": "/contact" }]))] }))
+        .await;
+
+    app.get("/fr")
+        .await
+        .assert_ok()
+        .assert_see_html(r#"<html lang="fr""#)
+        .assert_see("Contact")
+        .assert_see_html("data-dropdown")
+        .assert_see_html(r#"href="http://localhost/" hreflang="en""#)
+        .assert_see("Français");
+}
+
+#[laravel::test]
+async fn the_footer_renders_groups_social_links_and_credit(app: Application) {
+    page("Home", json!({})).await;
+    configure(json!({
+        "footer_layout": "columns",
+        "footer_credit": "Built by Acme",
+        "footer_credit_url": "javascript:alert(1)",
+        "social": { "x": "https://x.com/acme" },
+        "menus": [menu("footer", json!([
+            { "type": "heading", "label": "Company" },
+            { "type": "link", "label": "Careers", "url": "/careers" },
+        ]))],
+    }))
+    .await;
+
+    app.get("/")
+        .await
+        .assert_see_html(r#"data-site-footer data-layout="columns""#)
+        .assert_see_in_order(&["Company", "Careers"])
+        .assert_see_html("/images/socials/x-twitter-")
+        .assert_see("Built by Acme")
+        .assert_dont_see("javascript:alert");
+}
+
+#[laravel::test]
+async fn sidebars_come_from_the_page_layout(app: Application) {
+    page("Home", json!({})).await;
+    page("Guide", json!({ "sidebar": { "menus": ["docs", "missing"] } })).await;
+    configure(json!({ "menus": [{
+        "key": "docs",
+        "display": { "position": "right", "mobile": "toggle" },
+        "items": { "en": [
+            { "type": "heading", "label": "Basics" },
+            { "type": "link", "label": "Guide", "url": "/guide" },
+            { "type": "link", "label": "Install", "url": "/guide#install" },
+        ] },
+    }] }))
+    .await;
+
+    app.get("/guide")
+        .await
+        .assert_ok()
+        .assert_see_html("data-site-sidebar")
+        .assert_see_html(r#"id="sidebar-right-1""#)
+        .assert_see_html(r#"data-spy="install""#)
+        .assert_see_in_order(&["Basics", "Guide"]);
+
+    app.get("/").await.assert_dont_see_html("data-site-sidebar");
+}
+
+#[laravel::test]
+async fn page_layout_options_shape_the_document(app: Application) {
+    page(
+        "Landing",
+        json!({
+            "hideHeader": true,
+            "hideFooter": "1",
+            "backgroundColor": " #fff000 ",
+            "customCss": "body { color: red; }</style><script>alert(1)</script>",
+        }),
+    )
+    .await;
+
+    app.get("/landing")
+        .await
+        .assert_ok()
+        .assert_dont_see_html("data-site-header")
+        .assert_dont_see_html("data-site-footer")
+        .assert_see_html("background-color:#fff000")
+        .assert_see_html("body { color: red; }")
+        .assert_dont_see_html("</style><script>");
+}
+
+#[laravel::test]
+async fn unknown_and_unpublished_pages_are_not_found(app: Application) {
+    app.get("/").await.assert_status(404);
+    app.get("/missing").await.assert_status(404);
+
+    let draft = Page::factory().create().await.unwrap();
+    draft
+        .store_translations(&BTreeMap::from([(
+            "title".to_owned(),
+            BTreeMap::from([("en".to_owned(), "Draft".to_owned())]),
+        )]))
+        .await
+        .unwrap();
+    draft.set_slugs().await.unwrap();
+
+    app.get("/draft").await.assert_status(404);
+}
+
+#[laravel::test]
+fn layouts_normalize_background_images_and_custom_css() {
+    let layout = normalize_layout(&json!({
+        "backgroundImage": { "source": "hero shot.png", "crop": { "default": { "crop_w": 800, "crop_h": "600", "crop_x": 10, "crop_y": 0 } } },
+        "backgroundFixed": true,
+        "customCss": "  a{}</STYLE>  ",
+        "structuredData": " {\"@type\":\"Thing\"} ",
+        "sidebar": { "menus": ["docs", "", 4] },
+    }));
+
+    assert_eq!(
+        layout.background_image.as_deref(),
+        Some("/img/w=1920,q=80,fm=webp,crop=800-600-10-0/hero%20shot.png")
+    );
+    assert!(layout.background_fixed && !layout.hide_header);
+    assert_eq!(layout.custom_css, "a{}>");
+    assert_eq!(layout.structured_data, r#"{"@type":"Thing"}"#);
+    assert_eq!(layout.sidebar_menus, vec!["docs"]);
+    assert_eq!(normalize_layout(&json!("nope")), Default::default());
+}

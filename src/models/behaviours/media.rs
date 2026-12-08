@@ -22,6 +22,25 @@ pub struct ImageRequest {
     pub options: String,
 }
 
+impl ImageRequest {
+    pub fn url(&self) -> String {
+        format!("/img/{}/{}", self.options, self.source.replace(' ', "%20"))
+    }
+}
+
+pub fn image_format_for(path: &str) -> &'static str {
+    let extension = path
+        .rsplit_once('.')
+        .map(|(_, extension)| extension.to_lowercase())
+        .unwrap_or_default();
+
+    if ["jpg", "jpeg", "png", "webp"].contains(&extension.as_str()) {
+        "webp"
+    } else {
+        "jpg"
+    }
+}
+
 const CROP_DEFAULTS: [(&str, i64); 7] = [
     ("crop_w", 1200),
     ("crop_h", 800),

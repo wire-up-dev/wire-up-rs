@@ -186,6 +186,10 @@ pub async fn localized_url(url: &str, locale: &str) -> String {
     format!("{origin}{}{suffix}", if path.is_empty() { "/" } else { &path })
 }
 
+pub async fn url(path: &str) -> String {
+    localized_url(path, &current_locale()).await
+}
+
 pub fn strip_default_locale(url: &str) -> String {
     let (origin, path, suffix) = split_url(url);
     let path = if first_segment(path) == default_locale() {
