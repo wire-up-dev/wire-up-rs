@@ -18,6 +18,8 @@ pub const RECORD_TYPE_GRANTEES: [&str; 3] = ["admin", "editor", "author"];
 
 const INSERT_CHUNK: usize = 200;
 
+const TIMESTAMP_COLUMNS: [&str; 2] = ["created_at", "updated_at"];
+
 #[derive(Clone, Debug, Default, Serialize, PartialEq)]
 pub struct MediaReport {
     pub expected: usize,
@@ -50,11 +52,23 @@ struct MediaAudit {
 }
 
 pub async fn inspect(path: &Path) -> laravel::Result<Report> {
-    run(path, None, true, false).await
+    run(path, None, true, false, true).await
 }
 
 pub async fn import(path: &Path, owner_id: Option<i64>, keep_private_settings: bool) -> laravel::Result<Report> {
-    run(path, owner_id, false, keep_private_settings).await
+    run(path, owner_id, false, keep_private_settings, true).await
+}
+
+pub async fn inspect_any_version(path: &Path) -> laravel::Result<Report> {
+    run(path, None, true, false, false).await
+}
+
+pub async fn import_any_version(
+    path: &Path,
+    owner_id: Option<i64>,
+    keep_private_settings: bool,
+) -> laravel::Result<Report> {
+    run(path, owner_id, false, keep_private_settings, false).await
 }
 
 async fn run(
@@ -62,13 +76,14 @@ async fn run(
     owner_id: Option<i64>,
     dry_run: bool,
     keep_private_settings: bool,
+    check_migrations: bool,
 ) -> laravel::Result<Report> {
     let unreadable = || laravel::Error::msg(format!("Unable to read the bundle at {}.", path.display()));
     let file = File::open(path).map_err(|_| unreadable())?;
     let mut zip = ZipArchive::new(file).map_err(|_| unreadable())?;
     let manifest = entry(&mut zip, MANIFEST_ENTRY)?;
     let site = entry(&mut zip, SITE_ENTRY)?;
-    let mut problems = site_bundle::incompatibilities(&manifest).await?;
+    let mut problems = site_bundle::incompatibilities_with(&manifest, check_migrations).await?;
     let tables = TABLES
         .iter()
         .map(|table| ((*table).to_owned(), rows_of(&site, table).len()))
@@ -267,6 +282,14 @@ fn prepare_row(table: &str, mut row: Map<String, Value>, owner_id: Option<i64>) 
             && !value.is_null()
         {
             *value = json!(owner_id);
+        }
+    }
+
+    for column in TIMESTAMP_COLUMNS {
+        if let Some(value) = row.get_mut(column)
+            && value.is_null()
+        {
+            *value = json!(laravel::now().timestamp().to_string());
         }
     }
 

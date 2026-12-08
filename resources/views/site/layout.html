@@ -4,7 +4,14 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    {% if site.favicon %}<link rel="icon" href="{{ site.favicon }}">{% else %}<link rel="icon" href="/favicon.ico">{% endif %}
+    {% if site.favicon %}
+    <link rel="icon" href="{{ site.favicon }}">
+    {% else %}
+    <link rel="icon" type="image/png" href="/images/favicon-96x96.png" sizes="96x96">
+    <link rel="icon" type="image/svg+xml" href="/images/favicon.svg">
+    <link rel="shortcut icon" href="/favicon.ico">
+    <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon.png">
+    {% endif %}
     <meta name="apple-mobile-web-app-title" content="{{ site.site_name }}">
     {{ vite("resources/css/site.css", "resources/js/site.ts") }}
     {% if content is defined and content.has_code %}{{ vite("resources/js/code.ts") }}{% endif %}

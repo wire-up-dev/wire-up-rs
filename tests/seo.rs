@@ -322,7 +322,7 @@ async fn pages_carry_seo_meta_tags_and_a_json_ld_graph(app: Application) {
     assert_eq!(
         graph_node(&graph, "BreadcrumbList").unwrap()["itemListElement"],
         json!([
-            { "@type": "ListItem", "position": 1, "name": "Home", "item": "http://localhost/" },
+            { "@type": "ListItem", "position": 1, "name": "Home", "item": "http://localhost" },
             { "@type": "ListItem", "position": 2, "name": "About", "item": "http://localhost/about" },
         ])
     );

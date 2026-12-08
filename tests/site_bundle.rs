@@ -279,6 +279,26 @@ async fn importing_replaces_the_whole_site(_app: Application) {
 }
 
 #[laravel::test]
+async fn rows_without_timestamps_get_the_import_time(_app: Application) {
+    let mut title = title_row(900, 500, "Bulk Inserted");
+    title["created_at"] = Value::Null;
+    title["updated_at"] = Value::Null;
+    let bundle = make_bundle(
+        json!({ "pages": [page_row(500, None)], "translations": [title] }),
+        &[],
+        json!({}),
+    )
+    .await;
+
+    site_importer::import(&bundle, None, false).await.unwrap();
+
+    let page = Page::find(500).await.unwrap().unwrap();
+
+    assert_eq!(page.translation("title").await.unwrap(), "Bulk Inserted");
+    assert_eq!(page.published_at, None);
+}
+
+#[laravel::test]
 async fn imported_content_is_credited_to_the_owner(_app: Application) {
     let owner = User::factory().create().await.unwrap();
     let bundle = make_bundle(
@@ -1072,6 +1092,37 @@ async fn the_import_command_dry_runs_and_refuses_a_missing_bundle(app: Applicati
         .await
         .assert_successful();
 
+    assert!(Page::find(500).await.unwrap().is_some());
+}
+
+#[laravel::test]
+async fn the_import_command_can_skip_the_migration_check(app: Application) {
+    let newer = make_bundle(
+        json!({ "pages": [page_row(500, None)] }),
+        &[],
+        json!({ "migrations": 9999 }),
+    )
+    .await;
+    let other_format = make_bundle(json!({}), &[], json!({ "migrations": 9999, "format": 2 })).await;
+
+    app.command(&format!("wireup:import {} --force", newer.display()))
+        .await
+        .assert_exit_code(1);
+    assert!(Page::find(500).await.unwrap().is_none());
+
+    app.command(&format!(
+        "wireup:import {} --force --skip-version-check",
+        other_format.display()
+    ))
+    .await
+    .assert_exit_code(1);
+
+    app.command(&format!(
+        "wireup:import {} --force --skip-version-check",
+        newer.display()
+    ))
+    .await
+    .assert_successful();
     assert!(Page::find(500).await.unwrap().is_some());
 }
 

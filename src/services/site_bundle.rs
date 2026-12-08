@@ -112,6 +112,10 @@ pub async fn manifest(tables: &[(&str, usize)], with_secrets: bool, media: Media
 }
 
 pub async fn incompatibilities(manifest: &Value) -> laravel::Result<Vec<String>> {
+    incompatibilities_with(manifest, true).await
+}
+
+pub async fn incompatibilities_with(manifest: &Value, check_migrations: bool) -> laravel::Result<Vec<String>> {
     let mut problems = Vec::new();
     let format = manifest.get("format");
 
@@ -128,7 +132,11 @@ pub async fn incompatibilities(manifest: &Value) -> laravel::Result<Vec<String>>
         ));
     }
 
-    if let Some(migrations) = manifest.get("migrations").and_then(Value::as_i64) {
+    if let Some(migrations) = manifest
+        .get("migrations")
+        .and_then(Value::as_i64)
+        .filter(|_| check_migrations)
+    {
         let applied = applied_migrations().await?;
 
         if migrations > applied {

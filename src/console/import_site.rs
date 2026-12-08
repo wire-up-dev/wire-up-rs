@@ -20,6 +20,9 @@ async fn import_site(
     /// Skip the confirmation prompt
     #[arg(long)]
     force: bool,
+    /// Import a bundle from an install with more migrations, such as the PHP app
+    #[arg(long)]
+    skip_version_check: bool,
     console: &mut Console,
 ) -> laravel::Result<u8> {
     let bundle = Path::new(&path);
@@ -30,7 +33,11 @@ async fn import_site(
         return Ok(1);
     }
 
-    let report = site_importer::inspect(bundle).await?;
+    let report = if skip_version_check {
+        site_importer::inspect_any_version(bundle).await?
+    } else {
+        site_importer::inspect(bundle).await?
+    };
 
     summarize(console, &report);
 
@@ -68,7 +75,11 @@ async fn import_site(
             .map(|user| user.id),
     };
 
-    site_importer::import(bundle, owner, false).await?;
+    if skip_version_check {
+        site_importer::import_any_version(bundle, owner, false).await?;
+    } else {
+        site_importer::import(bundle, owner, false).await?;
+    }
     console.success("Site imported.");
 
     Ok(0)
