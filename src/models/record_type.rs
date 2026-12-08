@@ -1,7 +1,12 @@
 use laravel::model::{Faker, HasMany, IntoCreate, MorphMany, create, factory, model};
 use laravel::time::Timestamp;
 
-use crate::models::{Record, Translation};
+use serde_json::Value;
+
+use crate::localization;
+use crate::models::{
+    Field, FieldPlacement, FieldType, Record, Translatable, Translation, field_key, field_type, is_translatable,
+};
 
 #[model]
 pub struct RecordType {
@@ -47,6 +52,141 @@ impl RecordTypeFactory {
             key,
             slug_prefix,
             name: fake.word(),
+        })
+    }
+}
+
+const TEMPLATE_PLACEMENTS: [(&str, &[(&str, &str)]); 4] = [
+    (
+        "product",
+        &[
+            ("gallery", "main"),
+            ("heading", "sidebar"),
+            ("overview", "sidebar"),
+            ("current_price", "sidebar"),
+        ],
+    ),
+    (
+        "event",
+        &[
+            ("heading", "main"),
+            ("overview", "main"),
+            ("starts_at", "main"),
+            ("location", "main"),
+            ("photo", "sidebar"),
+        ],
+    ),
+    (
+        "project",
+        &[
+            ("heading", "main"),
+            ("overview", "main"),
+            ("client", "main"),
+            ("link", "main"),
+        ],
+    ),
+    (
+        "team-member",
+        &[
+            ("heading", "main"),
+            ("overview", "main"),
+            ("role", "main"),
+            ("photo", "sidebar"),
+        ],
+    ),
+];
+
+const DEFAULT_TEMPLATE_PLACEMENTS: &[(&str, &str)] = &[("heading", "main"), ("overview", "main"), ("photo", "sidebar")];
+
+impl RecordType {
+    pub fn field_list(&self) -> Vec<Field> {
+        self.fields
+            .as_ref()
+            .and_then(Value::as_array)
+            .map(|fields| fields.iter().filter_map(|field| field.as_object().cloned()).collect())
+            .unwrap_or_default()
+    }
+
+    pub fn field_by_key(&self, key: &str) -> Option<Field> {
+        self.field_list().into_iter().find(|field| field_key(field) == key)
+    }
+
+    pub fn placement_for(&self, field: &Field) -> FieldPlacement {
+        if let Some(stored) = field
+            .get("placement")
+            .and_then(Value::as_str)
+            .and_then(FieldPlacement::from_value)
+        {
+            return stored;
+        }
+
+        if field_type(field) == Some(FieldType::Relationship) {
+            return FieldPlacement::Main;
+        }
+
+        let placements = TEMPLATE_PLACEMENTS
+            .iter()
+            .find(|(key, _)| *key == self.key)
+            .map_or(DEFAULT_TEMPLATE_PLACEMENTS, |(_, placements)| placements);
+        let key = field_key(field);
+
+        placements
+            .iter()
+            .find(|(field, _)| *field == key)
+            .and_then(|(_, placement)| FieldPlacement::from_value(placement))
+            .unwrap_or(FieldPlacement::Hidden)
+    }
+
+    pub fn fields_placed_in(&self, placement: FieldPlacement) -> Vec<Field> {
+        self.field_list()
+            .into_iter()
+            .filter(|field| self.placement_for(field) == placement)
+            .collect()
+    }
+
+    pub fn field_label(&self, field: &Field) -> String {
+        let label = field.get("label").and_then(Value::as_object);
+        let non_empty = |value: &Value| value.as_str().filter(|text| !text.is_empty()).map(str::to_owned);
+
+        label
+            .and_then(|label| label.get(&localization::current_locale()).and_then(non_empty))
+            .or_else(|| label.and_then(|label| label.values().find_map(non_empty)))
+            .unwrap_or_else(|| field_key(field))
+    }
+
+    pub fn pick_fields(&self, keys: &[String]) -> Vec<Field> {
+        keys.iter()
+            .filter_map(|key| self.field_by_key(key))
+            .filter(|field| !field_type(field).is_some_and(FieldType::is_media))
+            .collect()
+    }
+
+    pub fn searchable_fields(&self) -> Vec<(String, bool)> {
+        self.field_list()
+            .into_iter()
+            .filter(|field| field.get("searchable").is_some_and(crate::models::behaviours::truthy))
+            .filter(|field| !field_type(field).is_some_and(FieldType::is_media))
+            .map(|field| (field_key(&field), is_translatable(&field)))
+            .collect()
+    }
+
+    pub async fn display_name(&self) -> laravel::Result<String> {
+        let translated = Translation::query()
+            .filter(
+                Translation::translatable_type.eq(laravel::model::MorphType::<Translatable>::of::<RecordType>())
+                    & Translation::translatable_id.eq(self.id)
+                    & Translation::key.eq("name")
+                    & Translation::locale.eq(localization::current_locale()),
+            )
+            .first()
+            .await?
+            .and_then(|translation| translation.body)
+            .unwrap_or_default();
+
+        Ok(if translated.is_empty() {
+            self.name.clone()
+        } else {
+            translated
         })
     }
 }

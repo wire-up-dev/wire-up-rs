@@ -6,11 +6,12 @@ use serde_json::{Map, Value};
 use super::BlockType;
 use crate::localization;
 use crate::models::behaviours::HasBlocks;
-use crate::models::{HasSlugs, Media, Page};
+use crate::models::{Block, HasSlugs, Media, Page, Record};
 use crate::services::site_settings::{AUTH_LINK_PREFIX, SiteSettings};
 
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct BlockView {
+    pub id: i64,
     pub r#type: String,
     pub view: String,
     pub content: Value,
@@ -24,6 +25,44 @@ pub struct BlockView {
     pub alts: BTreeMap<String, String>,
     pub private_sources: Vec<String>,
     pub maps_key: String,
+    pub data: Value,
+}
+
+#[derive(Clone, Copy)]
+pub enum BlockOwner<'a> {
+    Page(&'a Page),
+    Record(&'a Record),
+}
+
+impl BlockOwner<'_> {
+    pub const fn kind(&self) -> &'static str {
+        match self {
+            Self::Page(_) => "page",
+            Self::Record(_) => "record",
+        }
+    }
+
+    async fn rows(&self) -> laravel::Result<Vec<Block>> {
+        match self {
+            Self::Page(page) => page.block_rows().await,
+            Self::Record(record) => record.block_rows().await,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct SiteRequest {
+    pub query: Vec<(String, String)>,
+    pub is_guest: bool,
+}
+
+impl SiteRequest {
+    pub fn param(&self, name: &str) -> Option<&str> {
+        self.query
+            .iter()
+            .find(|(key, _)| key == name)
+            .map(|(_, value)| value.as_str())
+    }
 }
 
 #[derive(Clone, Debug, Default, Serialize)]
@@ -71,11 +110,11 @@ fn spacing(name: &str) -> Spacing {
     }
 }
 
-pub async fn page_content<T: HasBlocks>(owner: &T, owner_kind: &'static str) -> laravel::Result<PageContent> {
+pub async fn page_content(owner: BlockOwner<'_>, request: &SiteRequest) -> laravel::Result<PageContent> {
     let settings = SiteSettings::current().await?;
     let spacing = spacing(&settings.block_spacing());
     let space_top = settings.block_space_top();
-    let rows = owner.block_rows().await?;
+    let rows = owner.rows().await?;
     let last_index = rows.len().saturating_sub(1);
     let locale = localization::current_locale();
     let fallback_locale = localization::default_locale();
@@ -110,8 +149,11 @@ pub async fn page_content<T: HasBlocks>(owner: &T, owner_kind: &'static str) -> 
         .join(" ");
 
         let (links, alts, private_sources) = resolve_references(&content, &settings).await?;
+        let data = super::data::resolve(block_type, &content, row.id, owner, request).await?;
 
         blocks.push(BlockView {
+            id: row.id,
+            data,
             view: block_type.map(BlockType::frontend_view).unwrap_or_default(),
             r#type: row.r#type,
             maps_key: if block_type == Some(BlockType::Location) {
@@ -123,7 +165,7 @@ pub async fn page_content<T: HasBlocks>(owner: &T, owner_kind: &'static str) -> 
             anchor,
             wrapper_class,
             pad: spacing.pad.to_owned(),
-            owner: owner_kind,
+            owner: owner.kind(),
             locale: locale.clone(),
             fallback_locale: fallback_locale.clone(),
             links,

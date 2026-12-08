@@ -1,0 +1,17 @@
+{% extends "site.layout" %}
+{% block content %}
+<div data-record="{{ record.type_key }}">
+    {% if trail|length > 1 %}
+        <div class="mx-auto w-full max-w-(--wire-container) px-(--wire-gutter) pt-10">
+            {% set crumbs = trail %}
+            {% set crumb_align = "center" %}
+            {% set crumb_separator = "/" %}
+            {% include "site.breadcrumbs" %}
+        </div>
+    {% endif %}
+
+    {% include "site.records.layout" %}
+
+    {% include "site.page-content" %}
+</div>
+{% endblock %}

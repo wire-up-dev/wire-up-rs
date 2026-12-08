@@ -1,0 +1,94 @@
+{% from "site.blocks.partials" import section_class, heading_html %}
+{% set level = heading_level(block.content.headingLevel) %}
+{% set has_bg = flag(block.content.hasBackground) %}
+{% set layout = choice(block.content.layout, ["grid", "list", "carousel"], "grid") %}
+{% set columns = number(block.content.columns, 3) %}
+{% set columns = columns if columns in [2, 3, 4] else 3 %}
+{% set card_bg = field(block, "cardBg") if field(block, "cardBg") is string else "" %}
+{% set card_text = field(block, "cardText") if field(block, "cardText") is string else "" %}
+{% set dim_text = flag(block.content.dimText, true) %}
+{% set fields_under_title = field(block, "fieldPosition") == "under-title" %}
+{% set image_shape = plain(block, "imageShape", "landscape") %}
+{% set image_fit = plain(block, "imageFit", "cover") %}
+{% set heading_text = text(block, "heading") %}
+{% set has_heading = heading_text|strip_tags != "" %}
+{% set button_text = text(block, "button.text") %}
+{% set button_url = cta_url(block, "button") if flag(field(block, "button.enabled")) else none %}
+{% set has_button = button_url is not none and button_text|strip_tags != "" %}
+{% set cards = block.data.records or [] %}
+{% set collection_key = block.data.key %}
+{% set list_layout = layout == "list" %}
+{% macro collection_button(url, label, new_tab) -%}
+<a
+    href="{{ url }}"
+    {% if new_tab %}target="_blank" rel="noopener noreferrer"{% endif %}
+    class="inline-flex items-center justify-center rounded-(--wire-btn-radius) border px-6 py-2.5 text-sm font-medium transition hover:opacity-80"
+    style="border-color: var(--wire-primary-bg); color: var(--wire-primary-bg)"
+>{{ label|strip_tags }}</a>
+{%- endmacro %}
+
+{% if cards %}
+    <section class="{{ section_class(has_bg, block.pad) }}">
+        {% if layout == "carousel" and not block.data.paginated %}
+            <div data-carousel>
+                {% if has_heading or has_button or cards|length > 1 %}
+                    <div class="mx-auto flex max-w-(--wire-container) flex-wrap items-center justify-between gap-4 px-(--wire-gutter)">
+                        {% if has_heading %}{{ heading_html(heading_text, level) }}{% endif %}
+
+                        <div class="flex items-center gap-3">
+                            {% if has_button %}{{ collection_button(button_url, button_text, cta_new_tab(block, "button")) }}{% endif %}
+
+                            {% if cards|length > 1 %}
+                                <div class="hidden gap-2 sm:flex">
+                                    {% include "site.blocks.carousel-controls" %}
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                {% endif %}
+
+                <div
+                    data-carousel-track
+                    class="[&::-webkit-scrollbar]:hidden flex snap-x snap-mandatory scrollbar-none scroll-pl-[max(var(--wire-gutter),calc((100%-var(--wire-container))/2+var(--wire-gutter)))] items-stretch gap-6 overflow-x-auto scroll-smooth px-[max(var(--wire-gutter),calc((100%-var(--wire-container))/2+var(--wire-gutter)))] pb-2{% if has_heading or has_button or cards|length > 1 %} mt-8{% endif %}"
+                >
+                    {% set image_sizes = "(min-width: 1024px) 320px, (min-width: 640px) 288px, 80vw" %}
+                    {% set list_layout = false %}
+                    {% for item in cards %}
+                        <div class="w-[80vw] shrink-0 snap-start sm:w-72 lg:w-80">
+                            {% include "site.records.card" %}
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+        {% else %}
+            <div class="mx-auto max-w-(--wire-container) px-(--wire-gutter)">
+                {% if has_heading %}{{ heading_html(heading_text, level, "mb-10") }}{% endif %}
+
+                {% include "site.records.cards" %}
+
+                {% if block.data.paginated and block.data.mode == "paged" %}
+                    {% if block.data.pages.last_page > 1 %}
+                        <div class="mt-10">
+                            {% set pages = block.data.pages %}
+                            {% include "site.pagination" %}
+                        </div>
+                    {% endif %}
+                {% elif block.data.paginated and block.data.pages.next_page_url %}
+                    <div class="mt-10 flex justify-center" data-load-more-wrapper="{{ collection_key }}">
+                        <a
+                            href="{{ block.data.pages.next_page_url }}"
+                            data-load-more="{{ collection_key }}"
+                            class="relative inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-zinc-800/5 ps-4 pe-4 text-sm font-medium whitespace-nowrap text-zinc-800 hover:bg-zinc-800/10 aria-disabled:pointer-events-none aria-disabled:opacity-50 dark:bg-white/10 dark:text-white dark:hover:bg-white/20"
+                        >{{ t("Load more") }}</a>
+                    </div>
+                {% endif %}
+
+                {% if has_button %}
+                    <div class="mt-10 flex justify-center">
+                        {{ collection_button(button_url, button_text, cta_new_tab(block, "button")) }}
+                    </div>
+                {% endif %}
+            </div>
+        {% endif %}
+    </section>
+{% endif %}

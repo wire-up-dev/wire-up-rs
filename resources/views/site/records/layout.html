@@ -1,0 +1,31 @@
+<section class="w-full">
+    <div class="mx-auto max-w-(--wire-container) px-(--wire-gutter) py-16">
+        {% if record.sr_heading is not none %}
+            <h1 class="sr-only">{{ record.sr_heading }}</h1>
+        {% endif %}
+
+        <div{% if record.has_sidebar %} class="md:grid md:grid-cols-3 md:items-start md:gap-10"{% endif %}>
+            <div class="flex min-w-0 flex-col gap-5 md:col-span-2" data-placement="main">
+                {% if record.top_heading is not none %}
+                    <h1 class="text-(length:--wire-heading-size) tracking-tight">{{ record.top_heading }}</h1>
+                {% endif %}
+
+                {% if record.description is not none %}
+                    <p class="leading-(--wire-body-leading)">{{ record.description }}</p>
+                {% endif %}
+
+                {% for field in record.main %}
+                    {% include "site.records.field" %}
+                {% endfor %}
+            </div>
+
+            {% if record.has_sidebar %}
+                <aside class="mt-10 flex min-w-0 flex-col gap-5 md:mt-0" data-placement="sidebar">
+                    {% for field in record.sidebar %}
+                        {% include "site.records.field" %}
+                    {% endfor %}
+                </aside>
+            {% endif %}
+        </div>
+    </div>
+</section>

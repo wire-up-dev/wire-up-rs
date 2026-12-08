@@ -1,0 +1,61 @@
+{% set card_tag = "a" if item.url else "div" %}
+{% set badge_class = "rounded-full bg-current/10 px-2.5 py-1 text-xs font-bold text-(--wire-accent)" %}
+{% set excerpt_class = "leading-(--wire-body-leading) opacity-80" if dim_text else "leading-(--wire-body-leading)" %}
+{% if list_layout %}
+    <{{ card_tag }}{% if item.url %} href="{{ item.url }}"{% endif %} class="group flex items-start gap-6 py-6">
+        {% if item.image %}
+            {% set card = {"src": item.image, "srcset": item.srcset, "sizes": "(min-width: 640px) 176px, 128px", "alt": item.heading, "shape": "none", "fit": image_fit, "class": "size-32 shrink-0 rounded-(--wire-radius) sm:size-44"} %}
+            {% include "site.blocks.card-image" %}
+        {% endif %}
+        <div class="min-w-0">
+            <h3 class="text-lg font-semibold tracking-tight group-hover:text-(--wire-accent)">{{ item.heading }}</h3>
+            {% if item.badges %}
+                <div class="mt-2 flex flex-wrap gap-2">
+                    {% for badge in item.badges %}
+                        <span class="{{ badge_class }}">{{ badge }}</span>
+                    {% endfor %}
+                </div>
+            {% endif %}
+            {% if fields_under_title and item.meta %}
+                <p class="mt-2 font-medium">{{ item.meta|join(" · ") }}</p>
+            {% endif %}
+            {% if item.excerpt %}
+                <p class="mt-1 {{ excerpt_class }}">{{ item.excerpt }}</p>
+            {% endif %}
+            {% if not fields_under_title and item.meta %}
+                <p class="mt-2 font-medium">{{ item.meta|join(" · ") }}</p>
+            {% endif %}
+        </div>
+    </{{ card_tag }}>
+{% else %}
+    {% set card_style = color_style([["background-color", card_bg], ["color", card_text]]) %}
+    <{{ card_tag }}
+        {% if item.url %}href="{{ item.url }}"{% endif %}
+        class="group wire-card wire-card--collection flex h-full flex-col overflow-hidden rounded-(--wire-radius) shadow-sm transition hover:shadow-md"
+        {% if card_style %}style="{{ card_style }}"{% endif %}
+    >
+        {% if item.image %}
+            {% set card = {"src": item.image, "srcset": item.srcset, "sizes": image_sizes, "alt": item.heading, "shape": image_shape, "fit": image_fit, "class": "w-full"} %}
+            {% include "site.blocks.card-image" %}
+        {% endif %}
+        <div class="flex grow flex-col gap-2 p-5">
+            <h3 class="text-lg font-semibold tracking-tight group-hover:text-(--wire-accent)">{{ item.heading }}</h3>
+            {% if item.badges %}
+                <div class="flex flex-wrap gap-2">
+                    {% for badge in item.badges %}
+                        <span class="{{ badge_class }}">{{ badge }}</span>
+                    {% endfor %}
+                </div>
+            {% endif %}
+            {% if fields_under_title and item.meta %}
+                <p class="font-medium">{{ item.meta|join(" · ") }}</p>
+            {% endif %}
+            {% if item.excerpt %}
+                <p class="{{ excerpt_class }}">{{ item.excerpt }}</p>
+            {% endif %}
+            {% if not fields_under_title and item.meta %}
+                <p class="mt-auto pt-1 font-medium">{{ item.meta|join(" · ") }}</p>
+            {% endif %}
+        </div>
+    </{{ card_tag }}>
+{% endif %}

@@ -1,0 +1,40 @@
+{% from "site.blocks.partials" import section_class %}
+{% set show_titles = flag(block.content.showTitles, true) %}
+{% set previous_label = text(block, "previousLabel")|strip_tags|trim or t("Previous") %}
+{% set next_label = text(block, "nextLabel")|strip_tags|trim or t("Next") %}
+{% if block.data.previous or block.data.next %}
+    <section class="{{ section_class(flag(block.content.hasBackground), block.pad) }}">
+        <nav class="mx-auto max-w-(--wire-container) px-(--wire-gutter)">
+            <div class="grid gap-4 border-t border-(--wire-divider) pt-8 sm:grid-cols-2">
+                {% if block.data.previous %}
+                    <a
+                        href="{{ block.data.previous.url }}"
+                        class="group flex flex-col gap-1 rounded-(--wire-radius) border border-(--wire-card-border) p-4 transition hover:opacity-80"
+                    >
+                        <span class="flex items-center gap-1.5 text-sm opacity-70">
+                            {{ icon("arrow-left", variant="micro", class="size-4 shrink-0") }}
+                            {{ previous_label }}
+                        </span>
+                        {% if show_titles %}
+                            <span class="font-medium">{{ block.data.previous.heading }}</span>
+                        {% endif %}
+                    </a>
+                {% endif %}
+                {% if block.data.next %}
+                    <a
+                        href="{{ block.data.next.url }}"
+                        class="group flex flex-col gap-1 rounded-(--wire-radius) border border-(--wire-card-border) p-4 transition hover:opacity-80 sm:col-start-2 sm:items-end sm:text-right"
+                    >
+                        <span class="flex items-center gap-1.5 text-sm opacity-70">
+                            {{ next_label }}
+                            {{ icon("arrow-right", variant="micro", class="size-4 shrink-0") }}
+                        </span>
+                        {% if show_titles %}
+                            <span class="font-medium">{{ block.data.next.heading }}</span>
+                        {% endif %}
+                    </a>
+                {% endif %}
+            </div>
+        </nav>
+    </section>
+{% endif %}

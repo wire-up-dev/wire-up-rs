@@ -80,44 +80,7 @@
     </div>
 
     {% if lightbox %}
-        <dialog
-            data-gallery-lightbox
-            class="fixed inset-0 z-50 m-0 h-dvh max-h-none w-dvw max-w-none items-center justify-center bg-black/90 p-4 opacity-0 transition-[opacity,display,overlay] transition-discrete duration-200 open:flex open:opacity-100 starting:open:opacity-0 backdrop:bg-transparent"
-        >
-            <button
-                type="button"
-                class="absolute top-4 right-4 text-white/70 hover:text-white"
-                data-dialog-close
-                aria-label="{{ t("Close") }}"
-            >
-                {{ icon("x-mark", class="size-8") }}
-            </button>
-
-            {% if ns.items|length > 1 %}
-                <button
-                    type="button"
-                    class="absolute left-2 text-white/70 hover:text-white md:left-6"
-                    data-gallery-previous
-                    aria-label="{{ t("Previous") }}"
-                >
-                    {{ icon("chevron-left", class="size-10") }}
-                </button>
-
-                <button
-                    type="button"
-                    class="absolute right-2 text-white/70 hover:text-white md:right-6"
-                    data-gallery-next
-                    aria-label="{{ t("Next") }}"
-                >
-                    {{ icon("chevron-right", class="size-10") }}
-                </button>
-            {% endif %}
-
-            <div class="flex max-h-[90vh] w-full max-w-5xl flex-col items-center justify-center gap-3">
-                <video class="hidden max-h-[80vh] w-auto rounded-[calc(var(--wire-radius)*1.5)]" controls data-gallery-video></video>
-                <img class="hidden max-h-[80vh] w-auto rounded-[calc(var(--wire-radius)*1.5)] object-contain" alt="" data-gallery-image />
-                <p class="hidden text-center text-sm text-white/80" data-gallery-caption></p>
-            </div>
-        </dialog>
+        {% set lightbox_count = ns.items|length %}
+        {% include "site.blocks.lightbox" %}
     {% endif %}
 </section>

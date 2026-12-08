@@ -1,0 +1,46 @@
+{% set page_links = pages.links[1:-1] %}
+{% set link_class = "text-xs h-6 px-2 rounded-[6px] text-zinc-400 font-medium dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-white/20 hover:text-zinc-800 dark:hover:text-white" %}
+{% set arrow_class = "flex justify-center items-center rounded-[6px] text-zinc-400 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-white/20 hover:text-zinc-800 dark:hover:text-white" %}
+{% set disabled_class = "flex justify-center items-center rounded-[6px] text-zinc-300 dark:text-zinc-500" %}
+<div class="@container flex items-center justify-between gap-3 border-t border-zinc-100 pt-3 dark:border-zinc-700" data-pagination>
+    <div class="text-xs font-medium whitespace-nowrap text-zinc-500 dark:text-zinc-400">
+        {{ t("Showing") }} {{ pages.from }} {{ t("to") }} {{ pages.to }} {{ t("of") }} {{ pages.total }} {{ t("results") }}
+    </div>
+
+    {% for size in ["small", "large"] %}
+        {% set arrow_size = "size-8 sm:size-6" if size == "small" else "size-6" %}
+        <div class="{{ "flex @[40rem]:hidden" if size == "small" else "hidden @[40rem]:flex" }} items-center rounded-[8px] border border-zinc-200 bg-white p-[1px] dark:border-white/10 dark:bg-white/10">
+            {% if pages.prev_page_url %}
+                <a href="{{ pages.prev_page_url }}" rel="prev" aria-label="{{ t("Previous") }}" class="{{ arrow_class }} {{ arrow_size }}">
+                    {{ icon("chevron-left", variant="micro", class="size-4 shrink-0") }}
+                </a>
+            {% else %}
+                <div aria-disabled="true" aria-label="{{ t("Previous") }}" class="{{ disabled_class }} {{ arrow_size }}">
+                    {{ icon("chevron-left", variant="micro", class="size-4 shrink-0") }}
+                </div>
+            {% endif %}
+
+            {% if size == "large" %}
+                {% for link in page_links %}
+                    {% if link.page is not defined %}
+                        <div aria-disabled="true" class="flex size-6 cursor-default items-center justify-center rounded-[6px] text-xs font-medium text-zinc-400 dark:text-zinc-400">{{ link.label }}</div>
+                    {% elif link.active %}
+                        <div aria-current="page" class="flex h-6 cursor-default items-center justify-center rounded-[6px] px-2 text-xs font-medium text-zinc-800 dark:text-white">{{ link.label }}</div>
+                    {% else %}
+                        <a href="{{ link.url }}" class="{{ link_class }} inline-flex items-center">{{ link.label }}</a>
+                    {% endif %}
+                {% endfor %}
+            {% endif %}
+
+            {% if pages.next_page_url %}
+                <a href="{{ pages.next_page_url }}" rel="next" aria-label="{{ t("Next") }}" class="{{ arrow_class }} {{ arrow_size }}">
+                    {{ icon("chevron-right", variant="micro", class="size-4 shrink-0") }}
+                </a>
+            {% else %}
+                <div aria-disabled="true" aria-label="{{ t("Next") }}" class="{{ disabled_class }} {{ arrow_size }}">
+                    {{ icon("chevron-right", variant="micro", class="size-4 shrink-0") }}
+                </div>
+            {% endif %}
+        </div>
+    {% endfor %}
+</div>

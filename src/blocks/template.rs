@@ -37,6 +37,7 @@ pub fn register(env: &mut Environment<'static>) {
     env.add_function("menu_icon", menu_icon);
     env.add_filter("strip_tags", strip_tags_filter);
     env.add_filter("file_size", file_size);
+    env.add_filter("number_format", number_format);
 }
 
 fn lookup(value: &Value, path: &str) -> Option<Value> {
@@ -945,6 +946,11 @@ fn file_size(bytes: Value) -> String {
 
     let formatted = format!("{size:.1}");
     let (whole, fraction) = formatted.split_once('.').unwrap_or((&formatted, "0"));
+
+    format!("{}.{fraction} {}", group_digits(whole), units[unit])
+}
+
+fn group_digits(whole: &str) -> String {
     let digits: Vec<char> = whole.chars().collect();
     let mut grouped = String::new();
     for (index, digit) in digits.iter().enumerate() {
@@ -954,5 +960,12 @@ fn file_size(bytes: Value) -> String {
         grouped.push(*digit);
     }
 
-    format!("{grouped}.{fraction} {}", units[unit])
+    grouped
+}
+
+fn number_format(value: Value) -> String {
+    let rounded = numeric(&value).unwrap_or(0.0).round();
+    let whole = format!("{}", rounded.abs());
+
+    format!("{}{}", if rounded < 0.0 { "-" } else { "" }, group_digits(&whole))
 }

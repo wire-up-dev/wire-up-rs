@@ -35,7 +35,7 @@ impl MediaFactory {
         let name = fake.unique().slug();
 
         create!(Media {
-            r#type: "photo",
+            r#type: "image",
             source: format!("media/{name}.jpg"),
             filename: format!("{name}.jpg"),
             mime_type: "image/jpeg",

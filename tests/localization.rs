@@ -152,7 +152,7 @@ async fn the_default_locale_prefix_redirects_to_the_unprefixed_url(app: Applicat
         .assert_redirect_to("/probe?page=2")
         .assert_header("vary", "Accept-Language");
     app.get("/en").await.assert_redirect_to("/");
-    app.post("/en/probe").await.assert_not_found();
+    app.post("/en/probe").await.assert_status(405);
 }
 
 #[laravel::test(app = localized_app)]

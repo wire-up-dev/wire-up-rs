@@ -1,0 +1,19 @@
+{% if crumbs|length > 1 %}
+    <nav aria-label="{{ t("Breadcrumb") }}">
+        <ol class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-(--wire-muted){% if crumb_align == "center" %} justify-center{% endif %}">
+            {% for crumb in crumbs %}
+                <li class="flex items-center gap-x-2">
+                    {% if crumb.url is not none and not loop.last %}
+                        <a href="{{ crumb.url }}" class="hover:underline">{{ crumb.label }}</a>
+                    {% else %}
+                        <span{% if loop.last %} aria-current="page"{% endif %}>{{ crumb.label }}</span>
+                    {% endif %}
+
+                    {% if not loop.last %}
+                        <span aria-hidden="true">{{ crumb_separator }}</span>
+                    {% endif %}
+                </li>
+            {% endfor %}
+        </ol>
+    </nav>
+{% endif %}

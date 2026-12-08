@@ -1,0 +1,166 @@
+{% if field.kind == "heading" %}
+    <h1 class="text-(length:--wire-heading-size) tracking-tight" data-field="heading">
+        {{ field.text }}
+    </h1>
+{% elif field.kind == "price" %}
+    <div class="flex flex-col gap-5" data-field="{{ field.key }}">
+        <div class="flex flex-col gap-1">
+            <div class="flex flex-wrap items-center gap-3">
+                {% if field.price is not none %}
+                    <span class="font-(family-name:--wire-heading-font) text-(length:--wire-heading-size) tracking-tight">{{ field.price }}</span>
+                {% endif %}
+                {% if field.discount is not none %}
+                    <span class="rounded-full bg-current/10 px-2.5 py-1 text-sm font-bold text-(--wire-accent)">{{ field.discount }}%</span>
+                {% endif %}
+                {% if field.sold %}
+                    <span class="rounded-full bg-current/10 px-2.5 py-1 text-sm font-bold text-(--wire-accent)">{{ t("Sold") }}</span>
+                {% endif %}
+            </div>
+            {% if field.discount is not none %}
+                <span class="line-through opacity-50">{{ field.compare }}</span>
+            {% endif %}
+        </div>
+    </div>
+{% elif field.kind == "text" %}
+    <div data-field="{{ field.key }}">
+        {% if field.label %}
+            <h2 class="mb-3 text-xl font-semibold tracking-tight">{{ field.label }}</h2>
+        {% endif %}
+
+        {% if field.rich %}
+            <div class="[&_a]:text-(--wire-accent) [&_a]:underline [&>p]:my-4 max-w-none leading-(--wire-body-leading) *:first:mt-0 *:last:mb-0">
+                {{ field.text|safe }}
+            </div>
+        {% else %}
+            <p class="leading-(--wire-body-leading) whitespace-pre-line">{{ field.text }}</p>
+        {% endif %}
+    </div>
+{% elif field.kind == "description" %}
+    <p class="leading-(--wire-body-leading)" data-field="overview">{{ field.text }}</p>
+{% elif field.kind == "photo" %}
+    <div
+        data-field="{{ field.key }}"
+        class="wire-card wire-card--media w-full overflow-hidden rounded-[calc(var(--wire-radius)*1.5)] bg-(--wire-card-bg){% if field.sidebar %} aspect-square max-w-xs md:max-w-none{% endif %}"
+    >
+        <img
+            src="{{ field.src }}"
+            srcset="{{ field.srcset }}"
+            sizes="{{ field.sizes }}"
+            alt="{{ field.alt }}"
+            loading="lazy"
+            class="w-full {{ "h-full object-cover" if field.sidebar else "h-auto" }}"
+        />
+    </div>
+{% elif field.kind == "gallery" %}
+    {% set first_item = field.items[0] %}
+    <div data-field="{{ field.key }}" data-gallery>
+        {% for item in field.items %}
+            <span hidden data-gallery-item data-full="{{ item.full }}" data-alt="{{ item.alt }}" data-caption="{{ item.caption }}"{% if item.type == "video" %} data-video{% endif %}></span>
+        {% endfor %}
+
+        <button
+            type="button"
+            data-gallery-open="0"
+            data-gallery-main
+            class="wire-card wire-card--media group relative block aspect-4/3 w-full cursor-zoom-in overflow-hidden rounded-[calc(var(--wire-radius)*1.5)] bg-(--wire-card-bg)"
+        >
+            <img src="{{ first_item.poster }}" alt="{{ first_item.alt }}" class="size-full object-contain" data-gallery-main-image />
+            <span class="pointer-events-none absolute inset-0 flex items-center justify-center{% if first_item.type != "video" %} hidden{% endif %}" data-gallery-main-play>
+                <span class="flex size-14 items-center justify-center rounded-full bg-black/55 text-white">{{ icon("play", class="size-7") }}</span>
+            </span>
+        </button>
+
+        {% if field.items|length > 1 %}
+            <div class="mt-3 grid grid-cols-5 gap-2 sm:grid-cols-7">
+                {% for item in field.items %}
+                    <button
+                        type="button"
+                        data-gallery-thumb="{{ loop.index0 }}"
+                        data-poster="{{ item.poster }}"
+                        data-alt="{{ item.alt }}"
+                        {% if item.type == "video" %}data-video{% endif %}
+                        class="wire-card wire-card--media relative overflow-hidden rounded-(--wire-radius) bg-(--wire-card-bg) transition {{ "ring-2 ring-(--wire-accent) ring-offset-2" if loop.first else "opacity-70 hover:opacity-100" }}"
+                    >
+                        <img src="{{ item.thumb }}" alt="" class="aspect-square size-full object-contain" />
+                        {% if item.type == "video" %}
+                            <span class="pointer-events-none absolute inset-0 flex items-center justify-center">
+                                {{ icon("play-circle", class="size-6 text-white drop-shadow") }}
+                            </span>
+                        {% endif %}
+                    </button>
+                {% endfor %}
+            </div>
+        {% endif %}
+
+        {% set lightbox_count = field.items|length %}
+        {% include "site.blocks.lightbox" %}
+    </div>
+{% elif field.kind == "media" %}
+    <div class="flex flex-col gap-3" data-field="{{ field.key }}">
+        {% for item in field.items %}
+            {% if field.type == "video" %}
+                <video controls preload="metadata"{% if item.poster %} poster="{{ item.poster }}"{% endif %} class="w-full rounded-(--wire-radius) bg-black">
+                    <source src="{{ item.url }}"{% if item.mime_type %} type="{{ item.mime_type }}"{% endif %} />
+                </video>
+            {% elif field.type == "audio" %}
+                <audio controls preload="metadata" class="w-full" src="{{ item.url }}"></audio>
+            {% else %}
+                <a
+                    href="{{ item.url }}"
+                    download
+                    class="group flex items-center gap-4 rounded-(--wire-radius) border border-current/15 p-4 transition hover:bg-current/5"
+                >
+                    {{ icon("document", class="size-8 shrink-0 opacity-60") }}
+                    <span class="min-w-0 grow">
+                        <span class="block truncate font-medium">{{ item.label or t("Download") }}</span>
+                        {% if item.size %}
+                            <span class="block text-sm opacity-70">{{ item.size|file_size }}</span>
+                        {% endif %}
+                    </span>
+                    {{ icon("arrow-down-tray", class="size-5 shrink-0 opacity-60 transition group-hover:opacity-100") }}
+                </a>
+            {% endif %}
+        {% endfor %}
+    </div>
+{% elif field.kind == "links" %}
+    <div data-field="{{ field.key }}">
+        <h2 class="text-xl font-semibold tracking-tight">{{ field.label }}</h2>
+        <ul class="mt-3 flex flex-wrap gap-x-6 gap-y-2">
+            {% for item in field.items %}
+                <li>
+                    {% if item.url %}
+                        <a href="{{ item.url }}" class="text-(--wire-accent) underline underline-offset-4">{{ item.title }}</a>
+                    {% else %}
+                        {{ item.title }}
+                    {% endif %}
+                </li>
+            {% endfor %}
+        </ul>
+    </div>
+{% elif field.kind == "value" %}
+    <div data-field="{{ field.key }}">
+        <div class="text-sm opacity-60">{{ field.label }}</div>
+        <div class="mt-1 font-medium">
+            {% if field.items %}
+                <ul class="flex flex-wrap gap-2">
+                    {% for item in field.items %}
+                        <li class="rounded-full bg-current/10 px-3 py-1 text-sm font-normal">{{ item }}</li>
+                    {% endfor %}
+                </ul>
+            {% elif field.href %}
+                <a
+                    href="{{ field.href }}"
+                    {% if field.external %}target="_blank" rel="noopener noreferrer"{% endif %}
+                    class="break-all text-(--wire-accent) underline underline-offset-4"
+                >{{ field.text }}</a>
+            {% elif field.swatch %}
+                <span class="inline-flex items-center gap-2">
+                    <span class="size-5 rounded-full border border-current/15" style="background-color: {{ field.swatch }}"></span>
+                    {{ field.swatch }}
+                </span>
+            {% else %}
+                {{ field.text }}
+            {% endif %}
+        </div>
+    </div>
+{% endif %}

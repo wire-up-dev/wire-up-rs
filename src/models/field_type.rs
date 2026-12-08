@@ -1,0 +1,138 @@
+use serde_json::{Map, Value};
+
+pub type Field = Map<String, Value>;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FieldType {
+    Text,
+    Textarea,
+    RichText,
+    Number,
+    Money,
+    Date,
+    Datetime,
+    Boolean,
+    Select,
+    Photo,
+    Video,
+    Audio,
+    Document,
+    MediaGallery,
+    Url,
+    Email,
+    Color,
+    Tags,
+    MultiSelect,
+    Relationship,
+}
+
+impl FieldType {
+    pub const ALL: [Self; 20] = [
+        Self::Text,
+        Self::Textarea,
+        Self::RichText,
+        Self::Number,
+        Self::Money,
+        Self::Date,
+        Self::Datetime,
+        Self::Boolean,
+        Self::Select,
+        Self::Photo,
+        Self::Video,
+        Self::Audio,
+        Self::Document,
+        Self::MediaGallery,
+        Self::Url,
+        Self::Email,
+        Self::Color,
+        Self::Tags,
+        Self::MultiSelect,
+        Self::Relationship,
+    ];
+
+    pub const fn value(self) -> &'static str {
+        match self {
+            Self::Text => "text",
+            Self::Textarea => "textarea",
+            Self::RichText => "rich-text",
+            Self::Number => "number",
+            Self::Money => "money",
+            Self::Date => "date",
+            Self::Datetime => "datetime",
+            Self::Boolean => "boolean",
+            Self::Select => "select",
+            Self::Photo => "photo",
+            Self::Video => "video",
+            Self::Audio => "audio",
+            Self::Document => "document",
+            Self::MediaGallery => "media-gallery",
+            Self::Url => "url",
+            Self::Email => "email",
+            Self::Color => "color",
+            Self::Tags => "tags",
+            Self::MultiSelect => "multi-select",
+            Self::Relationship => "relationship",
+        }
+    }
+
+    pub fn from_value(value: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|field_type| field_type.value() == value)
+    }
+
+    pub const fn accepts_media(self) -> &'static [&'static str] {
+        match self {
+            Self::Photo => &["image"],
+            Self::Video => &["video"],
+            Self::Audio => &["audio"],
+            Self::Document => &["document"],
+            Self::MediaGallery => &["image", "video"],
+            _ => &[],
+        }
+    }
+
+    pub const fn is_media(self) -> bool {
+        !self.accepts_media().is_empty()
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FieldPlacement {
+    Main,
+    Sidebar,
+    Hidden,
+}
+
+impl FieldPlacement {
+    pub fn from_value(value: &str) -> Option<Self> {
+        match value {
+            "main" => Some(Self::Main),
+            "sidebar" => Some(Self::Sidebar),
+            "hidden" => Some(Self::Hidden),
+            _ => None,
+        }
+    }
+}
+
+pub fn field_key(field: &Field) -> String {
+    field.get("key").map(field_string).unwrap_or_default()
+}
+
+pub fn field_type(field: &Field) -> Option<FieldType> {
+    field
+        .get("type")
+        .map(field_string)
+        .and_then(|value| FieldType::from_value(&value))
+}
+
+pub fn is_translatable(field: &Field) -> bool {
+    field.get("translatable").is_some_and(crate::models::behaviours::truthy)
+}
+
+fn field_string(value: &Value) -> String {
+    match value {
+        Value::String(text) => text.clone(),
+        Value::Number(number) => number.to_string(),
+        Value::Bool(true) => "1".to_owned(),
+        _ => String::new(),
+    }
+}

@@ -1,0 +1,11 @@
+{% from "site.blocks.partials" import section_class %}
+{% if block.data.trail|length > 1 %}
+    <section class="{{ section_class(flag(block.content.hasBackground), block.pad) }}">
+        <div class="mx-auto max-w-(--wire-container) px-(--wire-gutter)">
+            {% set crumbs = block.data.trail %}
+            {% set crumb_align = plain(block, "align", "center") %}
+            {% set crumb_separator = plain(block, "separator", "/") %}
+            {% include "site.breadcrumbs" %}
+        </div>
+    </section>
+{% endif %}

@@ -1,0 +1,70 @@
+{% from "site.blocks.partials" import heading_html %}
+{% set level = heading_level(block.content.headingLevel) %}
+{% set has_bg = flag(block.content.hasBackground) %}
+{% set layout = choice(block.content.layout, ["grid", "list"], "grid") %}
+{% set columns = number(block.content.columns, 3) %}
+{% set show_image = flag(block.content.showImage, true) %}
+{% set image_shape = plain(block, "imageShape", "landscape") %}
+{% set image_fit = plain(block, "imageFit", "cover") %}
+{% set heading_text = text(block, "heading") %}
+{% set placeholder = text(block, "placeholder") or t("Search") %}
+{% set term = block.data.term or "" %}
+{% set groups = block.data.groups or [] %}
+{% set grid_cols = "sm:grid-cols-2" if columns == 2 else ("sm:grid-cols-2 lg:grid-cols-4" if columns == 4 else "sm:grid-cols-2 lg:grid-cols-3") %}
+
+<section class="w-full {{ block.pad }}{% if has_bg %} bg-(--wire-card-bg) text-(--wire-card-text){% endif %}">
+    <div class="mx-auto max-w-(--wire-container) px-(--wire-gutter)">
+        {% if heading_text|strip_tags != "" %}{{ heading_html(heading_text, level, "mb-8 text-center") }}{% endif %}
+
+        <form method="get" role="search" class="mx-auto flex max-w-xl items-center gap-3">
+            <div class="group/input relative block w-full flex-1">
+                <input
+                    type="search"
+                    name="search"
+                    value="{{ term }}"
+                    maxlength="100"
+                    placeholder="{{ placeholder }}"
+                    aria-label="{{ placeholder }}"
+                    class="block h-10 w-full appearance-none rounded-lg border border-zinc-200 border-b-zinc-300/80 bg-white py-2 ps-3 pe-3 text-base leading-[1.375rem] text-zinc-700 shadow-xs placeholder-zinc-400 sm:text-sm dark:border-white/10 dark:bg-white/10 dark:text-zinc-300 dark:placeholder-zinc-400 dark:shadow-none"
+                />
+            </div>
+            <button
+                type="submit"
+                aria-label="{{ t("Search") }}"
+                class="relative inline-flex h-10 w-10 items-center justify-center gap-2 rounded-lg border border-black/10 bg-[var(--color-accent)] text-sm font-medium whitespace-nowrap text-[var(--color-accent-foreground)] shadow-[inset_0px_1px_--theme(--color-white/.2)] hover:bg-[color-mix(in_oklab,_var(--color-accent),_transparent_10%)] dark:border-0"
+            >{{ icon("magnifying-glass", variant="mini", class="size-5 shrink-0") }}</button>
+        </form>
+
+        {% if term %}
+            {% if not groups %}
+                <p class="mt-10 text-center text-sm text-zinc-500 dark:text-white/70">{{ t("No results for “:query”.", query=term) }}</p>
+            {% else %}
+                <div class="mt-6 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-sm font-medium">
+                    {% for group in groups %}
+                        <a href="#search-{{ block.id }}-{{ group.key }}" class="transition hover:text-(--wire-accent)">{{ group.total|number_format }} {{ group.label }}</a>
+                        {% if not loop.last %}
+                            <span class="text-zinc-400 dark:text-zinc-500" aria-hidden="true">&bull;</span>
+                        {% endif %}
+                    {% endfor %}
+                </div>
+
+                <div class="mt-12 space-y-14">
+                    {% for group in groups %}
+                        <div id="search-{{ block.id }}-{{ group.key }}" class="scroll-mt-24">
+                            <div class="mb-6 flex items-center gap-4">
+                                <div class="text-sm font-medium tracking-wide text-zinc-500 uppercase dark:text-zinc-400">{{ group.label }}</div>
+                                <div class="h-px flex-1 bg-black/10 dark:bg-white/10"></div>
+                            </div>
+
+                            <div class="{{ "flex flex-col divide-y divide-black/10 lg:w-3/4 dark:divide-white/10" if layout == "list" else "grid grid-cols-1 gap-6 " ~ grid_cols }}">
+                                {% for result in group.results %}
+                                    {% include "site.blocks.search-result" %}
+                                {% endfor %}
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endif %}
+    </div>
+</section>

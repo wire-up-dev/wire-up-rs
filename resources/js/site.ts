@@ -132,9 +132,82 @@ const stepGallery = (dialog: HTMLDialogElement, direction: number): void => {
 const openDialogGallery = (): HTMLDialogElement | null =>
     document.querySelector<HTMLDialogElement>('dialog[data-gallery-lightbox][open]');
 
+const activeThumbClasses = ['ring-2', 'ring-(--wire-accent)', 'ring-offset-2'];
+const idleThumbClasses = ['opacity-70', 'hover:opacity-100'];
+
+const selectGalleryThumb = (gallery: HTMLElement, thumb: HTMLElement): void => {
+    const main = gallery.querySelector<HTMLElement>('[data-gallery-main]');
+    const image = gallery.querySelector<HTMLImageElement>('[data-gallery-main-image]');
+    if (!main || !image) {
+        return;
+    }
+
+    main.dataset.galleryOpen = thumb.dataset.galleryThumb ?? '0';
+    image.src = thumb.dataset.poster ?? '';
+    image.alt = thumb.dataset.alt ?? '';
+    gallery.querySelector('[data-gallery-main-play]')?.classList.toggle('hidden', !thumb.hasAttribute('data-video'));
+
+    gallery.querySelectorAll<HTMLElement>('[data-gallery-thumb]').forEach((other) => {
+        const active = other === thumb;
+        activeThumbClasses.forEach((name) => other.classList.toggle(name, active));
+        idleThumbClasses.forEach((name) => other.classList.toggle(name, !active));
+    });
+};
+
+const loadMoreRecords = async (link: HTMLAnchorElement): Promise<void> => {
+    const key = link.dataset.loadMore ?? '';
+    if (link.getAttribute('aria-disabled') === 'true') {
+        return;
+    }
+    link.setAttribute('aria-disabled', 'true');
+
+    try {
+        const response = await fetch(link.href, { headers: { Accept: 'text/html' } });
+        const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+        const selector = `[data-collection-items="${CSS.escape(key)}"]`;
+        const incoming = page.querySelector(selector);
+        const list = document.querySelector(selector);
+        if (incoming && list) {
+            list.append(...incoming.children);
+        }
+
+        const next = page.querySelector<HTMLAnchorElement>(`a[data-load-more="${CSS.escape(key)}"]`);
+        if (next) {
+            link.href = next.href;
+            link.removeAttribute('aria-disabled');
+        } else {
+            link.closest('[data-load-more-wrapper]')?.remove();
+        }
+    } catch {
+        link.removeAttribute('aria-disabled');
+    }
+};
+
+const loadMoreObserver = new IntersectionObserver((entries) => {
+    entries
+        .filter((entry) => entry.isIntersecting && entry.target instanceof HTMLAnchorElement)
+        .forEach((entry) => void loadMoreRecords(entry.target as HTMLAnchorElement));
+});
+
+document.querySelectorAll('a[data-load-more]').forEach((link) => loadMoreObserver.observe(link));
+
 document.addEventListener('click', (event) => {
     const target = event.target;
     if (!(target instanceof Element)) {
+        return;
+    }
+
+    const thumb = target.closest<HTMLElement>('[data-gallery-thumb]');
+    const thumbGallery = thumb?.closest<HTMLElement>('[data-gallery]');
+    if (thumb && thumbGallery) {
+        selectGalleryThumb(thumbGallery, thumb);
+        return;
+    }
+
+    const loadMore = target.closest<HTMLAnchorElement>('a[data-load-more]');
+    if (loadMore) {
+        event.preventDefault();
+        void loadMoreRecords(loadMore);
         return;
     }
 
@@ -142,8 +215,9 @@ document.addEventListener('click', (event) => {
     const gallery = opener?.closest<HTMLElement>('[data-gallery]');
     const lightbox = gallery?.querySelector<HTMLDialogElement>('dialog[data-gallery-lightbox]');
     if (opener && gallery && lightbox) {
+        const items = gallery.querySelectorAll<HTMLElement>('[data-gallery-item]');
         galleries.set(lightbox, {
-            items: [...gallery.querySelectorAll<HTMLElement>('[data-gallery-open]')],
+            items: [...(items.length > 0 ? items : gallery.querySelectorAll<HTMLElement>('[data-gallery-open]'))],
             index: Number(opener.dataset.galleryOpen ?? 0),
         });
         showGalleryItem(lightbox);

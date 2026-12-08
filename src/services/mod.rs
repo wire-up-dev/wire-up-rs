@@ -1,7 +1,14 @@
 pub mod block_html_sanitizer;
+pub mod breadcrumbs;
+pub mod media_urls;
 pub mod menu_resolver;
 pub mod page_cache;
+pub mod record_collection_query;
+pub mod record_field_text;
+pub mod record_neighbour_query;
+pub mod record_view;
 pub mod settings;
+pub mod site_search_query;
 pub mod site_settings;
 pub mod site_view;
 pub mod theme_css;

@@ -1,0 +1,30 @@
+{% if layout == "list" %}
+    <a href="{{ result.url }}" class="group flex items-start gap-6 py-6">
+        {% if show_image and result.image %}
+            {% set card = {"src": result.image, "srcset": none, "alt": result.title, "shape": "none", "fit": image_fit, "class": "size-32 shrink-0 rounded-(--wire-radius) sm:size-44"} %}
+            {% include "site.blocks.card-image" %}
+        {% endif %}
+        <div class="min-w-0">
+            <h3 class="text-lg font-semibold tracking-tight group-hover:text-(--wire-accent)">{{ result.title }}</h3>
+            {% if result.excerpt %}
+                <p class="mt-1 leading-(--wire-body-leading) opacity-80">{{ result.excerpt }}</p>
+            {% endif %}
+        </div>
+    </a>
+{% else %}
+    <a
+        href="{{ result.url }}"
+        class="group wire-card wire-card--search flex h-full flex-col overflow-hidden rounded-(--wire-radius) shadow-sm transition hover:shadow-md"
+    >
+        {% if show_image and result.image %}
+            {% set card = {"src": result.image, "srcset": none, "alt": result.title, "shape": image_shape, "fit": image_fit, "class": "w-full"} %}
+            {% include "site.blocks.card-image" %}
+        {% endif %}
+        <div class="flex grow flex-col gap-2 p-5">
+            <h3 class="text-lg font-semibold tracking-tight group-hover:text-(--wire-accent)">{{ result.title }}</h3>
+            {% if result.excerpt %}
+                <p class="leading-(--wire-body-leading) opacity-80">{{ result.excerpt }}</p>
+            {% endif %}
+        </div>
+    </a>
+{% endif %}

@@ -1,0 +1,30 @@
+{% extends "site.layout" %}
+{% block content %}
+<section class="w-full py-16">
+    <div class="mx-auto max-w-(--wire-container) px-(--wire-gutter)">
+        <h1 class="mb-10 text-(length:--wire-heading-size) tracking-tight text-(--wire-heading)">
+            {{ title }}
+        </h1>
+
+        {% if records %}
+            {% set cards = records %}
+            {% set collection_key = key %}
+            {% set list_layout = false %}
+            {% set columns = 3 %}
+            {% set card_bg = "" %}
+            {% set card_text = "" %}
+            {% set dim_text = true %}
+            {% set fields_under_title = false %}
+            {% set image_shape = "landscape" %}
+            {% set image_fit = "cover" %}
+            {% include "site.records.cards" %}
+
+            {% if pages.last_page > 1 %}
+                <div class="mt-10">
+                    {% include "site.pagination" %}
+                </div>
+            {% endif %}
+        {% endif %}
+    </div>
+</section>
+{% endblock %}

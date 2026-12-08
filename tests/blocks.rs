@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use app::blocks::template::{parse_video_url, srcset};
-use app::blocks::{BlockType, color, heading, page_content};
+use app::blocks::{BlockOwner, BlockType, SiteRequest, color, heading, page_content};
 use app::localization;
 use app::models::behaviours::{BlockInput, HasBlocks};
 use app::models::{HasSlugs, HasTranslations, Locale, Media, Page};
@@ -534,6 +534,18 @@ async fn only_pages_with_a_code_block_load_the_highlighter(_: Application) {
     let with_code = page_with_blocks("Docs", vec![input("code", json!({ "code": "fn main() {}" }))]).await;
     let without_code = page_with_blocks("About", vec![input("rich-text", json!({}))]).await;
 
-    assert!(page_content(&with_code, "page").await.unwrap().has_code);
-    assert!(!page_content(&without_code, "page").await.unwrap().has_code);
+    let request = SiteRequest::default();
+
+    assert!(
+        page_content(BlockOwner::Page(&with_code), &request)
+            .await
+            .unwrap()
+            .has_code
+    );
+    assert!(
+        !page_content(BlockOwner::Page(&without_code), &request)
+            .await
+            .unwrap()
+            .has_code
+    );
 }
