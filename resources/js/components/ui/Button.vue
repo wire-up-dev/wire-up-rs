@@ -1,0 +1,97 @@
+<script setup lang="ts">
+import { Link } from '@inertiajs/vue3';
+import { computed } from 'vue';
+import { cn } from '@/lib/cn';
+import Icon from './Icon.vue';
+import Tooltip from './Tooltip.vue';
+import type { IconName, IconVariant } from './icons';
+
+export type ButtonVariant = 'outline' | 'primary' | 'filled' | 'ghost' | 'subtle' | 'danger';
+export type ButtonSize = 'base' | 'sm' | 'xs';
+
+const props = withDefaults(
+    defineProps<{
+        variant?: ButtonVariant;
+        size?: ButtonSize;
+        type?: 'button' | 'submit' | 'reset';
+        icon?: IconName;
+        iconTrailing?: IconName;
+        iconVariant?: IconVariant;
+        square?: boolean;
+        inset?: boolean;
+        loading?: boolean;
+        disabled?: boolean;
+        href?: string;
+        external?: boolean;
+        tooltip?: string;
+        tooltipPosition?: 'top' | 'bottom' | 'left' | 'right';
+        class?: string;
+    }>(),
+    { variant: 'outline', size: 'base', type: 'button', iconVariant: 'mini' },
+);
+
+const variants: Record<ButtonVariant, string> = {
+    outline:
+        'bg-white hover:bg-zinc-50 dark:bg-zinc-700 dark:hover:bg-zinc-600/75 text-zinc-800 dark:text-white border border-zinc-200 border-b-zinc-300/80 dark:border-zinc-600 dark:hover:border-zinc-500 shadow-xs',
+    primary: 'bg-accent hover:bg-accent/90 text-accent-foreground border border-black/10 dark:border-0 shadow-xs',
+    filled: 'bg-zinc-800/5 hover:bg-zinc-800/10 dark:bg-white/10 dark:hover:bg-white/20 text-zinc-800 dark:text-white',
+    ghost: 'bg-transparent hover:bg-zinc-800/5 dark:hover:bg-white/15 text-zinc-800 dark:text-white',
+    subtle: 'bg-transparent hover:bg-zinc-800/5 dark:hover:bg-white/15 text-zinc-400 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-white',
+    danger: 'bg-red-500 hover:bg-red-600 text-white border border-red-600 shadow-xs',
+};
+
+const sizes: Record<ButtonSize, { base: string; square: string; inset: string }> = {
+    base: { base: 'h-10 px-4 text-sm', square: 'w-10 px-0', inset: '-my-2 -mx-4' },
+    sm: { base: 'h-8 px-3 text-sm', square: 'w-8 px-0', inset: '-my-1 -mx-3' },
+    xs: { base: 'h-6 px-2 text-xs', square: 'w-6 px-0', inset: '-my-0.5 -mx-2' },
+};
+
+const iconSize = computed<IconVariant>(() => (props.size === 'xs' ? 'micro' : props.iconVariant));
+
+const classes = computed(() =>
+    cn(
+        'relative inline-flex items-center justify-center gap-2 rounded-lg font-medium whitespace-nowrap select-none',
+        'disabled:pointer-events-none disabled:opacity-75 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-accent-foreground',
+        variants[props.variant],
+        sizes[props.size].base,
+        props.square && sizes[props.size].square,
+        props.inset && sizes[props.size].inset,
+        props.class,
+    ),
+);
+
+const tag = computed(() => (props.href ? (props.external ? 'a' : Link) : 'button'));
+</script>
+
+<template>
+    <Tooltip v-if="tooltip" :content="tooltip" :position="tooltipPosition">
+        <component
+            :is="tag"
+            :href="href"
+            :type="href ? undefined : type"
+            :disabled="disabled || loading"
+            :class="classes"
+            :aria-label="square && tooltip ? tooltip : undefined"
+            :data-loading="loading || undefined"
+        >
+            <Icon v-if="loading" name="arrow-path" :variant="iconSize" class="animate-spin" />
+            <Icon v-else-if="icon" :name="icon" :variant="iconSize" />
+            <slot />
+            <Icon v-if="iconTrailing" :name="iconTrailing" :variant="iconSize" />
+        </component>
+    </Tooltip>
+    <component
+        v-else
+        :is="tag"
+        :href="href"
+        :type="href ? undefined : type"
+        :disabled="disabled || loading"
+        :class="classes"
+        :data-loading="loading || undefined"
+    >
+        <Icon v-if="loading" name="arrow-path" :variant="iconSize" class="animate-spin" />
+        <Icon v-else-if="icon" :name="icon" :variant="iconSize" />
+        <slot />
+        <Icon v-if="iconTrailing" :name="iconTrailing" :variant="iconSize" />
+    </component>
+</template>

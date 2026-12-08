@@ -14,6 +14,7 @@ This is a full-stack Laravel for Rust application with an Inertia + Vue + TypeSc
 - `src/events/` & `src/listeners/` — Application events and listeners.
 - `database/migrations/` — SQL migrations.
 - `resources/js/pages/` — Inertia Vue page components.
+- `resources/js/components/ui/` — the admin component library (Flux-shaped API on Reka UI); add icons to `scripts/generate-icons.mjs` and regenerate `icons.ts`; `/ui` is the gallery.
 - `tests/` — Feature and direct component tests (`#[laravel::test]`).
 
 ## Commands

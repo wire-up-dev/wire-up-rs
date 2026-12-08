@@ -1,0 +1,185 @@
+<script setup lang="ts">
+import { computed, ref, useId } from 'vue';
+import { cn } from '@/lib/cn';
+import Description from './Description.vue';
+import Field from './Field.vue';
+import FieldError from './FieldError.vue';
+import Icon from './Icon.vue';
+import Label from './Label.vue';
+import type { IconName } from './icons';
+
+defineOptions({ inheritAttrs: false });
+
+const props = withDefaults(
+    defineProps<{
+        type?: string;
+        label?: string;
+        description?: string;
+        badge?: string;
+        error?: string;
+        placeholder?: string;
+        size?: 'base' | 'sm';
+        icon?: IconName;
+        viewable?: boolean;
+        clearable?: boolean;
+        copyable?: boolean;
+        disabled?: boolean;
+        readonly?: boolean;
+        required?: boolean;
+        class?: string;
+    }>(),
+    { type: 'text', size: 'base' },
+);
+
+const model = defineModel<string | number | null>();
+
+const id = useId();
+const revealed = ref(false);
+const copied = ref(false);
+
+const effectiveType = computed(() => (props.viewable && revealed.value ? 'text' : props.type));
+
+const hasTrailing = computed(() => props.viewable || props.clearable || props.copyable);
+
+async function copy() {
+    if (model.value === null || model.value === undefined) {
+        return;
+    }
+
+    await navigator.clipboard.writeText(String(model.value));
+    copied.value = true;
+    setTimeout(() => (copied.value = false), 1500);
+}
+
+const sizes = {
+    base: 'h-10 py-2 text-base sm:text-sm',
+    sm: 'h-8 py-1.5 text-sm',
+};
+</script>
+
+<template>
+    <Field v-if="label || description || error" :class="props.class">
+        <Label v-if="label" :for="id" :badge="badge">{{ label }}</Label>
+        <Description v-if="description">{{ description }}</Description>
+        <div class="relative">
+            <Icon
+                v-if="icon"
+                :name="icon"
+                variant="mini"
+                class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-zinc-400"
+            />
+            <input
+                v-bind="$attrs"
+                :id="id"
+                v-model="model"
+                :type="effectiveType"
+                :placeholder="placeholder"
+                :disabled="disabled"
+                :readonly="readonly"
+                :required="required"
+                :aria-invalid="error ? 'true' : undefined"
+                :class="
+                    cn(
+                        'w-full rounded-lg border border-zinc-200 border-b-zinc-300/80 bg-white px-3 text-zinc-700 shadow-xs placeholder:text-zinc-400 dark:border-white/10 dark:bg-white/10 dark:text-zinc-300 dark:placeholder:text-zinc-500',
+                        'focus:ring-2 focus:ring-accent focus:ring-offset-2 focus:ring-offset-accent-foreground focus:outline-hidden',
+                        'disabled:opacity-75 disabled:shadow-none',
+                        error && 'border-red-500 dark:border-red-500',
+                        sizes[size],
+                        icon && 'pl-10',
+                        hasTrailing && 'pr-10',
+                    )
+                "
+            />
+            <div
+                v-if="hasTrailing"
+                class="absolute top-1/2 right-2 flex -translate-y-1/2 items-center gap-1 text-zinc-400"
+            >
+                <button
+                    v-if="viewable"
+                    type="button"
+                    class="rounded p-1 hover:text-zinc-800 dark:hover:text-white"
+                    :aria-label="revealed ? 'Hide' : 'Show'"
+                    @click="revealed = !revealed"
+                >
+                    <Icon :name="revealed ? 'eye-slash' : 'eye'" variant="mini" />
+                </button>
+                <button
+                    v-if="copyable"
+                    type="button"
+                    class="rounded p-1 hover:text-zinc-800 dark:hover:text-white"
+                    aria-label="Copy"
+                    @click="copy"
+                >
+                    <Icon :name="copied ? 'check' : 'clipboard-document'" variant="mini" />
+                </button>
+                <button
+                    v-if="clearable && model"
+                    type="button"
+                    class="rounded p-1 hover:text-zinc-800 dark:hover:text-white"
+                    aria-label="Clear"
+                    @click="model = ''"
+                >
+                    <Icon name="x-mark" variant="mini" />
+                </button>
+            </div>
+        </div>
+        <FieldError :message="error" />
+    </Field>
+    <div v-else :class="cn('relative', props.class)">
+        <Icon
+            v-if="icon"
+            :name="icon"
+            variant="mini"
+            class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-zinc-400"
+        />
+        <input
+            v-bind="$attrs"
+            :id="id"
+            v-model="model"
+            :type="effectiveType"
+            :placeholder="placeholder"
+            :disabled="disabled"
+            :readonly="readonly"
+            :required="required"
+            :class="
+                cn(
+                    'w-full rounded-lg border border-zinc-200 border-b-zinc-300/80 bg-white px-3 text-zinc-700 shadow-xs placeholder:text-zinc-400 dark:border-white/10 dark:bg-white/10 dark:text-zinc-300 dark:placeholder:text-zinc-500',
+                    'focus:ring-2 focus:ring-accent focus:ring-offset-2 focus:ring-offset-accent-foreground focus:outline-hidden',
+                    'disabled:opacity-75 disabled:shadow-none',
+                    sizes[size],
+                    icon && 'pl-10',
+                    hasTrailing && 'pr-10',
+                )
+            "
+        />
+        <div v-if="hasTrailing" class="absolute top-1/2 right-2 flex -translate-y-1/2 items-center gap-1 text-zinc-400">
+            <button
+                v-if="viewable"
+                type="button"
+                class="rounded p-1 hover:text-zinc-800 dark:hover:text-white"
+                :aria-label="revealed ? 'Hide' : 'Show'"
+                @click="revealed = !revealed"
+            >
+                <Icon :name="revealed ? 'eye-slash' : 'eye'" variant="mini" />
+            </button>
+            <button
+                v-if="copyable"
+                type="button"
+                class="rounded p-1 hover:text-zinc-800 dark:hover:text-white"
+                aria-label="Copy"
+                @click="copy"
+            >
+                <Icon :name="copied ? 'check' : 'clipboard-document'" variant="mini" />
+            </button>
+            <button
+                v-if="clearable && model"
+                type="button"
+                class="rounded p-1 hover:text-zinc-800 dark:hover:text-white"
+                aria-label="Clear"
+                @click="model = ''"
+            >
+                <Icon name="x-mark" variant="mini" />
+            </button>
+        </div>
+    </div>
+</template>

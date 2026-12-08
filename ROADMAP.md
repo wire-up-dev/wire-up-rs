@@ -1,8 +1,8 @@
 # Wire Up on Laravel Rust: port roadmap
 
-Written 2026-12-02 against Wire Up v0.9.6 (PHP, Laravel 13, Livewire 4, Flux Pro) and the Laravel Rust first beta released 2026-12-01. The PHP app at `../wire-up` stays the product. This document is the brief for the Rust rewrite: what exists today, what the framework gives you, what you have to build, and in which order.
+Written 2026-12-02, updated 2026-12-08, against Wire Up v0.9.6 (PHP, Laravel 13, Livewire 4, Flux Pro) and the Laravel Rust first beta released 2026-12-01. The PHP app at `../wire-up` stays the product. This document is the brief for the Rust rewrite: what exists today, what the framework gives you, what you have to build, and in which order.
 
-The port is two rewrites in one. The backend moves from PHP to Rust, and the admin moves from Livewire plus Flux to Inertia plus React. Nothing from Composer carries over. Treat the PHP codebase as the specification and the site bundle format as the compatibility contract.
+The port is two rewrites in one. The backend moves from PHP to Rust, and the admin moves from Livewire plus Flux to Inertia plus Vue. Nothing from Composer carries over. Treat the PHP codebase as the specification and the site bundle format as the compatibility contract.
 
 ## Fixed decisions
 
@@ -10,8 +10,9 @@ These were settled before writing this document. Change them only on purpose.
 
 - Repo `wire-up-dev/wire-up-rs`, crate `wireup`, domain wireup.rs. The PHP repo keeps the bare `wire-up` name.
 - Target version to port: v0.9.6. Features added to the PHP app after that date are out of scope until the port reaches parity with v0.9.6.
-- App code is Rust on Laravel Rust. Admin is Inertia with React and TypeScript. Public site is MiniJinja templates, not Inertia (see "Public site rendering" below).
-- Database: PostgreSQL first (framework default and what its test harness needs), SQLite second, MySQL third. The PHP app's CI tests MySQL 8.4 and PostgreSQL 17 on top of SQLite.
+- App code is Rust on Laravel Rust. Admin is Inertia with Vue 3 and TypeScript (decided 2026-12-08; the framework ships React by default and its Inertia docs are React-only, but `@inertiajs/vue3` and `@inertiajs/vite` work unchanged). Public site is MiniJinja templates, not Inertia (see "Public site rendering" below).
+- Admin components are our own Vue port of the Flux API in `resources/js/components/ui`, built on Reka UI headless primitives, Heroicons and Tailwind 4 (see "Admin component library" below). No third-party component kit; the look must match the PHP admin so owners can move between the two.
+- Database: SQLite first (decided 2026-12-08; it is what most Wire Up installs run on and needs no server locally or in CI), PostgreSQL second, MySQL third. Both `database-sqlite` and `database-postgres` features are compiled in, so the driver is chosen by `DATABASE_URL`. Tests run on in-memory SQLite. The PHP app's CI tests MySQL 8.4 and PostgreSQL 17 on top of SQLite.
 - Compatibility contract: the site bundle (`SiteBundle` format v1: `manifest.json` + `site.json` + media files) exported by the PHP app must import into the Rust app without conversion. That means identical table names, column names, JSON shapes for `blocks.content`, `record_types.fields`, `records.data`, `pages.metadata`, `settings.value` and `mediables.crop`. The bundle is also how a real site will move between the two apps, so it doubles as the end-to-end test.
 - Secrets are not migrated. The PHP app encrypts secret settings with Laravel's `Crypt` (AES-256-CBC plus HMAC, base64 JSON envelope). Bundles exported without secrets are the import path, and owners re-enter API keys. Do not try to make the Rust decryptor byte-compatible.
 - Signed image URLs (`/img/{options}/{path}`) do not need to stay byte-compatible with Laravel's signature. A ported site regenerates them on first render.
@@ -70,7 +71,7 @@ Verified against the Laravel Rust docs on 2026-12-02. "Documented" means the doc
 | Filesystem | Documented | local, public, s3 disks; temporary URLs; `storage::fake`. 8 MiB limit on `get`, stream larger files. |
 | Image processing | Missing | Build on the `image` crate plus a WebP encoder. HEIC needs libheif bindings; make it optional like Imagick is today. |
 | Views | Documented | MiniJinja: extends, blocks, includes, macros as components, filters, fragments. No translation helper. Auto-escaped. |
-| Inertia | Documented | React examples only; shared props, `useForm`, deferred and optional props, partial reloads, SSR, error pages. Vue and Svelte are mentioned but not documented. |
+| Inertia | Documented | React examples only; shared props, `useForm`, deferred and optional props, partial reloads, SSR, error pages. Vue and Svelte are mentioned but not documented. Vue verified working on 0.2.0 with the stock `vite` and `inertia_head` template helpers. |
 | Localisation / translations | Missing | The docs page 404s. Build the locale registry, the URL prefix handling, and a `t()` template function backed by the `ui_translations` setting. |
 | Logging and error handling | Documented | `tracing`, daily files, JSON format, Sentry via a tracing layer, custom error pages, `with_errors` hooks. |
 | Console commands | Documented | `src/console`, `laravel <command>`. |
@@ -93,9 +94,67 @@ The PHP site has five Livewire islands that need a replacement:
 | `site.newsletter-signup` | Same pattern. |
 | `site.record-collection` (load more) | Server-rendered pages; "load more" fetches a MiniJinja fragment (`fragment("results")`) and appends it. |
 | `site.record-search` | GET form with `?q=`; fragment for live results. |
-| `site.booking` (five-step wizard) | The one piece that justifies a React island. Mount a small React app into the block's container, talk to JSON endpoints for availability and submission. |
+| `site.booking` (five-step wizard) | The one piece that justifies a Vue island. Mount a small Vue app into the block's container, talk to JSON endpoints for availability and submission. |
 
-The admin is Inertia. Pick one React component library early and stay with it; shadcn/ui on Radix plus Tailwind 4 is the obvious fit for the Flux look. Flux Pro components in use today that need a React equivalent: editor (Tiptap, use `@tiptap/react`), command palette, color picker, pillbox (tag input), calendar and date picker, chart, modal, toast, dropdown, table, tabs, switch, badge, tooltip.
+## Admin component library
+
+The PHP admin uses Flux Pro. Nothing from it can be reused in Vue, so the admin gets a Vue component set with the same names, props and slots, so that the Blade admin views read as a specification for the Vue pages. Rules: one file per component in `resources/js/components/ui`, exported from its `index.ts`; Reka UI for anything with keyboard or focus behaviour; Heroicons through the generated `icons.ts` registry (`node scripts/generate-icons.mjs` after adding a name); `cn()` for class merging; theme tokens from `resources/css/app.css` (`accent`, `accent-foreground`, Inter, class-based dark mode). The `/ui` page is the gallery and the visual regression check.
+
+Status against the Flux usage counted in the PHP admin on 2026-12-08:
+
+| Flux component | Vue | Basis | Notes |
+| --- | --- | --- | --- |
+| button | done | native | variants outline, primary, filled, ghost, subtle, danger; sizes base, sm, xs; icon, loading, square, href via Inertia `Link`, tooltip |
+| icon | done | Heroicons | outline, solid, mini, micro; 129 names registered |
+| heading, subheading, text, link | done | native | |
+| field, label, description, error | done | native | `badge` on label |
+| input | done | native | viewable, clearable, copyable, icon, badge, error |
+| textarea, select (native) | done | native | |
+| checkbox, switch | done | Reka | boolean or array model; switch `align="left"` as used everywhere in the PHP admin |
+| radio.group, radio | done | Reka | default and segmented variants (segmented is the PHP admin's default style) |
+| badge | done | native | 18 colours, pill, sm, icon, `as="button"` |
+| separator, spacer, card, callout, avatar | done | native | callout with heading, text, inline, actions slot |
+| modal, modal.trigger, modal.close | done | Reka Dialog | name-based registry in `lib/modals.ts` mirrors `Flux::modal()->show()`; variants default, flyout (right, left, bottom), bare; `closable`, `dismissible` |
+| dropdown, menu, menu.item, menu.separator, menu.radio.group, menu.radio | done | Reka DropdownMenu | `#trigger` slot; danger variant; href items |
+| toast | done | own | `lib/toast.ts` store plus `ToastGroup`; also drains an Inertia shared `toast` prop, which replaces the 114 server-side `Flux::toast()` calls |
+| tooltip | done | Reka Tooltip | |
+| select (listbox, 61 uses), select.option, with search and multiple | to build | Reka Listbox or Combobox | the most-used Pro component in the admin |
+| tabs, tab.group, tab.panel | to build | Reka Tabs | |
+| table, table.columns, table.rows, sortable columns, pagination | to build | native plus Inertia query params | |
+| navlist, navbar, sidebar, header, main, brand, profile | to build | native | the admin shell in Phase 2 |
+| breadcrumbs | to build | native | |
+| command (⌘K palette) | to build | Reka Combobox in a Dialog | |
+| editor (rich text) | to build | `@tiptap/vue-3` | Wire Up marks `Badge` and `TextColor`, source view |
+| pillbox (tags) | to build | Reka TagsInput | |
+| date-picker, calendar | to build | Reka Calendar and DateRangePicker | |
+| color picker | to build | native `<input type="color">` plus swatches | |
+| chart | to build | own SVG | dashboard sparklines only; no charting library |
+| accordion | to build | Reka Collapsible | block cards and settings groups |
+| kanban, autocomplete, context menu | not needed | | the PHP admin does not use them |
+
+## What ports and what does not
+
+Ports as a specification, almost line for line:
+
+- The schema: 49 migrations collapse into one forward-only migration set with identical table and column names, and the JSON column shapes stay byte-identical because the site bundle depends on them.
+- Business rules in models, traits, actions and services: publishing, revisions, translations, redirects, media usage checks, the permission registry, the shop and booking state machines. Rewrite in Rust reading the PHP as the spec; the 361 PHP test files are the acceptance criteria.
+- The 27 block templates and the public layouts, from Blade to MiniJinja; Alpine scripts move as they are.
+- The site CSS theme tokens, `site.css` and the design presets.
+- Mail templates, Markdown and `llms.txt` outputs, sitemap, feeds, structured data.
+
+Ports with a rewrite of the UI layer only:
+
+- Every admin page: the Livewire component becomes an Inertia handler plus a Vue page; form state moves to `useForm`; server toasts become the shared `toast` prop; `wire:sort` becomes a Vue drag-and-drop list; `@persist`ed modals become components mounted in the layout.
+- The five Livewire islands on the public site, as the table above says.
+- Queued jobs, scheduled commands and listeners, onto the framework's queue, scheduler and events.
+
+Must be built because the framework has no equivalent:
+
+- Two-factor auth, passkeys, image processing and the `/img` pipeline, SMTP mail, MCP server, the AI assistant loop, Stripe, localisation-aware 404s, session management pages. The crate table at the end lists the candidates.
+
+Not ported, by decision:
+
+- Flux Pro itself, Livewire-specific plumbing, Laravel `Crypt` and signed-URL byte compatibility, the PHP-only tooling. See "Deliberately not ported".
 
 ## Phases
 
@@ -103,9 +162,9 @@ Each phase has a gate. Do not start the next phase before the gate passes. Phase
 
 ### Phase 0: project skeleton
 
-- `laravel new` with the defaults (Inertia, React, TypeScript, Tailwind, Vite). Postgres via Herd if available, otherwise SQLite, say which.
+- Done 2026-12-08: `laravel new --rust` scaffold switched to Vue 3 (`@inertiajs/vue3`, `@vitejs/plugin-vue`, vue-tsc), SQLite file in `storage/app`, served by Herd at https://wire-up-rs.test (Herd runs `laravel dev` itself for a parked Laravel for Rust app; Vite needs `detectTls` set to the site name), crate renamed to `wireup`, the first component batch and the `/ui` gallery, CI with fmt, clippy, tests on Postgres 18, `types:check`, `check` and `build`.
 - Crate layout: one application crate. Modules mirror the PHP app: `models`, `actions`, `services`, `http/handlers`, `http/middleware`, `jobs`, `console`, `mcp`, `ai`, `integrations`.
-- CI on GitHub Actions: `cargo test` on PostgreSQL, SQLite and MySQL service containers; `cargo clippy -D warnings`; `cargo fmt --check`; `npm run build`; a coverage gate (`cargo-llvm-cov`) that starts at the real number and only moves up.
+- CI on GitHub Actions: `cargo test` on in-memory SQLite now, PostgreSQL and MySQL service containers added once the schema exists (Phase 1); `cargo clippy -D warnings`; `cargo fmt --check`; `npm run build`; a coverage gate (`cargo-llvm-cov`) that starts at the real number and only moves up.
 - Decide the ability-string authorization layer (see Phase 2) and the locale URL strategy (Phase 1) in code before writing handlers, since every handler depends on both.
 - Gate: app boots, migrations run on all three databases, a smoke test passes in CI.
 
@@ -146,12 +205,12 @@ Gate: a developer can sign in with 2FA or a passkey, invite a staff user, assign
 
 ### Phase 3: admin editors
 
-The largest frontend phase. Everything here is React.
+The largest frontend phase. Everything here is Vue on the component library above.
 
 - Pages index and records index: search, status filter, dynamic filters and columns from field flags, sorting, pagination, bulk publish, unpublish, add to category, delete; duplicate modal; CSV export; filters kept in the URL.
-- Block builder: ordered collapsible block cards with drag-and-drop (`dnd-kit`), expand and collapse all, per-block menu (add above or below, duplicate, delete with confirm), anchor field with uniqueness, block picker with search and the "from another page" copy source, item lists with add, remove and reorder, per-item media, record picker for collection and booking blocks, contact form field builder with custom fields and reordering.
+- Block builder: ordered collapsible block cards with drag-and-drop (`vue-draggable-plus` on SortableJS), expand and collapse all, per-block menu (add above or below, duplicate, delete with confirm), anchor field with uniqueness, block picker with search and the "from another page" copy source, item lists with add, remove and reorder, per-item media, record picker for collection and booking blocks, contact form field builder with custom fields and reordering.
 - Per-block settings forms for all 27 types, matching `components/admin/blocks/*`.
-- Rich text: Tiptap in React with the Wire Up marks (`Badge`, `TextColor` with theme tokens), heading, lists, alignment, links, paste cleaning, source view textarea.
+- Rich text: Tiptap through `@tiptap/vue-3` with the Wire Up marks (`Badge`, `TextColor` with theme tokens), heading, lists, alignment, links, paste cleaning, source view textarea.
 - Translated fields: one editing locale at a time (`locale` URL param), locale badges, errors reveal the locale that has them.
 - SEO panel (title, slug, description, OG image with desktop and mobile crops, noindex), layout panel, status and schedule, members-only, per-locale live switches, categories pillbox with inline create.
 - Save model: explicit Update, concurrency check with a content hash (xxh128 over row, blocks, translations), revision on every save, history modal with restore-into-form and discard.
@@ -211,7 +270,7 @@ Gate: Claude Code connected over stdio runs the `replicate-site` playbook agains
 - Cart: session cart, quantity caps from stock, buy box with subscribe for recurring products.
 - Admin: orders index with filters and CSV, order detail, fulfil, cancel, refund modal; shop settings tab.
 - Bookings: availability engine (weekly hours, step, buffer, notice, cutoff, closed ranges), 5-minute claim cells with a unique `starts_at` to prevent double booking, paid bookings holding the slot while payment is pending, manage page by token with cancel and move, ICS for customers and the owner feed, reminders command, clash detection, admin index with add booking and blocked time, detail with move, bookings settings tab, owner and customer notifications.
-- The booking React island on the public site.
+- The booking Vue island on the public site.
 
 Gate: a paid booking and a product order complete against Stripe test mode, webhooks reconcile them, refunds restock, and the PHP app's order and booking tests have Rust equivalents.
 

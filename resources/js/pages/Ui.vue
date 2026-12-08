@@ -1,0 +1,258 @@
+<script setup lang="ts">
+import { Head } from '@inertiajs/vue3';
+import { ref } from 'vue';
+import {
+    Avatar,
+    Badge,
+    Button,
+    Callout,
+    Card,
+    Checkbox,
+    Dropdown,
+    Heading,
+    Input,
+    Menu,
+    MenuItem,
+    MenuRadio,
+    MenuRadioGroup,
+    MenuSeparator,
+    Modal,
+    ModalClose,
+    ModalTrigger,
+    Radio,
+    RadioGroup,
+    Select,
+    Separator,
+    Subheading,
+    Switch,
+    Text,
+    Textarea,
+    ToastGroup,
+    Tooltip,
+    modal,
+    toast,
+} from '@/components/ui';
+
+const name = ref('');
+const email = ref('');
+const notes = ref('');
+const locale = ref('en');
+const status = ref('draft');
+const layout = ref('main');
+const published = ref(true);
+const terms = ref(false);
+const sort = ref('newest');
+const dark = ref(document.documentElement.classList.contains('dark'));
+
+function toggleDark() {
+    dark.value = !dark.value;
+    document.documentElement.classList.toggle('dark', dark.value);
+}
+</script>
+
+<template>
+    <Head title="Components" />
+    <ToastGroup />
+
+    <div class="mx-auto grid max-w-4xl gap-10 px-6 py-12">
+        <div class="flex items-center gap-4">
+            <Heading size="xl" :level="1">Components</Heading>
+            <div class="flex-1" />
+            <Button variant="ghost" :icon="dark ? 'sun' : 'moon'" square @click="toggleDark" />
+        </div>
+
+        <section class="grid gap-4">
+            <Subheading>Buttons</Subheading>
+            <div class="flex flex-wrap items-center gap-3">
+                <Button variant="primary">Primary</Button>
+                <Button>Outline</Button>
+                <Button variant="filled">Filled</Button>
+                <Button variant="ghost">Ghost</Button>
+                <Button variant="subtle">Subtle</Button>
+                <Button variant="danger">Danger</Button>
+                <Button variant="primary" icon="plus">With icon</Button>
+                <Button icon-trailing="arrow-right">Trailing</Button>
+                <Button icon="pencil-square" square tooltip="Edit" />
+                <Button variant="primary" loading>Saving</Button>
+                <Button disabled>Disabled</Button>
+            </div>
+            <div class="flex flex-wrap items-center gap-3">
+                <Button size="sm" variant="primary">Small</Button>
+                <Button size="sm">Small</Button>
+                <Button size="xs" variant="primary">Tiny</Button>
+                <Button size="xs">Tiny</Button>
+                <Button href="/" variant="subtle" icon="arrow-left">Back home</Button>
+            </div>
+        </section>
+
+        <section class="grid gap-4">
+            <Subheading>Badges and avatars</Subheading>
+            <div class="flex flex-wrap items-center gap-2">
+                <Badge>Zinc</Badge>
+                <Badge color="green">Published</Badge>
+                <Badge color="amber">Scheduled</Badge>
+                <Badge color="red">Rejected</Badge>
+                <Badge color="blue" icon="sparkles">New</Badge>
+                <Badge color="purple" variant="pill" size="sm">Pill</Badge>
+                <Badge color="zinc" as="button">Clickable</Badge>
+            </div>
+            <div class="flex flex-wrap items-center gap-3">
+                <Avatar name="Razvan Iacob" size="xs" />
+                <Avatar name="Razvan Iacob" size="sm" />
+                <Avatar name="Razvan Iacob" />
+                <Avatar name="Razvan Iacob" size="lg" />
+                <Avatar initials="WU" size="xl" />
+            </div>
+        </section>
+
+        <section class="grid gap-4">
+            <Subheading>Callouts</Subheading>
+            <Callout heading="Draft saved" text="Your changes are stored locally until you publish." />
+            <Callout variant="success" heading="Published" text="The page is live at /about." />
+            <Callout variant="warning" text="Two translations are missing." inline />
+            <Callout variant="danger" heading="Update failed">
+                The server returned an error while installing version 0.9.7.
+                <template #actions>
+                    <Button size="sm">Retry</Button>
+                    <Button size="sm" variant="ghost">View log</Button>
+                </template>
+            </Callout>
+        </section>
+
+        <section class="grid gap-4">
+            <Subheading>Form fields</Subheading>
+            <Card>
+                <div class="grid gap-6">
+                    <div class="grid gap-6 sm:grid-cols-2">
+                        <Input v-model="name" label="Name" placeholder="Jane Doe" required />
+                        <Input v-model="email" label="Email" type="email" icon="envelope" badge="Required" clearable />
+                        <Input label="Password" type="password" viewable description="At least 12 characters." />
+                        <Input label="API key" model-value="wu_live_1234" readonly copyable />
+                        <Input label="Slug" model-value="about-us" error="This slug is already taken." />
+                        <Select v-model="locale" label="Locale" placeholder="Pick a locale">
+                            <option value="en">English</option>
+                            <option value="ro">Romanian</option>
+                            <option value="fr">French</option>
+                        </Select>
+                    </div>
+                    <Textarea v-model="notes" label="Notes" placeholder="Internal notes" :rows="3" />
+                    <RadioGroup
+                        v-model="status"
+                        label="Status"
+                        description="Only published pages are visible to visitors."
+                    >
+                        <Radio value="draft" label="Draft" description="Hidden from visitors." />
+                        <Radio value="published" label="Published" />
+                        <Radio value="scheduled" label="Scheduled" />
+                    </RadioGroup>
+                    <RadioGroup v-model="layout" label="Placement" variant="segmented" size="sm">
+                        <Radio value="main" label="Main" icon="document-text" />
+                        <Radio value="sidebar" label="Sidebar" icon="bars-3" />
+                        <Radio value="hidden" label="Hidden" icon="eye-slash" />
+                    </RadioGroup>
+                    <Switch
+                        v-model="published"
+                        label="Published"
+                        description="Visible on the public site."
+                        align="left"
+                    />
+                    <Checkbox v-model="terms" label="I agree to the terms" description="You can change this later." />
+                    <div class="flex gap-3">
+                        <Button
+                            variant="primary"
+                            @click="toast({ heading: 'Saved', text: 'Your changes are live.', variant: 'success' })"
+                            >Save</Button
+                        >
+                        <Button @click="toast({ text: 'Something went wrong.', variant: 'danger' })">Fail</Button>
+                        <Button
+                            variant="ghost"
+                            @click="toast({ text: 'Two translations are missing.', variant: 'warning' })"
+                            >Warn</Button
+                        >
+                    </div>
+                </div>
+            </Card>
+        </section>
+
+        <section class="grid gap-4">
+            <Subheading>Overlays</Subheading>
+            <div class="flex flex-wrap items-center gap-3">
+                <ModalTrigger name="confirm-delete">
+                    <Button variant="danger" icon="trash">Delete page</Button>
+                </ModalTrigger>
+                <Button @click="modal('edit-page').show()">Open flyout</Button>
+                <Dropdown>
+                    <template #trigger>
+                        <Button icon-trailing="chevron-down">Options</Button>
+                    </template>
+                    <Menu>
+                        <MenuItem icon="pencil-square">Edit</MenuItem>
+                        <MenuItem icon="document-duplicate">Duplicate</MenuItem>
+                        <MenuItem icon="arrow-top-right-on-square" href="/" external>Open site</MenuItem>
+                        <MenuSeparator />
+                        <MenuRadioGroup v-model="sort" heading="Sort by">
+                            <MenuRadio value="newest">Newest</MenuRadio>
+                            <MenuRadio value="title">Title</MenuRadio>
+                        </MenuRadioGroup>
+                        <MenuSeparator />
+                        <MenuItem icon="trash" variant="danger" @select="modal('confirm-delete').show()"
+                            >Delete</MenuItem
+                        >
+                    </Menu>
+                </Dropdown>
+                <Tooltip content="Tooltips wrap anything">
+                    <Badge color="sky">Hover me</Badge>
+                </Tooltip>
+            </div>
+            <Text variant="subtle" size="sm">Sorted by {{ sort }}.</Text>
+        </section>
+
+        <Separator text="Typography" />
+
+        <section class="grid gap-3">
+            <Heading size="xl">Heading xl</Heading>
+            <Heading size="lg">Heading lg</Heading>
+            <Heading>Heading base</Heading>
+            <Subheading>Subheading</Subheading>
+            <Text>Body text in the default tone.</Text>
+            <Text variant="subtle">Subtle text for descriptions.</Text>
+            <Text variant="strong">Strong text for emphasis.</Text>
+            <Text size="sm">Small text.</Text>
+            <Text size="xs">Extra small text.</Text>
+        </section>
+
+        <Modal
+            name="confirm-delete"
+            heading="Delete page?"
+            description="This removes the page and all its translations."
+            class="sm:max-w-md"
+        >
+            <div class="mt-2 flex justify-end gap-3">
+                <ModalClose>
+                    <Button variant="ghost">Cancel</Button>
+                </ModalClose>
+                <Button
+                    variant="danger"
+                    @click="
+                        modal('confirm-delete').close();
+                        toast({ text: 'Page deleted.', variant: 'success' });
+                    "
+                    >Delete</Button
+                >
+            </div>
+        </Modal>
+
+        <Modal name="edit-page" variant="flyout" heading="Edit page" description="Changes are saved as a draft.">
+            <div class="grid gap-6">
+                <Input label="Title" placeholder="About us" />
+                <Textarea label="Excerpt" :rows="4" />
+                <div class="flex gap-3">
+                    <Button variant="primary" @click="modal('edit-page').close()">Save</Button>
+                    <ModalClose>
+                        <Button variant="ghost">Cancel</Button>
+                    </ModalClose>
+                </div>
+            </div>
+        </Modal>
+    </div>
+</template>
