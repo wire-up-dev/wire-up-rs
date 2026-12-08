@@ -3,7 +3,7 @@ import { TooltipContent, TooltipPortal, TooltipProvider, TooltipRoot, TooltipTri
 
 withDefaults(
     defineProps<{
-        content: string;
+        content?: string;
         position?: 'top' | 'bottom' | 'left' | 'right';
     }>(),
     { position: 'top' },
@@ -11,7 +11,8 @@ withDefaults(
 </script>
 
 <template>
-    <TooltipProvider :delay-duration="300">
+    <slot v-if="!content" />
+    <TooltipProvider v-else :delay-duration="300">
         <TooltipRoot>
             <TooltipTrigger as-child>
                 <slot />

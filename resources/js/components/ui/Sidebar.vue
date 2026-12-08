@@ -1,0 +1,52 @@
+<script setup lang="ts">
+import { router } from '@inertiajs/vue3';
+import { onBeforeUnmount, onMounted } from 'vue';
+import { cn } from '@/lib/cn';
+import { closeSidebar, sidebar } from '@/lib/sidebar';
+
+const props = withDefaults(
+    defineProps<{
+        sticky?: boolean;
+        collapsible?: boolean;
+        class?: string;
+    }>(),
+    { sticky: true, collapsible: true },
+);
+
+let stopListening: (() => void) | undefined;
+
+onMounted(() => {
+    stopListening = router.on('navigate', closeSidebar);
+});
+
+onBeforeUnmount(() => stopListening?.());
+</script>
+
+<template>
+    <Transition
+        enter-active-class="transition-opacity duration-200"
+        enter-from-class="opacity-0"
+        leave-active-class="transition-opacity duration-150"
+        leave-to-class="opacity-0"
+    >
+        <div
+            v-if="sidebar.mobileOpen"
+            class="fixed inset-0 z-40 bg-zinc-900/30 backdrop-blur-[1px] lg:hidden"
+            @click="closeSidebar"
+        />
+    </Transition>
+    <aside
+        :data-collapsed="collapsible && sidebar.collapsed ? '' : undefined"
+        :class="
+            cn(
+                'group/sidebar fixed inset-y-0 left-0 z-50 flex w-64 shrink-0 flex-col gap-4 overflow-y-auto p-4 transition-transform duration-200 lg:static lg:z-auto lg:translate-x-0',
+                sidebar.mobileOpen ? 'translate-x-0' : '-translate-x-full',
+                sticky && 'lg:sticky lg:top-0 lg:h-screen',
+                collapsible && sidebar.collapsed && 'lg:w-16 lg:px-2',
+                props.class,
+            )
+        "
+    >
+        <slot />
+    </aside>
+</template>

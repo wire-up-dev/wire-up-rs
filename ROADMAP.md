@@ -115,15 +115,15 @@ Status against the Flux usage counted in the PHP admin on 2026-12-08:
 | badge | done | native | 18 colours, pill, sm, icon, `as="button"` |
 | separator, spacer, card, callout, avatar | done | native | callout with heading, text, inline, actions slot |
 | modal, modal.trigger, modal.close | done | Reka Dialog | name-based registry in `lib/modals.ts` mirrors `Flux::modal()->show()`; variants default, flyout (right, left, bottom), bare; `closable`, `dismissible` |
-| dropdown, menu, menu.item, menu.separator, menu.radio.group, menu.radio | done | Reka DropdownMenu | `#trigger` slot; danger variant; href items |
+| dropdown, menu, menu.item, menu.separator, menu.radio.group, menu.radio, navmenu | done | Reka DropdownMenu | `#trigger` slot; danger variant; href items; `navmenu` is just `Menu` with `MenuItem` links |
 | toast | done | own | `lib/toast.ts` store plus `ToastGroup`; also drains an Inertia shared `toast` prop, which replaces the 114 server-side `Flux::toast()` calls |
 | tooltip | done | Reka Tooltip | |
 | select (listbox, 61 uses), select.option, with search and multiple | done | Reka Combobox | `variant="listbox"` with `searchable`, `multiple`, `clearable`, `indicator="checkbox"`, option icons; the trigger label comes from a registry the options fill on mount, so the content stays mounted while closed |
 | tabs, tab.group, tab.panel | done | Reka Tabs | default, segmented and pills variants, `scrollable`, icons; the first tab becomes active when the group has no model |
 | table, table.columns, table.rows, sortable columns, pagination | done | native plus Inertia `Link` | sortable columns emit `sort`; `Pagination` takes the framework's paginator JSON as it is (`links`, `prev_page_url`, `next_page_url`) |
-| navlist, navbar, sidebar, header, main, brand, profile | to build | native | the admin shell in Phase 2 |
-| breadcrumbs | to build | native | |
-| command (⌘K palette) | to build | Reka Combobox in a Dialog | |
+| sidebar, sidebar.header, sidebar.brand, sidebar.collapse, sidebar.toggle, sidebar.nav, sidebar.item, sidebar.group, header, navbar, navbar.item, main, profile | done | native | `lib/sidebar.ts` keeps the collapsed state in localStorage and the mobile drawer open state; `SidebarGroup` remembers its own open state under a `storage` key; `resources/js/layouts/AdminLayout.vue` composes the shell with a static navigation list until Phase 2 feeds it from shared props |
+| breadcrumbs, breadcrumbs.item | done | native | chevron or slash separators, icons, Inertia links |
+| command, command.input, command.items, command.item | done | Reka Listbox in a bare Modal | manual filtering, like the PHP `filter="manual"`; `components/admin/AdminSearch.vue` debounces the query and calls a `search` provider, which Phase 2 points at a JSON endpoint |
 | editor (rich text) | to build | `@tiptap/vue-3` | Wire Up marks `Badge` and `TextColor`, source view |
 | pillbox (tags) | to build | Reka TagsInput | |
 | date-picker, calendar | to build | Reka Calendar and DateRangePicker | |

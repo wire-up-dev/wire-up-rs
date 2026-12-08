@@ -42,6 +42,10 @@ import {
     ChevronRightIcon as outline_ChevronRightIcon,
     ChevronUpIcon as outline_ChevronUpIcon,
     ChevronUpDownIcon as outline_ChevronUpDownIcon,
+    ChevronDoubleLeftIcon as outline_ChevronDoubleLeftIcon,
+    ChevronDoubleRightIcon as outline_ChevronDoubleRightIcon,
+    ChartPieIcon as outline_ChartPieIcon,
+    SignalIcon as outline_SignalIcon,
     CircleStackIcon as outline_CircleStackIcon,
     ClipboardIcon as outline_ClipboardIcon,
     ClipboardDocumentIcon as outline_ClipboardDocumentIcon,
@@ -174,6 +178,10 @@ import {
     ChevronRightIcon as solid_ChevronRightIcon,
     ChevronUpIcon as solid_ChevronUpIcon,
     ChevronUpDownIcon as solid_ChevronUpDownIcon,
+    ChevronDoubleLeftIcon as solid_ChevronDoubleLeftIcon,
+    ChevronDoubleRightIcon as solid_ChevronDoubleRightIcon,
+    ChartPieIcon as solid_ChartPieIcon,
+    SignalIcon as solid_SignalIcon,
     CircleStackIcon as solid_CircleStackIcon,
     ClipboardIcon as solid_ClipboardIcon,
     ClipboardDocumentIcon as solid_ClipboardDocumentIcon,
@@ -306,6 +314,10 @@ import {
     ChevronRightIcon as mini_ChevronRightIcon,
     ChevronUpIcon as mini_ChevronUpIcon,
     ChevronUpDownIcon as mini_ChevronUpDownIcon,
+    ChevronDoubleLeftIcon as mini_ChevronDoubleLeftIcon,
+    ChevronDoubleRightIcon as mini_ChevronDoubleRightIcon,
+    ChartPieIcon as mini_ChartPieIcon,
+    SignalIcon as mini_SignalIcon,
     CircleStackIcon as mini_CircleStackIcon,
     ClipboardIcon as mini_ClipboardIcon,
     ClipboardDocumentIcon as mini_ClipboardDocumentIcon,
@@ -438,6 +450,10 @@ import {
     ChevronRightIcon as micro_ChevronRightIcon,
     ChevronUpIcon as micro_ChevronUpIcon,
     ChevronUpDownIcon as micro_ChevronUpDownIcon,
+    ChevronDoubleLeftIcon as micro_ChevronDoubleLeftIcon,
+    ChevronDoubleRightIcon as micro_ChevronDoubleRightIcon,
+    ChartPieIcon as micro_ChartPieIcon,
+    SignalIcon as micro_SignalIcon,
     CircleStackIcon as micro_CircleStackIcon,
     ClipboardIcon as micro_ClipboardIcon,
     ClipboardDocumentIcon as micro_ClipboardDocumentIcon,
@@ -572,6 +588,10 @@ export type IconName =
     | 'chevron-right'
     | 'chevron-up'
     | 'chevron-up-down'
+    | 'chevron-double-left'
+    | 'chevron-double-right'
+    | 'chart-pie'
+    | 'signal'
     | 'circle-stack'
     | 'clipboard'
     | 'clipboard-document'
@@ -704,6 +724,10 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         'chevron-right': outline_ChevronRightIcon,
         'chevron-up': outline_ChevronUpIcon,
         'chevron-up-down': outline_ChevronUpDownIcon,
+        'chevron-double-left': outline_ChevronDoubleLeftIcon,
+        'chevron-double-right': outline_ChevronDoubleRightIcon,
+        'chart-pie': outline_ChartPieIcon,
+        signal: outline_SignalIcon,
         'circle-stack': outline_CircleStackIcon,
         clipboard: outline_ClipboardIcon,
         'clipboard-document': outline_ClipboardDocumentIcon,
@@ -835,6 +859,10 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         'chevron-right': solid_ChevronRightIcon,
         'chevron-up': solid_ChevronUpIcon,
         'chevron-up-down': solid_ChevronUpDownIcon,
+        'chevron-double-left': solid_ChevronDoubleLeftIcon,
+        'chevron-double-right': solid_ChevronDoubleRightIcon,
+        'chart-pie': solid_ChartPieIcon,
+        signal: solid_SignalIcon,
         'circle-stack': solid_CircleStackIcon,
         clipboard: solid_ClipboardIcon,
         'clipboard-document': solid_ClipboardDocumentIcon,
@@ -966,6 +994,10 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         'chevron-right': mini_ChevronRightIcon,
         'chevron-up': mini_ChevronUpIcon,
         'chevron-up-down': mini_ChevronUpDownIcon,
+        'chevron-double-left': mini_ChevronDoubleLeftIcon,
+        'chevron-double-right': mini_ChevronDoubleRightIcon,
+        'chart-pie': mini_ChartPieIcon,
+        signal: mini_SignalIcon,
         'circle-stack': mini_CircleStackIcon,
         clipboard: mini_ClipboardIcon,
         'clipboard-document': mini_ClipboardDocumentIcon,
@@ -1097,6 +1129,10 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         'chevron-right': micro_ChevronRightIcon,
         'chevron-up': micro_ChevronUpIcon,
         'chevron-up-down': micro_ChevronUpDownIcon,
+        'chevron-double-left': micro_ChevronDoubleLeftIcon,
+        'chevron-double-right': micro_ChevronDoubleRightIcon,
+        'chart-pie': micro_ChartPieIcon,
+        signal: micro_SignalIcon,
         'circle-stack': micro_CircleStackIcon,
         clipboard: micro_ClipboardIcon,
         'clipboard-document': micro_ClipboardDocumentIcon,
