@@ -2,12 +2,18 @@
 import { Head } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import {
+    Accordion,
+    AccordionContent,
+    AccordionHeading,
+    AccordionItem,
     Avatar,
     Badge,
     Button,
     Callout,
     Card,
+    Chart,
     Checkbox,
+    ColorPicker,
     DatePicker,
     Dropdown,
     Editor,
@@ -74,6 +80,18 @@ const keywords = ref<string[]>(['laravel', 'rust']);
 const publishOn = ref<string | null>(null);
 const period = ref<DateRangeStrings | null>(null);
 const moveDay = ref<string | null>('2026-12-15');
+const backgroundColor = ref<string | null>(null);
+const accentColor = ref<string | null>('#0ea5e9');
+const membersOnly = ref(false);
+const pageStatus = ref('published');
+const timeseries = Array.from({ length: 30 }, (_, index) => {
+    const date = new Date(2026, 10, 8 + index);
+
+    return {
+        date: `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`,
+        users: Math.round(40 + 30 * Math.sin(index / 4) + (index % 7 === 0 ? 45 : 0) + index * 1.5),
+    };
+});
 
 const fonts = ['Inter', 'Fraunces', 'Instrument Sans', 'Lora', 'Source Serif', 'Work Sans'];
 
@@ -440,6 +458,83 @@ function toggleDark() {
                 >Publish on {{ publishOn ?? 'unset' }}; day {{ moveDay ?? 'unset' }}; period
                 {{ period ? `${period.start} to ${period.end}` : 'unset' }}.</Text
             >
+        </section>
+
+        <section class="grid gap-4">
+            <Subheading>Color picker</Subheading>
+            <Card>
+                <div class="grid gap-6 sm:grid-cols-2">
+                    <ColorPicker v-model="backgroundColor" label="Background color" placeholder="Theme" clearable />
+                    <ColorPicker
+                        v-model="accentColor"
+                        label="Accent"
+                        copyable
+                        size="sm"
+                        :swatches="['#0ea5e9', '#2563eb', '#7c3aed', '#db2777', '#16a34a']"
+                    />
+                </div>
+            </Card>
+            <Text variant="subtle" size="sm"
+                >Background {{ backgroundColor ?? 'theme' }}; accent {{ accentColor ?? 'unset' }}.</Text
+            >
+        </section>
+
+        <section class="grid gap-4">
+            <Subheading>Accordion</Subheading>
+            <Card>
+                <Accordion transition>
+                    <AccordionItem expanded>
+                        <AccordionHeading>
+                            <div class="flex items-center justify-between">
+                                Status
+                                <Text class="text-green-600 dark:text-green-400">Published</Text>
+                            </div>
+                        </AccordionHeading>
+                        <AccordionContent class="mt-3">
+                            <Select v-model="pageStatus" variant="listbox" placeholder="Choose status">
+                                <SelectOption value="published">Published</SelectOption>
+                                <SelectOption value="draft">Draft</SelectOption>
+                                <SelectOption value="private">Private</SelectOption>
+                            </Select>
+                        </AccordionContent>
+                    </AccordionItem>
+                    <AccordionItem>
+                        <AccordionHeading>
+                            <div class="flex items-center justify-between">
+                                Members only
+                                <Text>{{ membersOnly ? 'Yes' : 'No' }}</Text>
+                            </div>
+                        </AccordionHeading>
+                        <AccordionContent class="mt-3">
+                            <Switch
+                                v-model="membersOnly"
+                                label="Require visitors to sign in to view this page."
+                                align="left"
+                            />
+                        </AccordionContent>
+                    </AccordionItem>
+                    <AccordionItem heading="Languages" disabled>Only one locale is active.</AccordionItem>
+                </Accordion>
+            </Card>
+            <Card>
+                <Accordion exclusive variant="reverse">
+                    <AccordionItem heading="How do I publish a page?"
+                        >Set the status to Published and save.</AccordionItem
+                    >
+                    <AccordionItem heading="Can I schedule a page?"
+                        >Yes, pick a future date next to the status.</AccordionItem
+                    >
+                    <AccordionItem heading="Where are revisions?">Open History from the page editor.</AccordionItem>
+                </Accordion>
+            </Card>
+        </section>
+
+        <section class="grid gap-4">
+            <Subheading>Chart</Subheading>
+            <Card class="space-y-4">
+                <Heading size="lg">Users over time</Heading>
+                <Chart :value="timeseries" x="date" y="users" label="Users" class="aspect-[3/1] text-sky-500" />
+            </Card>
         </section>
 
         <section class="grid gap-4">

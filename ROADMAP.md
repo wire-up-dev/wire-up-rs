@@ -127,9 +127,9 @@ Status against the Flux usage counted in the PHP admin on 2026-12-08:
 | editor (rich text) | done | Tiptap 3 (`@tiptap/vue-3`, starter-kit, text-align, `Placeholder` from `@tiptap/extensions`) | Flux toolbar string (`|` separator, `~` spacer), heading and align dropdowns, link, text colour (theme tokens or custom), the Wire Up `Badge` and `TextColor` marks ported from `editor.js`, paste cleaner, source view; `v-model` is the HTML string |
 | pillbox (tags) | done | Reka TagsInput inside Combobox | `default` picks from options, `combobox` also creates a pill from typed text on Enter; pills show the option label, `max`, `empty` text; options share the select registry |
 | date-picker, calendar | done | Reka DatePicker, DateRangePicker and Calendar with `@internationalized/date` | `mode="single"` or `"range"`, segmented field, the Flux preset names, `selectable-header` month and year selects, `with-today`, `clearable`, `months`, `min`/`max`; `v-model` is an ISO date string or `{ start, end }`; multi-month shows a joined heading |
-| color picker | to build | native `<input type="color">` plus swatches | |
-| chart | to build | own SVG | dashboard sparklines only; no charting library |
-| accordion | to build | Reka Collapsible | block cards and settings groups |
+| color picker | done | Reka Popover, native `<input type="color">` | hex text input with `#abc` expansion, the 24 Flux swatches by default or a custom list (`:swatches="false"` to hide), custom colour row, `clearable`, `copyable`, sizes base, sm, xs; `v-model` is a hex string or `null` |
+| chart | done | own SVG | one `Chart` component instead of the Flux composable parts: `value`, `x`, `y`, `label`, `curve`, `area`, date formats; smooth line, area, y grid, x ticks, cursor and tooltip; colour and aspect come from `class`; the analytics page is the only user |
+| accordion | done | Reka Accordion | `exclusive`, `transition` (keyframes on `--reka-accordion-content-height`), `variant="reverse"`; items take `expanded`, `disabled` and a `heading` shorthand |
 | kanban, autocomplete, context menu | not needed | | the PHP admin does not use them |
 
 ## What ports and what does not
