@@ -8,7 +8,9 @@ import {
     Callout,
     Card,
     Checkbox,
+    DatePicker,
     Dropdown,
+    Editor,
     Heading,
     Input,
     Menu,
@@ -18,6 +20,8 @@ import {
     MenuSeparator,
     Modal,
     ModalClose,
+    Pillbox,
+    PillboxOption,
     ModalTrigger,
     Radio,
     RadioGroup,
@@ -42,6 +46,7 @@ import {
     Tooltip,
     modal,
     toast,
+    type DateRangeStrings,
     type Paginator,
 } from '@/components/ui';
 
@@ -60,6 +65,15 @@ const size = ref('md');
 const tab = ref('redirects');
 const sort = ref<{ column: string; direction: 'asc' | 'desc' }>({ column: 'title', direction: 'asc' });
 const dark = ref(document.documentElement.classList.contains('dark'));
+
+const body = ref(
+    '<h2>Welcome</h2><p>Rich text with <strong>bold</strong>, <em>italic</em> and a <span data-badge data-badge-bg="#2563eb" data-badge-color="#ffffff" class="wire-badge">badge</span>.</p><ul><li>One</li><li>Two</li></ul>',
+);
+const categories = ref<string[]>(['news']);
+const keywords = ref<string[]>(['laravel', 'rust']);
+const publishOn = ref<string | null>(null);
+const period = ref<DateRangeStrings | null>(null);
+const moveDay = ref<string | null>('2026-12-15');
 
 const fonts = ['Inter', 'Fraunces', 'Instrument Sans', 'Lora', 'Source Serif', 'Work Sans'];
 
@@ -351,6 +365,81 @@ function toggleDark() {
                 </TableRows>
             </Table>
             <Text variant="subtle" size="sm">Sorted by {{ sort.column }} {{ sort.direction }}.</Text>
+        </section>
+
+        <section class="grid gap-4">
+            <Subheading>Editor</Subheading>
+            <Card>
+                <div class="grid gap-6">
+                    <Editor
+                        v-model="body"
+                        label="Body"
+                        description="Paste cleaning keeps paragraphs, headings, lists and links only."
+                        placeholder="Write something…"
+                    />
+                    <Editor
+                        label="Excerpt"
+                        toolbar="bold italic underline | link ~ undo redo"
+                        placeholder="A short summary"
+                        min-height="min-h-20"
+                    />
+                </div>
+            </Card>
+            <Text variant="subtle" size="sm" class="truncate">{{ body }}</Text>
+        </section>
+
+        <section class="grid gap-4">
+            <Subheading>Pillbox</Subheading>
+            <Card>
+                <div class="grid gap-6 sm:grid-cols-2">
+                    <Pillbox v-model="categories" label="Categories" placeholder="Choose options…">
+                        <PillboxOption value="news">News</PillboxOption>
+                        <PillboxOption value="events">Events</PillboxOption>
+                        <PillboxOption value="guides">Guides</PillboxOption>
+                        <PillboxOption value="archive">Archive</PillboxOption>
+                    </Pillbox>
+                    <Pillbox
+                        v-model="keywords"
+                        variant="combobox"
+                        label="Tags"
+                        placeholder="Type a tag…"
+                        description="Pick an existing tag or type a new one and press Enter."
+                    >
+                        <PillboxOption
+                            v-for="tag in ['laravel', 'rust', 'vue', 'inertia', 'tailwind']"
+                            :key="tag"
+                            :value="tag"
+                            >{{ tag }}</PillboxOption
+                        >
+                    </Pillbox>
+                </div>
+            </Card>
+            <Text variant="subtle" size="sm"
+                >Categories {{ categories.join(', ') || 'none' }}; tags {{ keywords.join(', ') || 'none' }}.</Text
+            >
+        </section>
+
+        <section class="grid gap-4">
+            <Subheading>Date picker</Subheading>
+            <Card>
+                <div class="grid gap-6 sm:grid-cols-2">
+                    <DatePicker v-model="publishOn" label="Publish on" selectable-header with-today clearable />
+                    <DatePicker v-model="moveDay" label="Day" min="2026-12-01" size="sm" />
+                    <DatePicker
+                        v-model="period"
+                        mode="range"
+                        label="Period"
+                        presets="today yesterday thisWeek last7Days thisMonth last30Days last3Months last6Months yearToDate allTime"
+                        :months="2"
+                        clearable
+                        class="sm:col-span-2"
+                    />
+                </div>
+            </Card>
+            <Text variant="subtle" size="sm"
+                >Publish on {{ publishOn ?? 'unset' }}; day {{ moveDay ?? 'unset' }}; period
+                {{ period ? `${period.start} to ${period.end}` : 'unset' }}.</Text
+            >
         </section>
 
         <section class="grid gap-4">

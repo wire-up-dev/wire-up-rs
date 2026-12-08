@@ -124,9 +124,9 @@ Status against the Flux usage counted in the PHP admin on 2026-12-08:
 | sidebar, sidebar.header, sidebar.brand, sidebar.collapse, sidebar.toggle, sidebar.nav, sidebar.item, sidebar.group, header, navbar, navbar.item, main, profile | done | native | `lib/sidebar.ts` keeps the collapsed state in localStorage and the mobile drawer open state; `SidebarGroup` remembers its own open state under a `storage` key; `resources/js/layouts/AdminLayout.vue` composes the shell with a static navigation list until Phase 2 feeds it from shared props |
 | breadcrumbs, breadcrumbs.item | done | native | chevron or slash separators, icons, Inertia links |
 | command, command.input, command.items, command.item | done | Reka Listbox in a bare Modal | manual filtering, like the PHP `filter="manual"`; `components/admin/AdminSearch.vue` debounces the query and calls a `search` provider, which Phase 2 points at a JSON endpoint |
-| editor (rich text) | to build | `@tiptap/vue-3` | Wire Up marks `Badge` and `TextColor`, source view |
-| pillbox (tags) | to build | Reka TagsInput | |
-| date-picker, calendar | to build | Reka Calendar and DateRangePicker | |
+| editor (rich text) | done | Tiptap 3 (`@tiptap/vue-3`, starter-kit, text-align, `Placeholder` from `@tiptap/extensions`) | Flux toolbar string (`|` separator, `~` spacer), heading and align dropdowns, link, text colour (theme tokens or custom), the Wire Up `Badge` and `TextColor` marks ported from `editor.js`, paste cleaner, source view; `v-model` is the HTML string |
+| pillbox (tags) | done | Reka TagsInput inside Combobox | `default` picks from options, `combobox` also creates a pill from typed text on Enter; pills show the option label, `max`, `empty` text; options share the select registry |
+| date-picker, calendar | done | Reka DatePicker, DateRangePicker and Calendar with `@internationalized/date` | `mode="single"` or `"range"`, segmented field, the Flux preset names, `selectable-header` month and year selects, `with-today`, `clearable`, `months`, `min`/`max`; `v-model` is an ISO date string or `{ start, end }`; multi-month shows a joined heading |
 | color picker | to build | native `<input type="color">` plus swatches | |
 | chart | to build | own SVG | dashboard sparklines only; no charting library |
 | accordion | to build | Reka Collapsible | block cards and settings groups |
