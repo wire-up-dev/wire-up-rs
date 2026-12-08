@@ -35,5 +35,16 @@ pub async fn themed_errors(request: Request, next: Next) -> Response {
         signed_in,
     };
 
-    site::error_page(code, &current).await.unwrap_or(response)
+    match site::error_page(code, &current).await {
+        Ok(mut page) => {
+            for (name, value) in response.headers() {
+                if name != "content-type" && name != "content-length" {
+                    page.headers_mut().insert(name.clone(), value.clone());
+                }
+            }
+
+            page
+        }
+        Err(_) => response,
+    }
 }

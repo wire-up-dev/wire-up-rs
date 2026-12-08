@@ -10,6 +10,7 @@ use crate::models::behaviours::{Content, HasSeo, normalize_layout};
 use crate::models::{HasPublishing, HasSlugs, HasTranslations, Page, Record, RecordType, User};
 use crate::services::breadcrumbs::{self, Crumbable};
 use crate::services::content_markdown::{self, Subject};
+use crate::services::page_cache;
 use crate::services::record_view;
 use crate::services::seo::Seo;
 use crate::services::site_settings::SiteSettings;
@@ -474,19 +475,28 @@ pub async fn robots(request: Request) -> laravel::Result<Response> {
 }
 
 pub async fn sitemap(request: Request) -> laravel::Result<Response> {
-    let body = Seo::new(&request.origin()).await?.sitemap_xml().await?;
+    let origin = request.origin();
+    let body =
+        page_cache::remember_for_content(&format!("seo:sitemap:{}", localization::current_locale()), async || {
+            Seo::new(&origin).await?.sitemap_xml().await
+        })
+        .await?;
 
     Ok(text_response(body, "application/xml; charset=UTF-8"))
 }
 
 pub async fn llms(request: Request) -> laravel::Result<Response> {
-    let body = Seo::new(&request.origin()).await?.llms_txt().await?;
+    let origin = request.origin();
+    let body = page_cache::remember_for_content("seo:llms", async || Seo::new(&origin).await?.llms_txt().await).await?;
 
     Ok(text_response(body, "text/plain; charset=UTF-8"))
 }
 
 pub async fn llms_full(request: Request) -> laravel::Result<Response> {
-    let body = Seo::new(&request.origin()).await?.llms_full_txt().await?;
+    let origin = request.origin();
+    let body =
+        page_cache::remember_for_content("seo:llms-full", async || Seo::new(&origin).await?.llms_full_txt().await)
+            .await?;
 
     Ok(text_response(body, "text/plain; charset=UTF-8"))
 }

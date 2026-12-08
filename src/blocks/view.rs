@@ -176,6 +176,14 @@ pub async fn page_content(owner: BlockOwner<'_>, request: &SiteRequest) -> larav
         });
     }
 
+    if blocks.iter().any(|block: &BlockView| {
+        [BlockType::ContactForm, BlockType::Newsletter, BlockType::Booking]
+            .iter()
+            .any(|form| block.r#type == form.value())
+    }) {
+        crate::services::page_cache::skip();
+    }
+
     Ok(PageContent {
         has_code: blocks
             .iter()

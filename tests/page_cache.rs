@@ -1,0 +1,249 @@
+use std::collections::BTreeMap;
+
+use app::models::behaviours::BlockInput;
+use app::models::{ContentStatus, HasBlocks, HasSlugs, HasTranslations, Page, Role, User};
+use app::services::page_cache;
+use app::services::settings;
+use laravel::model::update;
+use laravel::testing::prelude::*;
+use serde_json::{Map, json};
+
+fn texts(title: &str) -> BTreeMap<String, BTreeMap<String, String>> {
+    BTreeMap::from([(
+        "title".to_owned(),
+        BTreeMap::from([("en".to_owned(), title.to_owned())]),
+    )])
+}
+
+async fn cached_page(title: &str) -> Page {
+    let page = Page::factory().published().create().await.unwrap();
+    page.store_translations(&texts(title)).await.unwrap();
+    page.set_slugs().await.unwrap();
+
+    page
+}
+
+#[test]
+fn only_the_page_number_may_vary_the_address() {
+    assert!(page_cache::has_cacheable_query(None));
+    assert!(page_cache::has_cacheable_query(Some("")));
+    assert!(page_cache::has_cacheable_query(Some("page=1")));
+    assert!(page_cache::has_cacheable_query(Some("page=50")));
+    assert!(!page_cache::has_cacheable_query(Some("page=51")));
+    assert!(!page_cache::has_cacheable_query(Some("page=0")));
+    assert!(!page_cache::has_cacheable_query(Some("page=-1")));
+    assert!(!page_cache::has_cacheable_query(Some("page=")));
+    assert!(!page_cache::has_cacheable_query(Some("page=2a")));
+    assert!(!page_cache::has_cacheable_query(Some("page[]=2")));
+    assert!(!page_cache::has_cacheable_query(Some("utm_source=news")));
+    assert!(!page_cache::has_cacheable_query(Some("page=2&ref=x")));
+}
+
+#[laravel::test]
+async fn a_guest_gets_the_second_visit_from_the_saved_copy(app: Application) {
+    cached_page("Cached Test Page").await;
+
+    app.get("/cached-test-page")
+        .await
+        .assert_ok()
+        .assert_header("x-page-cache", "miss")
+        .assert_see("Cached Test Page");
+    app.get("/cached-test-page")
+        .await
+        .assert_ok()
+        .assert_header("x-page-cache", "hit")
+        .assert_header("vary", "Accept")
+        .assert_header_contains("content-type", "text/html")
+        .assert_see("Cached Test Page");
+}
+
+#[laravel::test]
+async fn signed_in_visitors_carts_messages_and_odd_addresses_skip_the_cache(app: Application) {
+    cached_page("Cached Test Page").await;
+    let member = User::factory().create().await.unwrap();
+    let role = Role::factory().bypass().create().await.unwrap();
+    let staff = User::factory()
+        .state(move |user, _| user.role_id(Some(role.id)))
+        .create()
+        .await
+        .unwrap();
+
+    for path in ["/cached-test-page?utm_source=news", "/cached-test-page?page=99"] {
+        app.get(path).await.assert_header_missing("x-page-cache");
+    }
+    app.get("/cached-test-page")
+        .with_session(json!({ "cart": { "1": 1 } }))
+        .await
+        .assert_header_missing("x-page-cache");
+    app.get("/cached-test-page")
+        .with_session(json!({ "_flash": { "old": [], "new": ["status"] }, "status": "Saved" }))
+        .await
+        .assert_header_missing("x-page-cache");
+    app.get("/cached-test-page")
+        .with_session(json!({ "errors": { "default": { "email": ["Wrong"] } } }))
+        .await
+        .assert_header_missing("x-page-cache");
+    app.get("/cached-test-page")
+        .acting_as(&member)
+        .await
+        .assert_header_missing("x-page-cache");
+    app.get("/cached-test-page")
+        .acting_as(&staff)
+        .await
+        .assert_header_missing("x-page-cache");
+    app.post("/cached-test-page")
+        .await
+        .assert_header_missing("x-page-cache");
+}
+
+#[laravel::test]
+async fn each_page_number_and_markdown_get_their_own_copy(app: Application) {
+    cached_page("Cached Test Page").await;
+
+    app.get("/cached-test-page?page=2")
+        .await
+        .assert_header("x-page-cache", "miss");
+    app.get("/cached-test-page").await.assert_header("x-page-cache", "miss");
+    app.get("/cached-test-page?page=1")
+        .await
+        .assert_header("x-page-cache", "hit");
+    app.get("/cached-test-page")
+        .header("accept", "text/markdown")
+        .await
+        .assert_header("x-page-cache", "miss");
+    app.get("/cached-test-page")
+        .header("accept", "text/markdown")
+        .await
+        .assert_header("x-page-cache", "hit")
+        .assert_header("content-type", "text/markdown; charset=UTF-8")
+        .assert_see("# Cached Test Page");
+}
+
+#[laravel::test]
+async fn content_and_settings_changes_drop_the_saved_copies(app: Application) {
+    let mut page = cached_page("Cached Test Page").await;
+    app.get("/cached-test-page").await.assert_header("x-page-cache", "miss");
+
+    page.update_translations(&texts("Cached Page Renamed")).await.unwrap();
+    update!(page {
+        metadata: Some(json!({ "seo": {} }))
+    })
+    .await
+    .unwrap();
+
+    app.get("/cached-test-page")
+        .await
+        .assert_header("x-page-cache", "miss")
+        .assert_see("Cached Page Renamed");
+    app.get("/cached-test-page").await.assert_header("x-page-cache", "hit");
+
+    settings::set(vec![("contact_email".to_owned(), json!("hello@example.com"))])
+        .await
+        .unwrap();
+
+    app.get("/cached-test-page").await.assert_header("x-page-cache", "miss");
+}
+
+#[laravel::test]
+async fn a_scheduled_page_appears_on_time(app: Application) {
+    cached_page("Cached Test Page").await;
+    Page::factory()
+        .state(|page, _| {
+            page.status(ContentStatus::Published)
+                .published_at(Some(laravel::now() + 10.minutes()))
+        })
+        .create()
+        .await
+        .unwrap();
+
+    app.get("/cached-test-page").await.assert_header("x-page-cache", "miss");
+    app.get("/cached-test-page").await.assert_header("x-page-cache", "hit");
+
+    app.travel(11.minutes());
+
+    app.get("/cached-test-page").await.assert_header("x-page-cache", "miss");
+}
+
+#[laravel::test]
+async fn error_pages_redirects_and_pages_with_forms_are_not_kept(app: Application) {
+    let page = cached_page("Cached Test Page").await;
+    page.update_blocks(&[BlockInput {
+        id: None,
+        r#type: "contact-form".to_owned(),
+        content: Map::new(),
+    }])
+    .await
+    .unwrap();
+    let home = cached_page("Home").await;
+    settings::set(vec![("home_page_id".to_owned(), json!(home.id))])
+        .await
+        .unwrap();
+
+    app.get("/missing-page").await.assert_not_found();
+    app.get("/missing-page")
+        .await
+        .assert_not_found()
+        .assert_header("x-page-cache", "miss")
+        .assert_see("Page not found");
+
+    app.get("/home")
+        .await
+        .assert_status(301)
+        .assert_header("x-page-cache", "miss");
+
+    app.get("/cached-test-page")
+        .await
+        .assert_ok()
+        .assert_header("x-page-cache", "miss");
+    app.get("/cached-test-page").await.assert_header("x-page-cache", "miss");
+}
+
+#[laravel::test]
+async fn the_switch_in_settings_turns_the_cache_off(app: Application) {
+    cached_page("Cached Test Page").await;
+    settings::set(vec![("page_cache".to_owned(), json!(false))])
+        .await
+        .unwrap();
+
+    app.get("/cached-test-page")
+        .await
+        .assert_ok()
+        .assert_header_missing("x-page-cache");
+}
+
+#[laravel::test]
+async fn seo_files_are_kept_until_content_changes(app: Application) {
+    let mut page = cached_page("Cached Test Page").await;
+
+    app.get("/llms.txt").await.assert_ok().assert_see("Cached Test Page");
+
+    let version = page_cache::version().await.unwrap();
+    let kept = laravel::cache::get::<String>(&format!("seo:llms:{version}"))
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(kept.contains("Cached Test Page"));
+    assert!(
+        laravel::cache::get::<String>(&format!("seo:sitemap:en:{version}"))
+            .await
+            .unwrap()
+            .is_none()
+    );
+
+    app.get("/sitemap.xml").await.assert_ok();
+    assert!(
+        laravel::cache::get::<String>(&format!("seo:sitemap:en:{version}"))
+            .await
+            .unwrap()
+            .is_some()
+    );
+
+    page.update_translations(&texts("Renamed Page")).await.unwrap();
+    update!(page {
+        metadata: Some(json!({ "seo": {} }))
+    })
+    .await
+    .unwrap();
+
+    app.get("/llms.txt").await.assert_ok().assert_see("Renamed Page");
+}
