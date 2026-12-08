@@ -1,4 +1,6 @@
-use laravel::db::AnyTransaction;
+use laravel::db::{self, AnyTransaction, Json, values};
+
+use crate::services::{permissions, role_presets};
 
 pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
     tx.schema()
@@ -17,5 +19,26 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
         .alter("users", |table| {
             table.foreign(["role_id"]).references("roles", ["id"]).null_on_delete();
         })
-        .await
+        .await?;
+
+    let now = laravel::now();
+
+    let rows: Vec<_> = role_presets::presets(&permissions::static_resources())
+        .into_iter()
+        .map(|preset| {
+            values! {
+                key: preset.key,
+                name: preset.name,
+                abilities: Json(preset.abilities),
+                bypass: preset.bypass,
+                is_protected: preset.is_protected,
+                created_at: &now,
+                updated_at: &now,
+            }
+        })
+        .collect();
+
+    db::table("roles").insert(rows).await?;
+
+    Ok(())
 }

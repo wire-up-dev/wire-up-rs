@@ -11,10 +11,9 @@ use zip::ZipArchive;
 use crate::integrations;
 use crate::localization;
 use crate::models::{Media, RecordType, Role};
+use crate::services::role_presets::{RECORD_TYPE_GRANTEES, record_type_actions};
 use crate::services::site_bundle::{self, MANIFEST_ENTRY, SITE_ENTRY, TABLES, TableColumns, USERSTAMP_COLUMNS};
 use crate::services::{block_html_sanitizer, redirects, settings, svg_sanitizer};
-
-pub const RECORD_TYPE_GRANTEES: [&str; 3] = ["admin", "editor", "author"];
 
 const INSERT_CHUNK: usize = 200;
 
@@ -400,14 +399,6 @@ async fn restore_media(zip: &mut ZipArchive<File>, sources: &[String]) -> larave
     }
 
     Ok(())
-}
-
-pub fn record_type_actions(role_key: &str) -> &'static [&'static str] {
-    match role_key {
-        "admin" | "editor" => &["view", "create", "edit", "delete"],
-        "author" => &["view", "create", "edit"],
-        _ => &[],
-    }
 }
 
 pub async fn grant_record_type_abilities() -> laravel::Result<()> {

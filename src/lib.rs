@@ -10,6 +10,7 @@ pub mod jobs;
 pub mod listeners;
 pub mod localization;
 pub mod models;
+pub mod policies;
 pub mod routes;
 #[path = "../database/seeders/mod.rs"]
 pub mod seeders;

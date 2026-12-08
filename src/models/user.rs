@@ -6,6 +6,7 @@ use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
 use laravel::time::{Timestamp, civil};
 
 use crate::models::Role;
+use crate::services::role_presets::DEVELOPER;
 
 #[model]
 #[derive(Authenticatable)]
@@ -46,16 +47,56 @@ pub struct User {
 }
 
 impl User {
-    pub async fn can_access_admin(&self) -> laravel::Result<bool> {
+    pub async fn assigned_role(&self) -> laravel::Result<Option<Role>> {
         let Some(role_id) = self.role_id else {
+            return Ok(None);
+        };
+
+        Role::query().filter(Role::id.eq(role_id)).first().await
+    }
+
+    pub async fn can_access_admin(&self) -> laravel::Result<bool> {
+        Ok(self.assigned_role().await?.is_some_and(|role| role.can_access_admin()))
+    }
+
+    pub async fn has_ability(&self, ability: &str) -> laravel::Result<bool> {
+        Ok(self
+            .assigned_role()
+            .await?
+            .is_some_and(|role| role.has_ability(ability)))
+    }
+
+    pub async fn is_developer(&self) -> laravel::Result<bool> {
+        Ok(self.assigned_role().await?.is_some_and(|role| role.is_developer()))
+    }
+
+    pub async fn may(&self, ability: &str) -> laravel::Result<bool> {
+        let Some(role) = self.assigned_role().await? else {
             return Ok(false);
         };
 
-        Ok(Role::query()
-            .filter(Role::id.eq(role_id))
-            .first()
-            .await?
-            .is_some_and(|role| role.can_access_admin()))
+        if ability == DEVELOPER {
+            return Ok(role.is_developer());
+        }
+
+        Ok(role.bypass || (ability.contains('.') && role.has_ability(ability)))
+    }
+
+    pub async fn visible_name(&self, viewer: Option<&User>) -> laravel::Result<String> {
+        if !self.is_developer().await? {
+            return Ok(self.name.clone());
+        }
+
+        let viewer_is_developer = match viewer {
+            Some(viewer) => viewer.is_developer().await?,
+            None => false,
+        };
+
+        Ok(if viewer_is_developer {
+            self.name.clone()
+        } else {
+            "Developer".to_string()
+        })
     }
 }
 
@@ -70,6 +111,12 @@ impl UserFactory {
             email_verified_at: laravel::now(),
             password: "password",
         })
+    }
+
+    pub fn role(self, role: &Role) -> Self {
+        let role_id = role.id;
+
+        self.state(move |user, _| user.role_id(role_id))
     }
 
     pub fn unverified(self) -> Self {

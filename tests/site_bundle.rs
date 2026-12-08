@@ -8,7 +8,7 @@ use app::models::{HasBlocks, HasTranslations, Media, Page, RecordType, Revision,
 use app::services::site_bundle::{self, MediaManifest, TABLES};
 use app::services::{settings, site_exporter, site_importer, svg_sanitizer, transfers};
 use laravel::db::Json;
-use laravel::model::create;
+use laravel::model::{create, update};
 use laravel::queue;
 use laravel::storage;
 use laravel::testing::prelude::*;
@@ -157,13 +157,20 @@ async fn role(key: &str, abilities: &[&str]) -> Role {
             .collect::<Vec<_>>(),
     );
 
-    create!(Role {
-        key,
-        name: key,
-        abilities
-    })
-    .await
-    .unwrap()
+    match Role::query().filter(Role::key.eq(key)).first().await.unwrap() {
+        Some(mut role) => {
+            update!(role { abilities }).await.unwrap();
+
+            role
+        }
+        None => create!(Role {
+            key,
+            name: key,
+            abilities
+        })
+        .await
+        .unwrap(),
+    }
 }
 
 #[test]
