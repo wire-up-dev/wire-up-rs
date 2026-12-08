@@ -1,0 +1,44 @@
+{% from "site.blocks.partials" import section_class, block_header %}
+{% set level = heading_level(block.content.headingLevel) %}
+{% set has_bg = flag(block.content.hasBackground) %}
+{% set columns = number(block.content.columns, 3) %}
+{% set columns = columns if columns in [2, 3, 4] else 3 %}
+{% set layout = choice(block.content.layout, ["circle", "card", "overlay", "portrait"], "circle") %}
+{% if layout == "circle" %}
+    {% set photo_sizes = "112px" %}
+{% elif columns == 2 %}
+    {% set photo_sizes = "(min-width: 640px) 50vw, 100vw" %}
+{% elif columns == 4 %}
+    {% set photo_sizes = "(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw" %}
+{% else %}
+    {% set photo_sizes = "(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" %}
+{% endif %}
+{% set ns = namespace(members=[]) %}
+{% for key, item in items(block, "items") %}
+    {% set path = "items." ~ key %}
+    {% set member = {
+        "photo": image_url(block, path ~ ".photo", w=400, h=400),
+        "srcset": image_srcset(block, path ~ ".photo", [200, 400, 800], w=400, h=400),
+        "alt": image_alt(block, path ~ ".photo") or text(block, path ~ ".name"),
+        "name": text(block, path ~ ".name"),
+        "role": text(block, path ~ ".role"),
+        "bio": text(block, path ~ ".bio"),
+        "socials": team_socials(item),
+        "sizes": photo_sizes,
+    } %}
+    {% if member.name != "" or member.photo is not none %}{% set ns.members = ns.members + [member] %}{% endif %}
+{% endfor %}
+{% set grid_cols = "sm:grid-cols-2" if columns == 2 else ("sm:grid-cols-2 lg:grid-cols-4" if columns == 4 else "sm:grid-cols-2 lg:grid-cols-3") %}
+{% if ns.members %}
+    <section class="{{ section_class(has_bg, block.pad) }}">
+        <div class="mx-auto max-w-(--wire-container) px-(--wire-gutter)">
+            {{ block_header(text(block, "heading"), text(block, "intro"), level, "mb-12") }}
+
+            <div class="grid grid-cols-1 gap-8 items-start {{ grid_cols }}">
+                {% for member in ns.members %}
+                    {% include "site.blocks.team-member" %}
+                {% endfor %}
+            </div>
+        </div>
+    </section>
+{% endif %}

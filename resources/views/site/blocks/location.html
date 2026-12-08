@@ -1,0 +1,85 @@
+{% from "site.blocks.partials" import section_class, heading_html, cta_link %}
+{% set level = heading_level(block.content.headingLevel) %}
+{% set heading_text = text(block, "heading") %}
+{% set name = text(block, "name") %}
+{% set address = text(block, "address") %}
+{% set hours = text(block, "hours") %}
+{% set phone = plain(block, "phone")|trim %}
+{% set email = plain(block, "email")|trim %}
+{% set reverse = flag(block.content.reverseLayout) %}
+{% set has_bg = flag(block.content.hasBackground) %}
+{% set section_style = color_style([["background-color", block.content.bg], ["color", block.content.textColor]]) if has_bg else "" %}
+{% set split = choice(block.content.columnSplit, ["even", "text-wide", "image-wide"], "even") %}
+{% if split == "text-wide" %}
+    {% set grid_cols = "md:grid-cols-[2fr_3fr]" if reverse else "md:grid-cols-[3fr_2fr]" %}
+{% elif split == "image-wide" %}
+    {% set grid_cols = "md:grid-cols-[3fr_2fr]" if reverse else "md:grid-cols-[2fr_3fr]" %}
+{% else %}
+    {% set grid_cols = "md:grid-cols-2" %}
+{% endif %}
+{% set map = location_map(block) %}
+{% set directions = block.content.directions if block.content.directions is mapping else {} %}
+{% set directions_cta = {
+    "text": text(block, "directions.text"),
+    "url": map.directions_url,
+    "new_tab": true,
+    "bg": directions.bg or "var(--wire-primary-bg)",
+    "fg": directions.textColor or "var(--wire-primary-text)",
+    "border": "var(--wire-primary-border)",
+} %}
+{% set show_directions = flag(directions.enabled) and directions_cta.text != "" and directions_cta.url is not none %}
+{% set map_title = heading_text|strip_tags or t("Map") %}
+{% set prose_class = "wire-prose [&_a]:text-(--wire-accent) [&_a]:underline [&_p]:whitespace-pre-wrap [&>p]:my-1 [&_ul]:list-disc [&_ol]:list-decimal [&_ul]:pl-(--wire-list-indent) [&_ol]:pl-(--wire-list-indent) opacity-90 *:first:mt-0 *:last:mb-0" %}
+
+<section class="{{ section_class(has_bg, block.pad) }}"{% if section_style != "" %} style="{{ section_style }}"{% endif %}>
+    <div class="mx-auto max-w-(--wire-container) px-(--wire-gutter)">
+        {% if heading_text %}
+            {{ heading_html(heading_text, level, "mb-8") }}
+        {% endif %}
+
+        <div class="{% if map.raw != "" %}grid gap-8 md:items-center md:gap-10 {{ grid_cols }}{% endif %}">
+            {% if map.raw != "" %}
+                <div class="{% if reverse %}md:order-last{% endif %}">
+                    <iframe
+                        src="{{ map.src }}"
+                        title="{{ map_title }}"
+                        aria-label="{{ map_title }}"
+                        loading="lazy"
+                        referrerpolicy="no-referrer-when-downgrade"
+                        allowfullscreen
+                        class="aspect-video w-full rounded-[calc(var(--wire-radius)*1.5)] border-0"
+                    ></iframe>
+                </div>
+            {% endif %}
+
+            <div class="flex flex-col gap-5">
+                {% if name != "" %}
+                    <p class="text-lg font-semibold">{{ name }}</p>
+                {% endif %}
+
+                {% if address|strip_tags != "" %}
+                    <div class="{{ prose_class }}">{{ address|safe }}</div>
+                {% endif %}
+
+                {% if hours|strip_tags != "" %}
+                    <div class="{{ prose_class }}">{{ hours|safe }}</div>
+                {% endif %}
+
+                {% if phone != "" or email != "" %}
+                    <div class="flex flex-col gap-1">
+                        {% if phone != "" %}
+                            <a href="tel:{{ map.phone_href }}" class="underline">{{ phone }}</a>
+                        {% endif %}
+                        {% if email != "" %}
+                            <a href="mailto:{{ email }}" class="underline">{{ email }}</a>
+                        {% endif %}
+                    </div>
+                {% endif %}
+
+                {% if show_directions %}
+                    <div class="mt-2">{{ cta_link(directions_cta) }}</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</section>

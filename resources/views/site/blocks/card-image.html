@@ -1,0 +1,9 @@
+{% set shape_classes = {"none": "", "square": "aspect-square", "portrait": "aspect-4/5"} %}
+{% set shape_class = shape_classes[card.shape] if card.shape in shape_classes else "aspect-4/3" %}
+<img
+    src="{{ card.src }}"
+    {% if card.srcset %}srcset="{{ card.srcset }}" sizes="{{ card.sizes }}"{% endif %}
+    alt="{{ card.alt }}"
+    loading="lazy"
+    class="{{ card.class }}{% if shape_class %} {{ shape_class }}{% endif %} {{ "bg-current/5 object-contain p-3" if card.fit == "contain" else "object-cover" }}"
+/>

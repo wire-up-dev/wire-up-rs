@@ -1,0 +1,105 @@
+{% from "site.blocks.partials" import cta_link %}
+{% set level = heading_level(block.content.headingLevel, "h2" if block.owner == "record" else "h1") %}
+{% set heading_text = text(block, "heading") %}
+{% set subheading = text(block, "subheading") %}
+{% set bg = block.content.background if block.content.background is mapping else {} %}
+{% set type = bg.type if bg.type is defined and bg.type is not none else "image" %}
+{% set image_desktop = image_url(block, "background.image", w=1920, h=1080, crop="desktop") if type == "image" else none %}
+{% set image_mobile = image_url(block, "background.image", w=1080, h=1350, crop="mobile") if type == "image" else none %}
+{% set image_desktop_srcset = image_srcset(block, "background.image", [960, 1280, 1600, 1920], w=1920, h=1080, crop="desktop") if type == "image" else none %}
+{% set image_mobile_srcset = image_srcset(block, "background.image", [540, 810, 1080], w=1080, h=1350, crop="mobile") if type == "image" else none %}
+{% set bg_video = file_url(block, "background.video") if type == "video" else none %}
+{% set bg_video_poster = poster_url(block, "background.video", w=1920, h=1080) if type == "video" else none %}
+{% set align = block.content.align if block.content.align is defined and block.content.align is not none else "center" %}
+{% set valign = block.content.verticalAlign if block.content.verticalAlign is defined and block.content.verticalAlign is not none else "center" %}
+{% set width = block.content.width if block.content.width is defined and block.content.width is not none else "full" %}
+{% set height = block.content.height if block.content.height is defined and block.content.height is not none else "auto" %}
+{% set custom_height = whole_number(block.content.customHeight, 120, 2000) %}
+{% set is_custom_height = height == "custom" and custom_height is not none %}
+{% set is_cover = height in ["large", "screen"] or is_custom_height %}
+{% set heading_size = whole_number(block.content.headingSize, 12, 160) %}
+{% set subheading_size = whole_number(block.content.subheadingSize, 10, 96) %}
+{% set dim_subheading = flag(block.content.dimSubheading, true) %}
+{% set is_container = width == "container" %}
+{% set overlay_content = not is_cover and (image_desktop or bg_video) %}
+{% set heading_color = block.content.headingColor or none %}
+{% set subheading_color = block.content.subheadingColor or none %}
+{% set ns = namespace(styles=["color:var(--wire-hero-text, var(--wire-header-text))"]) %}
+{% if is_custom_height %}{% set ns.styles = ns.styles + ["min-height:" ~ custom_height ~ "px"] %}{% endif %}
+{% if type == "color" %}
+    {% set gradient = bg.gradient if bg.gradient is mapping else {} %}
+    {% set direction = "to right" if gradient.direction == "to-r" else "to bottom" %}
+    {% set start = gradient.start or "var(--wire-hero-bg, var(--wire-header-bg))" %}
+    {% set end = gradient.end or "var(--wire-hero-bg, var(--wire-header-bg))" %}
+    {% set ns.styles = ns.styles + ["background-image:linear-gradient(" ~ direction ~ ", " ~ start ~ ", " ~ end ~ ")"] %}
+{% else %}
+    {% set ns.styles = ns.styles + ["background-color:var(--wire-hero-bg, var(--wire-header-bg))"] %}
+{% endif %}
+{% macro text_style(color, size) -%}
+{% set parts = [] %}{% if safe_color(color) != "" %}{% set parts = parts + ["color:" ~ safe_color(color)] %}{% endif %}{% if size is not none %}{% set parts = parts + ["font-size:" ~ size ~ "px"] %}{% endif %}{{ parts|join(";") }}
+{%- endmacro %}
+{% set heading_style = text_style(heading_color, heading_size)|string %}
+{% set subheading_style = text_style(subheading_color, subheading_size)|string %}
+{% include "site.blocks.ctas" %}
+{% set media_class = "absolute inset-0 size-full object-cover" if is_cover else ("block w-full max-md:absolute max-md:inset-0 max-md:size-full max-md:object-cover" if overlay_content else "") %}
+
+<section
+    class="relative w-full overflow-hidden{% if is_container %} mx-auto max-w-(--wire-container) my-12 md:my-16{% endif %}{% if height == "large" %} flex min-h-[70vh]{% endif %}{% if height == "screen" %} flex min-h-svh{% endif %}{% if is_custom_height %} flex{% endif %}"
+    style="{{ ns.styles|join(";") }}"
+>
+    {% if image_desktop %}
+        <picture class="contents">
+            {% if image_mobile %}
+                <source media="(max-width: 767px)" srcset="{{ image_mobile_srcset }}" sizes="100vw" />
+            {% endif %}
+            <img
+                src="{{ image_desktop }}"
+                srcset="{{ image_desktop_srcset }}"
+                sizes="100vw"
+                alt="{{ image_alt(block, "background.image") }}"
+                fetchpriority="high"
+                class="{{ media_class }}"
+            />
+        </picture>
+    {% endif %}
+
+    {% if bg_video %}
+        <video
+            class="{{ media_class }}"
+            autoplay
+            loop
+            muted
+            playsinline
+            {% if bg_video_poster %}poster="{{ bg_video_poster }}"{% endif %}
+            preload="metadata"
+        >
+            <source src="{{ bg_video }}" />
+        </video>
+    {% endif %}
+
+    <div class="z-10 mx-auto flex w-full max-w-(--wire-container) flex-col gap-5 px-(--wire-gutter) py-24{% if not is_cover %} md:py-28{% endif %}{% if overlay_content %} absolute inset-0 max-md:relative max-md:inset-auto{% else %} relative{% endif %}{% if align == "left" %} items-start text-left{% elif align == "center" %} items-center text-center{% elif align == "right" %} items-end text-right{% endif %}{% if valign == "top" %} justify-start{% elif valign == "center" %} justify-center{% elif valign == "bottom" %} justify-end{% endif %}">
+        {% if heading_text %}
+            <div
+                class="[&>p]:m-0 [&_a]:text-(--wire-accent) [&_a]:underline max-w-3xl font-bold tracking-tight{% if heading_size is none %} text-[length:calc(var(--wire-heading-size)*1.2)] md:text-[length:calc(var(--wire-heading-size)*1.5)]{% endif %}"
+                {% if heading_style != "" %}style="{{ heading_style }}"{% endif %}
+            >
+                {{ heading(heading_text, level) }}
+            </div>
+        {% endif %}
+
+        {% if subheading %}
+            <div
+                class="[&_a]:text-(--wire-accent) [&_a]:underline max-w-2xl{% if subheading_size is none %} text-[length:calc(var(--wire-body-size)*1.1)] md:text-[length:calc(var(--wire-body-size)*1.25)]{% endif %}{% if dim_subheading %} opacity-90{% endif %}"
+                {% if subheading_style != "" %}style="{{ subheading_style }}"{% endif %}
+            >
+                {{ subheading|safe }}
+            </div>
+        {% endif %}
+
+        {% if ctas %}
+            <div class="mt-2 flex flex-wrap gap-4{% if align == "left" %} justify-start{% elif align == "center" %} justify-center{% elif align == "right" %} justify-end{% endif %}">
+                {% for cta in ctas %}{{ cta_link(cta) }}{% endfor %}
+            </div>
+        {% endif %}
+    </div>
+</section>

@@ -1,0 +1,123 @@
+{% from "site.blocks.partials" import section_class, heading_html %}
+{% set level = heading_level(block.content.headingLevel) %}
+{% set heading_text = text(block, "heading") %}
+{% set columns = [2, [6, number(block.content.columns, 3)]|min]|max %}
+{% set lightbox = flag(block.content.lightbox, true) %}
+{% set has_bg = flag(block.content.hasBackground) %}
+{% set ns = namespace(items=[]) %}
+{% for key, item in items(block, "media") %}
+    {% set path = "media." ~ key %}
+    {% set video = is_video(block, path) %}
+    {% set entry = {
+        "is_video": video,
+        "poster": poster_url(block, path, w=800, h=800),
+        "srcset": none if video else image_srcset(block, path, [400, 800], w=800, h=800),
+        "full": file_url(block, path) if video else image_url(block, path, w=1600),
+        "alt": image_alt(block, path),
+        "caption": plain(block, path ~ ".metadata.caption"),
+    } %}
+    {% if entry.poster is not none or entry.full is not none %}{% set ns.items = ns.items + [entry] %}{% endif %}
+{% endfor %}
+{% set grid_classes = {2: "grid-cols-2", 4: "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4", 5: "grid-cols-2 sm:grid-cols-3 lg:grid-cols-5", 6: "grid-cols-2 sm:grid-cols-3 lg:grid-cols-6"} %}
+{% set grid_class = grid_classes[columns] if columns in grid_classes else "grid-cols-2 sm:grid-cols-3" %}
+{% set thumb_sizes_by_columns = {2: "50vw", 4: "(min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw", 5: "(min-width: 1024px) 20vw, (min-width: 640px) 33vw, 50vw", 6: "(min-width: 1024px) 17vw, (min-width: 640px) 33vw, 50vw"} %}
+{% set thumb_sizes = thumb_sizes_by_columns[columns] if columns in thumb_sizes_by_columns else "(min-width: 640px) 33vw, 50vw" %}
+
+<section class="{{ section_class(has_bg, block.pad) }}"{% if lightbox %} data-gallery{% endif %}>
+    <div class="mx-auto max-w-(--wire-container) px-(--wire-gutter)">
+        {% if heading_text %}
+            {{ heading_html(heading_text, level, "mb-8") }}
+        {% endif %}
+
+        {% if ns.items %}
+            <div class="grid {{ grid_class }} gap-4">
+                {% for item in ns.items %}
+                    <figure class="m-0">
+                        <div class="relative aspect-square overflow-hidden rounded-[calc(var(--wire-radius)*1.5)] bg-black/5 dark:bg-white/10">
+                            {% if lightbox or not item.is_video %}
+                                {% set tag = "button" if lightbox else "div" %}
+                                <{{ tag }}
+                                    class="size-full {{ "group cursor-zoom-in" if lightbox else "" }}"
+                                    {% if lightbox %}type="button" data-gallery-open="{{ loop.index0 }}" data-full="{{ item.full or "" }}" data-alt="{{ item.alt }}" data-caption="{{ item.caption }}"{% if item.is_video %} data-video{% endif %}{% endif %}
+                                >
+                                    {% if item.poster %}
+                                        <img
+                                            src="{{ item.poster }}"
+                                            {% if item.srcset %}srcset="{{ item.srcset }}" sizes="{{ thumb_sizes }}"{% endif %}
+                                            alt="{{ item.alt }}"
+                                            loading="lazy"
+                                            class="size-full object-cover transition group-hover:scale-105"
+                                        />
+                                    {% else %}
+                                        <span class="flex size-full items-center justify-center text-current/60">{{ icon("video-camera", class="size-10") }}</span>
+                                    {% endif %}
+
+                                    {% if item.is_video %}
+                                        <span class="pointer-events-none absolute inset-0 flex items-center justify-center">
+                                            <span class="flex size-14 items-center justify-center rounded-full bg-black/55 text-white">{{ icon("play", class="size-7") }}</span>
+                                        </span>
+                                    {% endif %}
+                                </{{ tag }}>
+                            {% else %}
+                                <video
+                                    class="size-full object-cover"
+                                    controls
+                                    preload="metadata"
+                                    {% if item.poster %}poster="{{ item.poster }}"{% endif %}
+                                >
+                                    <source src="{{ item.full }}" />
+                                </video>
+                            {% endif %}
+                        </div>
+
+                        {% if item.caption != "" %}
+                            <figcaption class="mt-2 text-sm opacity-80">{{ item.caption }}</figcaption>
+                        {% endif %}
+                    </figure>
+                {% endfor %}
+            </div>
+        {% endif %}
+    </div>
+
+    {% if lightbox %}
+        <dialog
+            data-gallery-lightbox
+            class="fixed inset-0 z-50 m-0 h-dvh max-h-none w-dvw max-w-none items-center justify-center bg-black/90 p-4 opacity-0 transition-[opacity,display,overlay] transition-discrete duration-200 open:flex open:opacity-100 starting:open:opacity-0 backdrop:bg-transparent"
+        >
+            <button
+                type="button"
+                class="absolute top-4 right-4 text-white/70 hover:text-white"
+                data-dialog-close
+                aria-label="{{ t("Close") }}"
+            >
+                {{ icon("x-mark", class="size-8") }}
+            </button>
+
+            {% if ns.items|length > 1 %}
+                <button
+                    type="button"
+                    class="absolute left-2 text-white/70 hover:text-white md:left-6"
+                    data-gallery-previous
+                    aria-label="{{ t("Previous") }}"
+                >
+                    {{ icon("chevron-left", class="size-10") }}
+                </button>
+
+                <button
+                    type="button"
+                    class="absolute right-2 text-white/70 hover:text-white md:right-6"
+                    data-gallery-next
+                    aria-label="{{ t("Next") }}"
+                >
+                    {{ icon("chevron-right", class="size-10") }}
+                </button>
+            {% endif %}
+
+            <div class="flex max-h-[90vh] w-full max-w-5xl flex-col items-center justify-center gap-3">
+                <video class="hidden max-h-[80vh] w-auto rounded-[calc(var(--wire-radius)*1.5)]" controls data-gallery-video></video>
+                <img class="hidden max-h-[80vh] w-auto rounded-[calc(var(--wire-radius)*1.5)] object-contain" alt="" data-gallery-image />
+                <p class="hidden text-center text-sm text-white/80" data-gallery-caption></p>
+            </div>
+        </dialog>
+    {% endif %}
+</section>

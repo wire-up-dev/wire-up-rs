@@ -1,0 +1,33 @@
+{% set align = block.content.align if block.content.align is defined and block.content.align is not none else "center" %}
+{% set has_bg = flag(block.content.hasBackground) %}
+{% set variant_classes = {
+    "secondary": "bg-(--wire-secondary-bg) text-(--wire-secondary-text) [--wire-btn-border:var(--wire-secondary-border)]",
+    "outline": "bg-transparent text-(--wire-primary-border) [--wire-btn-border:var(--wire-primary-border)]",
+} %}
+{% set ns = namespace(buttons=[]) %}
+{% for key, item in items(block, "items") %}
+    {% set path = "items." ~ key %}
+    {% set button = {
+        "text": text(block, path ~ ".text"),
+        "url": cta_url(block, path),
+        "new_tab": cta_new_tab(block, path),
+        "variant": plain(block, path ~ ".variant", "primary"),
+    } %}
+    {% if button.text != "" and button.url is not none %}{% set ns.buttons = ns.buttons + [button] %}{% endif %}
+{% endfor %}
+{% from "site.blocks.partials" import section_class %}
+{% if ns.buttons %}
+    <section class="{{ section_class(has_bg, block.pad) }}">
+        <div class="mx-auto max-w-(--wire-container) px-(--wire-gutter)">
+            <div class="flex flex-wrap gap-4{% if align == "left" %} justify-start{% elif align == "center" %} justify-center{% elif align == "right" %} justify-end{% endif %}">
+                {% for button in ns.buttons %}
+                    <a
+                        href="{{ button.url }}"
+                        {% if button.new_tab %}target="_blank" rel="noopener noreferrer"{% endif %}
+                        class="wire-btn inline-flex items-center justify-center rounded-(--wire-btn-radius) px-6 py-3 text-base font-medium transition hover:opacity-90 {{ variant_classes[button.variant] if button.variant in variant_classes else "bg-(--wire-primary-bg) text-(--wire-primary-text) [--wire-btn-border:var(--wire-primary-border)]" }}"
+                    >{{ button.text }}</a>
+                {% endfor %}
+            </div>
+        </div>
+    </section>
+{% endif %}

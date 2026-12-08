@@ -1,0 +1,17 @@
+{% set logo_height = "h-16 md:h-20" if logo_size == "lg" else ("h-10 md:h-12" if logo_size == "sm" else "h-12 md:h-16") %}
+{% set img_class = logo_height ~ " w-auto max-w-full object-contain" ~ (" opacity-90 grayscale transition duration-300 hover:opacity-100 hover:grayscale-0" if grayscale else "") %}
+<figure class="m-0 flex flex-col items-center gap-3{% if logo_class %} {{ logo_class }}{% endif %}"{% if logo_hidden %} aria-hidden="true"{% endif %}>
+    {% if item.link != "" %}<a href="{{ item.link }}" target="_blank" rel="noopener noreferrer" class="flex items-center justify-center"{% if item.name != "" %} title="{{ item.name }}"{% endif %}>{% endif %}
+        <img
+            src="{{ item.logo }}"
+            {% if item.logo_srcset %}srcset="{{ item.logo_srcset }}" sizes="200px"{% endif %}
+            alt="{{ item.alt }}"
+            loading="lazy"
+            class="{{ img_class }}"
+        />
+    {% if item.link != "" %}</a>{% endif %}
+
+    {% if show_names and item.name != "" %}
+        <figcaption class="text-center text-sm opacity-80">{{ item.name }}</figcaption>
+    {% endif %}
+</figure>

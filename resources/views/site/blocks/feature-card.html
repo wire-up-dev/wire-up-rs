@@ -1,0 +1,44 @@
+{% set shaped_image = image_shape in ["landscape", "square", "portrait"] %}
+{% set has_cta = item.cta.enabled and item.cta.text != "" and item.cta.url is not none %}
+{% set has_card_link = link_cards and has_cta %}
+{% set shaped_image_class = "-mx-6 -mt-6 w-[calc(100%+3rem)] max-w-none" if card_style else ("w-full rounded-(--wire-radius)" if image_rounded else "w-full") %}
+<article
+    class="flex h-full flex-col gap-4{% if card_style %} wire-card wire-card--feature rounded-(--wire-radius) p-6 shadow-sm{% endif %}{% if card_style and shaped_image %} overflow-hidden{% endif %}{% if has_card_link %} group relative transition hover:shadow-md{% endif %}"
+    {% if card_style %}style="background-color:{{ card_bg }};color:{{ card_text }}"{% endif %}
+>
+    {% if item.media == "icon" and item.icon != "" %}
+        {{ icon(item.icon, class=(icon_size_class ~ " shrink-0")) }}
+    {% elif item.image and shaped_image %}
+        {% set card = {"src": item.image, "srcset": item.srcset, "sizes": item.sizes or "100vw", "alt": item.alt, "shape": image_shape, "fit": image_fit, "class": shaped_image_class} %}
+        {% include "site.blocks.card-image" %}
+    {% elif item.image %}
+        <img
+            src="{{ item.image }}"
+            {% if item.srcset %}srcset="{{ item.srcset }}" sizes="{{ item.sizes or "100vw" }}"{% endif %}
+            alt="{{ item.alt }}"
+            loading="lazy"
+            class="w-full object-contain object-left {{ image_height_class }}{% if image_rounded %} rounded-(--wire-radius){% endif %}"
+        />
+    {% endif %}
+
+    {% if item.title != "" %}
+        <h3 class="text-lg font-semibold tracking-tight{% if has_card_link %} group-hover:text-(--wire-accent){% endif %}">
+            {{ item.title }}
+        </h3>
+    {% endif %}
+
+    {% if item.body|strip_tags != "" %}
+        <div class="wire-prose [&_a]:text-(--wire-accent) [&_a]:underline [&>p]:my-2 [&_ul]:my-2 [&_ul]:list-disc [&_ul]:pl-(--wire-list-indent) [&_ol]:my-2 [&_ol]:list-decimal [&_ol]:pl-(--wire-list-indent) [&_li]:my-0.5 grow leading-(--wire-body-leading) opacity-80 *:first:mt-0 *:last:mb-0{% if has_card_link %} pointer-events-none relative z-10 [&_a]:pointer-events-auto{% endif %}">
+            {{ item.body|safe }}
+        </div>
+    {% endif %}
+
+    {% if has_cta %}
+        <a
+            href="{{ item.cta.url }}"
+            {% if item.cta.new_tab %}target="_blank" rel="noopener noreferrer"{% endif %}
+            class="wire-btn mt-1 inline-flex items-center justify-center rounded-(--wire-btn-radius) px-5 py-2.5 text-sm font-medium transition hover:opacity-90{% if has_card_link %} after:absolute after:inset-0{% endif %}"
+            style="background-color:{{ item.cta.bg }};color:{{ item.cta.fg }};--wire-btn-border:var(--wire-primary-border)"
+        >{{ item.cta.text }}</a>
+    {% endif %}
+</article>

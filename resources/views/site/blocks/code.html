@@ -1,0 +1,35 @@
+{% from "site.blocks.partials" import section_class, block_header %}
+{% set level = heading_level(block.content.headingLevel) %}
+{% set code = plain(block, "code") %}
+{% set language = code_language(plain(block, "language", "plaintext")) %}
+{% set filename = plain(block, "filename")|trim %}
+{% set wrap = flag(block.content.wrap) %}
+{% set has_bg = flag(block.content.hasBackground) %}
+{% set heading_text = text(block, "heading") %}
+{% set intro = text(block, "intro") %}
+{% if code != "" or heading_text|strip_tags != "" or intro|strip_tags != "" %}
+    <section class="{{ section_class(has_bg, block.pad) }}">
+        <div class="mx-auto max-w-(--wire-container) px-(--wire-gutter)">
+            {{ block_header(heading_text, intro, level) }}
+
+            {% if code != "" %}
+                <figure class="wire-code group relative">
+                    {% if filename != "" %}
+                        <figcaption class="wire-code-bar">{{ filename }}</figcaption>
+                    {% endif %}
+
+                    <button
+                        type="button"
+                        class="wire-code-copy"
+                        aria-label="{{ t("Copy code") }}"
+                        data-copy-code
+                        data-copy-label="{{ t("Copy") }}"
+                        data-copied-label="{{ t("Copied") }}"
+                    >{{ t("Copy") }}</button>
+
+                    <pre class="wire-code-pre {% if wrap %}whitespace-pre-wrap break-words{% else %}overflow-x-auto{% endif %}"><code data-highlight class="language-{{ language }}">{{ code }}</code></pre>
+                </figure>
+            {% endif %}
+        </div>
+    </section>
+{% endif %}

@@ -1,0 +1,54 @@
+{% from "site.blocks.partials" import section_class, heading_html, intro_html %}
+{% set level = heading_level(block.content.headingLevel) %}
+{% set heading_text = text(block, "heading") %}
+{% set intro = text(block, "intro") %}
+{% set image = image_url(block, "image", w=1600, crop="desktop") %}
+{% set image_mobile = image_url(block, "image", w=1080, h=1350, crop="mobile") %}
+{% set desktop_srcset = image_srcset(block, "image", [800, 1200, 1600], w=1600, crop="desktop") %}
+{% set mobile_srcset = image_srcset(block, "image", [540, 810, 1080], w=1080, h=1350, crop="mobile") %}
+{% set alt = image_alt(block, "image") %}
+{% set has_bg = flag(block.content.hasBackground) %}
+{% set full = choice(block.content.width, ["normal", "full"], "normal") == "full" %}
+{% set image_sizes = "100vw" if full else "(min-width: 1280px) 1280px, 100vw" %}
+{% set link_url = cta_url(block, "imageLink") %}
+{% set new_tab = cta_new_tab(block, "imageLink") %}
+{% set framed = flag(block.content.frame) %}
+{% set img_parts = ["w-full h-auto"] %}
+{% if not full %}{% set img_parts = img_parts + ["rounded-(--wire-radius)"] %}{% endif %}
+{% if framed %}
+    {% set img_parts = img_parts + ["border border-(--wire-accent)/20 shadow-[0_40px_90px_-50px_rgba(0,0,0,0.85)]"] %}
+{% elif not full %}
+    {% set img_parts = img_parts + ["shadow-sm"] %}
+{% endif %}
+{% set img_class = img_parts|join(" ") %}
+
+<section class="{{ section_class(has_bg, block.pad) }}">
+    {% if heading_text|strip_tags != "" or intro|strip_tags != "" %}
+        <div class="mx-auto mb-8 max-w-(--wire-container) px-(--wire-gutter)">
+            {% if heading_text|strip_tags != "" %}{{ heading_html(heading_text, level) }}{% endif %}
+            {% if intro|strip_tags != "" %}{{ intro_html(intro) }}{% endif %}
+        </div>
+    {% endif %}
+
+    {% if image %}
+        <div class="{% if not full %}mx-auto max-w-(--wire-container) px-(--wire-gutter){% endif %}">
+            <figure class="m-0">
+                {% if link_url %}<a href="{{ link_url }}"{% if new_tab %} target="_blank" rel="noopener noreferrer"{% endif %} class="block">{% endif %}
+                <picture class="contents">
+                    {% if image_mobile %}
+                        <source media="(max-width: 767px)" srcset="{{ mobile_srcset }}" sizes="100vw" />
+                    {% endif %}
+                    <img
+                        src="{{ image }}"
+                        srcset="{{ desktop_srcset }}"
+                        sizes="{{ image_sizes }}"
+                        alt="{{ alt }}"
+                        loading="lazy"
+                        class="{{ img_class }}"
+                    />
+                </picture>
+                {% if link_url %}</a>{% endif %}
+            </figure>
+        </div>
+    {% endif %}
+</section>

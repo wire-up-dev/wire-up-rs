@@ -1,0 +1,47 @@
+{% from "site.blocks.partials" import section_class, block_header %}
+{% set level = heading_level(block.content.headingLevel) %}
+{% set has_bg = flag(block.content.hasBackground) %}
+{% set columns = number(block.content.columns, 4) %}
+{% set columns = columns if columns in [2, 3, 4] else 4 %}
+{% set layout = choice(block.content.layout, ["plain", "cards", "dividers"], "plain") %}
+{% set ns = namespace(items=[]) %}
+{% for key, item in items(block, "items") %}
+    {% set entry = {"value": text(block, "items." ~ key ~ ".value"), "label": text(block, "items." ~ key ~ ".label")} %}
+    {% if entry.value != "" or entry.label != "" %}{% set ns.items = ns.items + [entry] %}{% endif %}
+{% endfor %}
+{% set grid_cols = "sm:grid-cols-2" if columns == 2 else ("grid-cols-2 lg:grid-cols-3" if columns == 3 else "grid-cols-2 lg:grid-cols-4") %}
+{% if ns.items %}
+    <section class="{{ section_class(has_bg, block.pad) }}">
+        <div class="mx-auto max-w-(--wire-container) px-(--wire-gutter)">
+            {{ block_header(text(block, "heading"), text(block, "intro"), level, "mb-12") }}
+
+            {% if layout == "dividers" %}
+                <div class="flex flex-col sm:flex-row">
+                    {% for item in ns.items %}
+                        <div class="flex-1 px-6 text-center{% if not loop.first %} mt-8 border-t border-(--wire-divider) pt-8 sm:mt-0 sm:border-t-0 sm:border-l sm:pt-0{% endif %}">
+                            <div class="text-[length:calc(var(--wire-heading-size)*1.6)] font-bold tracking-tight text-(--wire-accent)">
+                                {{ item.value }}
+                            </div>
+                            {% if item.label != "" %}
+                                <div class="mt-2 leading-snug opacity-80">{{ item.label }}</div>
+                            {% endif %}
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="grid {{ grid_cols }} gap-6">
+                    {% for item in ns.items %}
+                        <div class="text-center{% if layout == "cards" %} wire-card wire-card--stat rounded-(--wire-radius) p-6 shadow-sm {{ "bg-(--wire-body-bg) text-(--wire-body-text)" if has_bg else "bg-(--wire-card-bg) text-(--wire-card-text)" }}{% endif %}">
+                            <div class="text-[length:calc(var(--wire-heading-size)*1.6)] font-bold tracking-tight text-(--wire-accent)">
+                                {{ item.value }}
+                            </div>
+                            {% if item.label != "" %}
+                                <div class="mt-2 leading-snug opacity-80">{{ item.label }}</div>
+                            {% endif %}
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        </div>
+    </section>
+{% endif %}

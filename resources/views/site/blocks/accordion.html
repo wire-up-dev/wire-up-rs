@@ -1,0 +1,45 @@
+{% from "site.blocks.partials" import section_class, heading_html %}
+{% set level = heading_level(block.content.headingLevel) %}
+{% set heading_text = text(block, "heading") %}
+{% set icon_mode = choice(block.content.icon, ["chevron", "plus-minus"], "chevron") %}
+{% set exclusive = flag(block.content.exclusive, true) %}
+{% set has_bg = flag(block.content.hasBackground) %}
+{% set ns = namespace(items=[]) %}
+{% for key, item in items(block, "items") %}
+    {% set entry = {"title": text(block, "items." ~ key ~ ".title"), "body": text(block, "items." ~ key ~ ".body")} %}
+    {% if entry.title != "" or entry.body|strip_tags != "" %}{% set ns.items = ns.items + [entry] %}{% endif %}
+{% endfor %}
+
+<section class="{{ section_class(has_bg, block.pad) }}">
+    <div class="mx-auto max-w-(--wire-container) px-(--wire-gutter)">
+        <div class="max-w-3xl">
+            {% if heading_text %}
+                {{ heading_html(heading_text, level, "mb-8") }}
+            {% endif %}
+
+            {% if ns.items %}
+                <div class="site-accordion block" data-icon="{{ icon_mode }}">
+                    {% for item in ns.items %}
+                        <details
+                            {% if exclusive %}name="accordion-{{ block_index }}"{% endif %}
+                            {% if loop.first %}open{% endif %}
+                            class="block pt-4 first:pt-0 pb-4 last:pb-0 border-b last:border-b-0"
+                            data-accordion-item
+                        >
+                            <summary class="flex w-full cursor-pointer list-none items-center justify-between text-start [&::-webkit-details-marker]:hidden" data-accordion-heading>
+                                <span class="flex-1">{{ item.title }}</span>
+                            </summary>
+                            <div data-accordion-content>
+                                <div class="pt-2">
+                                    <div class="wire-prose [&_a]:text-(--wire-accent) [&_a]:underline [&>p]:my-2 [&_ul]:list-disc [&_ol]:list-decimal [&_ul]:pl-(--wire-list-indent) [&_ol]:pl-(--wire-list-indent) leading-(--wire-body-leading) *:first:mt-0 *:last:mb-0">
+                                        {{ item.body|safe }}
+                                    </div>
+                                </div>
+                            </div>
+                        </details>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</section>

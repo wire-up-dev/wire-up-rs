@@ -1,0 +1,19 @@
+{% set size = plain(block, "size", "medium") %}
+{% set thickness = "1px" if size == "thin" else ("3px" if size == "thick" else "2px") %}
+{% set style = choice(plain(block, "style", "solid"), ["solid", "fade-edges", "fade-right", "fade-left", "dotted", "dashed"], "solid") %}
+{% set color = safe_color(plain(block, "color"), "var(--wire-divider)") %}
+{% set full = plain(block, "width", "normal") == "full" %}
+{% if style in ["dotted", "dashed"] %}
+    {% set line = "height:0;border:0;border-top:" ~ thickness ~ " " ~ style ~ " " ~ color %}
+{% elif style == "fade-edges" %}
+    {% set line = "border:0;height:" ~ thickness ~ ";background-image:linear-gradient(to right, transparent, " ~ color ~ ", transparent)" %}
+{% elif style == "fade-right" %}
+    {% set line = "border:0;height:" ~ thickness ~ ";background-image:linear-gradient(to right, " ~ color ~ ", transparent)" %}
+{% elif style == "fade-left" %}
+    {% set line = "border:0;height:" ~ thickness ~ ";background-image:linear-gradient(to right, transparent, " ~ color ~ ")" %}
+{% else %}
+    {% set line = "border:0;height:" ~ thickness ~ ";background-color:" ~ color %}
+{% endif %}
+<div class="{% if not full %}mx-auto max-w-(--wire-container) px-(--wire-gutter){% endif %}">
+    <hr class="m-0 w-full" style="{{ line }}" />
+</div>

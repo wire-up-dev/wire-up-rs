@@ -7,6 +7,7 @@
     {% if site.favicon %}<link rel="icon" href="{{ site.favicon }}">{% else %}<link rel="icon" href="/favicon.ico">{% endif %}
     <meta name="apple-mobile-web-app-title" content="{{ site.site_name }}">
     {{ vite("resources/css/site.css", "resources/js/site.ts") }}
+    {% if content is defined and content.has_code %}{{ vite("resources/js/code.ts") }}{% endif %}
     {% if site.consent %}<template data-consent="head">{% include "site.head-scripts" %}</template>{% else %}{% include "site.head-scripts" %}{% endif %}
     {% with theme = site.theme %}{% include "site.theme" %}{% endwith %}
     <title>{% if title %}{{ title }} | {% endif %}{{ site.site_name }}</title>

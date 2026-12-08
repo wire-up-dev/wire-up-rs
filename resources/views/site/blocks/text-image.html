@@ -1,0 +1,61 @@
+{% from "site.blocks.partials" import section_class, heading_html, cta_link %}
+{% set level = heading_level(block.content.headingLevel) %}
+{% set heading_text = text(block, "heading") %}
+{% set body = text(block, "body") %}
+{% set image = image_url(block, "image", w=1200) %}
+{% set image_srcset_value = image_srcset(block, "image", [480, 800, 1200], w=1200) %}
+{% set reverse = flag(block.content.reverseLayout) %}
+{% set has_bg = flag(block.content.hasBackground) %}
+{% set section_style = color_style([["background-color", block.content.bg], ["color", block.content.textColor]]) if has_bg else "" %}
+{% set split = choice(block.content.columnSplit, ["even", "text-wide", "image-wide"], "even") %}
+{% if split == "text-wide" %}
+    {% set grid_cols = "md:grid-cols-[3fr_2fr]" if reverse else "md:grid-cols-[2fr_3fr]" %}
+{% elif split == "image-wide" %}
+    {% set grid_cols = "md:grid-cols-[2fr_3fr]" if reverse else "md:grid-cols-[3fr_2fr]" %}
+{% else %}
+    {% set grid_cols = "md:grid-cols-2" %}
+{% endif %}
+{% set ratio_classes = {"1:1": "aspect-square h-full", "4:3": "aspect-4/3 h-full", "3:2": "aspect-3/2 h-full", "16:9": "aspect-video h-full", "3:4": "aspect-3/4 h-full"} %}
+{% set ratio = plain(block, "imageRatio", "auto") %}
+{% set ratio_class = ratio_classes[ratio] if ratio in ratio_classes else "" %}
+{% set radius_classes = {"none": "rounded-none", "small": "rounded-(--wire-radius)", "large": "rounded-[calc(var(--wire-radius)*3)]", "full": "rounded-full"} %}
+{% set radius = plain(block, "imageRadius", "default") %}
+{% set radius_class = radius_classes[radius] if radius in radius_classes else "rounded-[calc(var(--wire-radius)*1.5)]" %}
+{% include "site.blocks.ctas" %}
+
+<section class="{{ section_class(has_bg, block.pad) }}"{% if section_style != "" %} style="{{ section_style }}"{% endif %}>
+    <div class="mx-auto max-w-(--wire-container) px-(--wire-gutter)">
+        <div class="{% if image %}md:grid md:items-center md:gap-10 {{ grid_cols }}{% endif %}">
+            <div class="flex flex-col gap-5">
+                {% if heading_text %}
+                    {{ heading_html(heading_text, level) }}
+                {% endif %}
+
+                {% if body|strip_tags != "" %}
+                    <div class="wire-prose [&_a]:text-(--wire-accent) [&_a]:underline [&>p]:my-4 [&_ul]:my-4 [&_ul]:list-disc [&_ul]:pl-(--wire-list-indent) [&_ol]:my-4 [&_ol]:list-decimal [&_ol]:pl-(--wire-list-indent) [&_li]:my-1 max-w-none leading-(--wire-body-leading) *:first:mt-0 *:last:mb-0">
+                        {{ body|safe }}
+                    </div>
+                {% endif %}
+
+                {% if ctas %}
+                    <div class="mt-2 flex flex-wrap gap-4">
+                        {% for cta in ctas %}{{ cta_link(cta) }}{% endfor %}
+                    </div>
+                {% endif %}
+            </div>
+
+            {% if image %}
+                <div class="mt-6 md:mt-0{% if not reverse %} md:order-first{% endif %}">
+                    <img
+                        src="{{ image }}"
+                        srcset="{{ image_srcset_value }}"
+                        sizes="(min-width: 768px) 50vw, 100vw"
+                        alt="{{ image_alt(block, "image") }}"
+                        loading="lazy"
+                        class="w-full object-cover{% if ratio_class %} {{ ratio_class }}{% endif %} {{ radius_class }}"
+                    />
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</section>

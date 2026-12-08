@@ -174,3 +174,52 @@ main :not(pre) > code {
 .wire-code-copy:hover {
     background: color-mix(in oklab, #e6edf3 20%, transparent);
 }
+
+.site-accordion [data-accordion-item] {
+    border-color: color-mix(in oklab, currentColor 18%, transparent);
+}
+
+.site-accordion [data-accordion-heading] {
+    color: inherit;
+    font-size: 1.125rem;
+    font-weight: 600;
+    padding-top: 0.625rem;
+    padding-bottom: 0.625rem;
+}
+
+.site-accordion [data-accordion-content] > div {
+    color: inherit;
+    font-size: inherit;
+    opacity: 0.9;
+}
+
+.site-accordion [data-accordion-heading]::after {
+    content: '';
+    flex: none;
+    margin-inline-start: 1.5rem;
+    opacity: 0.6;
+}
+
+.site-accordion[data-icon='chevron'] [data-accordion-heading]::after {
+    width: 0.55em;
+    height: 0.55em;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: translateY(-0.15em) rotate(45deg);
+    transition: transform 0.2s ease;
+}
+
+.site-accordion[data-icon='chevron'] details[open] > [data-accordion-heading]::after {
+    transform: translateY(0.1em) rotate(-135deg);
+}
+
+.site-accordion[data-icon='plus-minus'] [data-accordion-heading]::after {
+    content: '+';
+    font-size: 2.25rem;
+    font-weight: 200;
+    line-height: 1;
+}
+
+.site-accordion[data-icon='plus-minus'] details[open] > [data-accordion-heading]::after {
+    content: '−';
+}

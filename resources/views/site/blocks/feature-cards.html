@@ -1,0 +1,99 @@
+{% from "site.blocks.partials" import section_class, block_header %}
+{% set level = heading_level(block.content.headingLevel) %}
+{% set columns = number(block.content.columns, 3) %}
+{% set columns = columns if columns in [2, 3, 4] else 3 %}
+{% set has_bg = flag(block.content.hasBackground) %}
+{% set card_style = flag(block.content.cardStyle, true) %}
+{% set image_rounded = flag(block.content.imageRounded) %}
+{% set image_shape = block.content.imageShape if block.content.imageShape is defined and block.content.imageShape is not none else "natural" %}
+{% set image_fit = block.content.imageFit if block.content.imageFit is defined and block.content.imageFit is not none else "cover" %}
+{% set link_cards = flag(block.content.linkCards) %}
+{% set image_height = block.content.imageHeight if block.content.imageHeight is defined and block.content.imageHeight is not none else "medium" %}
+{% set image_heights = {"icon": "max-h-12", "small": "max-h-16", "large": "max-h-40", "xl": "max-h-60"} %}
+{% set image_height_class = image_heights[image_height] if image_height in image_heights else "max-h-24" %}
+{% set icon_sizes = {"icon": "size-8", "small": "size-10", "large": "size-20", "xl": "size-28"} %}
+{% set icon_size_class = icon_sizes[image_height] if image_height in icon_sizes else "size-14" %}
+{% set layout = choice(block.content.layout, ["grid", "list", "carousel"], "grid") %}
+{% if layout == "carousel" %}
+    {% set image_sizes = "(min-width: 1024px) 320px, (min-width: 640px) 288px, 80vw" %}
+{% elif layout == "list" %}
+    {% set image_sizes = "(min-width: 1024px) 75vw, 100vw" %}
+{% elif columns == 2 %}
+    {% set image_sizes = "(min-width: 640px) 50vw, 100vw" %}
+{% elif columns == 4 %}
+    {% set image_sizes = "(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw" %}
+{% else %}
+    {% set image_sizes = "(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" %}
+{% endif %}
+{% set ns = namespace(items=[]) %}
+{% for key, item in items(block, "items") %}
+    {% set path = "items." ~ key %}
+    {% set entry = {
+        "media": choice(field(block, path ~ ".media"), ["icon"], "image"),
+        "icon": menu_icon(field(block, path ~ ".icon")),
+        "image": image_url(block, path ~ ".image", w=800),
+        "srcset": image_srcset(block, path ~ ".image", [400, 800], w=800),
+        "alt": image_alt(block, path ~ ".image") or text(block, path ~ ".title"),
+        "title": text(block, path ~ ".title"),
+        "body": text(block, path ~ ".body"),
+        "sizes": image_sizes,
+        "cta": {
+            "enabled": flag(field(block, path ~ ".cta.enabled")),
+            "text": text(block, path ~ ".cta.text"),
+            "url": cta_url(block, path ~ ".cta"),
+            "new_tab": cta_new_tab(block, path ~ ".cta"),
+            "bg": plain(block, path ~ ".cta.bg") or "var(--wire-primary-bg)",
+            "fg": plain(block, path ~ ".cta.textColor") or "var(--wire-primary-text)",
+        },
+    } %}
+    {% if entry.title != "" or entry.body|strip_tags != "" or entry.image is not none or entry.icon != "" %}{% set ns.items = ns.items + [entry] %}{% endif %}
+{% endfor %}
+{% set grid_cols = "sm:grid-cols-2" if columns == 2 else ("sm:grid-cols-2 lg:grid-cols-4" if columns == 4 else "sm:grid-cols-2 lg:grid-cols-3") %}
+{% set card_bg = block.content.cardBg or ("var(--wire-body-bg)" if has_bg else "var(--wire-card-bg)") %}
+{% set card_text = block.content.cardText or ("var(--wire-body-text)" if has_bg else "var(--wire-card-text)") %}
+{% set button_text = text(block, "button.text") %}
+{% set button_url = cta_url(block, "button") if flag(field(block, "button.enabled")) else none %}
+{% set has_button = button_url is not none and button_text|strip_tags != "" %}
+
+<section class="{{ section_class(has_bg, block.pad) }}">
+    <div class="mx-auto max-w-(--wire-container) px-(--wire-gutter)">
+        {{ block_header(text(block, "heading"), text(block, "intro"), level, "mb-12") }}
+
+        {% if ns.items %}
+            {% if layout == "carousel" %}
+                <div data-carousel>
+                    {% if ns.items|length > 1 %}
+                        <div class="mb-6 hidden justify-end gap-2 sm:flex">
+                            {% include "site.blocks.carousel-controls" %}
+                        </div>
+                    {% endif %}
+
+                    <div data-carousel-track class="[&::-webkit-scrollbar]:hidden flex snap-x snap-mandatory scrollbar-none items-stretch gap-6 overflow-x-auto scroll-smooth pb-2">
+                        {% for item in ns.items %}
+                            <div class="w-[80vw] shrink-0 snap-start sm:w-72 lg:w-80">
+                                {% include "site.blocks.feature-card" %}
+                            </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            {% else %}
+                <div class="grid grid-cols-1 gap-6{% if layout == "grid" %} {{ grid_cols }}{% endif %}{% if layout == "list" %} lg:w-3/4{% endif %}">
+                    {% for item in ns.items %}
+                        {% include "site.blocks.feature-card" %}
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endif %}
+
+        {% if has_button %}
+            <div class="mt-10 flex justify-center">
+                <a
+                    href="{{ button_url }}"
+                    {% if cta_new_tab(block, "button") %}target="_blank" rel="noopener noreferrer"{% endif %}
+                    class="inline-flex items-center justify-center rounded-(--wire-btn-radius) border px-6 py-2.5 text-sm font-medium transition hover:opacity-80"
+                    style="border-color: var(--wire-primary-bg); color: var(--wire-primary-bg)"
+                >{{ button_text|strip_tags }}</a>
+            </div>
+        {% endif %}
+    </div>
+</section>

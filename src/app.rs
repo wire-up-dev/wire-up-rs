@@ -26,6 +26,7 @@ pub fn configure() -> ApplicationBuilder {
             views.minijinja(|environment| {
                 environment.add_function("t", localization::template_t);
                 environment.add_function("icon", crate::icons::template_icon);
+                crate::blocks::template::register(environment);
             });
         })
         .with_middleware(|middleware, _| {

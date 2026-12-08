@@ -1,0 +1,74 @@
+{% from "site.blocks.partials" import section_class, block_header %}
+{% set level = heading_level(block.content.headingLevel) %}
+{% set has_bg = flag(block.content.hasBackground) %}
+{% set columns = number(block.content.columns, 3) %}
+{% set columns = columns if columns in [2, 3, 4] else 3 %}
+{% set ns = namespace(plans=[]) %}
+{% for key, item in items(block, "items") %}
+    {% set path = "items." ~ key %}
+    {% set plan = {
+        "name": text(block, path ~ ".name"),
+        "price": text(block, path ~ ".price"),
+        "period": text(block, path ~ ".period"),
+        "description": text(block, path ~ ".description"),
+        "features": text(block, path ~ ".features"),
+        "featured": flag(field(block, path ~ ".featured")),
+        "badge": text(block, path ~ ".badge"),
+        "cta": {
+            "enabled": flag(field(block, path ~ ".cta.enabled")),
+            "text": text(block, path ~ ".cta.text"),
+            "url": cta_url(block, path ~ ".cta"),
+            "new_tab": cta_new_tab(block, path ~ ".cta"),
+            "bg": plain(block, path ~ ".cta.bg") or "var(--wire-primary-bg)",
+            "fg": plain(block, path ~ ".cta.textColor") or "var(--wire-primary-text)",
+            "border": "var(--wire-primary-border)",
+        },
+    } %}
+    {% if plan.name != "" or plan.price != "" %}{% set ns.plans = ns.plans + [plan] %}{% endif %}
+{% endfor %}
+{% set grid_cols = "sm:grid-cols-2" if columns == 2 else ("sm:grid-cols-2 lg:grid-cols-4" if columns == 4 else "sm:grid-cols-2 lg:grid-cols-3") %}
+{% from "site.blocks.partials" import cta_link %}
+{% if ns.plans %}
+    <section class="{{ section_class(has_bg, block.pad) }}">
+        <div class="mx-auto max-w-(--wire-container) px-(--wire-gutter)">
+            {{ block_header(text(block, "heading"), text(block, "intro"), level, "mb-12") }}
+
+            <div class="grid grid-cols-1 gap-6 {{ grid_cols }} items-stretch">
+                {% for plan in ns.plans %}
+                    <article class="wire-card wire-card--pricing relative flex h-full flex-col gap-5 rounded-(--wire-radius) p-6 shadow-sm {{ "bg-(--wire-body-bg) text-(--wire-body-text)" if has_bg else "bg-(--wire-card-bg) text-(--wire-card-text)" }}{% if plan.featured %} ring-2 ring-(--wire-accent){% endif %}">
+                        {% if plan.featured and plan.badge != "" %}
+                            <span class="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-(--wire-accent) px-3 py-1 text-xs font-semibold text-(--wire-primary-text)">{{ plan.badge }}</span>
+                        {% endif %}
+
+                        {% if plan.name != "" %}
+                            <h3 class="text-lg font-semibold tracking-tight">{{ plan.name }}</h3>
+                        {% endif %}
+
+                        {% if plan.price != "" %}
+                            <div class="flex items-baseline gap-1">
+                                <span class="text-4xl font-bold tracking-tight">{{ plan.price }}</span>
+                                {% if plan.period != "" %}
+                                    <span class="text-sm opacity-70">{{ plan.period }}</span>
+                                {% endif %}
+                            </div>
+                        {% endif %}
+
+                        {% if plan.description != "" %}
+                            <p class="leading-(--wire-body-leading) opacity-80">{{ plan.description }}</p>
+                        {% endif %}
+
+                        {% if plan.features|strip_tags != "" %}
+                            <div class="wire-prose [&_a]:text-(--wire-accent) [&_a]:underline [&_ul]:list-disc [&_ul]:pl-(--wire-list-indent) [&_ol]:list-decimal [&_ol]:pl-(--wire-list-indent) [&_li]:my-1 [&>p]:my-2 grow leading-(--wire-body-leading) opacity-80 *:first:mt-0 *:last:mb-0">
+                                {{ plan.features|safe }}
+                            </div>
+                        {% endif %}
+
+                        {% if plan.cta.enabled and plan.cta.text != "" and plan.cta.url is not none %}
+                            {{ cta_link(plan.cta, "wire-btn mt-auto inline-flex items-center justify-center rounded-(--wire-btn-radius) px-6 py-3 text-base font-medium transition hover:opacity-90") }}
+                        {% endif %}
+                    </article>
+                {% endfor %}
+            </div>
+        </div>
+    </section>
+{% endif %}

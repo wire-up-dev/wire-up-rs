@@ -1,0 +1,13 @@
+<button
+    type="button"
+    class="relative inline-flex h-10 w-10 items-center justify-center gap-2 rounded-lg bg-transparent text-sm font-medium whitespace-nowrap text-current/60 hover:bg-current/5 hover:text-current disabled:pointer-events-none disabled:cursor-default disabled:opacity-40 disabled:shadow-none"
+    data-carousel-previous
+    disabled
+    aria-label="{{ t("Previous") }}"
+>{{ icon("chevron-left", variant="mini", class="size-5 shrink-0") }}</button>
+<button
+    type="button"
+    class="relative inline-flex h-10 w-10 items-center justify-center gap-2 rounded-lg bg-transparent text-sm font-medium whitespace-nowrap text-current/60 hover:bg-current/5 hover:text-current disabled:pointer-events-none disabled:cursor-default disabled:opacity-40 disabled:shadow-none"
+    data-carousel-next
+    aria-label="{{ t("Next") }}"
+>{{ icon("chevron-right", variant="mini", class="size-5 shrink-0") }}</button>

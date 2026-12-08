@@ -1,0 +1,24 @@
+{% from "site.blocks.partials" import section_class, heading_html %}
+{% set level = heading_level(block.content.headingLevel) %}
+{% set heading_text = text(block, "heading") %}
+{% set body = text(block, "body") %}
+{% set has_bg = flag(block.content.hasBackground) %}
+{% set narrow = (block.content.width if block.content.width is defined and block.content.width is not none else "normal") == "narrow" %}
+{% set align = choice(plain(block, "align", "left"), ["left", "center", "right"], "left") %}
+{% if heading_text|strip_tags != "" or body|strip_tags != "" %}
+    <section class="{{ section_class(has_bg, block.pad) }}">
+        <div class="mx-auto max-w-(--wire-container) px-(--wire-gutter)">
+            <div class="{% if narrow %}max-w-2xl{% endif %}{% if narrow and align == "center" %} mx-auto{% endif %}{% if narrow and align == "right" %} ms-auto{% endif %}">
+                {% if heading_text|strip_tags != "" %}
+                    {{ heading_html(heading_text, level, "mb-6") }}
+                {% endif %}
+
+                {% if body|strip_tags != "" %}
+                    <div class="wire-prose [&_a]:text-(--wire-accent) [&_a]:underline [&>p]:my-4 [&_ul]:my-4 [&_ul]:list-disc [&_ul]:pl-(--wire-list-indent) [&_ol]:my-4 [&_ol]:list-decimal [&_ol]:pl-(--wire-list-indent) [&_li]:my-1 max-w-none leading-(--wire-body-leading) *:first:mt-0 *:last:mb-0">
+                        {{ body|safe }}
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </section>
+{% endif %}

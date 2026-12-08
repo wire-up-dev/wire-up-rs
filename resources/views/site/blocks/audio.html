@@ -1,0 +1,16 @@
+{% from "site.blocks.partials" import section_class, block_header %}
+{% set level = heading_level(block.content.headingLevel) %}
+{% set has_bg = flag(block.content.hasBackground) %}
+{% set src = file_url(block, "audio") %}
+{% set mime = plain(block, "audio.mime_type") %}
+{% if src %}
+    <section class="{{ section_class(has_bg, block.pad) }}">
+        <div class="mx-auto max-w-(--wire-container) px-(--wire-gutter)">
+            {{ block_header(text(block, "heading"), text(block, "intro"), level) }}
+
+            <audio controls preload="metadata" class="w-full">
+                <source src="{{ src }}"{% if mime %} type="{{ mime }}"{% endif %} />
+            </audio>
+        </div>
+    </section>
+{% endif %}

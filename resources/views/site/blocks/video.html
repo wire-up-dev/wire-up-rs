@@ -1,0 +1,46 @@
+{% from "site.blocks.partials" import section_class, block_header %}
+{% set level = heading_level(block.content.headingLevel) %}
+{% set heading_text = text(block, "heading") %}
+{% set heading_text = heading_text if heading_text|strip_tags != "" else "" %}
+{% set intro = text(block, "intro") %}
+{% set has_bg = flag(block.content.hasBackground) %}
+{% set player = video_player(block) %}
+{% set poster = image_url(block, "poster", w=1280) or poster_url(block, "video", w=1280) %}
+
+<section class="{{ section_class(has_bg, block.pad) }}">
+    <div class="mx-auto max-w-(--wire-container) px-(--wire-gutter)">
+        {{ block_header(heading_text, intro, level) }}
+
+        {% if player %}
+            <div
+                class="{{ player.aspect_class }} overflow-hidden rounded-(--wire-radius) bg-black shadow-sm"
+                {% if player.aspect_style %}style="{{ player.aspect_style }}"{% endif %}
+            >
+                {% if player.kind == "iframe" %}
+                    <iframe
+                        src="{{ player.src }}"
+                        class="size-full"
+                        loading="lazy"
+                        title="{{ heading_text|strip_tags if heading_text != "" else t("Video") }}"
+                        referrerpolicy="strict-origin-when-cross-origin"
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share;"
+                        allowfullscreen
+                    ></iframe>
+                {% else %}
+                    <video
+                        class="size-full object-contain"
+                        {% if player.controls %}controls{% endif %}
+                        {% if player.autoplay %}autoplay{% endif %}
+                        {% if player.loop %}loop{% endif %}
+                        {% if player.muted %}muted{% endif %}
+                        {% if poster %}poster="{{ poster }}"{% endif %}
+                        playsinline
+                        preload="metadata"
+                    >
+                        <source src="{{ player.src }}" />
+                    </video>
+                {% endif %}
+            </div>
+        {% endif %}
+    </div>
+</section>

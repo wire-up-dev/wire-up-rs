@@ -1,0 +1,20 @@
+{% set cta_defaults = {
+    "ctaPrimary": {"bg": "var(--wire-primary-bg)", "fg": "var(--wire-primary-text)", "border": "var(--wire-primary-border)"},
+    "ctaSecondary": {"bg": "var(--wire-secondary-bg)", "fg": "var(--wire-secondary-text)", "border": "var(--wire-secondary-border)"},
+} %}
+{% set cta_ns = namespace(ctas=[]) %}
+{% for key in ["ctaPrimary", "ctaSecondary"] %}
+    {% set cta = {
+        "text": text(block, key ~ ".text"),
+        "url": cta_url(block, key),
+        "new_tab": cta_new_tab(block, key),
+        "enabled": flag(field(block, key ~ ".enabled")),
+        "bg": plain(block, key ~ ".bg") or cta_defaults[key].bg,
+        "fg": plain(block, key ~ ".textColor") or cta_defaults[key].fg,
+        "border": cta_defaults[key].border,
+    } %}
+    {% if cta.enabled and cta.text != "" and cta.url is not none %}
+        {% set cta_ns.ctas = cta_ns.ctas + [cta] %}
+    {% endif %}
+{% endfor %}
+{% set ctas = cta_ns.ctas %}

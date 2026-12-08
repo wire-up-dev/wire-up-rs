@@ -1,0 +1,46 @@
+{% from "site.blocks.partials" import section_class, block_header %}
+{% set level = heading_level(block.content.headingLevel) %}
+{% set has_bg = flag(block.content.hasBackground) %}
+{% set columns = number(block.content.columns, 1) %}
+{% set columns = columns if columns in [1, 2, 3, 4, 5] else 1 %}
+{% set ns = namespace(files=[]) %}
+{% for key, file in items(block, "files") %}
+    {% set path = "files." ~ key %}
+    {% set entry = {
+        "url": file_url(block, path),
+        "name": plain(block, path ~ ".metadata.caption") or plain(block, path ~ ".filename") or t("Download"),
+        "size": field(block, path ~ ".size"),
+        "icon": plain(block, path ~ ".icon", "document"),
+    } %}
+    {% if entry.url is not none %}{% set ns.files = ns.files + [entry] %}{% endif %}
+{% endfor %}
+{% set grid_classes = {2: "sm:grid-cols-2", 3: "sm:grid-cols-2 lg:grid-cols-3", 4: "sm:grid-cols-2 lg:grid-cols-4", 5: "sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5"} %}
+{% set grid_cols = grid_classes[columns] if columns in grid_classes else "" %}
+{% if ns.files %}
+    <section class="{{ section_class(has_bg, block.pad) }}">
+        <div class="mx-auto max-w-(--wire-container) px-(--wire-gutter)">
+            {{ block_header(text(block, "heading"), text(block, "intro"), level) }}
+
+            <ul class="grid grid-cols-1 {{ grid_cols }} gap-3">
+                {% for file in ns.files %}
+                    <li>
+                        <a
+                            href="{{ file.url }}"
+                            download
+                            class="group flex items-center gap-4 rounded-(--wire-radius) border border-current/15 p-4 transition hover:bg-current/5"
+                        >
+                            {{ icon(file.icon, class="size-8 shrink-0 opacity-60") }}
+                            <span class="min-w-0 grow">
+                                <span class="block truncate font-medium">{{ file.name }}</span>
+                                {% if file.size %}
+                                    <span class="block text-sm opacity-70">{{ file.size|file_size }}</span>
+                                {% endif %}
+                            </span>
+                            {{ icon("arrow-down-tray", class="size-5 shrink-0 opacity-60 transition group-hover:opacity-100") }}
+                        </a>
+                    </li>
+                {% endfor %}
+            </ul>
+        </div>
+    </section>
+{% endif %}

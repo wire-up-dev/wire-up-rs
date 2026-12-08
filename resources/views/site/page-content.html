@@ -1,0 +1,8 @@
+<article class="{{ content.class }}">
+    {% for block in content.blocks %}
+        {% set block_index = loop.index %}
+        <div data-block="{{ block.type }}"{% if block.wrapper_class %} class="{{ block.wrapper_class }}"{% endif %}{% if block.anchor %} id="{{ block.anchor }}"{% endif %}>
+            {% if block.view %}{% include block.view ignore missing %}{% endif %}
+        </div>
+    {% endfor %}
+</article>

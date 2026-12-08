@@ -1,0 +1,2 @@
+{% set size = block.content.size if block.content.size is defined and block.content.size is not none else "medium" %}
+<div aria-hidden="true" class="{% if size == "small" %}h-8{% elif size == "medium" %}h-16{% elif size == "large" %}h-32{% endif %}"></div>

@@ -83,3 +83,162 @@ document.querySelectorAll<HTMLElement>('[data-scroll-spy]').forEach((nav) => {
 
     targets.forEach((target) => observer.observe(target));
 });
+
+type GalleryState = { items: HTMLElement[]; index: number };
+
+const galleries = new WeakMap<HTMLDialogElement, GalleryState>();
+
+const showGalleryItem = (dialog: HTMLDialogElement): void => {
+    const state = galleries.get(dialog);
+    const item = state?.items[state.index];
+    if (!state || !item) {
+        return;
+    }
+
+    const image = dialog.querySelector<HTMLImageElement>('[data-gallery-image]');
+    const video = dialog.querySelector<HTMLVideoElement>('[data-gallery-video]');
+    const caption = dialog.querySelector<HTMLElement>('[data-gallery-caption]');
+    const isVideo = item.hasAttribute('data-video');
+    const full = item.dataset.full ?? '';
+
+    video?.pause();
+    image?.classList.toggle('hidden', isVideo);
+    video?.classList.toggle('hidden', !isVideo);
+
+    if (isVideo && video) {
+        video.src = full;
+        void video.play().catch(() => undefined);
+    } else if (image) {
+        image.src = full;
+        image.alt = item.dataset.alt ?? '';
+    }
+
+    if (caption) {
+        caption.textContent = item.dataset.caption ?? '';
+        caption.classList.toggle('hidden', !item.dataset.caption);
+    }
+};
+
+const stepGallery = (dialog: HTMLDialogElement, direction: number): void => {
+    const state = galleries.get(dialog);
+    if (!state || state.items.length === 0) {
+        return;
+    }
+
+    state.index = (state.index + direction + state.items.length) % state.items.length;
+    showGalleryItem(dialog);
+};
+
+const openDialogGallery = (): HTMLDialogElement | null =>
+    document.querySelector<HTMLDialogElement>('dialog[data-gallery-lightbox][open]');
+
+document.addEventListener('click', (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) {
+        return;
+    }
+
+    const opener = target.closest<HTMLElement>('[data-gallery-open]');
+    const gallery = opener?.closest<HTMLElement>('[data-gallery]');
+    const lightbox = gallery?.querySelector<HTMLDialogElement>('dialog[data-gallery-lightbox]');
+    if (opener && gallery && lightbox) {
+        galleries.set(lightbox, {
+            items: [...gallery.querySelectorAll<HTMLElement>('[data-gallery-open]')],
+            index: Number(opener.dataset.galleryOpen ?? 0),
+        });
+        showGalleryItem(lightbox);
+        lightbox.showModal();
+        document.body.style.overflow = 'hidden';
+        return;
+    }
+
+    const dialog = target.closest<HTMLDialogElement>('dialog[data-gallery-lightbox]');
+    if (dialog && target.closest('[data-gallery-previous]')) {
+        stepGallery(dialog, -1);
+    } else if (dialog && target.closest('[data-gallery-next]')) {
+        stepGallery(dialog, 1);
+    }
+
+    const carouselButton = target.closest<HTMLElement>('[data-carousel-previous], [data-carousel-next]');
+    const track = carouselButton?.closest('[data-carousel]')?.querySelector<HTMLElement>('[data-carousel-track]');
+    if (carouselButton && track) {
+        const direction = carouselButton.hasAttribute('data-carousel-next') ? 1 : -1;
+        track.scrollBy({ left: direction * track.clientWidth * 0.8, behavior: 'smooth' });
+    }
+
+    const copy = target.closest<HTMLButtonElement>('[data-copy-code]');
+    const code = copy?.closest('figure')?.querySelector('code');
+    if (copy && code) {
+        void navigator.clipboard.writeText(code.textContent ?? '');
+        copy.textContent = copy.dataset.copiedLabel ?? '';
+        window.setTimeout(() => {
+            copy.textContent = copy.dataset.copyLabel ?? '';
+        }, 1600);
+    }
+});
+
+document.addEventListener(
+    'close',
+    (event) => {
+        if (event.target instanceof HTMLDialogElement && event.target.matches('[data-gallery-lightbox]')) {
+            event.target.querySelector<HTMLVideoElement>('[data-gallery-video]')?.pause();
+            document.body.style.overflow = '';
+        }
+    },
+    true,
+);
+
+document.addEventListener('keydown', (event) => {
+    const dialog = openDialogGallery();
+    if (dialog && event.key === 'ArrowLeft') {
+        stepGallery(dialog, -1);
+    } else if (dialog && event.key === 'ArrowRight') {
+        stepGallery(dialog, 1);
+    }
+});
+
+let swipeStart: number | null = null;
+
+document.addEventListener(
+    'touchstart',
+    (event) => {
+        swipeStart = openDialogGallery() ? (event.touches[0]?.clientX ?? null) : null;
+    },
+    { passive: true },
+);
+
+document.addEventListener(
+    'touchend',
+    (event) => {
+        const dialog = openDialogGallery();
+        const end = event.changedTouches[0]?.clientX;
+        if (dialog && swipeStart !== null && end !== undefined && Math.abs(end - swipeStart) > 50) {
+            stepGallery(dialog, end < swipeStart ? 1 : -1);
+        }
+        swipeStart = null;
+    },
+    { passive: true },
+);
+
+const updateCarousel = (carousel: Element): void => {
+    const track = carousel.querySelector<HTMLElement>('[data-carousel-track]');
+    if (!track) {
+        return;
+    }
+
+    const previous = carousel.querySelector<HTMLButtonElement>('[data-carousel-previous]');
+    const next = carousel.querySelector<HTMLButtonElement>('[data-carousel-next]');
+    if (previous) {
+        previous.disabled = track.scrollLeft <= 1;
+    }
+    if (next) {
+        next.disabled = Math.ceil(track.scrollLeft + track.offsetWidth) >= track.scrollWidth;
+    }
+};
+
+document.querySelectorAll('[data-carousel]').forEach((carousel) => {
+    carousel.querySelector('[data-carousel-track]')?.addEventListener('scroll', () => updateCarousel(carousel), {
+        passive: true,
+    });
+    updateCarousel(carousel);
+});

@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use laravel::auth::Auth;
 use laravel::prelude::*;
 
+use crate::blocks;
 use crate::localization;
 use crate::models::behaviours::Content;
 use crate::models::{HasPublishing, HasSlugs, HasTranslations, Page, User};
@@ -24,6 +25,7 @@ async fn render(page: Page, auth: Auth<User>, request: Request) -> laravel::Resu
     let current = current_request(&auth, &request).await?;
     let site = site_view::build(page.resolved_layout(), &BTreeMap::new(), &current).await?;
     let title = page.translation("title").await?;
+    let content = blocks::page_content(&page, "page").await?;
 
     Ok(view(
         "site.page",
@@ -31,6 +33,7 @@ async fn render(page: Page, auth: Auth<User>, request: Request) -> laravel::Resu
             site => site,
             title => title,
             description => page.translation("description").await?,
+            content => content,
         },
     )
     .into_response())

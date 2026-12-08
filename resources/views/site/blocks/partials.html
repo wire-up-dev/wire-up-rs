@@ -1,0 +1,41 @@
+{% macro section_class(has_bg, pad) -%}
+w-full{% if has_bg %} bg-(--wire-card-bg) text-(--wire-card-text) {{ pad }}{% endif %}
+{%- endmacro %}
+
+{% macro heading_html(html, level, class="") -%}
+<div class="[&>p]:m-0 [&_a]:text-(--wire-accent) [&_a]:underline {% if class %}{{ class }} {% endif %}text-(length:--wire-heading-size) tracking-tight text-(--wire-heading)">
+    {{ heading(html, level) }}
+</div>
+{%- endmacro %}
+
+{% macro intro_html(intro, class="mt-3") -%}
+<div class="[&_a]:text-(--wire-accent) [&_a]:underline [&>p]:my-2 {{ class }} leading-(--wire-body-leading) opacity-80 *:first:mt-0 *:last:mb-0">
+    {{ intro|safe }}
+</div>
+{%- endmacro %}
+
+{% macro block_header(heading_text, intro, level, margin="mb-8") -%}
+{% if heading_text|strip_tags != "" or intro|strip_tags != "" %}
+<div class="{{ margin }}">
+    {% if heading_text|strip_tags != "" %}{{ heading_html(heading_text, level) }}{% endif %}
+    {% if intro|strip_tags != "" %}{{ intro_html(intro) }}{% endif %}
+</div>
+{% endif %}
+{%- endmacro %}
+
+{% macro cta_link(cta, class="wire-btn inline-flex items-center justify-center rounded-(--wire-btn-radius) px-6 py-3 text-base font-medium transition hover:opacity-90") -%}
+<a
+    href="{{ cta.url }}"
+    {% if cta.new_tab %}target="_blank" rel="noopener noreferrer"{% endif %}
+    class="{{ class }}"
+    style="background-color:{{ cta.bg }};color:{{ cta.fg }};--wire-btn-border:{{ cta.border }}"
+>{{ cta.text }}</a>
+{%- endmacro %}
+
+{% macro stars(rating, star_color, size="size-5", gap="gap-0.5", class="") -%}
+<div class="{% if class %}{{ class }} {% endif %}flex {{ gap }}">
+    {% for star in range(1, 6) %}
+        {{ icon("star", variant=("solid" if star <= rating else "outline"), class=(size ~ " " ~ (star_color if star <= rating else "text-current/20"))) }}
+    {% endfor %}
+</div>
+{%- endmacro %}

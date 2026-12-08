@@ -1,0 +1,82 @@
+{% from "site.blocks.partials" import section_class, heading_html, intro_html %}
+{% set level = heading_level(block.content.headingLevel) %}
+{% set heading_text = text(block, "heading") %}
+{% set intro = text(block, "intro") %}
+{% set layout = choice(block.content.layout, ["grid", "marquee", "grouped"], "grid") %}
+{% set columns = [3, [6, number(block.content.columns, 4)]|min]|max %}
+{% set has_bg = flag(block.content.hasBackground) %}
+{% set grayscale = flag(block.content.grayscale) %}
+{% set show_names = flag(block.content.showNames) %}
+{% set ns = namespace(items=[]) %}
+{% for key, item in items(block, "items") %}
+    {% set path = "items." ~ key %}
+    {% set entry = {
+        "logo": image_url(block, path ~ ".logo", w=400),
+        "logo_srcset": image_srcset(block, path ~ ".logo", [200, 400], w=400),
+        "name": text(block, path ~ ".name"),
+        "alt": text(block, path ~ ".name") or image_alt(block, path ~ ".logo"),
+        "link": safe_url(plain(block, path ~ ".link")|trim),
+        "tier": plain(block, path ~ ".tier")|trim,
+    } %}
+    {% if entry.logo is not none %}{% set ns.items = ns.items + [entry] %}{% endif %}
+{% endfor %}
+{% set grid_classes = {2: "grid-cols-2", 3: "grid-cols-2 sm:grid-cols-3", 5: "grid-cols-2 sm:grid-cols-3 lg:grid-cols-5", 6: "grid-cols-3 sm:grid-cols-4 lg:grid-cols-6", 7: "grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-7", 8: "grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8"} %}
+{% macro grid_class(cols) -%}
+{% set cols = [2, [8, cols]|min]|max %}{{ grid_classes[cols] if cols in grid_classes else "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4" }}
+{%- endmacro %}
+{% macro size_for(cols) -%}
+{{ "lg" if cols <= 4 else ("md" if cols <= 6 else "sm") }}
+{%- endmacro %}
+{% set tier_columns = [4, 5, 6, 8] %}
+
+<section class="{{ section_class(has_bg, block.pad) }}">
+    {% if heading_text|strip_tags != "" or intro|strip_tags != "" %}
+        <div class="mx-auto mb-12 max-w-(--wire-container) px-(--wire-gutter)">
+            {% if heading_text|strip_tags != "" %}{{ heading_html(heading_text, level) }}{% endif %}
+            {% if intro|strip_tags != "" %}{{ intro_html(intro) }}{% endif %}
+        </div>
+    {% endif %}
+
+    {% if ns.items %}
+        {% if layout == "marquee" %}
+            <div class="group w-full overflow-hidden">
+                <div class="animate-marquee flex w-max items-center group-hover:[animation-play-state:paused]">
+                    {% set logo_size = "md" %}
+                    {% set logo_class = "shrink-0 pr-12 md:pr-16" %}
+                    {% for item in ns.items %}{% set logo_hidden = false %}{% include "site.blocks.sponsor-logo" %}{% endfor %}
+                    {% for item in ns.items %}{% set logo_hidden = true %}{% include "site.blocks.sponsor-logo" %}{% endfor %}
+                </div>
+            </div>
+        {% elif layout == "grouped" %}
+            <div class="mx-auto flex max-w-(--wire-container) flex-col gap-14 px-(--wire-gutter)">
+                {% for tier, group in group_by(ns.items, "tier") %}
+                    {% set tier_cols = tier_columns[[loop.index0, tier_columns|length - 1]|min] %}
+                    <div class="flex flex-col gap-6">
+                        {% if tier != "" %}
+                            <div class="flex items-center gap-4">
+                                <h3 class="text-sm font-semibold tracking-wider uppercase opacity-70">{{ tier }}</h3>
+                                <span class="h-px grow border-t border-dashed border-current/20"></span>
+                            </div>
+                        {% endif %}
+
+                        <div class="grid {{ grid_class(tier_cols) }} items-center gap-x-8 gap-y-10">
+                            {% set logo_size = size_for(tier_cols)|string %}
+                            {% set logo_class = "" %}
+                            {% set logo_hidden = false %}
+                            {% for item in group %}{% include "site.blocks.sponsor-logo" %}{% endfor %}
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="mx-auto max-w-(--wire-container) px-(--wire-gutter)">
+                <div class="grid {{ grid_class(columns) }} items-center gap-x-8 gap-y-10">
+                    {% set logo_size = size_for(columns)|string %}
+                    {% set logo_class = "" %}
+                    {% set logo_hidden = false %}
+                    {% for item in ns.items %}{% include "site.blocks.sponsor-logo" %}{% endfor %}
+                </div>
+            </div>
+        {% endif %}
+    {% endif %}
+</section>
