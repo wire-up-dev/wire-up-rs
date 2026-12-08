@@ -22,15 +22,27 @@ import {
     Radio,
     RadioGroup,
     Select,
+    SelectOption,
     Separator,
     Subheading,
     Switch,
+    Tab,
+    TabGroup,
+    TabPanel,
+    Table,
+    TableCell,
+    TableColumn,
+    TableColumns,
+    TableRow,
+    TableRows,
+    Tabs,
     Text,
     Textarea,
     ToastGroup,
     Tooltip,
     modal,
     toast,
+    type Paginator,
 } from '@/components/ui';
 
 const name = ref('');
@@ -41,8 +53,48 @@ const status = ref('draft');
 const layout = ref('main');
 const published = ref(true);
 const terms = ref(false);
-const sort = ref('newest');
+const menuSort = ref('newest');
+const font = ref<string | null>('inter');
+const tags = ref<string[]>(['news']);
+const size = ref('md');
+const tab = ref('redirects');
+const sort = ref<{ column: string; direction: 'asc' | 'desc' }>({ column: 'title', direction: 'asc' });
 const dark = ref(document.documentElement.classList.contains('dark'));
+
+const fonts = ['Inter', 'Fraunces', 'Instrument Sans', 'Lora', 'Source Serif', 'Work Sans'];
+
+const rows = [
+    { title: 'Home', slug: '/', status: 'Published', updated: '2 hours ago', views: 1284 },
+    { title: 'About us', slug: '/about', status: 'Published', updated: 'Yesterday', views: 412 },
+    { title: 'Pricing', slug: '/pricing', status: 'Draft', updated: '3 days ago', views: 0 },
+    { title: 'Contact', slug: '/contact', status: 'Scheduled', updated: 'Last week', views: 96 },
+];
+
+const paginator: Paginator = {
+    current_page: 2,
+    data: [],
+    from: 16,
+    to: 30,
+    total: 45,
+    last_page: 3,
+    per_page: 15,
+    prev_page_url: '/ui?page=1',
+    next_page_url: '/ui?page=3',
+    links: [
+        { url: '/ui?page=1', label: 'Previous', active: false },
+        { url: '/ui?page=1', label: '1', active: false },
+        { url: '/ui?page=2', label: '2', active: true },
+        { url: '/ui?page=3', label: '3', active: false },
+        { url: '/ui?page=3', label: 'Next', active: false },
+    ],
+};
+
+function sortBy(column: string) {
+    sort.value =
+        sort.value.column === column
+            ? { column, direction: sort.value.direction === 'asc' ? 'desc' : 'asc' }
+            : { column, direction: 'asc' };
+}
 
 function toggleDark() {
     dark.value = !dark.value;
@@ -175,6 +227,133 @@ function toggleDark() {
         </section>
 
         <section class="grid gap-4">
+            <Subheading>Listbox selects</Subheading>
+            <Card>
+                <div class="grid gap-6 sm:grid-cols-2">
+                    <Select
+                        v-model="font"
+                        variant="listbox"
+                        label="Heading font"
+                        placeholder="Pick a font"
+                        searchable
+                        clearable
+                    >
+                        <SelectOption v-for="name in fonts" :key="name" :value="name.toLowerCase()">{{
+                            name
+                        }}</SelectOption>
+                    </Select>
+                    <Select
+                        v-model="tags"
+                        variant="listbox"
+                        label="Categories"
+                        placeholder="Pick categories"
+                        multiple
+                        indicator="checkbox"
+                    >
+                        <SelectOption value="news" icon="newspaper">News</SelectOption>
+                        <SelectOption value="events" icon="calendar">Events</SelectOption>
+                        <SelectOption value="guides" icon="book-open">Guides</SelectOption>
+                        <SelectOption value="archive" icon="archive-box" disabled>Archive</SelectOption>
+                    </Select>
+                    <Select v-model="size" variant="listbox" label="Navigation size" size="sm">
+                        <SelectOption value="sm">Small</SelectOption>
+                        <SelectOption value="md">Medium</SelectOption>
+                        <SelectOption value="lg">Large</SelectOption>
+                    </Select>
+                    <Select variant="listbox" label="Disabled" placeholder="Not available" disabled>
+                        <SelectOption value="x">Nothing</SelectOption>
+                    </Select>
+                </div>
+            </Card>
+            <Text variant="subtle" size="sm"
+                >Font {{ font ?? 'none' }}, categories {{ tags.join(', ') || 'none' }}, size {{ size }}.</Text
+            >
+        </section>
+
+        <section class="grid gap-4">
+            <Subheading>Tabs</Subheading>
+            <TabGroup v-model="tab">
+                <Tabs>
+                    <Tab name="redirects" icon="arrow-uturn-right">Redirects</Tab>
+                    <Tab name="not-found" icon="exclamation-circle">Not found</Tab>
+                    <Tab name="disabled" disabled>Disabled</Tab>
+                </Tabs>
+                <TabPanel name="redirects"><Text>Rules that send old URLs to new ones.</Text></TabPanel>
+                <TabPanel name="not-found"><Text>Pages visitors asked for that do not exist.</Text></TabPanel>
+            </TabGroup>
+            <TabGroup>
+                <Tabs variant="segmented" size="sm">
+                    <Tab name="new">New block</Tab>
+                    <Tab name="copy">From another page</Tab>
+                </Tabs>
+                <TabPanel name="new"><Text size="sm">Pick a block type.</Text></TabPanel>
+                <TabPanel name="copy"><Text size="sm">Pick a page to copy from.</Text></TabPanel>
+            </TabGroup>
+            <TabGroup>
+                <Tabs variant="pills" scrollable>
+                    <Tab name="all">All</Tab>
+                    <Tab name="pages">Pages</Tab>
+                    <Tab name="records">Records</Tab>
+                    <Tab name="media">Media</Tab>
+                </Tabs>
+            </TabGroup>
+        </section>
+
+        <section class="grid gap-4">
+            <Subheading>Table</Subheading>
+            <Table :paginate="paginator">
+                <TableColumns>
+                    <TableColumn
+                        sortable
+                        :sorted="sort.column === 'title'"
+                        :direction="sort.direction"
+                        @sort="sortBy('title')"
+                        >Title</TableColumn
+                    >
+                    <TableColumn>Slug</TableColumn>
+                    <TableColumn>Status</TableColumn>
+                    <TableColumn
+                        sortable
+                        :sorted="sort.column === 'updated'"
+                        :direction="sort.direction"
+                        @sort="sortBy('updated')"
+                        >Updated</TableColumn
+                    >
+                    <TableColumn
+                        align="end"
+                        sortable
+                        :sorted="sort.column === 'views'"
+                        :direction="sort.direction"
+                        @sort="sortBy('views')"
+                        >Views</TableColumn
+                    >
+                    <TableColumn class="w-10" />
+                </TableColumns>
+                <TableRows>
+                    <TableRow v-for="row in rows" :key="row.slug">
+                        <TableCell variant="strong">{{ row.title }}</TableCell>
+                        <TableCell class="font-mono text-xs">{{ row.slug }}</TableCell>
+                        <TableCell>
+                            <Badge
+                                :color="
+                                    row.status === 'Published' ? 'green' : row.status === 'Draft' ? 'zinc' : 'amber'
+                                "
+                                size="sm"
+                                >{{ row.status }}</Badge
+                            >
+                        </TableCell>
+                        <TableCell class="whitespace-nowrap">{{ row.updated }}</TableCell>
+                        <TableCell align="end" class="tabular-nums">{{ row.views }}</TableCell>
+                        <TableCell align="end"
+                            ><Button size="xs" variant="ghost" icon="ellipsis-horizontal" square
+                        /></TableCell>
+                    </TableRow>
+                </TableRows>
+            </Table>
+            <Text variant="subtle" size="sm">Sorted by {{ sort.column }} {{ sort.direction }}.</Text>
+        </section>
+
+        <section class="grid gap-4">
             <Subheading>Overlays</Subheading>
             <div class="flex flex-wrap items-center gap-3">
                 <ModalTrigger name="confirm-delete">
@@ -190,7 +369,7 @@ function toggleDark() {
                         <MenuItem icon="document-duplicate">Duplicate</MenuItem>
                         <MenuItem icon="arrow-top-right-on-square" href="/" external>Open site</MenuItem>
                         <MenuSeparator />
-                        <MenuRadioGroup v-model="sort" heading="Sort by">
+                        <MenuRadioGroup v-model="menuSort" heading="Sort by">
                             <MenuRadio value="newest">Newest</MenuRadio>
                             <MenuRadio value="title">Title</MenuRadio>
                         </MenuRadioGroup>
@@ -204,7 +383,7 @@ function toggleDark() {
                     <Badge color="sky">Hover me</Badge>
                 </Tooltip>
             </div>
-            <Text variant="subtle" size="sm">Sorted by {{ sort }}.</Text>
+            <Text variant="subtle" size="sm">Sorted by {{ menuSort }}.</Text>
         </section>
 
         <Separator text="Typography" />

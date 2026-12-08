@@ -1,41 +1,102 @@
 <script setup lang="ts">
-import { useId } from 'vue';
+import {
+    ComboboxAnchor,
+    ComboboxContent,
+    ComboboxEmpty,
+    ComboboxInput,
+    ComboboxPortal,
+    ComboboxRoot,
+    ComboboxTrigger,
+    ComboboxViewport,
+} from 'reka-ui';
+import { computed, provide, reactive, useId } from 'vue';
 import { cn } from '@/lib/cn';
 import Description from './Description.vue';
 import Field from './Field.vue';
 import FieldError from './FieldError.vue';
 import Icon from './Icon.vue';
 import Label from './Label.vue';
+import { selectRegistryKey, type SelectValue, type SelectVariant } from './select';
 
 defineOptions({ inheritAttrs: false });
 
 const props = withDefaults(
     defineProps<{
+        variant?: SelectVariant;
         label?: string;
         description?: string;
         badge?: string;
         error?: string;
         placeholder?: string;
         size?: 'base' | 'sm';
+        searchable?: boolean;
+        searchPlaceholder?: string;
+        multiple?: boolean;
+        clearable?: boolean;
+        indicator?: 'check' | 'checkbox';
+        empty?: string;
         disabled?: boolean;
         required?: boolean;
         class?: string;
     }>(),
-    { size: 'base' },
+    {
+        variant: 'default',
+        size: 'base',
+        indicator: 'check',
+        searchPlaceholder: 'Search…',
+        empty: 'No results',
+    },
 );
 
-const model = defineModel<string | number | null>();
+const model = defineModel<SelectValue | SelectValue[] | null>();
 
 const id = useId();
 
+const labels = reactive(new Map<SelectValue, string>());
+
+provide(selectRegistryKey, {
+    variant: props.variant,
+    indicator: props.indicator,
+    labels,
+    register: (value, label) => labels.set(value, label),
+    unregister: (value) => labels.delete(value),
+});
+
+const selected = computed<SelectValue[]>(() => {
+    const value = model.value;
+
+    if (value === null || value === undefined || value === '') {
+        return [];
+    }
+
+    return Array.isArray(value) ? value : [value];
+});
+
+const display = computed(() => selected.value.map((value) => labels.get(value) ?? String(value)).join(', '));
+
+function clear() {
+    model.value = props.multiple ? [] : null;
+}
+
 const sizes = { base: 'h-10 text-base sm:text-sm', sm: 'h-8 text-sm' };
+
+const control = computed(() =>
+    cn(
+        'w-full rounded-lg border border-zinc-200 border-b-zinc-300/80 bg-white pl-3 text-zinc-700 shadow-xs dark:border-white/10 dark:bg-white/10 dark:text-zinc-300',
+        'focus:ring-2 focus:ring-accent focus:ring-offset-2 focus:ring-offset-accent-foreground focus:outline-hidden',
+        'disabled:opacity-75 disabled:shadow-none',
+        props.error && 'border-red-500 dark:border-red-500',
+        sizes[props.size],
+    ),
+);
 </script>
 
 <template>
     <Field :class="props.class">
         <Label v-if="label" :for="id" :badge="badge">{{ label }}</Label>
         <Description v-if="description">{{ description }}</Description>
-        <div class="relative">
+
+        <div v-if="variant === 'default'" class="relative">
             <select
                 v-bind="$attrs"
                 :id="id"
@@ -43,15 +104,7 @@ const sizes = { base: 'h-10 text-base sm:text-sm', sm: 'h-8 text-sm' };
                 :disabled="disabled"
                 :required="required"
                 :aria-invalid="error ? 'true' : undefined"
-                :class="
-                    cn(
-                        'w-full appearance-none rounded-lg border border-zinc-200 border-b-zinc-300/80 bg-white pr-10 pl-3 text-zinc-700 shadow-xs dark:border-white/10 dark:bg-white/10 dark:text-zinc-300',
-                        'focus:ring-2 focus:ring-accent focus:ring-offset-2 focus:ring-offset-accent-foreground focus:outline-hidden',
-                        'disabled:opacity-75 disabled:shadow-none',
-                        error && 'border-red-500 dark:border-red-500',
-                        sizes[size],
-                    )
-                "
+                :class="cn(control, 'appearance-none pr-10')"
             >
                 <option v-if="placeholder" value="" disabled>{{ placeholder }}</option>
                 <slot />
@@ -62,6 +115,77 @@ const sizes = { base: 'h-10 text-base sm:text-sm', sm: 'h-8 text-sm' };
                 class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-zinc-400"
             />
         </div>
+
+        <ComboboxRoot
+            v-else
+            v-model="model as never"
+            :multiple="multiple"
+            :disabled="disabled"
+            :required="required"
+            :ignore-filter="!searchable"
+            :unmount-on-hide="false"
+            :reset-search-term-on-select="!multiple"
+            class="relative"
+        >
+            <ComboboxAnchor as-child>
+                <ComboboxTrigger
+                    v-bind="$attrs"
+                    :id="id"
+                    :aria-invalid="error ? 'true' : undefined"
+                    :class="
+                        cn(
+                            control,
+                            'flex items-center gap-2 text-left',
+                            clearable && selected.length ? 'pr-16' : 'pr-10',
+                        )
+                    "
+                >
+                    <span v-if="selected.length" class="flex-1 truncate">{{ display }}</span>
+                    <span v-else class="flex-1 truncate text-zinc-400 dark:text-zinc-500">{{ placeholder }}</span>
+                </ComboboxTrigger>
+            </ComboboxAnchor>
+            <Icon
+                name="chevron-up-down"
+                variant="mini"
+                class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-zinc-400"
+            />
+            <button
+                v-if="clearable && selected.length && !disabled"
+                type="button"
+                class="absolute top-1/2 right-9 -translate-y-1/2 rounded-md p-0.5 text-zinc-400 hover:text-zinc-800 dark:hover:text-white"
+                aria-label="Clear"
+                @click.stop="clear"
+            >
+                <Icon name="x-mark" variant="micro" />
+            </button>
+
+            <ComboboxPortal>
+                <ComboboxContent
+                    position="popper"
+                    :side-offset="6"
+                    class="z-50 min-w-[var(--reka-popper-anchor-width)] rounded-lg border border-zinc-200 bg-white shadow-lg dark:border-white/10 dark:bg-zinc-700"
+                >
+                    <div
+                        v-if="searchable"
+                        class="flex items-center gap-2 border-b border-zinc-200 px-3 dark:border-white/10"
+                    >
+                        <Icon name="magnifying-glass" variant="micro" class="text-zinc-400" />
+                        <ComboboxInput
+                            :display-value="() => ''"
+                            :placeholder="searchPlaceholder"
+                            class="h-9 w-full bg-transparent text-sm text-zinc-800 placeholder:text-zinc-400 focus:outline-hidden dark:text-white"
+                        />
+                    </div>
+                    <ComboboxViewport class="max-h-64 overflow-y-auto p-1">
+                        <slot />
+                        <ComboboxEmpty class="px-2 py-1.5 text-sm text-zinc-500 dark:text-zinc-400">{{
+                            empty
+                        }}</ComboboxEmpty>
+                    </ComboboxViewport>
+                </ComboboxContent>
+            </ComboboxPortal>
+        </ComboboxRoot>
+
         <FieldError :message="error" />
     </Field>
 </template>

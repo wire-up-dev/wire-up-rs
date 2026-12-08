@@ -109,7 +109,7 @@ Status against the Flux usage counted in the PHP admin on 2026-12-08:
 | heading, subheading, text, link | done | native | |
 | field, label, description, error | done | native | `badge` on label |
 | input | done | native | viewable, clearable, copyable, icon, badge, error |
-| textarea, select (native) | done | native | |
+| textarea, select (native) | done | native | `SelectOption` renders a native `<option>` inside the default variant |
 | checkbox, switch | done | Reka | boolean or array model; switch `align="left"` as used everywhere in the PHP admin |
 | radio.group, radio | done | Reka | default and segmented variants (segmented is the PHP admin's default style) |
 | badge | done | native | 18 colours, pill, sm, icon, `as="button"` |
@@ -118,9 +118,9 @@ Status against the Flux usage counted in the PHP admin on 2026-12-08:
 | dropdown, menu, menu.item, menu.separator, menu.radio.group, menu.radio | done | Reka DropdownMenu | `#trigger` slot; danger variant; href items |
 | toast | done | own | `lib/toast.ts` store plus `ToastGroup`; also drains an Inertia shared `toast` prop, which replaces the 114 server-side `Flux::toast()` calls |
 | tooltip | done | Reka Tooltip | |
-| select (listbox, 61 uses), select.option, with search and multiple | to build | Reka Listbox or Combobox | the most-used Pro component in the admin |
-| tabs, tab.group, tab.panel | to build | Reka Tabs | |
-| table, table.columns, table.rows, sortable columns, pagination | to build | native plus Inertia query params | |
+| select (listbox, 61 uses), select.option, with search and multiple | done | Reka Combobox | `variant="listbox"` with `searchable`, `multiple`, `clearable`, `indicator="checkbox"`, option icons; the trigger label comes from a registry the options fill on mount, so the content stays mounted while closed |
+| tabs, tab.group, tab.panel | done | Reka Tabs | default, segmented and pills variants, `scrollable`, icons; the first tab becomes active when the group has no model |
+| table, table.columns, table.rows, sortable columns, pagination | done | native plus Inertia `Link` | sortable columns emit `sort`; `Pagination` takes the framework's paginator JSON as it is (`links`, `prev_page_url`, `next_page_url`) |
 | navlist, navbar, sidebar, header, main, brand, profile | to build | native | the admin shell in Phase 2 |
 | breadcrumbs | to build | native | |
 | command (⌘K palette) | to build | Reka Combobox in a Dialog | |
