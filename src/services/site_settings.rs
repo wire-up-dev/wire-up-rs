@@ -8,6 +8,8 @@ use crate::localization;
 use crate::models::behaviours::{ImageRequest, crop_string, truthy};
 use crate::models::{HasPublishing, Locale, Page, Slug};
 use crate::services::settings::{self, SettingsMap};
+use crate::services::theme_css;
+use crate::theme::{self, Palette};
 
 pub const BUILTIN_MENUS: [&str; 2] = ["header", "footer"];
 
@@ -153,6 +155,18 @@ pub struct AssistantGuide {
     pub title: String,
     pub description: String,
     pub instructions: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct FontChoice {
+    pub stack: String,
+    pub google: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SurfaceLogos {
+    pub light: Option<ImageRequest>,
+    pub dark: Option<ImageRequest>,
 }
 
 #[derive(Clone)]
@@ -510,7 +524,172 @@ impl SiteSettings {
     }
 
     pub fn custom_css(&self) -> String {
-        self.trimmed("custom_css").replace('<', "\\3C ")
+        theme_css::for_style_tag(&self.trimmed("custom_css"))
+    }
+
+    pub fn setting_or(&self, key: &str, default: &str) -> String {
+        let value = match self.get(key) {
+            Some(Value::String(text)) => text.clone(),
+            Some(Value::Number(number)) => number.to_string(),
+            Some(Value::Bool(true)) => "1".to_owned(),
+            _ => String::new(),
+        };
+
+        if value.is_empty() || value == "0" {
+            default.to_owned()
+        } else {
+            value
+        }
+    }
+
+    pub fn custom_font(&self, slot: &str) -> String {
+        self.trimmed(&format!("{slot}_font_custom"))
+    }
+
+    pub fn font_for(&self, slot: &str) -> FontChoice {
+        let key = self.setting_or(&format!("{slot}_font"), theme::DEFAULT_FONT);
+
+        if key == "custom" {
+            let custom = self.custom_font(slot);
+
+            return if custom.is_empty() {
+                FontChoice::default()
+            } else {
+                FontChoice {
+                    stack: format!("\"{custom}\", sans-serif"),
+                    google: custom,
+                }
+            };
+        }
+
+        theme::font(&key).map_or_else(FontChoice::default, |font| FontChoice {
+            stack: font.stack.to_owned(),
+            google: font.google.to_owned(),
+        })
+    }
+
+    pub fn pixel_setting(&self, key: &str, min: i64, max: i64) -> Option<i64> {
+        let pixels = numeric(self.get(key))? as i64;
+
+        (min..=max).contains(&pixels).then_some(pixels)
+    }
+
+    pub fn header_height(&self) -> Option<i64> {
+        self.pixel_setting("header_height", theme::HEADER_HEIGHT_MIN, theme::HEADER_HEIGHT_MAX)
+    }
+
+    pub fn header_logo_height(&self) -> Option<i64> {
+        self.pixel_setting(
+            "header_logo_height",
+            theme::HEADER_LOGO_HEIGHT_MIN,
+            theme::HEADER_LOGO_HEIGHT_MAX,
+        )
+    }
+
+    pub fn block_space_top(&self) -> bool {
+        self.flag("block_space_top", theme::DEFAULT_BLOCK_SPACE_TOP)
+    }
+
+    pub fn block_spacing(&self) -> String {
+        let value = self.string("block_spacing");
+
+        if theme::has(&theme::BLOCK_SPACINGS, &value) {
+            value
+        } else {
+            theme::DEFAULT_BLOCK_SPACING.to_owned()
+        }
+    }
+
+    pub fn auth_layout(&self) -> String {
+        let layout = self.string("auth_layout");
+
+        if theme::has_choice(&theme::AUTH_LAYOUTS, &layout) {
+            layout
+        } else {
+            theme::DEFAULT_AUTH_LAYOUT.to_owned()
+        }
+    }
+
+    fn stored_palette(&self, key: &str) -> Palette {
+        match self.get(key) {
+            Some(Value::Object(colors)) => colors
+                .iter()
+                .filter_map(|(slot, hex)| hex.as_str().map(|hex| (slot.clone(), hex.to_owned())))
+                .collect(),
+            _ => Palette::new(),
+        }
+    }
+
+    pub fn theme_colors(&self) -> Palette {
+        match self.string("theme").as_str() {
+            "" | "none" => Palette::new(),
+            "custom" => self.stored_palette("colors"),
+            key => theme::preset(key).map_or_else(Palette::new, |preset| theme::palette(preset.colors)),
+        }
+    }
+
+    pub fn dark_theme_colors(&self) -> Palette {
+        let mode = self.setting_or("theme_dark", theme::DEFAULT_DARK);
+        if mode == "none" {
+            return Palette::new();
+        }
+
+        let mut key = self.string("theme");
+        if key == "custom" || mode == "custom" {
+            let custom = self.stored_palette("colors_dark");
+            if !custom.is_empty() {
+                return custom;
+            }
+            key = theme::DEFAULT_PRESET.to_owned();
+        }
+        if key.is_empty() {
+            key = theme::DEFAULT_PRESET.to_owned();
+        }
+
+        theme::preset(&key).map_or_else(Palette::new, |preset| theme::palette(preset.colors_dark))
+    }
+
+    pub fn color(&self, slot: &str) -> Option<String> {
+        let palette = Some(self.theme_colors())
+            .filter(|palette| !palette.is_empty())
+            .unwrap_or_else(theme::default_palette);
+
+        theme::slot(&palette, slot).map(str::to_owned)
+    }
+
+    pub fn theme_toggle_enabled(&self) -> bool {
+        !self.dark_theme_colors().is_empty() && self.flag("header_theme_toggle", false)
+    }
+
+    pub fn theme_css(&self) -> String {
+        theme_css::css(self)
+    }
+
+    pub fn google_fonts_url(&self) -> Option<String> {
+        theme_css::google_fonts_url(self)
+    }
+
+    pub fn logos_for_surface(&self, role: &str, slot: &str) -> SurfaceLogos {
+        let on_light = self.logo_url(role, "default", 320);
+        let on_dark = self.logo_url(&format!("{role}_dark"), "default", 320);
+
+        let light_palette = self.theme_colors();
+        let dark_palette = Some(self.dark_theme_colors())
+            .filter(|palette| !palette.is_empty())
+            .unwrap_or_else(|| light_palette.clone());
+
+        SurfaceLogos {
+            light: if theme::is_dark_surface(&light_palette, slot) {
+                on_dark.clone().or_else(|| on_light.clone())
+            } else {
+                on_light.clone()
+            },
+            dark: if theme::is_dark_surface(&dark_palette, slot) {
+                on_dark.or(on_light)
+            } else {
+                on_light.or(on_dark)
+            },
+        }
     }
 
     pub fn head_scripts(&self) -> String {

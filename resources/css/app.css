@@ -5,6 +5,7 @@
 @source not '../../src';
 @source not '../../storage';
 @source not '../../target';
+@source not '../views/site';
 
 @custom-variant dark (&:where(.dark, .dark *));
 

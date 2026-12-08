@@ -1,0 +1,43 @@
+{% if theme.google_fonts_url %}
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="{{ theme.google_fonts_url }}" rel="stylesheet">
+{% endif %}
+<style>{{ theme.css|safe }}</style>
+{% if theme.dark_mode %}
+<script>
+    (() => {
+        const K = 'wireup-scheme',
+            q = new URLSearchParams(window.location.search).get('_scheme'),
+            m = window.matchMedia('(prefers-color-scheme: dark)'),
+            g = () => {
+                try {
+                    return localStorage.getItem(K);
+                } catch (e) {
+                    return null;
+                }
+            },
+            s = () => {
+                const c = q || g(),
+                    d = c ? c === 'dark' : m.matches;
+                document.documentElement.classList.toggle('dark', d);
+                document.documentElement.classList.toggle('light', !d);
+                document.dispatchEvent(new CustomEvent('scheme-changed', { detail: { dark: d } }));
+            };
+        window.wireupToggleScheme = () => {
+            const d = !document.documentElement.classList.contains('dark');
+            try {
+                localStorage.setItem(K, d ? 'dark' : 'light');
+            } catch (e) {}
+            s();
+        };
+        s();
+        m.addEventListener('change', () => {
+            if (!q && !g()) s();
+        });
+    })();
+</script>
+{% endif %}
+{% if theme.custom_css %}
+<style>{{ theme.custom_css|safe }}</style>
+{% endif %}
