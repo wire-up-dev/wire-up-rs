@@ -8,14 +8,14 @@ use sha2::{Digest, Sha256};
 
 use crate::localization;
 use crate::models::behaviours::{
-    BlockInput, Content, HasBlocks, HasCategories, HasPublishing, HasSlugs, HasTranslations, PublishingStatus,
-    RESERVED_PAGE_SLUGS, TranslatedTexts,
+    BlockInput, Content, HasBlocks, HasCategories, HasMedia, HasPublishing, HasSlugs, HasTranslations,
+    PublishingStatus, RESERVED_PAGE_SLUGS, TranslatedTexts,
 };
 use crate::models::{Category, Slug, Translation};
 use crate::services::activity_log::{ActivityEvent, entry};
-use crate::services::block_editor;
 use crate::services::site_settings::SiteSettings;
 use crate::services::structured_data;
+use crate::services::{block_editor, editor_media};
 
 pub const CHANGED_ELSEWHERE: &str = "This was changed after you opened it. Reload to see the latest version.";
 const CUSTOM_CSS_MAX: usize = 50_000;
@@ -50,6 +50,8 @@ pub struct ContentForm {
     #[serde(default)]
     pub layout: Option<Value>,
     #[serde(default)]
+    pub media: Option<Value>,
+    #[serde(default)]
     pub blocks: Option<Vec<Value>>,
     #[serde(default)]
     pub data: Option<Value>,
@@ -77,7 +79,8 @@ pub struct EditorRules<'a> {
     pub developer: bool,
 }
 
-pub async fn version<C: HasBlocks + HasTranslations>(content: &C) -> laravel::Result<String> {
+pub async fn version<C: HasBlocks + HasTranslations + HasMedia>(content: &C) -> laravel::Result<String> {
+    let media = editor_media::version_rows(&content.mediable_rows().await?);
     let mut blocks = content.block_rows().await?;
     blocks.sort_by_key(|block| block.id);
     let blocks: Vec<Value> = blocks
@@ -103,7 +106,8 @@ pub async fn version<C: HasBlocks + HasTranslations>(content: &C) -> laravel::Re
     Ok(hex::encode(Sha256::digest(serde_json::to_vec(&json!([
         row,
         blocks,
-        translations
+        translations,
+        media
     ]))?)))
 }
 
@@ -456,6 +460,21 @@ pub fn layout_metadata<C: Content>(content: &C, input: Option<&Value>, developer
     })
 }
 
+pub async fn layout<C: Content>(content: &C, input: Option<&Value>, developer: bool) -> laravel::Result<Value> {
+    let mut layout = layout_metadata(content, input, developer);
+
+    if let Some(background) = input.and_then(|input| input.get("backgroundImage"))
+        && let Some(object) = layout.as_object_mut()
+    {
+        object.insert(
+            "backgroundImage".into(),
+            editor_media::stored_background(background).await?,
+        );
+    }
+
+    Ok(layout)
+}
+
 pub fn metadata<C: Content>(content: &C, form: &ContentForm, layout: Value) -> Value {
     let mut metadata = content
         .metadata()
@@ -519,7 +538,7 @@ pub async fn editor_locales() -> laravel::Result<Vec<Value>> {
         .collect())
 }
 
-pub async fn form_json<C: HasTranslations + HasSlugs + HasCategories + HasPublishing + HasBlocks>(
+pub async fn form_json<C: HasTranslations + HasSlugs + HasCategories + HasPublishing + HasBlocks + HasMedia>(
     content: &C,
     menu_keys: &[String],
 ) -> laravel::Result<Value> {
@@ -566,6 +585,7 @@ pub async fn form_json<C: HasTranslations + HasSlugs + HasCategories + HasPublis
                 .and_then(|layout| layout.get("backgroundColor"))
                 .and_then(Value::as_str)
                 .filter(|color| !color.trim().is_empty()),
+            "backgroundImage": editor_media::editor_background(raw_layout.and_then(|layout| layout.get("backgroundImage"))).await?,
             "backgroundFixed": layout.background_fixed,
             "customCss": raw_layout
                 .and_then(|layout| layout.get("customCss"))

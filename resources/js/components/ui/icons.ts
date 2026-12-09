@@ -140,6 +140,7 @@ import {
     ShareIcon as outline_ShareIcon,
     ShoppingCartIcon as outline_ShoppingCartIcon,
     SignalIcon as outline_SignalIcon,
+    ScissorsIcon as outline_ScissorsIcon,
     SparklesIcon as outline_SparklesIcon,
     SpeakerWaveIcon as outline_SpeakerWaveIcon,
     Square3Stack3DIcon as outline_Square3Stack3DIcon,
@@ -306,6 +307,7 @@ import {
     ShareIcon as solid_ShareIcon,
     ShoppingCartIcon as solid_ShoppingCartIcon,
     SignalIcon as solid_SignalIcon,
+    ScissorsIcon as solid_ScissorsIcon,
     SparklesIcon as solid_SparklesIcon,
     SpeakerWaveIcon as solid_SpeakerWaveIcon,
     Square3Stack3DIcon as solid_Square3Stack3DIcon,
@@ -472,6 +474,7 @@ import {
     ShareIcon as mini_ShareIcon,
     ShoppingCartIcon as mini_ShoppingCartIcon,
     SignalIcon as mini_SignalIcon,
+    ScissorsIcon as mini_ScissorsIcon,
     SparklesIcon as mini_SparklesIcon,
     SpeakerWaveIcon as mini_SpeakerWaveIcon,
     Square3Stack3DIcon as mini_Square3Stack3DIcon,
@@ -638,6 +641,7 @@ import {
     ShareIcon as micro_ShareIcon,
     ShoppingCartIcon as micro_ShoppingCartIcon,
     SignalIcon as micro_SignalIcon,
+    ScissorsIcon as micro_ScissorsIcon,
     SparklesIcon as micro_SparklesIcon,
     SpeakerWaveIcon as micro_SpeakerWaveIcon,
     Square3Stack3DIcon as micro_Square3Stack3DIcon,
@@ -806,6 +810,7 @@ export type IconName =
     | 'share'
     | 'shopping-cart'
     | 'signal'
+    | 'scissors'
     | 'sparkles'
     | 'speaker-wave'
     | 'square-3-stack-3d'
@@ -972,6 +977,7 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         share: outline_ShareIcon,
         'shopping-cart': outline_ShoppingCartIcon,
         signal: outline_SignalIcon,
+        scissors: outline_ScissorsIcon,
         sparkles: outline_SparklesIcon,
         'speaker-wave': outline_SpeakerWaveIcon,
         'square-3-stack-3d': outline_Square3Stack3DIcon,
@@ -1137,6 +1143,7 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         share: solid_ShareIcon,
         'shopping-cart': solid_ShoppingCartIcon,
         signal: solid_SignalIcon,
+        scissors: solid_ScissorsIcon,
         sparkles: solid_SparklesIcon,
         'speaker-wave': solid_SpeakerWaveIcon,
         'square-3-stack-3d': solid_Square3Stack3DIcon,
@@ -1302,6 +1309,7 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         share: mini_ShareIcon,
         'shopping-cart': mini_ShoppingCartIcon,
         signal: mini_SignalIcon,
+        scissors: mini_ScissorsIcon,
         sparkles: mini_SparklesIcon,
         'speaker-wave': mini_SpeakerWaveIcon,
         'square-3-stack-3d': mini_Square3Stack3DIcon,
@@ -1467,6 +1475,7 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         share: micro_ShareIcon,
         'shopping-cart': micro_ShoppingCartIcon,
         signal: micro_SignalIcon,
+        scissors: micro_ScissorsIcon,
         sparkles: micro_SparklesIcon,
         'speaker-wave': micro_SpeakerWaveIcon,
         'square-3-stack-3d': micro_Square3Stack3DIcon,

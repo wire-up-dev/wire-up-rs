@@ -1,0 +1,326 @@
+<script setup lang="ts">
+import { VueDraggable } from 'vue-draggable-plus';
+import { computed, ref } from 'vue';
+import MediaCropper from '@/components/admin/MediaCropper.vue';
+import {
+    Badge,
+    Button,
+    Card,
+    Description,
+    FieldError,
+    Heading,
+    Icon,
+    Input,
+    Label,
+    Modal,
+    Spacer,
+    Subheading,
+    Text,
+    Tooltip,
+} from '@/components/ui';
+import {
+    defaultCrops,
+    readableDuration,
+    selectMedia,
+    toMediaValue,
+    type CropValues,
+    type CropVariant,
+    type MediaKind,
+    type MediaValue,
+} from '@/lib/media';
+
+const props = withDefaults(
+    defineProps<{
+        label?: string;
+        note?: string;
+        help?: string;
+        error?: string;
+        types?: MediaKind[];
+        multiple?: boolean;
+        max?: number;
+        withCaption?: boolean;
+        private?: boolean;
+        crops?: Record<string, CropVariant>;
+        locale?: string;
+    }>(),
+    { types: () => [], max: 30, crops: () => defaultCrops },
+);
+
+const emit = defineEmits<{ 'change-locale': [] }>();
+
+const items = defineModel<MediaValue[]>({ required: true });
+
+const cropping = ref<{ index: number; item: MediaValue } | null>(null);
+const removing = ref<number | null>(null);
+
+const limit = computed(() => (props.multiple ? props.max : 1));
+const primary = computed(() => Object.values(props.crops)[0] ?? null);
+const attachLabel = computed(() => {
+    const kind = props.types.length === 1 ? props.types[0] : null;
+    const nouns: Record<MediaKind, [string, string]> = {
+        image: ['Image', 'Images'],
+        video: ['Video', 'Videos'],
+        audio: ['Audio', 'Audios'],
+        document: ['File', 'Files'],
+    };
+
+    return kind ? `Attach ${nouns[kind][props.multiple ? 1 : 0]}` : 'Attach Media';
+});
+const removeName = computed(() =>
+    removing.value === null ? null : (items.value[removing.value]?.filename ?? 'this item'),
+);
+
+function isCroppable(item: MediaValue): boolean {
+    return item.type === 'image' && item.mime_type !== 'image/svg+xml';
+}
+
+function extension(item: MediaValue): string {
+    const name = item.filename ?? '';
+
+    return name.includes('.') ? (name.split('.').pop() ?? '').toUpperCase() : '';
+}
+
+function nameParts(item: MediaValue): [string, string] {
+    const name = item.filename ?? 'Untitled media';
+
+    return name.length > 16 ? [name.slice(0, -7), name.slice(-7)] : [name, ''];
+}
+
+function aspect(item: MediaValue): string {
+    return item.type === 'image' && primary.value?.w && primary.value.h
+        ? `${primary.value.w} / ${primary.value.h}`
+        : item.type === 'image'
+          ? '16 / 9'
+          : '1 / 1';
+}
+
+async function open(replace: number | null = null): Promise<void> {
+    const current = replace === null ? items.value : items.value.slice(replace, replace + 1);
+    const chosen = await selectMedia({
+        types: props.types,
+        max: replace === null ? limit.value : 1,
+        selected: current,
+        private: props.private,
+    });
+
+    if (chosen === null) {
+        return;
+    }
+
+    const previous = new Map(items.value.map((item) => [item.id, item]));
+    const values = chosen.map((item) => toMediaValue(item, previous.get(item.id)));
+
+    if (replace !== null && props.multiple) {
+        const next = [...items.value];
+        const replacement = values[0];
+
+        if (replacement) {
+            next[replace] = replacement;
+        }
+        items.value = next;
+
+        return;
+    }
+
+    items.value = values.slice(0, limit.value);
+}
+
+function setCaption(index: number, caption: string): void {
+    items.value = items.value.map((item, position) => {
+        if (position !== index) {
+            return item;
+        }
+
+        const { caption: _previous, ...metadata } = item.metadata;
+        const text = caption.trim();
+
+        return { ...item, metadata: text === '' ? metadata : { ...metadata, caption: text } };
+    });
+}
+
+function applyCrops(crops: Record<string, CropValues>): void {
+    const target = cropping.value;
+
+    if (!target) {
+        return;
+    }
+
+    items.value = items.value.map((item, position) =>
+        position === target.index ? { ...item, crop: { ...item.crop, ...crops } } : item,
+    );
+}
+
+function remove(): void {
+    if (removing.value !== null) {
+        items.value = items.value.filter((_, position) => position !== removing.value);
+    }
+
+    removing.value = null;
+}
+</script>
+
+<template>
+    <div>
+        <div class="mb-3 flex flex-col md:flex-row md:items-center md:justify-between">
+            <div class="flex items-center gap-3">
+                <Label v-if="label">{{ label }}</Label>
+                <Tooltip v-if="locale" content="Change language">
+                    <Badge as="button" size="sm" class="py-0.5! text-xs" @click="emit('change-locale')">{{
+                        locale.toUpperCase()
+                    }}</Badge>
+                </Tooltip>
+            </div>
+            <Subheading v-if="note">{{ note }}</Subheading>
+        </div>
+
+        <Card size="sm">
+            <div v-if="items.length === 0" class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+                <Button variant="filled" @click="open()">{{ attachLabel }}</Button>
+                <div class="grow space-y-1">
+                    <Heading>No media selected</Heading>
+                    <Subheading>{{
+                        multiple
+                            ? `Choose up to ${max} items from the media library.`
+                            : 'Choose one item from the media library.'
+                    }}</Subheading>
+                </div>
+            </div>
+
+            <template v-else>
+                <VueDraggable
+                    v-model="items"
+                    handle="[data-media-handle]"
+                    :animation="150"
+                    :disabled="!multiple"
+                    class="grid grid-cols-1 gap-3"
+                >
+                    <div
+                        v-for="(item, index) in items"
+                        :key="`${item.id}-${index}`"
+                        class="flex flex-col gap-4 rounded-xl border border-zinc-200 bg-zinc-50/80 p-3 md:flex-row md:items-start md:gap-4 dark:border-white/10 dark:bg-white/5"
+                    >
+                        <div class="flex flex-col items-center gap-3 md:shrink-0 md:flex-row">
+                            <button
+                                v-if="multiple"
+                                type="button"
+                                data-media-handle
+                                aria-label="Drag to reorder"
+                                class="shrink-0 cursor-grab text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
+                            >
+                                <Icon name="chevron-up-down" class="size-6" />
+                            </button>
+
+                            <button
+                                type="button"
+                                title="Change"
+                                :style="{ aspectRatio: aspect(item) }"
+                                class="group relative h-32 w-full shrink-0 overflow-hidden rounded-lg border border-black/80 bg-black/80 md:w-40 dark:border-white/10 dark:bg-white/80"
+                                @click="open(index)"
+                            >
+                                <img
+                                    v-if="item.preview_url"
+                                    :src="item.preview_url"
+                                    :alt="item.alt_text ?? item.filename ?? ''"
+                                    class="size-full object-contain"
+                                />
+                                <span
+                                    v-else
+                                    class="flex size-full flex-col items-center justify-center gap-1 text-zinc-400 dark:text-zinc-500"
+                                >
+                                    <Icon :name="item.icon" class="size-8" />
+                                    <span v-if="extension(item)" class="text-xs font-semibold uppercase">{{
+                                        extension(item)
+                                    }}</span>
+                                </span>
+                                <span
+                                    class="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/50 opacity-0 transition-opacity group-hover:opacity-100"
+                                >
+                                    <Icon name="arrows-right-left" class="size-6 text-white" />
+                                </span>
+                            </button>
+                        </div>
+
+                        <div class="min-w-0 space-y-0.5 md:flex-1 md:pt-3">
+                            <Heading class="flex max-w-11/12 overflow-hidden" :title="item.filename ?? ''">
+                                <span class="min-w-0 truncate">{{ nameParts(item)[0] }}</span>
+                                <span v-if="nameParts(item)[1]" class="shrink-0 whitespace-nowrap">{{
+                                    nameParts(item)[1]
+                                }}</span>
+                            </Heading>
+                            <Text v-if="item.width && item.height" size="sm" variant="subtle"
+                                >Original: {{ item.width }} × {{ item.height }}</Text
+                            >
+                            <Text v-if="item.duration" size="sm" variant="subtle"
+                                >Duration: {{ readableDuration(item.duration) }}</Text
+                            >
+                            <template v-if="isCroppable(item)">
+                                <template v-for="(variant, key) in crops" :key="key">
+                                    <Text
+                                        v-if="item.crop[key]?.crop_w && item.crop[key]?.crop_h"
+                                        size="sm"
+                                        variant="subtle"
+                                        >{{ variant.label }}: {{ item.crop[key]?.crop_w }} ×
+                                        {{ item.crop[key]?.crop_h }}</Text
+                                    >
+                                </template>
+                            </template>
+                            <div v-if="withCaption" class="pt-2">
+                                <Input
+                                    size="sm"
+                                    :model-value="item.metadata.caption ?? ''"
+                                    placeholder="Add a caption"
+                                    @blur="setCaption(index, ($event.target as HTMLInputElement).value)"
+                                />
+                            </div>
+                        </div>
+
+                        <div class="flex gap-1 md:shrink-0">
+                            <Button
+                                variant="filled"
+                                icon="arrows-right-left"
+                                square
+                                tooltip="Change"
+                                @click="open(index)"
+                            />
+                            <Button
+                                v-if="isCroppable(item)"
+                                variant="filled"
+                                icon="scissors"
+                                square
+                                tooltip="Crop"
+                                @click="cropping = { index, item }"
+                            />
+                            <Button variant="filled" icon="x-mark" square tooltip="Remove" @click="removing = index" />
+                        </div>
+                    </div>
+                </VueDraggable>
+
+                <Button v-if="multiple && items.length < max" variant="filled" class="mt-4" @click="open()"
+                    >Add more media</Button
+                >
+            </template>
+        </Card>
+
+        <Description v-if="help" class="mt-1">{{ help }}</Description>
+        <FieldError :message="error" />
+
+        <MediaCropper :item="cropping?.item ?? null" :crops="crops" @apply="applyCrops" @close="cropping = null" />
+
+        <Modal :open="removing !== null" class="sm:min-w-sm" @update:open="(value) => !value && (removing = null)">
+            <div class="space-y-6">
+                <div>
+                    <Heading size="lg">Remove media?</Heading>
+                    <Text class="mt-2"
+                        >"{{ removeName }}" will be removed from this field. This does not delete it from the media
+                        library.</Text
+                    >
+                </div>
+                <div class="flex gap-2">
+                    <Spacer />
+                    <Button variant="ghost" @click="removing = null">Cancel</Button>
+                    <Button variant="danger" @click="remove">Remove</Button>
+                </div>
+            </div>
+        </Modal>
+    </div>
+</template>

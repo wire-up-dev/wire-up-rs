@@ -4,6 +4,7 @@ import { computed, ref, watch } from 'vue';
 import BlockBuilder from '@/components/admin/BlockBuilder.vue';
 import type { BlockOptions } from '@/components/admin/blocks/fields';
 import LayoutFields, { type LayoutForm } from '@/components/admin/LayoutFields.vue';
+import MediaSelector from '@/components/admin/MediaSelector.vue';
 import PreviewFrame from '@/components/admin/PreviewFrame.vue';
 import SlugInput from '@/components/admin/SlugInput.vue';
 import TranslatedField from '@/components/admin/TranslatedField.vue';
@@ -37,6 +38,7 @@ import {
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { warnWhenDirty } from '@/lib/dirty';
 import { postJson } from '@/lib/http';
+import { layoutPayload, mediaPayload, ogImageCrops, type LocalizedMedia } from '@/lib/media';
 import type { BlockTypeOption, EditorBlock } from '@/lib/blocks';
 import { relativeTime } from '@/lib/time';
 import { toast } from '@/lib/toast';
@@ -55,6 +57,7 @@ interface EditorForm {
     members_only: boolean;
     categories: (number | string)[];
     layout: LayoutForm;
+    media: LocalizedMedia;
 }
 
 const props = defineProps<{
@@ -140,12 +143,22 @@ function revealErrors(errors: Record<string, string>): void {
 
             return;
         }
+
+        const [, , mediaLocale] = key.split('.');
+
+        if (field === 'media' && mediaLocale && codes.value.includes(mediaLocale)) {
+            locale.value = mediaLocale;
+
+            return;
+        }
     }
 }
 
 function payload(data: EditorForm) {
     return {
         ...data,
+        layout: layoutPayload(data.layout),
+        media: mediaPayload(data.media),
         locale: locale.value,
         categories: data.categories.filter((value) => typeof value === 'number'),
         new_categories: data.categories.filter((value) => typeof value === 'string'),
@@ -280,6 +293,17 @@ const lastEdited = computed(() => relativeTime(props.page.updated_at));
                         >
                             <Textarea :key="`description-${locale}`" v-model="form.description[locale]" :rows="3" />
                         </TranslatedField>
+
+                        <MediaSelector
+                            :key="`og-image-${locale}`"
+                            v-model="form.media.og_image![locale]!"
+                            label="Open Graph Image"
+                            :types="['image']"
+                            :crops="ogImageCrops"
+                            :locale="multiLocale ? locale : undefined"
+                            :error="form.errors[`media.og_image.${locale}`]"
+                            @change-locale="switchLocale"
+                        />
 
                         <Switch
                             v-model="form.noindex"

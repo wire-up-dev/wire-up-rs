@@ -31,7 +31,7 @@ use crate::services::previews::{self, RecordDraft};
 use crate::services::role_presets::DEVELOPER;
 use crate::services::site_search_query::matching_search;
 use crate::services::site_settings::SiteSettings;
-use crate::services::{block_editor, record_editor, redirects};
+use crate::services::{block_editor, editor_media, record_editor, redirects};
 use crate::services::{csv_export, record_field_text};
 
 #[laravel::query]
@@ -293,6 +293,11 @@ pub async fn edit(
     let codes = localization::active_locale_codes().await?;
     let mut form = content_editor::form_json(&record, &menu_keys).await?;
     form["values"] = record_editor::editor_data(&record_type, &record, &codes);
+    form["media"] = editor_media::editor_media(
+        &record,
+        &record_editor::media_roles(&record_type, &codes, &record.published_locales()),
+    )
+    .await?;
     form["stock"] = json!(record.stock.map(|stock| stock.to_string()).unwrap_or_default());
     form["loaded_stock"] = json!(record.stock);
     let mut draft_links = serde_json::Map::new();
@@ -367,6 +372,12 @@ pub async fn update(
     let mut errors = InvalidInput::new();
     let data = record_editor::check_data(&mut errors, &record_type, &input, &form.published_locales, &locales).await?;
     let stock = record_editor::check_stock(&mut errors, form.stock.as_ref()).await;
+    let media = editor_media::check_media(
+        &mut errors,
+        form.media.as_ref(),
+        &record_editor::media_roles(&record_type, &locales, &form.published_locales),
+    )
+    .await;
     let loaded_stock = form
         .loaded_stock
         .as_ref()
@@ -386,7 +397,7 @@ pub async fn update(
         errors,
     )
     .await?;
-    let layout = content_editor::layout_metadata(&record, form.layout.as_ref(), developer);
+    let layout = content_editor::layout(&record, form.layout.as_ref(), developer).await?;
     let metadata = content_editor::metadata(&record, &form, layout);
 
     db::transaction(async |_| {
@@ -413,11 +424,16 @@ pub async fn update(
             record.update_blocks(blocks).await?;
         }
         content_editor::sync_categories(&record, &checked).await?;
+        editor_media::sync_media(&record, &media).await?;
         let revised = record.record_revision().await?;
 
         content_actions::content_saved(&record, before, revised).await
     })
     .await?;
+
+    if record_type.admin_only {
+        editor_media::make_documents_private(&record).await?;
+    }
 
     Ok(Redirect::back().with("toast", toast(localization::t(RECORD_UPDATED).await, "success", None)))
 }
@@ -440,7 +456,7 @@ pub async fn preview(
         record_id: record.id,
         title: text(&form.title),
         description: text(&form.description),
-        layout: content_editor::layout_metadata(&record, form.layout.as_ref(), editor.may(DEVELOPER).await?),
+        layout: content_editor::layout(&record, form.layout.as_ref(), editor.may(DEVELOPER).await?).await?,
         data: Value::Object(data),
         blocks: previews::draft_blocks(form.blocks.as_deref().unwrap_or_default()),
         locale,

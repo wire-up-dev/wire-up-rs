@@ -3,7 +3,7 @@ use laravel::db;
 use laravel::inertia::{self, Page as InertiaPage, props};
 use laravel::model::update;
 use laravel::prelude::*;
-use laravel::validation::{ValidRequest, invalid};
+use laravel::validation::{InvalidInput, ValidRequest, invalid};
 use serde_json::{Value, json};
 
 use crate::http::handlers::content_list::{
@@ -17,6 +17,7 @@ use crate::models::{ContentStatus, Page, User};
 use crate::services::block_editor;
 use crate::services::content_actions::{self, status_json};
 use crate::services::content_editor::{self, CHANGED_ELSEWHERE, ContentForm, EditorRules};
+use crate::services::editor_media::{self, MediaRole};
 use crate::services::previews::{self, PageDraft};
 use crate::services::redirects;
 use crate::services::role_presets::DEVELOPER;
@@ -185,7 +186,7 @@ pub async fn edit(
                 "is_home": settings.home_page_id().await? == Some(page.id),
                 "updated_at": page.updated_at.to_string(),
             }),
-            form => content_editor::form_json(&page, &menu_keys).await?,
+            form => page_form(&page, &menu_keys).await?,
             blocks => block_editor::editor_blocks(&page).await?,
             block_types => block_editor::block_types(),
             block_options => block_editor::block_options().await?,
@@ -207,6 +208,17 @@ pub async fn edit(
     ))
 }
 
+async fn media_roles() -> laravel::Result<Vec<MediaRole>> {
+    Ok(vec![MediaRole::og_image(&localization::active_locale_codes().await?)])
+}
+
+async fn page_form(page: &Page, menu_keys: &[String]) -> laravel::Result<Value> {
+    let mut form = content_editor::form_json(page, menu_keys).await?;
+    form["media"] = editor_media::editor_media(page, &media_roles().await?).await?;
+
+    Ok(form)
+}
+
 pub async fn update(
     auth: Auth<User>,
     Params(id): Params<i64>,
@@ -220,7 +232,9 @@ pub async fn update(
     }
 
     let developer = editor.may(DEVELOPER).await?;
-    let checked = content_editor::check(
+    let mut errors = InvalidInput::new();
+    let media = editor_media::check_media(&mut errors, form.media.as_ref(), &media_roles().await?).await;
+    let checked = content_editor::check_with(
         &page,
         &form,
         &EditorRules {
@@ -229,9 +243,10 @@ pub async fn update(
             can_create_categories: editor.may("categories.create").await?,
             developer,
         },
+        errors,
     )
     .await?;
-    let layout = content_editor::layout_metadata(&page, form.layout.as_ref(), developer);
+    let layout = content_editor::layout(&page, form.layout.as_ref(), developer).await?;
     let metadata = content_editor::metadata(&page, &form, layout);
 
     db::transaction(async |_| {
@@ -254,6 +269,7 @@ pub async fn update(
             page.update_blocks(blocks).await?;
         }
         content_editor::sync_categories(&page, &checked).await?;
+        editor_media::sync_media(&page, &media).await?;
         let revised = page.record_revision().await?;
 
         content_actions::content_saved(&page, before, revised).await
@@ -279,7 +295,7 @@ pub async fn preview(
         page_id: page.id,
         title: text(&form.title),
         description: text(&form.description),
-        layout: content_editor::layout_metadata(&page, form.layout.as_ref(), editor.may(DEVELOPER).await?),
+        layout: content_editor::layout(&page, form.layout.as_ref(), editor.may(DEVELOPER).await?).await?,
         blocks: previews::draft_blocks(form.blocks.as_deref().unwrap_or_default()),
         locale,
     };

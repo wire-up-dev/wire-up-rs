@@ -139,6 +139,7 @@ const names = [
     'share',
     'shopping-cart',
     'signal',
+    'scissors',
     'sparkles',
     'speaker-wave',
     'square-3-stack-3d',

@@ -17,11 +17,15 @@ import {
     Switch,
     Textarea,
 } from '@/components/ui';
+import MediaSelector from '@/components/admin/MediaSelector.vue';
+import type { MediaValue } from '@/lib/media';
+import { computed } from 'vue';
 
 export interface LayoutForm {
     hideHeader: boolean;
     hideFooter: boolean;
     backgroundColor: string | null;
+    backgroundImage: MediaValue | null;
     backgroundFixed: boolean;
     customCss: string;
     structuredData: string;
@@ -39,6 +43,13 @@ const props = defineProps<{
 
 const layout = defineModel<LayoutForm>({ required: true });
 
+const background = computed({
+    get: () => (layout.value.backgroundImage ? [layout.value.backgroundImage] : []),
+    set: (items: MediaValue[]) => {
+        layout.value = { ...layout.value, backgroundImage: items[0] ?? null };
+    },
+});
+
 const cssModal = `${props.name}-custom-css`;
 const structuredDataModal = `${props.name}-structured-data`;
 </script>
@@ -53,6 +64,13 @@ const structuredDataModal = `${props.name}-structured-data`;
                 <Switch v-model="layout.hideHeader" label="Hide site header" align="left" />
                 <Switch v-model="layout.hideFooter" label="Hide site footer" align="left" />
             </div>
+
+            <MediaSelector
+                v-model="background"
+                label="Background image"
+                :types="['image']"
+                :error="errors['layout.backgroundImage']"
+            />
 
             <div class="grid gap-4 md:grid-cols-2">
                 <ColorPicker

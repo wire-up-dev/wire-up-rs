@@ -4,6 +4,7 @@ import { computed, ref, watch } from 'vue';
 import BlockBuilder from '@/components/admin/BlockBuilder.vue';
 import type { BlockOptions } from '@/components/admin/blocks/fields';
 import LayoutFields, { type LayoutForm } from '@/components/admin/LayoutFields.vue';
+import MediaSelector from '@/components/admin/MediaSelector.vue';
 import PreviewFrame from '@/components/admin/PreviewFrame.vue';
 import RecordField from '@/components/admin/fields/RecordField.vue';
 import type { Currency, EditorField, FieldData } from '@/components/admin/fields/types';
@@ -38,6 +39,15 @@ import {
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { warnWhenDirty } from '@/lib/dirty';
 import { postJson } from '@/lib/http';
+import {
+    layoutPayload,
+    mediaFieldKinds,
+    mediaPayload,
+    ogImageCrops,
+    type CropVariant,
+    type LocalizedMedia,
+    type MediaValue,
+} from '@/lib/media';
 import type { BlockTypeOption, EditorBlock } from '@/lib/blocks';
 import { relativeTime } from '@/lib/time';
 import { toast } from '@/lib/toast';
@@ -57,6 +67,7 @@ interface EditorForm {
     categories: (number | string)[];
     layout: LayoutForm;
     values: FieldData;
+    media: LocalizedMedia;
     stock: string;
     loaded_stock: number | null;
 }
@@ -156,7 +167,7 @@ function revealErrors(errors: Record<string, string>): void {
 
         const [, , dataLocale] = key.split('.');
 
-        if (field === 'data' && dataLocale && codes.value.includes(dataLocale)) {
+        if ((field === 'data' || field === 'media') && dataLocale && codes.value.includes(dataLocale)) {
             locale.value = dataLocale;
 
             return;
@@ -164,9 +175,28 @@ function revealErrors(errors: Record<string, string>): void {
     }
 }
 
+function fieldLocale(field: EditorField): string {
+    return field.translatable ? locale.value : props.default_locale;
+}
+
+function fieldMedia(field: EditorField): MediaValue[] {
+    return form.media[field.key]?.[fieldLocale(field)] ?? [];
+}
+
+function setFieldMedia(field: EditorField, items: MediaValue[]): void {
+    form.media = { ...form.media, [field.key]: { ...form.media[field.key], [fieldLocale(field)]: items } };
+}
+
+const fieldCrops: Record<string, Record<string, CropVariant>> = {
+    photo: { default: { label: 'Square', w: 800, h: 800 } },
+    'media-gallery': { default: { label: 'Original', q: 80, fm: 'jpg' } },
+};
+
 function payload({ values, ...data }: EditorForm) {
     return {
         ...data,
+        layout: layoutPayload(data.layout),
+        media: mediaPayload(data.media),
         data: values,
         locale: locale.value,
         categories: data.categories.filter((value) => typeof value === 'number'),
@@ -260,7 +290,24 @@ const lastEdited = computed(() => relativeTime(props.record.updated_at));
                                     description="Leave empty to sell without counting."
                                     :error="form.errors.stock"
                                 />
-                                <div :class="{ 'md:col-span-2': !field.compact }">
+                                <div v-if="mediaFieldKinds(field.type)" class="md:col-span-2">
+                                    <MediaSelector
+                                        :key="`field-media-${field.key}-${fieldLocale(field)}`"
+                                        :model-value="fieldMedia(field)"
+                                        :label="field.label"
+                                        :help="field.help"
+                                        :types="mediaFieldKinds(field.type) ?? []"
+                                        :multiple="field.type === 'media-gallery'"
+                                        :with-caption="field.type === 'media-gallery'"
+                                        :private="field.type === 'document' && record_type.admin_only"
+                                        :crops="fieldCrops[field.type]"
+                                        :locale="field.translatable && multiLocale ? locale : undefined"
+                                        :error="form.errors[`media.${field.key}.${fieldLocale(field)}`]"
+                                        @update:model-value="setFieldMedia(field, $event)"
+                                        @change-locale="switchLocale"
+                                    />
+                                </div>
+                                <div v-else :class="{ 'md:col-span-2': !field.compact }">
                                     <RecordField
                                         :field="field"
                                         :data="form.values"
@@ -354,6 +401,17 @@ const lastEdited = computed(() => relativeTime(props.record.updated_at));
                             >
                                 <Textarea :key="`description-${locale}`" v-model="form.description[locale]" :rows="3" />
                             </TranslatedField>
+
+                            <MediaSelector
+                                :key="`og-image-${locale}`"
+                                v-model="form.media.og_image![locale]!"
+                                label="Open Graph Image"
+                                :types="['image']"
+                                :crops="ogImageCrops"
+                                :locale="multiLocale ? locale : undefined"
+                                :error="form.errors[`media.og_image.${locale}`]"
+                                @change-locale="switchLocale"
+                            />
 
                             <Switch
                                 v-model="form.noindex"

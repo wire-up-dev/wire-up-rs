@@ -9,6 +9,7 @@ pub mod content_actions;
 pub mod content_editor;
 pub mod content_markdown;
 pub mod csv_export;
+pub mod editor_media;
 pub mod html_markdown;
 pub mod impersonation;
 pub mod invitations;

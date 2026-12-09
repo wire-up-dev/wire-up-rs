@@ -6,6 +6,7 @@ use crate::models::behaviours::HasTranslations;
 use crate::models::behaviours::strip_tags;
 use crate::models::{DURATION_FIELD, Field, FieldType, Record, RecordType, field_key, field_type};
 use crate::services::content_editor::ContentForm;
+use crate::services::editor_media::MediaRole;
 use crate::services::record_view::is_email;
 
 const STOCK_MAX: u64 = 1_000_000;
@@ -39,9 +40,6 @@ pub async fn editor_fields(record_type: &RecordType, record: &Record) -> laravel
         let Some(kind) = field_type(&field) else {
             continue;
         };
-        if kind.is_media() {
-            continue;
-        }
         let key = field_key(&field);
         let mut choices = Vec::new();
         if kind == FieldType::Relationship
@@ -78,6 +76,41 @@ pub async fn editor_fields(record_type: &RecordType, record: &Record) -> laravel
     }
 
     Ok(fields)
+}
+
+pub fn media_roles(record_type: &RecordType, locales: &[String], published_locales: &[String]) -> Vec<MediaRole> {
+    let default_locale = localization::default_locale();
+    let mut roles = Vec::new();
+
+    if !record_type.admin_only {
+        roles.push(MediaRole::og_image(locales));
+    }
+
+    for field in record_type.field_list() {
+        let Some(kind) = field_type(&field).filter(|kind| kind.is_media()) else {
+            continue;
+        };
+        let translated = is_translated(&field, kind);
+        let required_locales = match (flag(&field, "required"), translated) {
+            (false, _) => Vec::new(),
+            (true, true) if !published_locales.is_empty() => published_locales.to_vec(),
+            (true, _) => vec![default_locale.clone()],
+        };
+
+        roles.push(MediaRole {
+            role: field_key(&field),
+            kinds: kind.accepts_media(),
+            multiple: kind == FieldType::MediaGallery,
+            locales: if translated {
+                locales.to_vec()
+            } else {
+                vec![default_locale.clone()]
+            },
+            required_locales,
+        });
+    }
+
+    roles
 }
 
 pub fn editor_data(record_type: &RecordType, record: &Record, locales: &[String]) -> Value {

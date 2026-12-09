@@ -411,7 +411,10 @@ async fn the_record_editor_loads_fields_and_values(app: Application) {
     let inertia = response.assert_inertia();
     inertia
         .equals("record_type.sellable", true)
-        .has_count("fields", 12)
+        .has_count("fields", 13)
+        .equals("fields.12.type", "photo")
+        .equals("form.media.photo.en", json!([]))
+        .equals("form.media.og_image.en", json!([]))
         .equals("fields.0.translatable", true)
         .equals("fields.0.compact", true)
         .equals(

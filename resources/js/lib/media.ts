@@ -109,3 +109,80 @@ export const kindLabels: Record<MediaKind, string> = {
     image: 'Image',
     video: 'Video',
 };
+
+export interface CropValues {
+    crop_w: number;
+    crop_h: number;
+    crop_x: number;
+    crop_y: number;
+    w?: number | null;
+    h?: number | null;
+    q?: number;
+    fm?: string;
+}
+
+export interface CropVariant {
+    label: string;
+    w?: number;
+    h?: number;
+    ratio?: number;
+    q?: number;
+    fm?: string;
+}
+
+export interface MediaValue extends MediaItem {
+    source?: string;
+    crop: Record<string, CropValues>;
+    metadata: { caption?: string; alt?: string };
+}
+
+export const defaultCrops: Record<string, CropVariant> = { default: { label: 'Default', w: 1200, h: 800 } };
+
+export const ogImageCrops: Record<string, CropVariant> = {
+    desktop: { label: 'Desktop', w: 1200, h: 700 },
+    mobile: { label: 'Mobile', w: 800, h: 800 },
+};
+
+export function toMediaValue(item: MediaItem, previous?: MediaValue): MediaValue {
+    return {
+        ...item,
+        crop: previous?.crop ?? {},
+        metadata: previous?.metadata ?? {},
+    };
+}
+
+export type LocalizedMedia = Record<string, Record<string, MediaValue[]>>;
+
+export function attachmentPayload(item: MediaValue) {
+    return { id: item.id, crop: item.crop, metadata: item.metadata };
+}
+
+export function mediaPayload(media: LocalizedMedia) {
+    return Object.fromEntries(
+        Object.entries(media).map(([role, localized]) => [
+            role,
+            Object.fromEntries(
+                Object.entries(localized).map(([locale, items]) => [locale, items.map(attachmentPayload)]),
+            ),
+        ]),
+    );
+}
+
+export function mediaFieldKinds(type: string): MediaKind[] | null {
+    const kinds: Record<string, MediaKind[]> = {
+        photo: ['image'],
+        video: ['video'],
+        audio: ['audio'],
+        document: ['document'],
+        'media-gallery': ['image', 'video'],
+    };
+
+    return kinds[type] ?? null;
+}
+
+export function layoutPayload<T extends { backgroundImage: MediaValue | null }>(layout: T) {
+    return {
+        ...layout,
+        backgroundImage: layout.backgroundImage ? attachmentPayload(layout.backgroundImage) : null,
+    };
+}
