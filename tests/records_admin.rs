@@ -357,7 +357,7 @@ async fn shop_type() -> RecordType {
                 .sellable(true)
                 .has_detail_page(true)
                 .fields(Some(json!([
-                    { "key": "subtitle", "type": "text", "translatable": true, "required": true, "label": { "en": "Subtitle" }, "prefills": "title" },
+                    { "key": "subtitle", "type": "text", "translatable": true, "required": true, "label": { "en": "Subtitle" }, "prefills": "title", "placement": "main" },
                     { "key": "price", "type": "money", "label": { "en": "Price" } },
                     { "key": "weight", "type": "number", "label": { "en": "Weight" } },
                     { "key": "website", "type": "url", "label": { "en": "Website" } },
@@ -550,4 +550,70 @@ async fn saving_leaves_stock_alone_unless_the_editor_changed_it(app: Application
         .assert_redirect_back_without_errors();
 
     assert_eq!(Record::find(chair.id).await.unwrap().unwrap().stock, Some(3));
+}
+
+async fn open_record_preview(app: &Application, editor: &User, record: &Record, changes: Value) -> String {
+    let mut form = editor_form(record, json!({})).await;
+    for (key, value) in changes.as_object().unwrap() {
+        form[key] = value.clone();
+    }
+    let response = app
+        .post(format!("/admin/records/shop/{}/preview", record.id))
+        .json(form)
+        .acting_as(editor)
+        .await;
+    response.assert_ok();
+
+    response.json()["url"].as_str().unwrap().to_owned()
+}
+
+#[laravel::test]
+async fn record_previews_render_unsaved_fields_and_blocks(app: Application) {
+    let shop = shop_type().await;
+    let editor = user_with("editor").await;
+    let chair = record(&shop, "Chair", json!({ "subtitle": { "en": "Oak" } })).await;
+    let url = open_record_preview(
+        &app,
+        &editor,
+        &chair,
+        json!({
+            "title": { "en": "Draft chair" },
+            "data": { "subtitle": { "en": "Walnut finish" }, "price": "$99", "size": "M" },
+            "blocks": [{
+                "id": null,
+                "type": "rich-text",
+                "content": { "heading": { "en": "Made to order" }, "body": { "en": "<p>Brouillon</p>" } },
+            }],
+        }),
+    )
+    .await;
+
+    assert!(url.starts_with(&format!("/admin/records/shop/{}/preview/", chair.id)));
+    app.get(&url)
+        .acting_as(&editor)
+        .await
+        .assert_ok()
+        .assert_see("<title>Draft chair")
+        .assert_see("Walnut finish")
+        .assert_see("Made to order")
+        .assert_dont_see("Oak");
+
+    let chair = Record::find(chair.id).await.unwrap().unwrap();
+    assert_eq!(chair.translation("title").await.unwrap(), "Chair");
+    assert_eq!(chair.data, Some(json!({ "subtitle": { "en": "Oak" } })));
+}
+
+#[laravel::test]
+async fn record_previews_belong_to_the_editor_who_opened_them(app: Application) {
+    let shop = shop_type().await;
+    let editor = user_with("editor").await;
+    let other = user_with("editor").await;
+    let chair = record(&shop, "Chair", json!({})).await;
+    let url = open_record_preview(&app, &editor, &chair, json!({})).await;
+
+    app.get(&url).acting_as(&other).await.assert_status(404);
+    app.get(format!("/admin/records/shop/{}/preview/missing", chair.id))
+        .acting_as(&editor)
+        .await
+        .assert_status(404);
 }

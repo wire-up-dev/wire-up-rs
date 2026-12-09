@@ -15,6 +15,7 @@ use crate::http::handlers::content_list::{
     category_options, counted, locale_options, slugs, sort_direction, status_filter, statuses, titles,
 };
 use crate::http::handlers::pages::{BulkAction, NewPage, PER_PAGE};
+use crate::http::handlers::site;
 use crate::http::handlers::users::{authorize, toast};
 use crate::localization;
 use crate::models::behaviours::{
@@ -26,6 +27,7 @@ use crate::models::{
 use crate::services::content_actions::{self, status_json};
 use crate::services::content_editor::{self, CHANGED_ELSEWHERE, ContentForm, EditorRules};
 use crate::services::media_urls::media_image_url;
+use crate::services::previews::{self, RecordDraft};
 use crate::services::role_presets::DEVELOPER;
 use crate::services::site_search_query::matching_search;
 use crate::services::site_settings::SiteSettings;
@@ -293,6 +295,15 @@ pub async fn edit(
     form["values"] = record_editor::editor_data(&record_type, &record, &codes);
     form["stock"] = json!(record.stock.map(|stock| stock.to_string()).unwrap_or_default());
     form["loaded_stock"] = json!(record.stock);
+    let mut draft_links = serde_json::Map::new();
+    for code in locales.iter().filter_map(|locale| locale["code"].as_str()) {
+        if !record.slug_in(code).await?.is_empty() && !record.is_live_in_locale(Some(code)).await? {
+            draft_links.insert(
+                code.to_owned(),
+                json!(previews::record_preview_url(&record, Some(code)).await?),
+            );
+        }
+    }
 
     Ok(inertia::render(
         "Records/Edit",
@@ -314,6 +325,8 @@ pub async fn edit(
             blocks => block_editor::editor_blocks(&record).await?,
             block_types => block_editor::block_types(),
             block_options => block_editor::block_options().await?,
+            draft_links => draft_links,
+            draft_days => previews::PREVIEW_DAYS,
             locale => content_editor::requested_locale(&query.locale, &locales),
             default_locale => localization::default_locale(),
             locales => locales,
@@ -407,6 +420,52 @@ pub async fn update(
     .await?;
 
     Ok(Redirect::back().with("toast", toast(localization::t(RECORD_UPDATED).await, "success", None)))
+}
+
+pub async fn preview(
+    auth: Auth<User>,
+    Params((key, id)): Params<(String, i64)>,
+    form: ValidRequest<ContentForm>,
+) -> laravel::Result<Json<Value>> {
+    let record_type = record_type(&key).await?;
+    let editor = authorize(&auth, &ability(&record_type, "edit")).await?;
+    let record = record_of(&record_type, id).await?;
+    let locales = content_editor::editor_locales().await?;
+    let locale = content_editor::requested_locale(form.locale.as_deref().unwrap_or_default(), &locales);
+    let codes = localization::active_locale_codes().await?;
+    let input = form.data.clone().unwrap_or(Value::Null);
+    let data = record_editor::check_data(&mut InvalidInput::new(), &record_type, &input, &[], &codes).await?;
+    let text = |texts: &BTreeMap<String, Option<String>>| texts.get(&locale).cloned().flatten().unwrap_or_default();
+    let draft = RecordDraft {
+        record_id: record.id,
+        title: text(&form.title),
+        description: text(&form.description),
+        layout: content_editor::layout_metadata(&record, form.layout.as_ref(), editor.may(DEVELOPER).await?),
+        data: Value::Object(data),
+        blocks: previews::draft_blocks(form.blocks.as_deref().unwrap_or_default()),
+        locale,
+    };
+    let token = previews::store_record_draft(&draft, editor.id).await?;
+
+    Ok(Json(
+        json!({ "url": format!("/admin/records/{}/{}/preview/{token}", record_type.key, record.id) }),
+    ))
+}
+
+pub async fn show_preview(
+    auth: Auth<User>,
+    Params((key, id, token)): Params<(String, i64, String)>,
+    request: Request,
+) -> laravel::Result<Response> {
+    let record_type = record_type(&key).await?;
+    let editor = authorize(&auth, &ability(&record_type, "edit")).await?;
+    let record = record_of(&record_type, id).await?;
+    let draft = previews::record_draft(id, editor.id, &token)
+        .await?
+        .ok_or_else(|| laravel::abort(404))?;
+    localization::use_locale(&draft.locale).await;
+
+    site::render_record_draft(record, record_type, draft, auth, request).await
 }
 
 pub async fn store(

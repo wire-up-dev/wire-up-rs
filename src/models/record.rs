@@ -143,6 +143,19 @@ impl Content for Record {
 
 impl HasTranslations for Record {
     const TRANSLATED_ATTRIBUTES: &'static [&'static str] = &["title", "description"];
+
+    async fn translation_rows(&self) -> laravel::Result<Vec<Translation>> {
+        match self.translations.try_loaded() {
+            Some(rows) => Ok(rows.to_vec()),
+            None => {
+                Translation::query()
+                    .filter(self.translation_owner())
+                    .order_by(Translation::id)
+                    .get()
+                    .await
+            }
+        }
+    }
 }
 
 impl HasSlugs for Record {

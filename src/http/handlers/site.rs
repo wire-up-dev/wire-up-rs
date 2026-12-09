@@ -12,7 +12,7 @@ use crate::services::breadcrumbs::{self, Crumbable};
 use crate::services::content_markdown::{self, Subject};
 use crate::services::impersonation;
 use crate::services::page_cache;
-use crate::services::previews::PageDraft;
+use crate::services::previews::{PageDraft, RecordDraft};
 use crate::services::record_view;
 use crate::services::seo::Seo;
 use crate::services::site_settings::SiteSettings;
@@ -438,11 +438,52 @@ pub async fn record(
         return login_redirect(&request).await;
     }
 
+    render_record(record, record_type, notice, None, auth, request).await
+}
+
+pub async fn render_record_draft(
+    mut record: Record,
+    record_type: RecordType,
+    draft: RecordDraft,
+    auth: Auth<User>,
+    request: Request,
+) -> laravel::Result<Response> {
+    record.data = Some(draft.data.clone());
+    record.load(Record::translations).await?;
+    for (key, text) in [("title", &draft.title), ("description", &draft.description)] {
+        let rows = &mut record.translations;
+        let index = rows
+            .iter()
+            .position(|row| row.key == key && row.locale == draft.locale)
+            .or_else(|| rows.iter().position(|row| row.key == key));
+        if let Some(row) = index.map(|index| &mut rows[index]) {
+            row.locale.clone_from(&draft.locale);
+            row.body = Some(text.clone());
+        }
+    }
+
+    render_record(record, record_type, None, Some(draft), auth, request).await
+}
+
+async fn render_record(
+    record: Record,
+    record_type: RecordType,
+    notice: Option<&'static str>,
+    draft: Option<RecordDraft>,
+    auth: Auth<User>,
+    request: Request,
+) -> laravel::Result<Response> {
     let origin = request.origin();
     let current = current_request(&auth, &request).await?;
-    let content = blocks::page_content(BlockOwner::Record(&record), &site_request(&request, &current)).await?;
+    let site_request = site_request(&request, &current);
+    let content = match &draft {
+        Some(draft) => {
+            blocks::page_content_from(BlockOwner::Record(&record), draft.blocks.clone(), &site_request).await?
+        }
+        None => blocks::page_content(BlockOwner::Record(&record), &site_request).await?,
+    };
 
-    if wants_markdown(&request) {
+    if draft.is_none() && wants_markdown(&request) {
         if notice.is_some() {
             return Err(laravel::abort(404));
         }
@@ -459,9 +500,17 @@ pub async fn record(
 
     let seo = Seo::new(&origin).await?;
     let subject = Some(Crumbable::Record(&record));
-    let site = site_view::build(record.resolved_layout(), &language_urls(&seo, subject).await?, &current).await?;
-    let title = record.translation("title").await?;
-    let description = record.translation("description").await?;
+    let layout = draft
+        .as_ref()
+        .map_or_else(|| record.resolved_layout(), |draft| normalize_layout(&draft.layout));
+    let site = site_view::build(layout, &language_urls(&seo, subject).await?, &current).await?;
+    let (title, description) = match draft {
+        Some(draft) => (draft.title, draft.description),
+        None => (
+            record.translation("title").await?,
+            record.translation("description").await?,
+        ),
+    };
     let head = seo
         .head(
             subject,

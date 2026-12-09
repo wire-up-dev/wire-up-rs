@@ -53,8 +53,26 @@ pub struct PageDraft {
     pub blocks: Vec<BlockRow>,
 }
 
-fn draft_key(page_id: i64, user_id: i64, token: &str) -> String {
-    format!("page-preview:{page_id}:{user_id}:{token}")
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct RecordDraft {
+    pub record_id: i64,
+    pub locale: String,
+    pub title: String,
+    pub description: String,
+    pub layout: Value,
+    pub data: Value,
+    pub blocks: Vec<BlockRow>,
+}
+
+fn draft_key(kind: &str, id: i64, user_id: i64, token: &str) -> String {
+    format!("{kind}-preview:{id}:{user_id}:{token}")
+}
+
+async fn store_draft<T: Serialize + Sync>(kind: &str, id: i64, draft: &T, user_id: i64) -> laravel::Result<String> {
+    let token = laravel::str::uuid().to_string();
+    cache::put(&draft_key(kind, id, user_id, &token), draft, DRAFT_MINUTES.minutes()).await?;
+
+    Ok(token)
 }
 
 pub fn draft_blocks(blocks: &[Value]) -> Vec<BlockRow> {
@@ -81,19 +99,23 @@ pub fn draft_blocks(blocks: &[Value]) -> Vec<BlockRow> {
 }
 
 pub async fn store_page_draft(draft: &PageDraft, user_id: i64) -> laravel::Result<String> {
-    let token = laravel::str::uuid().to_string();
-    cache::put(
-        &draft_key(draft.page_id, user_id, &token),
-        draft,
-        DRAFT_MINUTES.minutes(),
-    )
-    .await?;
-
-    Ok(token)
+    store_draft("page", draft.page_id, draft, user_id).await
 }
 
 pub async fn page_draft(page_id: i64, user_id: i64, token: &str) -> laravel::Result<Option<PageDraft>> {
-    Ok(cache::get::<PageDraft>(&draft_key(page_id, user_id, token))
+    Ok(cache::get::<PageDraft>(&draft_key("page", page_id, user_id, token))
         .await?
         .filter(|draft| draft.page_id == page_id))
+}
+
+pub async fn store_record_draft(draft: &RecordDraft, user_id: i64) -> laravel::Result<String> {
+    store_draft("record", draft.record_id, draft, user_id).await
+}
+
+pub async fn record_draft(record_id: i64, user_id: i64, token: &str) -> laravel::Result<Option<RecordDraft>> {
+    Ok(
+        cache::get::<RecordDraft>(&draft_key("record", record_id, user_id, token))
+            .await?
+            .filter(|draft| draft.record_id == record_id),
+    )
 }

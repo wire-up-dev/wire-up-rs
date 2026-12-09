@@ -4,6 +4,7 @@ import { computed, ref, watch } from 'vue';
 import BlockBuilder from '@/components/admin/BlockBuilder.vue';
 import type { BlockOptions } from '@/components/admin/blocks/fields';
 import LayoutFields, { type LayoutForm } from '@/components/admin/LayoutFields.vue';
+import PreviewFrame from '@/components/admin/PreviewFrame.vue';
 import RecordField from '@/components/admin/fields/RecordField.vue';
 import type { Currency, EditorField, FieldData } from '@/components/admin/fields/types';
 import SlugInput from '@/components/admin/SlugInput.vue';
@@ -36,6 +37,7 @@ import {
 } from '@/components/ui';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { warnWhenDirty } from '@/lib/dirty';
+import { postJson } from '@/lib/http';
 import type { BlockTypeOption, EditorBlock } from '@/lib/blocks';
 import { relativeTime } from '@/lib/time';
 import { toast } from '@/lib/toast';
@@ -67,6 +69,8 @@ const props = defineProps<{
     blocks: EditorBlock[];
     block_types: BlockTypeOption[];
     block_options: BlockOptions;
+    draft_links: Record<string, string>;
+    draft_days: number;
     locale: string;
     default_locale: string;
     locales: { code: string; name: string }[];
@@ -175,6 +179,27 @@ function payload({ values, ...data }: EditorForm) {
                   content: block.content,
               })),
     };
+}
+
+const previewUrl = ref<string | null>(null);
+const previewing = ref(false);
+
+async function preview(): Promise<void> {
+    previewing.value = true;
+
+    try {
+        const { url } = await postJson<{ url: string }>(
+            `${base.value}/${props.record.id}/preview`,
+            payload(form.data()),
+        );
+        const scheme = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
+
+        previewUrl.value = `${url}?_scheme=${scheme}`;
+    } catch {
+        toast({ text: 'The preview could not be opened. Try again.', variant: 'danger' });
+    } finally {
+        previewing.value = false;
+    }
 }
 
 function update(): void {
@@ -456,6 +481,17 @@ const lastEdited = computed(() => relativeTime(props.record.updated_at));
                         </AccordionItem>
                     </Accordion>
 
+                    <Button
+                        v-if="!record_type.admin_only"
+                        type="button"
+                        variant="filled"
+                        icon="eye"
+                        :loading="previewing"
+                        class="w-full"
+                        @click="preview"
+                        >Preview</Button
+                    >
+
                     <div class="grid grid-cols-2 gap-4">
                         <Button type="submit" variant="primary" icon="check" :loading="form.processing">Update</Button>
                         <Button :href="base" icon="arrow-left">Back</Button>
@@ -465,6 +501,16 @@ const lastEdited = computed(() => relativeTime(props.record.updated_at));
                 </Card>
             </div>
         </form>
+
+        <PreviewFrame
+            v-if="previewUrl"
+            :src="previewUrl"
+            title="Record preview"
+            :share-link="draft_links[locale]"
+            :share-days="draft_days"
+            @share="update"
+            @close="previewUrl = null"
+        />
 
         <Modal v-model:open="changedElsewhere" heading="This was changed after you opened it" class="md:max-w-md">
             <div class="grid gap-6">

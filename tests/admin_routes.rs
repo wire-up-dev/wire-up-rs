@@ -72,6 +72,15 @@ const ROUTES: &[AdminRoute] = &[
     ),
     write(
         "POST",
+        "/admin/records/{record_type}/{record}/preview",
+        Some("records.news.edit"),
+    ),
+    get(
+        "/admin/records/{record_type}/{record}/preview/{token}",
+        Some("records.news.edit"),
+    ),
+    write(
+        "POST",
         "/admin/records/{record_type}/{record}/duplicate",
         Some("records.news.create"),
     ),
@@ -263,7 +272,7 @@ async fn staff_with_the_ability_open_each_page(app: Application) {
         let response = app.get(fixtures.path(route.uri)).acting_as(&holders[ability]).await;
         let expected = match route.uri {
             "/admin/settings" => 302,
-            "/admin/pages/{page}/preview/{token}" => 404,
+            "/admin/pages/{page}/preview/{token}" | "/admin/records/{record_type}/{record}/preview/{token}" => 404,
             _ => 200,
         };
 
