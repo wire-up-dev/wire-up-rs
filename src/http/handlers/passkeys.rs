@@ -8,6 +8,7 @@ use serde_json::Value;
 use crate::http::handlers::auth::{self, ensure_field_not_limited, signed_in_redirect};
 use crate::localization;
 use crate::models::User;
+use crate::services::activity_log::{ActivityEvent, entry};
 use crate::services::passkeys::{self, FAILED};
 use crate::services::two_factor::PASSKEY_SESSION_KEY;
 
@@ -84,6 +85,7 @@ pub async fn sign_in(
     rate_limit::clear(&key).await?;
     auth.login(&user).remember(form.remember).await?;
     session.put(PASSKEY_SESSION_KEY, true);
+    entry(ActivityEvent::SignedIn).by(Some(user.id)).record().await;
 
     signed_in_redirect(&user).await
 }
@@ -102,18 +104,13 @@ pub async fn registration_options(
 
 pub async fn store(auth: Auth<User>, session: Session, form: ValidRequest<NewPasskey>) -> laravel::Result<Redirect> {
     let user = current_user(&auth).await?;
+    let name = form.name.as_deref().unwrap_or_default();
 
-    if passkeys::register(
-        &user,
-        &session,
-        form.name.as_deref().unwrap_or_default(),
-        &form.credential,
-    )
-    .await?
-    .is_none()
-    {
+    let Some(passkey) = passkeys::register(&user, &session, name, &form.credential).await? else {
         invalid!(credential => failed().await);
-    }
+    };
+
+    entry(ActivityEvent::PasskeyAdded).label(&passkey.name).record().await;
 
     Ok(Redirect::back().with("status", localization::t("Passkey added.").await))
 }
@@ -127,9 +124,11 @@ pub async fn destroy(
 
     ensure_current_password(&user, &form.password).await?;
 
-    if !passkeys::remove(&user, id).await? {
+    let Some(passkey) = passkeys::remove(&user, id).await? else {
         return Ok(StatusCode::NOT_FOUND.into_response());
-    }
+    };
+
+    entry(ActivityEvent::PasskeyRemoved).label(&passkey.name).record().await;
 
     Ok(Redirect::back()
         .with("status", localization::t("Passkey removed.").await)

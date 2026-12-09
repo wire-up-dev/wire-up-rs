@@ -49,6 +49,7 @@ pub fn routes(route: &mut Router) {
             route.get("/admin", admin::show);
             route.get(SECURITY_PATH, admin::account_security);
             route.post("/admin/users/{user}/impersonate", admin::impersonate);
+            route.get("/admin/settings/activity", admin::activity);
             route.post("/admin/account/tokens", access_tokens::store);
             route.delete("/admin/account/tokens/{token}", access_tokens::destroy);
         });

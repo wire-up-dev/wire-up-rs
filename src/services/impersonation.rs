@@ -2,6 +2,7 @@ use laravel::auth::Auth;
 use laravel::prelude::Session;
 
 use crate::models::User;
+use crate::services::activity_log::{ActivityEvent, entry};
 
 pub const SESSION_KEY: &str = "impersonator_id";
 
@@ -26,6 +27,12 @@ pub async fn start(auth: &Auth<User>, session: &Session, actor: &User, target: &
         return Err(laravel::abort(403));
     }
 
+    entry(ActivityEvent::ImpersonationStarted)
+        .user_subject(target)
+        .by(Some(actor.id))
+        .impersonator(None)
+        .record()
+        .await;
     auth.login(target).await?;
     session.put(SESSION_KEY, actor.id);
 
@@ -42,6 +49,12 @@ pub async fn stop(auth: &Auth<User>, session: &Session, member: &User) -> larave
         Some(impersonator) if impersonator.active && impersonator.can_access_admin().await? => {
             auth.login(&impersonator).await?;
             session.forget(SESSION_KEY);
+            entry(ActivityEvent::ImpersonationStopped)
+                .user_subject(member)
+                .by(Some(impersonator.id))
+                .impersonator(None)
+                .record()
+                .await;
 
             Ok(format!("/admin/users/{}", member.id))
         }

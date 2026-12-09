@@ -9,6 +9,7 @@ use crate::http::handlers::passkeys::PASSWORD_INCORRECT;
 use crate::localization;
 use crate::models::User;
 use crate::services::access_tokens::{self, EXPIRY_DAYS, TokenAccess};
+use crate::services::activity_log::{ActivityEvent, entry};
 use crate::services::impersonation;
 use crate::services::site_settings::SiteSettings;
 
@@ -67,6 +68,11 @@ pub async fn store(
     }
 
     let (token, plain_text) = access_tokens::create(&user, name, access, form.days).await?;
+    entry(ActivityEvent::AccessTokenCreated)
+        .label(&token.name)
+        .properties(json!({ "access": access.as_str() }))
+        .record()
+        .await;
     let body: Value = json!({
         "id": token.id,
         "name": token.name,
@@ -84,9 +90,14 @@ pub async fn store(
 pub async fn destroy(auth: Auth<User>, Params(id): Params<i64>) -> laravel::Result<Response> {
     let user = current_user(&auth).await?;
 
-    if !access_tokens::revoke(&user, id).await? {
+    let Some(token) = access_tokens::revoke(&user, id).await? else {
         return Ok(StatusCode::NOT_FOUND.into_response());
-    }
+    };
+
+    entry(ActivityEvent::AccessTokenRevoked)
+        .label(&token.name)
+        .record()
+        .await;
 
     Ok(Redirect::back()
         .with("status", localization::t("Token revoked.").await)

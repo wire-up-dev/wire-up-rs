@@ -277,6 +277,13 @@ async fn adding_a_passkey_needs_the_current_password(app: Application) {
     assert_eq!(passkeys[0].user_id, member.id);
     assert_eq!(passkeys[0].name, "Passkey");
     assert_eq!(passkeys[0].credential_id.len(), 64);
+    assert!(
+        app::models::Activity::query()
+            .filter(app::models::Activity::event.eq("auth.passkey_added"))
+            .exists()
+            .await
+            .unwrap()
+    );
 
     add_passkey(&app, &member, &mut authenticator, "Again")
         .await

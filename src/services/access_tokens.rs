@@ -107,11 +107,19 @@ pub async fn create(user: &User, name: &str, access: TokenAccess, days: i64) -> 
     Ok((token, plain_text))
 }
 
-pub async fn revoke(user: &User, id: i64) -> laravel::Result<bool> {
-    Ok(AccessToken::query()
-        .filter(AccessToken::id.eq(id))
-        .filter(AccessToken::user_id.eq(user.id))
-        .delete()
+pub async fn revoke(user: &User, id: i64) -> laravel::Result<Option<AccessToken>> {
+    let Some(token) = AccessToken::query()
+        .filter(AccessToken::id.eq(id) & AccessToken::user_id.eq(user.id))
+        .first()
         .await?
-        > 0)
+    else {
+        return Ok(None);
+    };
+
+    AccessToken::query()
+        .filter(AccessToken::id.eq(token.id))
+        .delete()
+        .await?;
+
+    Ok(Some(token))
 }

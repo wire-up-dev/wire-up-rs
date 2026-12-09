@@ -4,7 +4,8 @@ use laravel::model::update;
 use laravel::prelude::*;
 
 use crate::models::User;
-use crate::services::impersonation;
+use crate::services::activity_log::{ActivityEvent, entry};
+use crate::services::{activity_log, impersonation};
 
 const STALE_AFTER_SECONDS: i64 = 60;
 
@@ -14,6 +15,7 @@ pub async fn log_out_inactive_users(auth: Auth<User>, request: Request, next: Ne
         && !user.active
     {
         auth.logout().await?;
+        entry(ActivityEvent::SignedOut).by(Some(user.id)).record().await;
 
         if request.expects_json() {
             return Err(laravel::abort(401));
@@ -21,6 +23,22 @@ pub async fn log_out_inactive_users(auth: Auth<User>, request: Request, next: Ne
 
         return Ok(Redirect::to("/login").into_response());
     }
+
+    Ok(next.run(request).await)
+}
+
+#[middleware]
+pub async fn remember_activity_context(
+    auth: Auth<User>,
+    session: Session,
+    request: Request,
+    next: Next,
+) -> laravel::Result<Response> {
+    activity_log::remember_request(
+        Some(request.ip().to_string()),
+        auth.user().await?.map(|user| user.id),
+        impersonation::impersonator_id(&session),
+    );
 
     Ok(next.run(request).await)
 }

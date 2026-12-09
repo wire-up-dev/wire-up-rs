@@ -1,4 +1,5 @@
 mod access_token;
+mod activity;
 pub mod behaviours;
 mod block;
 mod category;
@@ -22,6 +23,7 @@ mod translation;
 mod user;
 
 pub use access_token::AccessToken;
+pub use activity::Activity;
 pub use behaviours::{
     BlockEntry, BlockInput, Content, HasBlocks, HasCategories, HasMedia, HasPublishing, HasRevisions, HasSeo, HasSlugs,
     HasTranslations, ImageRequest, MediaItemInput, PublishingStatus, RevisionSource, TranslatedTexts,

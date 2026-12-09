@@ -170,11 +170,16 @@ pub async fn verify(session: &Session, credential: &str) -> laravel::Result<Opti
     User::find(passkey.user_id).await
 }
 
-pub async fn remove(user: &User, id: i64) -> laravel::Result<bool> {
-    Ok(Passkey::query()
-        .filter(Passkey::id.eq(id))
-        .filter(Passkey::user_id.eq(user.id))
-        .delete()
+pub async fn remove(user: &User, id: i64) -> laravel::Result<Option<Passkey>> {
+    let Some(passkey) = Passkey::query()
+        .filter(Passkey::id.eq(id) & Passkey::user_id.eq(user.id))
+        .first()
         .await?
-        > 0)
+    else {
+        return Ok(None);
+    };
+
+    Passkey::query().filter(Passkey::id.eq(passkey.id)).delete().await?;
+
+    Ok(Some(passkey))
 }

@@ -11,6 +11,7 @@ use crate::http::handlers::{admin, site};
 use crate::localization;
 use crate::models::behaviours::normalize_layout;
 use crate::models::{Role, User};
+use crate::services::activity_log::{ActivityEvent, entry};
 use crate::services::role_presets::MEMBER;
 use crate::services::site_settings::SiteSettings;
 use crate::services::site_view;
@@ -177,6 +178,20 @@ pub async fn login(auth: Auth<User>, login: ValidRequest<Login>) -> laravel::Res
     let Some(user) = user else {
         rate_limit::hit(&key, LOGIN_ATTEMPTS).await?;
 
+        let known = User::query()
+            .filter(User::email.eq(login.email.clone()))
+            .first()
+            .await?;
+        entry(ActivityEvent::SignInFailed)
+            .label(&login.email)
+            .by(known.map(|user| user.id))
+            .record()
+            .await;
+
+        if rate_limit::check(&key, LOGIN_ATTEMPTS).await?.is_err() {
+            entry(ActivityEvent::LockedOut).label(&login.email).record().await;
+        }
+
         invalid!(email => localization::t(FAILED).await);
     };
 
@@ -191,6 +206,7 @@ pub async fn login(auth: Auth<User>, login: ValidRequest<Login>) -> laravel::Res
     }
 
     auth.login(&user).remember(login.remember).await?;
+    entry(ActivityEvent::SignedIn).by(Some(user.id)).record().await;
 
     signed_in_redirect(&user).await
 }
@@ -202,6 +218,10 @@ pub async fn logout(auth: Auth<User>, session: Session) -> laravel::Result<Redir
         && impersonation::active(&session)
     {
         return Ok(Redirect::to(impersonation::stop(&auth, &session, member).await?));
+    }
+
+    if let Some(user) = &user {
+        entry(ActivityEvent::SignedOut).by(Some(user.id)).record().await;
     }
 
     let returns_to_login = match user {
@@ -325,6 +345,7 @@ pub async fn register(
     .await?;
 
     auth.login(&user).await?;
+    entry(ActivityEvent::SignedIn).by(Some(user.id)).record().await;
 
     if settings.mail_configured() {
         verification.send_link(&user).await?;
@@ -388,6 +409,7 @@ pub async fn two_factor_challenge(
 
     if !two_factor::verify(&mut user, &form.code, &form.recovery_code).await? {
         rate_limit::hit(&key, LOGIN_ATTEMPTS).await?;
+        entry(ActivityEvent::TwoFactorFailed).by(Some(user.id)).record().await;
 
         if form.recovery_code.is_empty() {
             invalid!(code => localization::t(TWO_FACTOR_CODE_INVALID).await);
@@ -400,6 +422,7 @@ pub async fn two_factor_challenge(
     let remember = session.pull::<bool>(CHALLENGE_REMEMBER).unwrap_or(false);
     session.forget(CHALLENGED_USER);
     auth.login(&user).remember(remember).await?;
+    entry(ActivityEvent::SignedIn).by(Some(user.id)).record().await;
 
     signed_in_redirect(&user).await
 }
