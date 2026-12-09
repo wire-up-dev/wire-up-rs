@@ -1,4 +1,4 @@
-use laravel::db::{self, AnyTransaction, values};
+use laravel::db::{self, Transaction, values};
 
 const RTL_SCRIPTS: [&str; 5] = ["Arab", "Hebr", "Mong", "Tfng", "Thaa"];
 
@@ -67,7 +67,7 @@ const LOCALES: [(&str, &str, &str, &str, &str); 62] = [
     ("cy", "Welsh", "Latn", "Cymraeg", "cy-GB"),
 ];
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("locales", |table| {
             table.id();

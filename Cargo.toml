@@ -11,7 +11,7 @@ name = "app"
 
 [dependencies]
 hex = "0.4"
-laravel-rust = { version = "0.2", features = ["database-sqlite", "database-postgres", "redis", "sqs"] }
+laravel-rust = { version = "0.3", features = ["database-sqlite", "database-postgres", "redis", "sqs"] }
 lol_html = "3"
 mimalloc = "0.1"
 qrcode = { version = "0.15.0", default-features = false, features = ["svg"] }

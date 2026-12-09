@@ -1,8 +1,8 @@
-use laravel::db::{self, AnyTransaction, Json, values};
+use laravel::db::{self, Transaction, Json, values};
 
 use crate::services::{permissions, role_presets};
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("roles", |table| {
             table.id();

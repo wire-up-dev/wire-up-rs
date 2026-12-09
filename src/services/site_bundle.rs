@@ -1,6 +1,6 @@
 use std::borrow::Cow;
 
-use laravel::db::{self, AnyRow, Driver, Value as DbValue, Values};
+use laravel::db::{self, Driver, Row, Value as DbValue, Values};
 use laravel::time::{Timestamp, civil, tz};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
@@ -208,7 +208,7 @@ impl TableColumns {
         self.0.iter().any(|(name, _)| name == column)
     }
 
-    pub fn read(&self, row: &AnyRow) -> laravel::Result<Map<String, Value>> {
+    pub fn read(&self, row: &Row) -> laravel::Result<Map<String, Value>> {
         let names = row.column_names().into_iter().map(str::to_owned).collect::<Vec<_>>();
         let mut values = Map::new();
 
@@ -246,7 +246,7 @@ pub async fn read_table(table: &str) -> laravel::Result<Vec<Map<String, Value>>>
     let columns = TableColumns::of(table).await?;
     let order = if columns.has("id") { " ORDER BY id" } else { "" };
     let rows = db::default_connection()?
-        .query(db::sqlx::AssertSqlSafe(format!("SELECT * FROM {table}{order}")))
+        .query(db::AssertSqlSafe(format!("SELECT * FROM {table}{order}")))
         .select()
         .await?;
 
@@ -266,7 +266,7 @@ pub async fn reset_sequences(tables: &[&str]) -> laravel::Result<()> {
         }
 
         connection
-            .query(db::sqlx::AssertSqlSafe(format!(
+            .query(db::AssertSqlSafe(format!(
                 "SELECT setval(pg_get_serial_sequence('{table}', 'id'), COALESCE((SELECT MAX(id) FROM {table}), 1), (SELECT MAX(id) FROM {table}) IS NOT NULL)"
             )))
             .select()
@@ -276,7 +276,7 @@ pub async fn reset_sequences(tables: &[&str]) -> laravel::Result<()> {
     Ok(())
 }
 
-fn read_value(row: &AnyRow, name: &str, kind: ColumnKind) -> laravel::Result<Value> {
+fn read_value(row: &Row, name: &str, kind: ColumnKind) -> laravel::Result<Value> {
     Ok(match kind {
         ColumnKind::Integer => json!(row.try_get::<Option<i64>>(name)?),
         ColumnKind::Float => json!(row.try_get::<Option<f64>>(name)?),
