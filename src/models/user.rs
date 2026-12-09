@@ -71,6 +71,10 @@ impl User {
         Ok(self.assigned_role().await?.is_some_and(|role| role.is_developer()))
     }
 
+    pub fn has_enabled_two_factor(&self) -> bool {
+        self.two_factor_secret.is_some() && self.two_factor_confirmed_at.is_some()
+    }
+
     pub async fn may(&self, ability: &str) -> laravel::Result<bool> {
         let Some(role) = self.assigned_role().await? else {
             return Ok(false);

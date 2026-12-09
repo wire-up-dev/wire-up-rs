@@ -28,5 +28,6 @@ pub mod structured_data;
 pub mod svg_sanitizer;
 pub mod theme_css;
 pub mod transfers;
+pub mod two_factor;
 pub mod ui_strings;
 pub mod user_guard;

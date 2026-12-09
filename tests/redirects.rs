@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use app::localization;
-use app::models::{HasSlugs, HasTranslations, Locale, NotFoundPath, Page, RecordType, Redirect};
+use app::models::{HasSlugs, HasTranslations, Locale, NotFoundPath, Page, RecordType, Redirect, Role, User};
 use app::services::redirects::{self, RedirectOrigin};
 use app::services::settings;
 use laravel::http::Method;
@@ -141,8 +141,14 @@ async fn only_page_requests_redirect(app: Application) {
 #[laravel::test]
 async fn admin_addresses_never_redirect(app: Application) {
     redirect("/admin", "/elsewhere").await;
+    let role = Role::preset("editor").await.unwrap();
+    let editor = User::factory().role(&role).create().await.unwrap();
 
-    app.get("/admin").await.assert_header_missing("location");
+    app.get("/admin")
+        .acting_as(&editor)
+        .await
+        .assert_ok()
+        .assert_header_missing("location");
 }
 
 #[laravel::test]

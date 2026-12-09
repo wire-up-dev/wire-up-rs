@@ -1,0 +1,41 @@
+{% extends "auth.layout" %}
+{% from "auth.components" import heading, field, submit, link %}
+{% block form %}
+{% if page.recovery %}
+{{ heading(t("Enter a recovery code"), t("Use one of the recovery codes you saved when you turned on two-factor authentication.")) }}
+{% else %}
+{{ heading(t("Enter your authentication code"), t("Open your authenticator app and enter the code it shows for this site.")) }}
+{% endif %}
+<form method="POST" action="/two-factor-challenge" class="flex flex-col gap-6">
+    {{ csrf_field() }}
+    {% if page.recovery %}
+    {{ field("recovery_code", t("Recovery code"), autocomplete="one-time-code", autofocus=true) }}
+    {% else %}
+    <div class="flex flex-col items-center gap-3">
+        <label for="code" class="sr-only">{{ t("Authentication code") }}</label>
+        <input
+            id="code"
+            name="code"
+            type="text"
+            inputmode="numeric"
+            pattern="[0-9]*"
+            maxlength="6"
+            autocomplete="one-time-code"
+            autofocus
+            required
+            {% if error("code") %}aria-invalid="true" aria-describedby="code-error"{% endif %}
+            class="block h-12 w-48 rounded-lg border border-zinc-200 border-b-zinc-300/80 bg-white px-3 text-center font-mono text-2xl tracking-[0.5em] text-zinc-700 shadow-xs outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-800 aria-invalid:border-red-500 dark:border-white/10 dark:bg-white/10 dark:text-zinc-300 dark:focus-visible:outline-white"
+        >
+        {% if error("code") %}<p id="code-error" role="alert" class="text-sm font-medium text-red-500">{{ error("code") }}</p>{% endif %}
+    </div>
+    {% endif %}
+    {{ submit(t("Continue")) }}
+</form>
+<div class="text-center text-sm text-zinc-600 dark:text-zinc-400">
+    {% if page.recovery %}
+    {{ link("/two-factor-challenge", t("Use an authentication code instead")) }}
+    {% else %}
+    {{ link("/two-factor-challenge?mode=recovery", t("Use a recovery code instead")) }}
+    {% endif %}
+</div>
+{% endblock %}

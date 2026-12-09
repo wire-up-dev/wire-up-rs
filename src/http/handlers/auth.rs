@@ -14,13 +14,18 @@ use crate::models::{Role, User};
 use crate::services::role_presets::MEMBER;
 use crate::services::site_settings::SiteSettings;
 use crate::services::site_view;
-use crate::services::{invitations, quotes};
+use crate::services::{invitations, quotes, two_factor};
 
 pub const FAILED: &str = "These credentials do not match our records.";
 pub const THROTTLED: &str = "Too many attempts. Please try again in :seconds seconds.";
 pub const RESET_LINK_SENT: &str = "A reset link will be sent if the account exists.";
 pub const RESET_LINK_INVALID: &str = "This link has expired or is no longer valid. Request a new one.";
+pub const TWO_FACTOR_CODE_INVALID: &str = "That code is not correct. Check your authenticator app and try again.";
+pub const RECOVERY_CODE_INVALID: &str = "That recovery code is not valid.";
 pub const INVITATION_EXPIRED: &str = "This invitation has expired. Ask the person who invited you to send a new one.";
+
+const CHALLENGED_USER: &str = "login.id";
+const CHALLENGE_REMEMBER: &str = "login.remember";
 
 const LOGIN_ATTEMPTS: Limit = Limit::per_minute(5);
 
@@ -72,6 +77,21 @@ pub struct ResetPassword {
     password: Password,
 }
 
+#[laravel::input]
+#[validate(anyone)]
+pub struct TwoFactorChallenge {
+    #[serde(default)]
+    code: String,
+    #[serde(default)]
+    recovery_code: String,
+}
+
+#[laravel::query]
+pub struct ChallengeMode {
+    #[default]
+    mode: String,
+}
+
 #[laravel::query]
 pub struct ResetLink {
     #[default]
@@ -83,14 +103,26 @@ fn throttle_key(action: &str, email: &str, request: &Request) -> String {
 }
 
 async fn ensure_not_limited(key: &str, limit: Limit) -> laravel::Result<()> {
+    ensure_field_not_limited(key, limit, "email").await
+}
+
+async fn ensure_field_not_limited(key: &str, limit: Limit, field: &str) -> laravel::Result<()> {
     if let Err(limited) = rate_limit::check(key, limit).await? {
         let seconds = limited.retry_after().as_secs().max(1).to_string();
         let message = localization::t(THROTTLED).await.replace(":seconds", &seconds);
 
-        invalid!(email => message);
+        invalid!(field.to_owned() => message);
     }
 
     Ok(())
+}
+
+async fn signed_in_redirect(user: &User) -> laravel::Result<Redirect> {
+    if user.can_access_admin().await? {
+        return Ok(Redirect::intended(admin::show, ()));
+    }
+
+    Ok(Redirect::intended(site::home, ()))
 }
 
 async fn auth_page(
@@ -149,13 +181,18 @@ pub async fn login(auth: Auth<User>, login: ValidRequest<Login>) -> laravel::Res
     };
 
     rate_limit::clear(&key).await?;
-    auth.login(&user).remember(login.remember).await?;
 
-    if user.can_access_admin().await? {
-        return Ok(Redirect::intended(admin::show, ()));
+    if user.has_enabled_two_factor() {
+        let session = login.request().session()?;
+        session.put(CHALLENGED_USER, user.id);
+        session.put(CHALLENGE_REMEMBER, login.remember);
+
+        return Ok(Redirect::to("/two-factor-challenge"));
     }
 
-    Ok(Redirect::intended(site::home, ()))
+    auth.login(&user).remember(login.remember).await?;
+
+    signed_in_redirect(&user).await
 }
 
 pub async fn logout(auth: Auth<User>) -> laravel::Result<Redirect> {
@@ -297,4 +334,64 @@ pub async fn verify_email(verification: EmailVerification<User>, session: Sessio
     Ok(Redirect::to(
         intended.unwrap_or_else(|| format!("{fallback}?verified=1")),
     ))
+}
+
+async fn challenged_user(session: &Session) -> laravel::Result<Option<User>> {
+    let Some(id) = session.get::<i64>(CHALLENGED_USER) else {
+        return Ok(None);
+    };
+
+    Ok(User::find(id).await?.filter(User::has_enabled_two_factor))
+}
+
+pub async fn show_two_factor_challenge(
+    auth: Auth<User>,
+    session: Session,
+    Query(ChallengeMode { mode }): Query<ChallengeMode>,
+    request: Request,
+) -> laravel::Result<Response> {
+    if challenged_user(&session).await?.is_none() {
+        return Ok(Redirect::to("/login").into_response());
+    }
+
+    let data = BTreeMap::from([("recovery", (mode == "recovery").into())]);
+
+    auth_page(
+        &auth,
+        &request,
+        "auth.two-factor-challenge",
+        "Two-factor authentication",
+        data,
+    )
+    .await
+}
+
+pub async fn two_factor_challenge(
+    auth: Auth<User>,
+    session: Session,
+    form: ValidRequest<TwoFactorChallenge>,
+) -> laravel::Result<Redirect> {
+    let Some(mut user) = challenged_user(&session).await? else {
+        return Ok(Redirect::to("/login"));
+    };
+    let key = format!("two-factor:{}", user.id);
+
+    ensure_field_not_limited(&key, LOGIN_ATTEMPTS, "code").await?;
+
+    if !two_factor::verify(&mut user, &form.code, &form.recovery_code).await? {
+        rate_limit::hit(&key, LOGIN_ATTEMPTS).await?;
+
+        if form.recovery_code.is_empty() {
+            invalid!(code => localization::t(TWO_FACTOR_CODE_INVALID).await);
+        }
+
+        invalid!(recovery_code => localization::t(RECOVERY_CODE_INVALID).await);
+    }
+
+    rate_limit::clear(&key).await?;
+    let remember = session.pull::<bool>(CHALLENGE_REMEMBER).unwrap_or(false);
+    session.forget(CHALLENGED_USER);
+    auth.login(&user).remember(remember).await?;
+
+    signed_in_redirect(&user).await
 }

@@ -3,7 +3,7 @@ use laravel::http::middleware::{PreventRequestForgery, Throttle};
 use laravel::prelude::*;
 
 use crate::http::handlers::{admin, auth, site, ui};
-use crate::http::middleware::cache_public_pages;
+use crate::http::middleware::{SECURITY_PATH, cache_public_pages, only_admins, require_two_factor};
 
 pub fn routes(route: &mut Router) {
     route.get("/robots.txt", site::robots);
@@ -21,6 +21,8 @@ pub fn routes(route: &mut Router) {
         route.get("/register", auth::show_register);
         route.post("/register", auth::register);
         route.get("/login", auth::show_login);
+        route.get("/two-factor-challenge", auth::show_two_factor_challenge);
+        route.post("/two-factor-challenge", auth::two_factor_challenge);
         route.post("/login", auth::login);
         route.get("/forgot-password", auth::show_forgot_password);
         route.post("/forgot-password", auth::send_reset_link);
@@ -34,7 +36,13 @@ pub fn routes(route: &mut Router) {
             .middleware(Throttle::per_minute(6).bucket("verification-verify"));
     });
 
-    route.get("/admin", admin::show);
+    route
+        .middleware(only_admins)
+        .middleware(require_two_factor)
+        .group(|route| {
+            route.get("/admin", admin::show);
+            route.get(SECURITY_PATH, admin::account_security);
+        });
     route
         .get("/{record_type}/{slug}", site::record)
         .middleware(cache_public_pages);
