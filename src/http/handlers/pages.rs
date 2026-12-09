@@ -11,8 +11,9 @@ use crate::http::handlers::content_list::{
 };
 use crate::http::handlers::users::{authorize, toast};
 use crate::localization;
-use crate::models::behaviours::{HasPublishing, HasRevisions, HasSlugs, HasTranslations, PublishingStatus};
+use crate::models::behaviours::{HasBlocks, HasPublishing, HasRevisions, HasSlugs, HasTranslations, PublishingStatus};
 use crate::models::{ContentStatus, Page, User};
+use crate::services::block_editor;
 use crate::services::content_actions::{self, status_json};
 use crate::services::content_editor::{self, CHANGED_ELSEWHERE, ContentForm, EditorRules};
 use crate::services::redirects;
@@ -174,6 +175,8 @@ pub async fn edit(
                 "updated_at": page.updated_at.to_string(),
             }),
             form => content_editor::form_json(&page, &menu_keys).await?,
+            blocks => block_editor::editor_blocks(&page).await?,
+            block_types => block_editor::block_types(),
             locale => content_editor::requested_locale(&query.locale, &locales),
             default_locale => localization::default_locale(),
             locales => locales,
@@ -233,6 +236,9 @@ pub async fn update(
         page.update_translations(&checked.texts).await?;
         page.update_slugs(&checked.slugs).await?;
         redirects::redirect_moved_content(&page, &previous_paths).await?;
+        if let Some(blocks) = &checked.blocks {
+            page.update_blocks(blocks).await?;
+        }
         content_editor::sync_categories(&page, &checked).await?;
         let revised = page.record_revision().await?;
 

@@ -231,6 +231,7 @@ async fn renaming_a_live_page_redirects_its_old_address(app: Application) {
     })
     .await
     .unwrap();
+    let page = Page::find(page.id).await.unwrap().unwrap();
     let renamed = with(
         form(&page).await,
         json!({ "status": "published", "slugs": { "en": "who-we-are" } }),

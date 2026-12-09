@@ -33,6 +33,9 @@ const DEVELOPER: Option<&str> = Some("developer");
 const ROUTES: &[AdminRoute] = &[
     get("/admin", STAFF),
     get("/admin/search", STAFF),
+    get("/admin/block-sources", STAFF),
+    get("/admin/block-sources/{type}/{id}", STAFF),
+    get("/admin/blocks/{block}", STAFF),
     get("/admin/account", STAFF),
     write("POST", "/admin/account", STAFF),
     get("/admin/account/password", STAFF),
@@ -171,6 +174,9 @@ impl Fixtures {
         uri.replace("{user}", &self.member.id.to_string())
             .replace("{token}", "1")
             .replace("{page}", &self.page.id.to_string())
+            .replace("{type}", "page")
+            .replace("{id}", &self.page.id.to_string())
+            .replace("{block}", "1")
             .replace("{record_type}", "news")
             .replace("{record}", &self.record.id.to_string())
     }

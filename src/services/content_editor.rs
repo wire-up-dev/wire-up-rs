@@ -8,11 +8,12 @@ use sha2::{Digest, Sha256};
 
 use crate::localization;
 use crate::models::behaviours::{
-    Content, HasBlocks, HasCategories, HasPublishing, HasSlugs, HasTranslations, PublishingStatus, RESERVED_PAGE_SLUGS,
-    TranslatedTexts,
+    BlockInput, Content, HasBlocks, HasCategories, HasPublishing, HasSlugs, HasTranslations, PublishingStatus,
+    RESERVED_PAGE_SLUGS, TranslatedTexts,
 };
 use crate::models::{Category, Slug, Translation};
 use crate::services::activity_log::{ActivityEvent, entry};
+use crate::services::block_editor;
 use crate::services::site_settings::SiteSettings;
 use crate::services::structured_data;
 
@@ -48,6 +49,8 @@ pub struct ContentForm {
     pub new_categories: Vec<String>,
     #[serde(default)]
     pub layout: Option<Value>,
+    #[serde(default)]
+    pub blocks: Option<Vec<Value>>,
 }
 
 pub struct CheckedContent {
@@ -58,6 +61,7 @@ pub struct CheckedContent {
     pub categories: Vec<i64>,
     pub new_categories: Vec<String>,
     pub locale: String,
+    pub blocks: Option<Vec<BlockInput>>,
 }
 
 pub struct EditorRules<'a> {
@@ -367,6 +371,11 @@ pub async fn check<C: HasSlugs + HasPublishing>(
 
     check_layout(&mut errors, form.layout.as_ref(), rules.developer).await;
 
+    let blocks = match &form.blocks {
+        Some(blocks) => Some(block_editor::check_blocks(&mut errors, blocks).await),
+        None => None,
+    };
+
     if !errors.is_empty() {
         return Err(errors.into());
     }
@@ -385,6 +394,7 @@ pub async fn check<C: HasSlugs + HasPublishing>(
         categories,
         new_categories,
         locale,
+        blocks,
     })
 }
 

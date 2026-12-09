@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
+import BlockBuilder from '@/components/admin/BlockBuilder.vue';
 import LayoutFields, { type LayoutForm } from '@/components/admin/LayoutFields.vue';
 import SlugInput from '@/components/admin/SlugInput.vue';
 import TranslatedField from '@/components/admin/TranslatedField.vue';
@@ -33,6 +34,7 @@ import {
 } from '@/components/ui';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { warnWhenDirty } from '@/lib/dirty';
+import type { BlockTypeOption, EditorBlock } from '@/lib/blocks';
 import { relativeTime } from '@/lib/time';
 import { toast } from '@/lib/toast';
 
@@ -55,6 +57,8 @@ interface EditorForm {
 const props = defineProps<{
     page: { id: number; title: string; is_home: boolean; updated_at: string };
     form: EditorForm;
+    blocks: EditorBlock[];
+    block_types: BlockTypeOption[];
     locale: string;
     default_locale: string;
     locales: { code: string; name: string }[];
@@ -78,6 +82,9 @@ const TRANSLATED = ['title', 'description', 'slugs'];
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
 const form = useForm<EditorForm>(clone(props.form));
+const blocks = ref<EditorBlock[]>(clone(props.blocks));
+const savedBlocks = ref(JSON.stringify(props.blocks));
+const blocksChanged = computed(() => JSON.stringify(blocks.value) !== savedBlocks.value);
 
 const locale = ref(props.locale);
 const changedElsewhere = ref(false);
@@ -89,7 +96,7 @@ const pathPrefix = computed(
     () => `${props.app_url}/${locale.value === props.default_locale ? '' : `${locale.value}/`}`,
 );
 
-warnWhenDirty(() => form.isDirty && !form.processing);
+warnWhenDirty(() => (form.isDirty || blocksChanged.value) && !form.processing);
 
 watch(locale, (code) => {
     const url = new URL(window.location.href);
@@ -136,11 +143,18 @@ function update(): void {
         locale: locale.value,
         categories: data.categories.filter((value) => typeof value === 'number'),
         new_categories: data.categories.filter((value) => typeof value === 'string'),
+        blocks: blocks.value.map((block) => ({
+            id: typeof block.id === 'number' ? block.id : null,
+            type: block.type,
+            content: block.content,
+        })),
     })).put(`/admin/pages/${props.page.id}`, {
         preserveScroll: true,
         onSuccess: () => {
             form.defaults(clone(props.form));
             form.reset();
+            blocks.value = clone(props.blocks);
+            savedBlocks.value = JSON.stringify(props.blocks);
         },
         onError: (errors) => {
             if (errors.version) {
@@ -175,9 +189,27 @@ const lastEdited = computed(() => relativeTime(props.page.updated_at));
             <div class="grid min-w-0 content-start gap-6 md:col-span-3">
                 <fieldset class="grid gap-2 pb-6">
                     <div class="flex items-center justify-between">
-                        <Heading :level="2">SEO Settings</Heading>
+                        <Heading :level="2">Content</Heading>
                         <Badge v-if="page.is_home" color="sky" size="sm" icon="home">Homepage</Badge>
                     </div>
+                    <Description>Build and customize this page using flexible content blocks.</Description>
+
+                    <div class="mt-4">
+                        <BlockBuilder
+                            v-model="blocks"
+                            :block-types="block_types"
+                            :locale="locale"
+                            :errors="form.errors"
+                            exclude-type="page"
+                            :exclude-id="page.id"
+                        />
+                    </div>
+                </fieldset>
+
+                <Separator />
+
+                <fieldset class="grid gap-2 pb-6">
+                    <Heading :level="2">SEO Settings</Heading>
                     <Description>Manage how this page appears in search results.</Description>
 
                     <div class="mt-4 flex flex-col gap-6">
