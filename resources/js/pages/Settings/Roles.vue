@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
+import SettingsTabs from '@/components/admin/SettingsTabs.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
+import { warnWhenDirty } from '@/lib/dirty';
 import { modal } from '@/lib/modals';
 import {
     Badge,
@@ -105,14 +107,27 @@ function remove(): void {
 
 const errors = computed(() => form.errors as Record<string, string | undefined>);
 
-function save(): void {
-    form.transform((data) => ({
-        roles: data.roles.map((role) => ({
+function payload(rows: RoleRow[]) {
+    return {
+        roles: rows.map((role) => ({
             id: role.id,
             name: role.name,
             abilities: Object.values(role.grants).flat(),
         })),
-    })).put('/admin/settings/roles', { preserveScroll: true });
+    };
+}
+
+const saved = ref(JSON.stringify(payload(form.roles)));
+
+warnWhenDirty(() => JSON.stringify(payload(form.roles)) !== saved.value);
+
+function save(): void {
+    form.transform((data) => payload(data.roles)).put('/admin/settings/roles', {
+        preserveScroll: true,
+        onSuccess: () => {
+            saved.value = JSON.stringify(payload(form.roles));
+        },
+    });
 }
 </script>
 
@@ -124,6 +139,8 @@ function save(): void {
                 <BreadcrumbsItem>Roles</BreadcrumbsItem>
             </Breadcrumbs>
         </template>
+
+        <SettingsTabs />
 
         <div class="grid items-start gap-10 md:grid-cols-5">
             <div class="grid gap-4 md:col-span-3">

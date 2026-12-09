@@ -1,0 +1,55 @@
+import { usePage } from '@inertiajs/vue3';
+import { computed } from 'vue';
+import type { IconName } from '@/components/ui';
+
+export interface AdminNavItem {
+    label: string;
+    icon: IconName;
+    href: string | null;
+    action?: 'media';
+    badge: string | number | null;
+}
+
+export interface AdminSettingsTab {
+    label: string;
+    href: string;
+    badge: string | null;
+}
+
+export interface AdminSettingsSection {
+    key: string;
+    label: string;
+    href: string;
+    badge: string | null;
+    tabs: AdminSettingsTab[];
+}
+
+export interface AdminShell {
+    user: { name: string; email: string; photo_url: string | null };
+    items: AdminNavItem[];
+    settings: AdminSettingsSection[];
+    update_available: boolean;
+    version: string;
+}
+
+export function currentPath(url: string): string {
+    return url.split('?')[0] ?? '';
+}
+
+export function isCurrent(url: string, href: string): boolean {
+    const path = currentPath(url);
+
+    return href === '/admin' ? path === '/admin' : path === href || path.startsWith(`${href}/`);
+}
+
+export function useAdmin() {
+    const page = usePage<{ admin?: AdminShell | null }>();
+
+    const admin = computed(() => page.props.admin ?? null);
+    const currentSection = computed(
+        () =>
+            admin.value?.settings.find((section) => section.tabs.some((tab) => isCurrent(page.url, tab.href))) ?? null,
+    );
+
+    return { admin, currentSection, url: computed(() => page.url) };
+}

@@ -1,5 +1,6 @@
 pub mod access_tokens;
 pub mod activity_log;
+pub mod admin_shell;
 pub mod block_html_sanitizer;
 pub mod breadcrumbs;
 pub mod content_markdown;

@@ -1,0 +1,172 @@
+use serde_json::{Value, json};
+
+use crate::localization::t;
+use crate::models::RecordType;
+use crate::models::{Role, User};
+
+pub struct Access {
+    role: Option<Role>,
+}
+
+impl Access {
+    pub async fn of(user: &User) -> laravel::Result<Self> {
+        Ok(Self {
+            role: user.assigned_role().await?,
+        })
+    }
+
+    pub fn can(&self, ability: &str) -> bool {
+        self.role
+            .as_ref()
+            .is_some_and(|role| role.bypass || (ability.contains('.') && role.has_ability(ability)))
+    }
+
+    pub fn developer(&self) -> bool {
+        self.role.as_ref().is_some_and(Role::is_developer)
+    }
+}
+
+pub struct Section {
+    pub key: &'static str,
+    pub label: String,
+    pub tabs: Vec<(String, &'static str)>,
+}
+
+pub async fn settings_sections(access: &Access) -> Vec<Section> {
+    let mut team = Vec::new();
+    if access.can("roles.view") {
+        team.push((t("User Roles").await, "/admin/settings/roles"));
+    }
+    if access.can("activity.view") {
+        team.push((t("Activity log").await, "/admin/settings/activity"));
+    }
+
+    let developer = if access.developer() {
+        vec![
+            (t("Error reports").await, "/admin/settings/developer"),
+            (t("Monitoring").await, "/admin/settings/monitoring"),
+            (t("Remote MCP").await, "/admin/settings/remote-mcp"),
+            (t("Error log").await, "/admin/settings/errors"),
+        ]
+    } else {
+        Vec::new()
+    };
+
+    let sections = vec![
+        Section {
+            key: "site",
+            label: t("Site").await,
+            tabs: vec![
+                (t("General").await, "/admin/settings/general"),
+                (t("Identity").await, "/admin/settings/identity"),
+                (t("Social").await, "/admin/settings/social"),
+                (t("Cookie consent").await, "/admin/settings/cookie-consent"),
+            ],
+        },
+        Section {
+            key: "design",
+            label: t("Design").await,
+            tabs: vec![
+                (t("Design").await, "/admin/settings/design"),
+                (t("Menus").await, "/admin/settings/menus"),
+            ],
+        },
+        Section {
+            key: "content",
+            label: t("Content").await,
+            tabs: vec![
+                (t("Content Types").await, "/admin/settings/content-types"),
+                (t("Translations").await, "/admin/settings/translations"),
+            ],
+        },
+        Section {
+            key: "integrations",
+            label: t("Integrations").await,
+            tabs: vec![
+                (t("App Integrations").await, "/admin/settings/integrations"),
+                (t("Webhooks").await, "/admin/settings/webhooks"),
+            ],
+        },
+        Section {
+            key: "team",
+            label: t("Team").await,
+            tabs: team,
+        },
+        Section {
+            key: "system",
+            label: t("System").await,
+            tabs: vec![
+                (t("Updates").await, "/admin/settings/updates"),
+                (t("Backups").await, "/admin/settings/backups"),
+                (t("Export / Import").await, "/admin/settings/export-import"),
+            ],
+        },
+        Section {
+            key: "developer",
+            label: t("Developer").await,
+            tabs: developer,
+        },
+    ];
+
+    sections
+        .into_iter()
+        .filter(|section| !section.tabs.is_empty())
+        .collect()
+}
+
+async fn item(label: &str, icon: &str, href: &str) -> Value {
+    json!({ "label": t(label).await, "icon": icon, "href": href, "badge": null })
+}
+
+pub async fn navigation(user: &User, photo_url: Option<String>) -> laravel::Result<Value> {
+    let access = Access::of(user).await?;
+    let mut items = vec![item("Dashboard", "squares-2x2", "/admin").await];
+
+    if access.can("users.view") {
+        items.push(item("Users", "users", "/admin/users").await);
+    }
+    if access.can("pages.view") {
+        items.push(item("Pages", "cursor-arrow-ripple", "/admin/pages").await);
+    }
+    for record_type in RecordType::query().order_by(RecordType::position).get().await? {
+        if access.can(&format!("records.{}.view", record_type.key)) {
+            items.push(json!({
+                "label": record_type.display_name().await?,
+                "icon": record_type.icon,
+                "href": format!("/admin/records/{}", record_type.key),
+                "badge": null,
+            }));
+        }
+    }
+    if access.can("categories.view") {
+        items.push(item("Categories", "tag", "/admin/categories").await);
+    }
+    items.push(json!({ "label": t("Media").await, "icon": "photo", "href": null, "action": "media", "badge": null }));
+
+    let mut settings = Vec::new();
+    if access.can("settings.view") {
+        items.push(item("Redirects", "arrow-uturn-right", "/admin/redirects").await);
+
+        for section in settings_sections(&access).await {
+            settings.push(json!({
+                "key": section.key,
+                "label": section.label,
+                "href": section.tabs[0].1,
+                "badge": null,
+                "tabs": section
+                    .tabs
+                    .iter()
+                    .map(|(label, href)| json!({ "label": label, "href": href, "badge": null }))
+                    .collect::<Vec<_>>(),
+            }));
+        }
+    }
+
+    Ok(json!({
+        "user": { "name": user.name, "email": user.email, "photo_url": photo_url },
+        "items": items,
+        "settings": settings,
+        "update_available": false,
+        "version": env!("CARGO_PKG_VERSION"),
+    }))
+}

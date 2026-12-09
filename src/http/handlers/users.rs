@@ -64,7 +64,7 @@ async fn manageable(auth: &Auth<User>, id: i64) -> laravel::Result<(User, User, 
     Ok((actor, target, guard))
 }
 
-async fn photo_url(user: &User) -> laravel::Result<Option<String>> {
+pub async fn photo_url(user: &User) -> laravel::Result<Option<String>> {
     match &user.photo {
         Some(photo) => Ok(Some(storage::disk(MEDIA_DISK)?.url(photo).await?)),
         None => Ok(None),

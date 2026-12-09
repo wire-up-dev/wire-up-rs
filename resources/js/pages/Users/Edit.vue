@@ -2,6 +2,7 @@
 import { router, useForm } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
+import { warnWhenDirty } from '@/lib/dirty';
 import {
     Accordion,
     AccordionContent,
@@ -53,6 +54,8 @@ const form = useForm({
     password_confirmation: '',
 });
 
+warnWhenDirty(() => form.isDirty && !form.processing);
+
 const roleName = computed(() => props.roles.find((role) => role.id === form.role_id)?.name);
 
 const lastSeen = computed(() => {
@@ -83,7 +86,10 @@ const lastSeen = computed(() => {
 function update(): void {
     form.put(`/admin/users/${props.user.id}`, {
         preserveScroll: true,
-        onSuccess: () => form.reset('password', 'password_confirmation'),
+        onSuccess: () => {
+            form.reset('password', 'password_confirmation');
+            form.defaults();
+        },
     });
 }
 
