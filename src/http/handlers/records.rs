@@ -1,0 +1,480 @@
+use std::collections::BTreeMap;
+
+use laravel::auth::Auth;
+use laravel::db::{Builder, Condition};
+use laravel::http::Download;
+use laravel::inertia::{self, Page as InertiaPage, props};
+use laravel::prelude::*;
+use laravel::str::Str;
+use laravel::validation::ValidRequest;
+use serde_json::{Value, json};
+
+use crate::http::handlers::content_list::{
+    category_options, counted, locale_options, slugs, sort_direction, status_filter, statuses, titles,
+};
+use crate::http::handlers::pages::{BulkAction, NewPage, PER_PAGE};
+use crate::http::handlers::users::{authorize, toast};
+use crate::localization;
+use crate::models::behaviours::{HasCategories, HasPublishing, HasTranslations, PublishingStatus};
+use crate::models::{
+    ContentStatus, Field, FieldType, Record, RecordType, User, field_key, field_type, is_translatable,
+};
+use crate::services::content_actions::{self, status_json};
+use crate::services::media_urls::media_image_url;
+use crate::services::site_search_query::matching_search;
+use crate::services::{csv_export, record_field_text};
+
+#[laravel::query]
+pub struct RecordFilters {
+    #[default]
+    q: String,
+    #[default]
+    status: String,
+    #[default]
+    sort: String,
+    #[default]
+    direction: String,
+    #[default]
+    f: BTreeMap<String, String>,
+    #[default]
+    ids: Vec<i64>,
+}
+
+async fn record_type(key: &str) -> laravel::Result<RecordType> {
+    RecordType::query()
+        .filter(RecordType::key.eq(key))
+        .first()
+        .await?
+        .ok_or_else(|| laravel::abort(404))
+}
+
+async fn record_of(record_type: &RecordType, id: i64) -> laravel::Result<Record> {
+    Record::query()
+        .filter(Record::id.eq(id) & Record::record_type_id.eq(record_type.id))
+        .first()
+        .await?
+        .ok_or_else(|| laravel::abort(404))
+}
+
+fn ability(record_type: &RecordType, action: &str) -> String {
+    format!("records.{}.{action}", record_type.key)
+}
+
+fn field_path(field: &Field) -> String {
+    let key = field_key(field);
+    if is_translatable(field) {
+        format!("{key}->{}", localization::current_locale())
+    } else {
+        key
+    }
+}
+
+fn sort_column(record_type: &RecordType, sort: &str) -> String {
+    if sort == "title" || sort == "updated_at" || record_type.sortable_field_keys().iter().any(|key| key == sort) {
+        sort.to_owned()
+    } else {
+        "created_at".to_owned()
+    }
+}
+
+fn filter_values(record_type: &RecordType, filters: &RecordFilters) -> BTreeMap<String, String> {
+    record_type
+        .filterable_fields()
+        .iter()
+        .filter_map(|field| {
+            let key = field_key(field);
+            filters
+                .f
+                .get(&key)
+                .filter(|value| !value.is_empty())
+                .map(|value| (key, value.clone()))
+        })
+        .collect()
+}
+
+fn records_query(record_type: &RecordType, filters: &RecordFilters) -> Builder<Record> {
+    let mut query = Record::query().filter(Record::record_type_id.eq(record_type.id));
+
+    if !record_type.admin_only
+        && let Some(condition) = status_filter::<Record>(&filters.status)
+    {
+        query = query.filter(condition);
+    }
+    if !filters.q.trim().is_empty() {
+        query = query.filter(matching_search(filters.q.trim(), record_type));
+    }
+
+    for field in record_type.filterable_fields() {
+        let Some(value) = filters.f.get(&field_key(&field)).filter(|value| !value.is_empty()) else {
+            continue;
+        };
+        let path = Record::data.path(field_path(&field));
+        let condition: Condition = match field_type(&field) {
+            Some(FieldType::Boolean) => path.eq(value == "1"),
+            Some(FieldType::MultiSelect) => path.json_contains(value.as_str()),
+            _ => path.eq(value.as_str()),
+        };
+        query = query.filter(condition);
+    }
+
+    let descending = sort_direction(&filters.direction) == "desc";
+    match sort_column(record_type, &filters.sort).as_str() {
+        "title" => Record::order_by_translation(query, "title", descending),
+        "updated_at" if descending => query.order_by(Record::updated_at.desc()),
+        "updated_at" => query.order_by(Record::updated_at.asc()),
+        "created_at" if descending => query.order_by(Record::created_at.desc()),
+        "created_at" => query.order_by(Record::created_at.asc()),
+        key => {
+            let path = Record::data.path(
+                record_type
+                    .field_by_key(key)
+                    .map(|field| field_path(&field))
+                    .unwrap_or_default(),
+            );
+            query.order_by(if descending { path.desc() } else { path.asc() })
+        }
+    }
+}
+
+async fn type_json(record_type: &RecordType) -> laravel::Result<Value> {
+    let name = record_type.display_name().await?;
+
+    Ok(json!({
+        "key": record_type.key,
+        "name": name,
+        "singular": name.singular(),
+        "admin_only": record_type.admin_only,
+        "has_image_field": record_type.has_image_field(),
+    }))
+}
+
+pub async fn index(
+    auth: Auth<User>,
+    Params(key): Params<String>,
+    Query(filters): Query<RecordFilters>,
+) -> laravel::Result<InertiaPage> {
+    let record_type = record_type(&key).await?;
+    let viewer = authorize(&auth, &ability(&record_type, "view")).await?;
+    let column_fields = record_type.index_column_fields();
+    let sortable = record_type.sortable_field_keys();
+
+    let paginator = records_query(&record_type, &filters)
+        .paginate(PER_PAGE)
+        .await?
+        .with_query_string();
+    let ids: Vec<i64> = paginator.items().iter().map(|record| record.id).collect();
+    let titles = titles::<Record>(&ids).await?;
+    let slugs = slugs::<Record>(&ids).await?;
+    let locale = localization::current_locale();
+    let mut rows = Vec::with_capacity(ids.len());
+
+    for record in paginator.items() {
+        let mut columns = Vec::with_capacity(column_fields.len());
+        for field in &column_fields {
+            columns.push(record_field_text::column(record, &record_type, field, false).await?);
+        }
+        let thumbnail = if record_type.has_image_field() {
+            record
+                .primary_image(&record_type)
+                .await?
+                .map(|item| media_image_url(&item, 200))
+        } else {
+            None
+        };
+        let slug = slugs.get(&record.id).cloned().unwrap_or_default();
+        let url = if record_type.admin_only || slug.is_empty() {
+            None
+        } else {
+            Some(localization::localized_url(&format!("/{}/{slug}", record_type.slug_prefix), &locale).await)
+        };
+
+        rows.push(json!({
+            "id": record.id,
+            "title": titles.get(&record.id).cloned().unwrap_or_default(),
+            "thumbnail": thumbnail,
+            "columns": columns,
+            "url": url,
+            "status": status_json(record.computed_status()).await,
+            "published_locales": record.published_locales(),
+            "updated_at": record.updated_at.strftime("%b %d, %Y %H:%M").to_string(),
+        }));
+    }
+
+    let mut records = serde_json::to_value(paginator.map(|record| record.id))?;
+    records["data"] = Value::Array(rows);
+
+    let columns: Vec<Value> = column_fields
+        .iter()
+        .map(|field| {
+            let key = field_key(field);
+            json!({
+                "key": key,
+                "label": record_type.field_label(field),
+                "sortable": sortable.contains(&key),
+            })
+        })
+        .collect();
+    let field_filters: Vec<Value> = record_type
+        .filterable_fields()
+        .iter()
+        .map(|field| {
+            json!({
+                "key": field_key(field),
+                "label": record_type.field_label(field),
+                "type": field_type(field).map(FieldType::value),
+                "options": field.get("options").cloned().unwrap_or_else(|| json!([])),
+            })
+        })
+        .collect();
+
+    Ok(inertia::render(
+        "Records/Index",
+        props! {
+            record_type => type_json(&record_type).await?,
+            records => records,
+            columns => columns,
+            field_filters => field_filters,
+            filters => json!({
+                "q": filters.q,
+                "status": if record_type.admin_only { String::new() } else { filters.status.clone() },
+                "sort": sort_column(&record_type, &filters.sort),
+                "direction": sort_direction(&filters.direction),
+                "f": filter_values(&record_type, &filters),
+            }),
+            statuses => if record_type.admin_only { Vec::new() } else { statuses().await },
+            locales => locale_options().await?,
+            categories => category_options().await?,
+            can => json!({
+                "create": viewer.may(&ability(&record_type, "create")).await?,
+                "edit": viewer.may(&ability(&record_type, "edit")).await?,
+                "delete": viewer.may(&ability(&record_type, "delete")).await?,
+            }),
+        },
+    ))
+}
+
+fn edit_path(record_type: &RecordType, id: i64) -> String {
+    format!("/admin/records/{}/{id}/edit", record_type.key)
+}
+
+pub async fn edit(auth: Auth<User>, Params((key, id)): Params<(String, i64)>) -> laravel::Result<InertiaPage> {
+    let record_type = record_type(&key).await?;
+    authorize(&auth, &ability(&record_type, "view")).await?;
+    let record = record_of(&record_type, id).await?;
+
+    Ok(inertia::render(
+        "Placeholder",
+        props! { title => record.translation("title").await?, settings => false },
+    ))
+}
+
+pub async fn store(
+    auth: Auth<User>,
+    Params(key): Params<String>,
+    form: ValidRequest<NewPage>,
+) -> laravel::Result<Redirect> {
+    let record_type = record_type(&key).await?;
+    authorize(&auth, &ability(&record_type, "create")).await?;
+    let record = content_actions::create_record(&record_type, form.title.trim()).await?;
+
+    Ok(Redirect::to(edit_path(&record_type, record.id)))
+}
+
+pub async fn duplicate(
+    auth: Auth<User>,
+    Params((key, id)): Params<(String, i64)>,
+    form: ValidRequest<NewPage>,
+) -> laravel::Result<Redirect> {
+    let record_type = record_type(&key).await?;
+    authorize(&auth, &ability(&record_type, "create")).await?;
+    let source = record_of(&record_type, id).await?;
+    let copy = content_actions::duplicate_record(&source, Some(form.title.trim())).await?;
+
+    Ok(Redirect::to(edit_path(&record_type, copy.id)))
+}
+
+pub async fn destroy(auth: Auth<User>, Params((key, id)): Params<(String, i64)>) -> laravel::Result<Redirect> {
+    let record_type = record_type(&key).await?;
+    authorize(&auth, &ability(&record_type, "delete")).await?;
+    let record = record_of(&record_type, id).await?;
+    content_actions::delete(record).await?;
+
+    let text = localization::t_with(
+        ":name deleted successfully.",
+        &[("name", &record_type.display_name().await?)],
+    )
+    .await;
+
+    Ok(Redirect::back().with("toast", toast(text, "success", None)))
+}
+
+pub async fn bulk(
+    auth: Auth<User>,
+    Params(key): Params<String>,
+    form: ValidRequest<BulkAction>,
+) -> laravel::Result<Redirect> {
+    let record_type = record_type(&key).await?;
+    let action = if form.action == "delete" { "delete" } else { "edit" };
+    authorize(&auth, &ability(&record_type, action)).await?;
+
+    if record_type.admin_only && matches!(form.action.as_str(), "publish" | "unpublish") {
+        return Err(laravel::abort(403));
+    }
+
+    let mut ids = form.ids.clone();
+    ids.sort_unstable();
+    ids.dedup();
+    let records = Record::query()
+        .filter(Record::record_type_id.eq(record_type.id) & Record::id.is_in(ids))
+        .get()
+        .await?;
+
+    let text = match form.action.as_str() {
+        "publish" => {
+            let mut count = 0;
+            for mut record in records {
+                if record.computed_status() != PublishingStatus::Published {
+                    content_actions::set_status(&mut record, PublishingStatus::Published).await?;
+                    count += 1;
+                }
+            }
+            counted(
+                count,
+                "The selected items are already published.",
+                ":count item published.",
+                ":count items published.",
+                "",
+            )
+            .await
+        }
+        "unpublish" => {
+            let mut count = 0;
+            for mut record in records {
+                if record.status != ContentStatus::Draft {
+                    content_actions::set_status(&mut record, PublishingStatus::Draft).await?;
+                    count += 1;
+                }
+            }
+            counted(
+                count,
+                "The selected items are already drafts.",
+                ":count item unpublished.",
+                ":count items unpublished.",
+                "",
+            )
+            .await
+        }
+        "category" => {
+            let category_id = form.category_id.unwrap_or_default();
+            let Some(category) = category_options()
+                .await?
+                .into_iter()
+                .find(|option| option["id"] == category_id)
+            else {
+                laravel::validation::invalid!(category_id => localization::t("Choose a category.").await);
+            };
+            let mut count = 0;
+            for mut record in records {
+                if content_actions::add_to_category(&mut record, category_id).await? {
+                    count += 1;
+                }
+            }
+            counted(
+                count,
+                "The selected items are already in :category.",
+                ":count item added to :category.",
+                ":count items added to :category.",
+                category["name"].as_str().unwrap_or_default(),
+            )
+            .await
+        }
+        "delete" => {
+            let count = records.len();
+            for record in records {
+                content_actions::delete(record).await?;
+            }
+            counted(
+                count,
+                "No items deleted.",
+                ":count item deleted.",
+                ":count items deleted.",
+                "",
+            )
+            .await
+        }
+        _ => return Err(laravel::abort(422)),
+    };
+
+    Ok(Redirect::back().with("toast", toast(text, "success", None)))
+}
+
+pub async fn export(
+    auth: Auth<User>,
+    Params(key): Params<String>,
+    Query(filters): Query<RecordFilters>,
+) -> laravel::Result<Download> {
+    let record_type = record_type(&key).await?;
+    authorize(&auth, &ability(&record_type, "view")).await?;
+    let fields = record_type.field_list();
+    let publishing = !record_type.admin_only;
+
+    let mut query = records_query(&record_type, &filters);
+    if !filters.ids.is_empty() {
+        query = query.filter(Record::id.is_in(filters.ids.clone()));
+    }
+    let records = query.get().await?;
+    let ids: Vec<i64> = records.iter().map(|record| record.id).collect();
+    let titles = titles::<Record>(&ids).await?;
+    let slugs = slugs::<Record>(&ids).await?;
+    let category_names: BTreeMap<i64, String> = category_options()
+        .await?
+        .into_iter()
+        .filter_map(|option| Some((option["id"].as_i64()?, option["name"].as_str()?.to_owned())))
+        .collect();
+
+    let mut headers = vec![localization::t("Title").await];
+    if publishing {
+        headers.push(localization::t("Slug").await);
+        headers.push(localization::t("Status").await);
+        headers.push(localization::t("Published on").await);
+    }
+    headers.extend(fields.iter().map(|field| record_type.field_label(field)));
+    headers.push(localization::t("Categories").await);
+    headers.push(localization::t("Last updated").await);
+
+    let mut rows = Vec::with_capacity(records.len());
+    for record in &records {
+        let mut row = vec![titles.get(&record.id).cloned().unwrap_or_default()];
+        if publishing {
+            row.push(slugs.get(&record.id).cloned().unwrap_or_default());
+            row.push(
+                status_json(record.computed_status()).await["label"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .to_owned(),
+            );
+            row.push(
+                record
+                    .published_at
+                    .map(|date| date.strftime("%Y-%m-%d %H:%M").to_string())
+                    .unwrap_or_default(),
+            );
+        }
+        for field in &fields {
+            row.push(record_field_text::export(record, field).await?);
+        }
+        let categories: Vec<String> = record
+            .category_ids()
+            .await?
+            .iter()
+            .filter_map(|id| category_names.get(id).cloned())
+            .collect();
+        row.push(categories.join("; "));
+        row.push(record.updated_at.strftime("%Y-%m-%d %H:%M").to_string());
+        rows.push(row);
+    }
+
+    let filename = format!("{}-{}.csv", record_type.key, laravel::now().strftime("%Y-%m-%d"));
+
+    Ok(csv_export::download(&filename, &headers, &rows))
+}

@@ -3,8 +3,8 @@ use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    access_tokens, account, admin, admin_account, admin_placeholders, admin_search, auth, pages, passkeys, roles, site,
-    ui, users,
+    access_tokens, account, admin, admin_account, admin_placeholders, admin_search, auth, pages, passkeys, records,
+    roles, site, ui, users,
 };
 use crate::http::middleware::{SECURITY_PATH, cache_public_pages, only_admins, require_two_factor};
 
@@ -92,7 +92,13 @@ pub fn routes(route: &mut Router) {
             route.post("/admin/pages/{page}/duplicate", pages::duplicate);
             route.delete("/admin/pages/{page}", pages::destroy);
             route.get("/admin/settings", admin_placeholders::settings_home);
-            route.get("/admin/records/{record_type}", admin_placeholders::records);
+            route.get("/admin/records/{record_type}", records::index);
+            route.post("/admin/records/{record_type}", records::store);
+            route.post("/admin/records/{record_type}/bulk", records::bulk);
+            route.get("/admin/records/{record_type}/export", records::export);
+            route.get("/admin/records/{record_type}/{record}/edit", records::edit);
+            route.post("/admin/records/{record_type}/{record}/duplicate", records::duplicate);
+            route.delete("/admin/records/{record_type}/{record}", records::destroy);
             for placeholder in admin_placeholders::PLACEHOLDERS {
                 route.get(placeholder.path, admin_placeholders::show);
             }

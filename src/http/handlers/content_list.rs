@@ -1,0 +1,147 @@
+use std::collections::BTreeMap;
+
+use laravel::db::Condition;
+use serde_json::{Value, json};
+
+use crate::localization;
+use crate::models::behaviours::{Content, HasPublishing, PublishingStatus, pick_translation};
+use crate::models::{Category, ContentStatus, Slug, Translation};
+use crate::services::content_actions::status_json;
+
+pub fn sort_direction(direction: &str) -> &'static str {
+    if direction == "asc" { "asc" } else { "desc" }
+}
+
+pub async fn titles<C: Content>(ids: &[i64]) -> laravel::Result<BTreeMap<i64, String>> {
+    let locale = localization::current_locale();
+    let mut rows: BTreeMap<i64, Vec<Translation>> = BTreeMap::new();
+
+    for row in Translation::query()
+        .filter(
+            Translation::translatable_type.eq(C::translatable())
+                & Translation::translatable_id.is_in(ids.to_vec())
+                & Translation::key.eq("title"),
+        )
+        .get()
+        .await?
+    {
+        rows.entry(row.translatable_id).or_default().push(row);
+    }
+
+    Ok(rows
+        .into_iter()
+        .map(|(id, rows)| {
+            let title = pick_translation(&rows, "title", &locale)
+                .and_then(|row| row.body.clone())
+                .unwrap_or_default();
+            (id, title)
+        })
+        .collect())
+}
+
+pub async fn slugs<C: Content>(ids: &[i64]) -> laravel::Result<BTreeMap<i64, String>> {
+    let locale = localization::current_locale();
+
+    Ok(Slug::query()
+        .filter(
+            Slug::sluggable_type.eq(C::sluggable())
+                & Slug::sluggable_id.is_in(ids.to_vec())
+                & Slug::locale.eq(locale.as_str()),
+        )
+        .get()
+        .await?
+        .into_iter()
+        .map(|slug| (slug.sluggable_id, slug.slug))
+        .collect())
+}
+
+pub async fn category_options() -> laravel::Result<Vec<Value>> {
+    let locale = localization::current_locale();
+    let ids: Vec<i64> = Category::query()
+        .get()
+        .await?
+        .into_iter()
+        .map(|category| category.id)
+        .collect();
+    let mut rows: BTreeMap<i64, Vec<Translation>> = BTreeMap::new();
+
+    if !ids.is_empty() {
+        for row in Translation::query()
+            .filter(
+                Translation::translatable_type.eq(laravel::model::MorphType::of::<Category>())
+                    & Translation::translatable_id.is_in(ids.clone())
+                    & Translation::key.eq("name"),
+            )
+            .get()
+            .await?
+        {
+            rows.entry(row.translatable_id).or_default().push(row);
+        }
+    }
+
+    let mut options: Vec<(String, i64)> = ids
+        .into_iter()
+        .map(|id| {
+            let name = rows
+                .get(&id)
+                .and_then(|rows| pick_translation(rows, "name", &locale))
+                .and_then(|row| row.body.clone())
+                .unwrap_or_default();
+            (name, id)
+        })
+        .collect();
+    options.sort_by_key(|(name, _)| name.to_lowercase());
+
+    Ok(options
+        .into_iter()
+        .map(|(name, id)| json!({ "id": id, "name": name }))
+        .collect())
+}
+
+pub async fn locale_options() -> laravel::Result<Vec<Value>> {
+    if !localization::is_multilingual().await? {
+        return Ok(Vec::new());
+    }
+
+    Ok(localization::active_locales()
+        .await
+        .iter()
+        .map(|locale| json!({ "code": locale.code, "name": locale.name }))
+        .collect())
+}
+
+pub async fn statuses() -> Vec<Value> {
+    let mut statuses = Vec::new();
+    for status in [
+        PublishingStatus::Draft,
+        PublishingStatus::Published,
+        PublishingStatus::Private,
+        PublishingStatus::Scheduled,
+    ] {
+        statuses.push(status_json(status).await);
+    }
+    statuses
+}
+
+pub fn status_filter<C: HasPublishing>(status: &str) -> Option<Condition> {
+    match status {
+        "scheduled" => Some(C::status_column().eq(ContentStatus::Published) & C::published_at_column().is_future()),
+        "draft" => Some(C::status_column().eq(ContentStatus::Draft)),
+        "published" => Some(C::status_column().eq(ContentStatus::Published)),
+        "private" => Some(C::status_column().eq(ContentStatus::Private)),
+        _ => None,
+    }
+}
+
+pub async fn counted(count: usize, none: &str, one: &str, many: &str, category: &str) -> String {
+    let template = match count {
+        0 => none,
+        1 => one,
+        _ => many,
+    };
+
+    localization::t(template)
+        .await
+        .replace(":count", &count.to_string())
+        .replace(":category", category)
+}

@@ -1,0 +1,533 @@
+<script setup lang="ts">
+import { router, useForm } from '@inertiajs/vue3';
+import { computed, ref, watch } from 'vue';
+import BulkBar from '@/components/admin/BulkBar.vue';
+import LanguageCodes, { type LocaleOption } from '@/components/admin/LanguageCodes.vue';
+import StatusBadge from '@/components/admin/StatusBadge.vue';
+import AdminLayout from '@/layouts/AdminLayout.vue';
+import { modal } from '@/lib/modals';
+import { useSelection } from '@/lib/selection';
+import {
+    Badge,
+    Breadcrumbs,
+    BreadcrumbsItem,
+    Button,
+    Checkbox,
+    Dropdown,
+    Icon,
+    Input,
+    Menu,
+    MenuItem,
+    MenuRadio,
+    MenuRadioGroup,
+    MenuSeparator,
+    Modal,
+    ModalClose,
+    ModalTrigger,
+    Select,
+    SelectOption,
+    Spacer,
+    Table,
+    TableCell,
+    TableColumn,
+    TableColumns,
+    TableRow,
+    TableRows,
+    Text,
+} from '@/components/ui';
+import type { Paginator } from '@/components/ui/pagination';
+
+interface Status {
+    value: string;
+    label: string;
+    color: string;
+}
+
+interface RecordRow {
+    id: number;
+    title: string;
+    thumbnail: string | null;
+    columns: string[];
+    url: string | null;
+    status: Status;
+    published_locales: string[];
+    updated_at: string;
+}
+
+interface Column {
+    key: string;
+    label: string;
+    sortable: boolean;
+}
+
+interface FieldFilter {
+    key: string;
+    label: string;
+    type: string;
+    options: string[];
+}
+
+interface Filters {
+    q: string;
+    status: string;
+    sort: string;
+    direction: 'asc' | 'desc';
+    f: Record<string, string>;
+}
+
+const props = defineProps<{
+    record_type: { key: string; name: string; singular: string; admin_only: boolean; has_image_field: boolean };
+    records: Paginator<RecordRow>;
+    columns: Column[];
+    field_filters: FieldFilter[];
+    filters: Filters;
+    statuses: Status[];
+    locales: LocaleOption[];
+    categories: { id: number; name: string }[];
+    can: { create: boolean; edit: boolean; delete: boolean };
+}>();
+
+const base = computed(() => `/admin/records/${props.record_type.key}`);
+
+const search = ref(props.filters.q);
+const status = ref(props.filters.status);
+const fields = ref<Record<string, string>>({ ...props.filters.f });
+const statusLabel = computed(() => props.statuses.find((option) => option.value === status.value)?.label);
+const hasFilters = computed(() => status.value !== '' || Object.values(fields.value).some((value) => value !== ''));
+
+function params(changes: Partial<Filters> = {}): Record<string, unknown> {
+    const query: Record<string, unknown> = {
+        ...props.filters,
+        q: search.value,
+        status: status.value,
+        f: Object.fromEntries(Object.entries(fields.value).filter(([, value]) => value !== '')),
+        ...changes,
+    };
+
+    return Object.fromEntries(
+        Object.entries(query).filter(
+            ([, value]) => value !== '' && !(typeof value === 'object' && Object.keys(value as object).length === 0),
+        ),
+    );
+}
+
+function visit(changes: Partial<Filters> = {}): void {
+    router.get(base.value, params(changes) as never, { preserveState: true, preserveScroll: true, replace: true });
+}
+
+let timer: ReturnType<typeof setTimeout> | undefined;
+watch(search, () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => visit(), 300);
+});
+watch(status, () => visit());
+watch(fields, () => visit(), { deep: true });
+
+function setField(key: string, value: string): void {
+    fields.value = { ...fields.value, [key]: value };
+}
+
+function clearFilters(): void {
+    status.value = '';
+    fields.value = {};
+}
+
+function filterChip(filter: FieldFilter): string {
+    const value = fields.value[filter.key] ?? '';
+    const shown = filter.type === 'boolean' ? (value === '1' ? 'Yes' : 'No') : value;
+
+    return `${filter.label}: ${shown}`;
+}
+
+function sortBy(column: string): void {
+    const direction = props.filters.sort === column && props.filters.direction === 'asc' ? 'desc' : 'asc';
+    visit({ sort: column, direction });
+}
+
+const { selected, all, some, clear, toggleRow } = useSelection(() => props.records.data.map((row) => row.id));
+
+function exportCsv(): void {
+    const query = new URLSearchParams();
+    const current = params();
+
+    for (const [key, value] of Object.entries(current)) {
+        if (key === 'f') {
+            for (const [field, chosen] of Object.entries(value as Record<string, string>)) {
+                query.append(`f[${field}]`, chosen);
+            }
+        } else {
+            query.append(key, String(value));
+        }
+    }
+    for (const id of selected.value) {
+        query.append('ids[]', String(id));
+    }
+
+    window.location.href = `${base.value}/export?${query.toString()}`;
+}
+
+const creating = useForm({ title: '' });
+
+function create(): void {
+    creating.post(base.value);
+}
+
+const duplicating = useForm({ title: '' });
+const duplicateId = ref<number | null>(null);
+
+function duplicate(row: RecordRow): void {
+    duplicateId.value = row.id;
+    duplicating.clearErrors();
+    duplicating.title = `Copy of ${row.title}`;
+    modal('duplicate').show();
+}
+
+function confirmDuplicate(): void {
+    duplicating.post(`${base.value}/${duplicateId.value}/duplicate`);
+}
+
+const deleting = ref<RecordRow | null>(null);
+
+function confirmDelete(row: RecordRow): void {
+    deleting.value = row;
+    modal('confirm-delete').show();
+}
+
+function destroy(): void {
+    if (!deleting.value) {
+        return;
+    }
+
+    router.delete(`${base.value}/${deleting.value.id}`, {
+        preserveScroll: true,
+        onFinish: () => modal('confirm-delete').close(),
+    });
+}
+
+function bulk(action: string): void {
+    router.post(`${base.value}/bulk`, { action, ids: selected.value }, { preserveScroll: true, onSuccess: clear });
+}
+
+const categorizing = useForm<{ action: string; ids: number[]; category_id: number | null }>({
+    action: 'category',
+    ids: [],
+    category_id: null,
+});
+
+function addToCategory(): void {
+    categorizing.ids = selected.value;
+    categorizing.post(`${base.value}/bulk`, {
+        preserveScroll: true,
+        onSuccess: () => {
+            categorizing.reset();
+            modal('bulk-category').close();
+            clear();
+        },
+    });
+}
+
+function deleteSelected(): void {
+    router.post(
+        `${base.value}/bulk`,
+        { action: 'delete', ids: selected.value },
+        {
+            preserveScroll: true,
+            onSuccess: clear,
+            onFinish: () => modal('bulk-delete').close(),
+        },
+    );
+}
+
+function titleOf(row: RecordRow): string {
+    return row.title !== '' ? row.title : 'Untitled';
+}
+</script>
+
+<template>
+    <AdminLayout :title="record_type.name">
+        <template #header>
+            <Breadcrumbs>
+                <BreadcrumbsItem>{{ record_type.name }}</BreadcrumbsItem>
+            </Breadcrumbs>
+        </template>
+
+        <div class="grid gap-6">
+            <div v-if="selected.length === 0" class="flex flex-wrap items-center gap-3">
+                <ModalTrigger v-if="can.create" name="add-new">
+                    <Button variant="primary" size="sm" icon="plus" icon-variant="outline" class="shrink-0">Add</Button>
+                </ModalTrigger>
+
+                <Dropdown v-if="!record_type.admin_only || field_filters.length > 0">
+                    <template #trigger>
+                        <Button size="sm" icon="funnel" icon-variant="outline" class="shrink-0">Filter</Button>
+                    </template>
+                    <Menu>
+                        <MenuRadioGroup v-if="!record_type.admin_only" v-model="status" heading="Status">
+                            <MenuRadio value="">All</MenuRadio>
+                            <MenuRadio v-for="option in statuses" :key="option.value" :value="option.value">{{
+                                option.label
+                            }}</MenuRadio>
+                        </MenuRadioGroup>
+                        <template v-for="(filter, index) in field_filters" :key="filter.key">
+                            <MenuSeparator v-if="index > 0 || !record_type.admin_only" />
+                            <MenuRadioGroup
+                                :model-value="fields[filter.key] ?? ''"
+                                :heading="filter.label"
+                                @update:model-value="setField(filter.key, String($event))"
+                            >
+                                <MenuRadio value="">All</MenuRadio>
+                                <template v-if="filter.type === 'boolean'">
+                                    <MenuRadio value="1">Yes</MenuRadio>
+                                    <MenuRadio value="0">No</MenuRadio>
+                                </template>
+                                <template v-else>
+                                    <MenuRadio v-for="option in filter.options" :key="option" :value="option">{{
+                                        option
+                                    }}</MenuRadio>
+                                </template>
+                            </MenuRadioGroup>
+                        </template>
+                        <template v-if="hasFilters">
+                            <MenuSeparator />
+                            <MenuItem icon="x-mark" @select="clearFilters">Clear filters</MenuItem>
+                        </template>
+                    </Menu>
+                </Dropdown>
+                <Badge
+                    v-if="!record_type.admin_only && statusLabel"
+                    as="button"
+                    size="sm"
+                    icon="x-mark"
+                    @click="status = ''"
+                    >{{ statusLabel }}</Badge
+                >
+                <template v-for="filter in field_filters" :key="`chip-${filter.key}`">
+                    <Badge
+                        v-if="(fields[filter.key] ?? '') !== ''"
+                        as="button"
+                        size="sm"
+                        icon="x-mark"
+                        @click="setField(filter.key, '')"
+                        >{{ filterChip(filter) }}</Badge
+                    >
+                </template>
+
+                <Input
+                    v-model="search"
+                    icon="magnifying-glass"
+                    size="sm"
+                    placeholder="Search..."
+                    clearable
+                    class="ms-auto min-w-40 flex-1 sm:w-52 sm:flex-none"
+                />
+                <Button size="sm" icon="arrow-down-tray" icon-variant="outline" class="shrink-0" @click="exportCsv"
+                    >Export</Button
+                >
+            </div>
+
+            <BulkBar v-else :count="selected.length" @clear="clear">
+                <template v-if="can.edit">
+                    <template v-if="!record_type.admin_only">
+                        <MenuItem icon="eye" @select="bulk('publish')">Publish</MenuItem>
+                        <MenuItem icon="eye-slash" @select="bulk('unpublish')">Unpublish</MenuItem>
+                    </template>
+                    <MenuItem v-if="categories.length > 0" icon="tag" @select="modal('bulk-category').show()"
+                        >Add to category</MenuItem
+                    >
+                </template>
+                <MenuItem icon="arrow-down-tray" @select="exportCsv">Export</MenuItem>
+                <template v-if="can.delete">
+                    <MenuSeparator />
+                    <MenuItem icon="trash" variant="danger" @select="modal('bulk-delete').show()">Delete</MenuItem>
+                </template>
+            </BulkBar>
+
+            <Table :paginate="records" class="md:[&_table]:table-fixed">
+                <TableColumns>
+                    <TableColumn class="w-11 ps-3!">
+                        <Checkbox v-model="all" :indeterminate="some" aria-label="Select all" />
+                    </TableColumn>
+                    <TableColumn
+                        class="w-md"
+                        sortable
+                        :sorted="filters.sort === 'title'"
+                        :direction="filters.direction"
+                        @sort="sortBy('title')"
+                        >Title</TableColumn
+                    >
+                    <template v-for="column in columns" :key="column.key">
+                        <TableColumn
+                            v-if="column.sortable"
+                            sortable
+                            :sorted="filters.sort === column.key"
+                            :direction="filters.direction"
+                            @sort="sortBy(column.key)"
+                            >{{ column.label }}</TableColumn
+                        >
+                        <TableColumn v-else>{{ column.label }}</TableColumn>
+                    </template>
+                    <TableColumn v-if="locales.length > 0">Languages</TableColumn>
+                    <TableColumn v-if="!record_type.admin_only">Status</TableColumn>
+                    <TableColumn
+                        sortable
+                        :sorted="filters.sort === 'updated_at'"
+                        :direction="filters.direction"
+                        @sort="sortBy('updated_at')"
+                        >Last updated</TableColumn
+                    >
+                    <TableColumn class="w-12" />
+                </TableColumns>
+                <TableRows>
+                    <TableRow
+                        v-for="row in records.data"
+                        :key="row.id"
+                        :class="selected.includes(row.id) ? 'bg-zinc-50 dark:bg-zinc-900' : undefined"
+                        @dblclick="toggleRow($event, row.id)"
+                        @mousedown="$event.detail > 1 && $event.preventDefault()"
+                    >
+                        <TableCell class="ps-3!">
+                            <Checkbox v-model="selected" :value="row.id" :aria-label="`Select ${titleOf(row)}`" />
+                        </TableCell>
+                        <TableCell>
+                            <a :href="`${base}/${row.id}/edit`" class="flex min-w-0 items-center gap-3">
+                                <div
+                                    v-if="record_type.has_image_field"
+                                    class="size-9 shrink-0 overflow-hidden rounded-md border border-zinc-200 bg-zinc-100 dark:border-white/10 dark:bg-white/5"
+                                >
+                                    <img
+                                        v-if="row.thumbnail"
+                                        :src="row.thumbnail"
+                                        alt=""
+                                        class="size-full object-cover"
+                                        loading="lazy"
+                                    />
+                                    <div
+                                        v-else
+                                        class="flex size-full items-center justify-center text-zinc-300 dark:text-zinc-600"
+                                    >
+                                        <Icon name="photo" class="size-4" />
+                                    </div>
+                                </div>
+                                <Text variant="strong" class="truncate hover:underline">{{ titleOf(row) }}</Text>
+                            </a>
+                        </TableCell>
+                        <TableCell v-for="(value, index) in row.columns" :key="index" class="whitespace-nowrap">{{
+                            value
+                        }}</TableCell>
+                        <TableCell v-if="locales.length > 0" class="whitespace-nowrap">
+                            <LanguageCodes :locales="locales" :active="row.published_locales" />
+                        </TableCell>
+                        <TableCell v-if="!record_type.admin_only">
+                            <StatusBadge :color="row.status.color">{{ row.status.label }}</StatusBadge>
+                        </TableCell>
+                        <TableCell class="whitespace-nowrap">{{ row.updated_at }}</TableCell>
+                        <TableCell align="end">
+                            <Dropdown align="end">
+                                <template #trigger>
+                                    <Button variant="ghost" size="sm" icon="ellipsis-horizontal" square />
+                                </template>
+                                <Menu>
+                                    <MenuItem v-if="row.url" icon="eye" :href="row.url" external>View</MenuItem>
+                                    <MenuItem v-if="can.create" icon="document-duplicate" @select="duplicate(row)"
+                                        >Duplicate</MenuItem
+                                    >
+                                    <MenuItem v-if="can.edit" icon="pencil" :href="`${base}/${row.id}/edit`"
+                                        >Edit</MenuItem
+                                    >
+                                    <template v-if="can.delete">
+                                        <MenuSeparator />
+                                        <MenuItem icon="trash" variant="danger" @select="confirmDelete(row)"
+                                            >Delete</MenuItem
+                                        >
+                                    </template>
+                                </Menu>
+                            </Dropdown>
+                        </TableCell>
+                    </TableRow>
+                </TableRows>
+            </Table>
+        </div>
+
+        <Modal name="add-new" :heading="`Add a new ${record_type.singular}`" class="md:w-96">
+            <form class="grid gap-6" @submit.prevent="create">
+                <Input
+                    v-model="creating.title"
+                    label="Title"
+                    badge="Required"
+                    :error="creating.errors.title"
+                    autofocus
+                />
+                <div class="flex">
+                    <Spacer />
+                    <Button type="submit" variant="primary" :loading="creating.processing">Create</Button>
+                </div>
+            </form>
+        </Modal>
+
+        <Modal name="duplicate" :heading="`Duplicate ${record_type.singular}`" class="md:w-96">
+            <form class="grid gap-6" @submit.prevent="confirmDuplicate">
+                <Input v-model="duplicating.title" label="Title" :error="duplicating.errors.title" autofocus />
+                <div class="flex gap-3">
+                    <Spacer />
+                    <ModalClose>
+                        <Button variant="ghost">Cancel</Button>
+                    </ModalClose>
+                    <Button type="submit" variant="primary" icon="document-duplicate" :loading="duplicating.processing"
+                        >Duplicate</Button
+                    >
+                </div>
+            </form>
+        </Modal>
+
+        <Modal v-if="can.edit" name="bulk-category" heading="Add to category" class="md:w-96">
+            <form class="grid gap-6" @submit.prevent="addToCategory">
+                <Select
+                    v-model="categorizing.category_id"
+                    label="Category"
+                    placeholder="Choose a category…"
+                    searchable
+                    :error="categorizing.errors.category_id"
+                >
+                    <SelectOption v-for="category in categories" :key="category.id" :value="category.id">{{
+                        category.name
+                    }}</SelectOption>
+                </Select>
+                <div class="flex gap-3">
+                    <Spacer />
+                    <ModalClose>
+                        <Button variant="ghost">Cancel</Button>
+                    </ModalClose>
+                    <Button type="submit" variant="primary" :loading="categorizing.processing">Add</Button>
+                </div>
+            </form>
+        </Modal>
+
+        <Modal v-if="can.delete" name="bulk-delete" heading="Delete the selected items?" class="min-w-88">
+            <Text>This action cannot be reversed.</Text>
+            <div class="mt-6 flex gap-3">
+                <Spacer />
+                <ModalClose>
+                    <Button>No, Keep them.</Button>
+                </ModalClose>
+                <Button variant="danger" @click="deleteSelected">Yes, Delete them!</Button>
+            </div>
+        </Modal>
+
+        <Modal name="confirm-delete" heading="Confirm delete" class="min-w-88">
+            <Text>
+                Are you sure you want to delete "<span class="text-black dark:text-white">{{
+                    deleting ? titleOf(deleting) : ''
+                }}</span
+                >" ?
+            </Text>
+            <Text>This action cannot be reversed.</Text>
+            <div class="mt-6 flex gap-3">
+                <Spacer />
+                <ModalClose>
+                    <Button>No, Keep it.</Button>
+                </ModalClose>
+                <Button variant="danger" @click="destroy">Yes, Delete it!</Button>
+            </div>
+        </Modal>
+    </AdminLayout>
+</template>

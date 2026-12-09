@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use app::models::{Page, RecordType, Role, User};
+use app::models::{Page, Record, RecordType, Role, User};
 use laravel::db::Json;
 use laravel::http::Method;
 use laravel::model::create;
@@ -55,6 +55,20 @@ const ROUTES: &[AdminRoute] = &[
     write("POST", "/admin/pages/{page}/duplicate", Some("pages.create")),
     write("DELETE", "/admin/pages/{page}", Some("pages.delete")),
     get("/admin/records/{record_type}", Some("records.news.view")),
+    write("POST", "/admin/records/{record_type}", Some("records.news.create")),
+    write("POST", "/admin/records/{record_type}/bulk", Some("records.news.edit")),
+    get("/admin/records/{record_type}/export", Some("records.news.view")),
+    get("/admin/records/{record_type}/{record}/edit", Some("records.news.view")),
+    write(
+        "POST",
+        "/admin/records/{record_type}/{record}/duplicate",
+        Some("records.news.create"),
+    ),
+    write(
+        "DELETE",
+        "/admin/records/{record_type}/{record}",
+        Some("records.news.delete"),
+    ),
     get("/admin/categories", Some("categories.view")),
     get("/admin/redirects", SETTINGS),
     get("/admin/settings", SETTINGS),
@@ -117,7 +131,10 @@ fn body(route: &AdminRoute, role_id: i64) -> Value {
         "/admin/account" => json!({ "name": "Nia", "email": "nia@example.com" }),
         "/admin/account/appearance" => json!({ "appearance": "dark" }),
         "/admin/pages" | "/admin/pages/{page}/duplicate" => json!({ "title": "Copy" }),
-        "/admin/pages/bulk" => json!({ "action": "publish", "ids": [] }),
+        "/admin/pages/bulk" | "/admin/records/{record_type}/bulk" => json!({ "action": "publish", "ids": [] }),
+        "/admin/records/{record_type}" | "/admin/records/{record_type}/{record}/duplicate" => {
+            json!({ "title": "Copy" })
+        }
         _ => json!({}),
     }
 }
@@ -126,15 +143,17 @@ struct Fixtures {
     member: User,
     member_role: Role,
     page: Page,
+    record: Record,
 }
 
 impl Fixtures {
     async fn new() -> Self {
-        RecordType::factory()
+        let news = RecordType::factory()
             .state(|record_type, _| record_type.key("news".to_owned()).slug_prefix("news".to_owned()))
             .create()
             .await
             .unwrap();
+        let record = create!(Record::factory() { record_type_id: news.id }).await.unwrap();
         let member_role = Role::preset("member").await.unwrap();
         let member = user_with(&member_role).await;
         let page = Page::factory().create().await.unwrap();
@@ -143,6 +162,7 @@ impl Fixtures {
             member,
             member_role,
             page,
+            record,
         }
     }
 
@@ -151,6 +171,7 @@ impl Fixtures {
             .replace("{token}", "1")
             .replace("{page}", &self.page.id.to_string())
             .replace("{record_type}", "news")
+            .replace("{record}", &self.record.id.to_string())
     }
 }
 

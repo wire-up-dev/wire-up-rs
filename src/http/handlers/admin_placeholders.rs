@@ -3,7 +3,7 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 
 use crate::localization::t;
-use crate::models::{RecordType, User};
+use crate::models::User;
 use crate::services::role_presets::DEVELOPER;
 
 pub const SETTINGS_HOME: &str = "/admin/settings/general";
@@ -78,18 +78,6 @@ pub async fn show(auth: Auth<User>, request: Request) -> laravel::Result<Page> {
     authorize(&auth, placeholder.ability).await?;
 
     Ok(render(t(placeholder.title).await, placeholder.settings))
-}
-
-pub async fn records(auth: Auth<User>, Params(key): Params<String>) -> laravel::Result<Page> {
-    let record_type = RecordType::query()
-        .filter(RecordType::key.eq(key))
-        .first()
-        .await?
-        .ok_or_else(|| laravel::abort(404))?;
-
-    authorize(&auth, &format!("records.{}.view", record_type.key)).await?;
-
-    Ok(render(record_type.display_name().await?, false))
 }
 
 pub async fn settings_home(auth: Auth<User>) -> laravel::Result<Redirect> {

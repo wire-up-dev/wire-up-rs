@@ -93,6 +93,14 @@ impl FieldType {
     pub const fn is_media(self) -> bool {
         !self.accepts_media().is_empty()
     }
+
+    pub const fn is_filterable(self) -> bool {
+        matches!(self, Self::Boolean | Self::Select | Self::MultiSelect)
+    }
+
+    pub const fn is_list(self) -> bool {
+        matches!(self, Self::Tags | Self::MultiSelect | Self::Relationship)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

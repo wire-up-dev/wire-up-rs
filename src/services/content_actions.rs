@@ -6,9 +6,9 @@ use crate::localization;
 use crate::models::behaviours::{
     HasPublishing, HasRevisions, HasSlugs, HasTranslations, PublishingStatus, TranslatedTexts,
 };
-use crate::models::{Block, ContentStatus, Mediable, Page};
+use crate::models::{Block, ContentStatus, Mediable, Page, Record, RecordType, field_key};
 use crate::services::activity_log::{ActivityEvent, entry};
-use serde_json::json;
+use serde_json::{Value, json};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Change {
@@ -68,6 +68,89 @@ impl ManagedContent for Page {
 
     async fn remove(self) -> laravel::Result<()> {
         self.delete().await
+    }
+}
+
+impl ManagedContent for Record {
+    const SUBJECT: &'static str = "record";
+
+    fn event(change: Change) -> ActivityEvent {
+        match change {
+            Change::Created => ActivityEvent::RecordCreated,
+            Change::Updated => ActivityEvent::RecordUpdated,
+            Change::Published => ActivityEvent::RecordPublished,
+            Change::Scheduled => ActivityEvent::RecordScheduled,
+            Change::Unpublished => ActivityEvent::RecordUnpublished,
+            Change::Duplicated => ActivityEvent::RecordDuplicated,
+            Change::Deleted => ActivityEvent::RecordDeleted,
+        }
+    }
+
+    async fn save_publication(
+        &mut self,
+        status: ContentStatus,
+        published_at: Option<Timestamp>,
+    ) -> laravel::Result<()> {
+        let record = self;
+        update!(record {
+            status,
+            published_at,
+            updated_at: laravel::now(),
+        })
+        .await?;
+
+        Ok(())
+    }
+
+    async fn remove(self) -> laravel::Result<()> {
+        unlink(&self).await?;
+        self.delete().await
+    }
+}
+
+async fn unlink(record: &Record) -> laravel::Result<()> {
+    let record_type = RecordType::query().find_or_fail(record.record_type_id).await?;
+
+    for (linking_type, field) in RecordType::relationships_to(&record_type.key).await? {
+        let key = field_key(&field);
+        let linking = Record::query()
+            .filter(Record::record_type_id.eq(linking_type.id) & Record::data.path(&key).json_contains(record.id))
+            .get()
+            .await?;
+
+        for linking in linking {
+            let mut data = match linking.data {
+                Some(Value::Object(data)) => data,
+                _ => serde_json::Map::new(),
+            };
+            let ids: Vec<Value> = match data.get(&key) {
+                Some(Value::Array(ids)) => ids
+                    .iter()
+                    .filter(|id| linked_id(id) != Some(record.id))
+                    .cloned()
+                    .collect(),
+                _ => Vec::new(),
+            };
+            data.insert(
+                key.clone(),
+                if ids.is_empty() { Value::Null } else { Value::Array(ids) },
+            );
+
+            update!(Record::query().filter(Record::id.eq(linking.id)) {
+                data: Some(Value::Object(data)),
+            })
+            .await?;
+        }
+    }
+
+    Ok(())
+}
+
+fn linked_id(value: &Value) -> Option<i64> {
+    match value {
+        Value::Number(number) => number.as_i64(),
+        Value::String(text) => text.trim().parse().ok(),
+        _ => None,
     }
 }
 
@@ -200,11 +283,7 @@ pub async fn create_page(title: &str) -> laravel::Result<Page> {
             metadata: json!({ "published_locales": [localization::default_locale()] }),
         })
         .await?;
-        page.store_translations(&TranslatedTexts::from([(
-            "title".to_owned(),
-            [(localization::current_locale(), title.to_owned())].into(),
-        )]))
-        .await?;
+        page.store_translations(&titled(title)).await?;
         page.set_slugs().await?;
         log(&page, Change::Created).await?;
 
@@ -217,6 +296,49 @@ pub async fn duplicate_page(source: &Page, title: Option<&str>) -> laravel::Resu
     db::transaction(async |_| {
         let copy = create!(Page {
             status: ContentStatus::Draft,
+            metadata: source.metadata.clone(),
+        })
+        .await?;
+        copy.store_translations(&copy_titles(source, title).await?).await?;
+        copy_owned(source, &copy).await?;
+        copy.set_slugs().await?;
+        log(&copy, Change::Duplicated).await?;
+
+        Ok(copy)
+    })
+    .await
+}
+
+fn titled(title: &str) -> TranslatedTexts {
+    TranslatedTexts::from([(
+        "title".to_owned(),
+        [(localization::current_locale(), title.to_owned())].into(),
+    )])
+}
+
+pub async fn create_record(record_type: &RecordType, title: &str) -> laravel::Result<Record> {
+    db::transaction(async |_| {
+        let record = create!(Record {
+            record_type_id: record_type.id,
+            status: ContentStatus::Draft,
+            metadata: json!({ "published_locales": [localization::default_locale()] }),
+        })
+        .await?;
+        record.store_translations(&titled(title)).await?;
+        record.set_slugs().await?;
+        log(&record, Change::Created).await?;
+
+        Ok(record)
+    })
+    .await
+}
+
+pub async fn duplicate_record(source: &Record, title: Option<&str>) -> laravel::Result<Record> {
+    db::transaction(async |_| {
+        let copy = create!(Record {
+            record_type_id: source.record_type_id,
+            status: ContentStatus::Draft,
+            data: source.data.clone(),
             metadata: source.metadata.clone(),
         })
         .await?;

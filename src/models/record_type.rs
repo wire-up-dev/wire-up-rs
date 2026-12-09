@@ -170,6 +170,54 @@ impl RecordType {
             .collect()
     }
 
+    fn flagged(&self, flag: &str) -> Vec<Field> {
+        self.field_list()
+            .into_iter()
+            .filter(|field| field.get(flag).is_some_and(crate::models::behaviours::truthy))
+            .collect()
+    }
+
+    pub fn index_column_fields(&self) -> Vec<Field> {
+        self.flagged("column")
+    }
+
+    pub fn filterable_fields(&self) -> Vec<Field> {
+        self.flagged("filterable")
+            .into_iter()
+            .filter(|field| field_type(field).is_some_and(FieldType::is_filterable))
+            .collect()
+    }
+
+    pub fn sortable_field_keys(&self) -> Vec<String> {
+        self.flagged("sortable")
+            .iter()
+            .filter(|field| !field_type(field).is_some_and(|kind| kind.is_media() || kind.is_list()))
+            .map(field_key)
+            .collect()
+    }
+
+    pub fn has_image_field(&self) -> bool {
+        self.field_list()
+            .iter()
+            .any(|field| field_type(field).is_some_and(|kind| kind.accepts_media().contains(&"image")))
+    }
+
+    pub async fn relationships_to(key: &str) -> laravel::Result<Vec<(RecordType, Field)>> {
+        let mut links = Vec::new();
+
+        for record_type in RecordType::query().get().await? {
+            for field in record_type.field_list() {
+                if field_type(&field) == Some(FieldType::Relationship)
+                    && field.get("record_type").and_then(Value::as_str) == Some(key)
+                {
+                    links.push((record_type.clone(), field));
+                }
+            }
+        }
+
+        Ok(links)
+    }
+
     pub async fn display_name(&self) -> laravel::Result<String> {
         let translated = Translation::query()
             .filter(

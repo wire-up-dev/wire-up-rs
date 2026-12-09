@@ -7,6 +7,7 @@ use crate::models::{
     DURATION_FIELD, Field, FieldType, HasMedia, HasTranslations, Record, RecordType, field_key, field_type, is_numeric,
     is_translatable,
 };
+use crate::services::html_markdown::decode_entities;
 use crate::services::site_settings::SiteSettings;
 
 pub const EMPTY: &str = "—";
@@ -106,4 +107,109 @@ fn number(value: &Value) -> f64 {
         Value::String(text) => text.trim().parse().unwrap_or_default(),
         _ => 0.0,
     }
+}
+
+pub async fn export(record: &Record, field: &Field) -> laravel::Result<String> {
+    let kind = field_type(field);
+    let key = field_key(field);
+
+    if kind == Some(FieldType::Relationship) {
+        let mut titles = Vec::new();
+        for linked in record.linked_records(field, false).await? {
+            titles.push(linked.translation("title").await?);
+        }
+
+        return Ok(titles.join("; "));
+    }
+
+    if kind.is_some_and(FieldType::is_media) {
+        let mut names: Vec<String> = Vec::new();
+        let mut items: Vec<_> = record
+            .mediable_rows()
+            .await?
+            .into_iter()
+            .filter(|item| item.role.as_deref() == Some(key.as_str()))
+            .collect();
+        items.sort_by_key(|item| item.position);
+        for item in items {
+            let name = item
+                .media
+                .filename
+                .clone()
+                .unwrap_or_else(|| item.media.source.rsplit('/').next().unwrap_or_default().to_owned());
+            if !names.contains(&name) {
+                names.push(name);
+            }
+        }
+
+        return Ok(names.join("; "));
+    }
+
+    let value = match record.field_value(&key, is_translatable(field)) {
+        Some(Value::Array(items)) => return Ok(scalars(&items).join("; ")),
+        Some(Value::Object(items)) => {
+            return Ok(scalars(&items.values().cloned().collect::<Vec<_>>()).join("; "));
+        }
+        Some(value) => value,
+        None => return Ok(String::new()),
+    };
+
+    if !matches!(value, Value::String(_) | Value::Number(_) | Value::Bool(_)) || value.as_str() == Some("") {
+        return Ok(String::new());
+    }
+
+    let text = text_of(&value);
+
+    Ok(match kind {
+        Some(FieldType::Boolean) => {
+            localization::t(if crate::models::behaviours::truthy(&value) {
+                "Yes"
+            } else {
+                "No"
+            })
+            .await
+        }
+        Some(FieldType::Datetime) => text.replace('T', " "),
+        Some(FieldType::RichText) => decode_entities(&strip_tags(&space_after_blocks(&text))).squish(),
+        _ => text,
+    })
+}
+
+fn space_after_blocks(html: &str) -> String {
+    const CLOSERS: [&str; 10] = [
+        "/p",
+        "/div",
+        "/li",
+        "/h1",
+        "/h2",
+        "/h3",
+        "/h4",
+        "/h5",
+        "/h6",
+        "/blockquote",
+    ];
+    let mut output = String::with_capacity(html.len());
+    let mut rest = html;
+
+    while let Some(start) = rest.find('<') {
+        let Some(length) = rest[start..].find('>') else {
+            break;
+        };
+        let tag = &rest[start..=start + length];
+        output.push_str(&rest[..=start + length]);
+
+        let name = tag[1..tag.len() - 1]
+            .trim()
+            .trim_end_matches('/')
+            .trim()
+            .to_ascii_lowercase();
+        if CLOSERS.contains(&name.as_str()) || name == "br" {
+            output.push(' ');
+        }
+
+        rest = &rest[start + length + 1..];
+    }
+
+    output.push_str(rest);
+    output
 }
