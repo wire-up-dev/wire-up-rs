@@ -2,7 +2,7 @@ use laravel::auth::{Authenticate, RedirectIfAuthenticated};
 use laravel::http::middleware::{PreventRequestForgery, Throttle};
 use laravel::prelude::*;
 
-use crate::http::handlers::{admin, auth, passkeys, site, ui};
+use crate::http::handlers::{access_tokens, admin, auth, passkeys, site, ui};
 use crate::http::middleware::{SECURITY_PATH, cache_public_pages, only_admins, require_two_factor};
 
 pub fn routes(route: &mut Router) {
@@ -49,6 +49,8 @@ pub fn routes(route: &mut Router) {
             route.get("/admin", admin::show);
             route.get(SECURITY_PATH, admin::account_security);
             route.post("/admin/users/{user}/impersonate", admin::impersonate);
+            route.post("/admin/account/tokens", access_tokens::store);
+            route.delete("/admin/account/tokens/{token}", access_tokens::destroy);
         });
     route
         .get("/{record_type}/{slug}", site::record)

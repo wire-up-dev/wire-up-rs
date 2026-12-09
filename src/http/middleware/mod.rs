@@ -2,6 +2,7 @@ mod admin_access;
 mod error_pages;
 mod handle_inertia_requests;
 mod localization;
+pub mod mcp_token;
 mod page_cache;
 mod redirects;
 mod user_access;
@@ -13,6 +14,7 @@ pub use admin_access::{SECURITY_PATH, only_admins, require_two_factor, two_facto
 pub use error_pages::themed_errors;
 pub use handle_inertia_requests::HandleInertiaRequests;
 pub use localization::{set_locale, share_locale};
+pub use mcp_token::{McpCaller, McpTokens, authenticate_mcp_token};
 pub use page_cache::cache_public_pages;
 pub use redirects::serve_redirects;
 pub use user_access::{log_out_inactive_users, track_user_access};
