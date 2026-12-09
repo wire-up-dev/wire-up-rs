@@ -90,6 +90,7 @@ pub fn routes(route: &mut Router) {
             route.post("/admin/pages/bulk", pages::bulk);
             route.get("/admin/pages/{page}/edit", pages::edit);
             route.post("/admin/pages/{page}/duplicate", pages::duplicate);
+            route.put("/admin/pages/{page}", pages::update);
             route.delete("/admin/pages/{page}", pages::destroy);
             route.get("/admin/settings", admin_placeholders::settings_home);
             route.get("/admin/records/{record_type}", records::index);

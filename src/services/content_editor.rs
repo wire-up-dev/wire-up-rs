@@ -1,0 +1,568 @@
+use std::collections::BTreeMap;
+
+use laravel::model::{MorphType, create};
+use laravel::time::{Timestamp, civil, tz};
+use laravel::validation::InvalidInput;
+use serde_json::{Map, Value, json};
+use sha2::{Digest, Sha256};
+
+use crate::localization;
+use crate::models::behaviours::{
+    Content, HasBlocks, HasCategories, HasPublishing, HasSlugs, HasTranslations, PublishingStatus, RESERVED_PAGE_SLUGS,
+    TranslatedTexts,
+};
+use crate::models::{Category, Slug, Translation};
+use crate::services::activity_log::{ActivityEvent, entry};
+use crate::services::site_settings::SiteSettings;
+use crate::services::structured_data;
+
+pub const CHANGED_ELSEWHERE: &str = "This was changed after you opened it. Reload to see the latest version.";
+const CUSTOM_CSS_MAX: usize = 50_000;
+
+#[laravel::input]
+#[validate(anyone)]
+pub struct ContentForm {
+    #[serde(default)]
+    pub version: Option<String>,
+    #[serde(default)]
+    pub locale: Option<String>,
+    #[serde(default)]
+    pub title: BTreeMap<String, Option<String>>,
+    #[serde(default)]
+    pub description: BTreeMap<String, Option<String>>,
+    #[serde(default)]
+    pub slugs: BTreeMap<String, Option<String>>,
+    #[serde(default)]
+    pub status: Option<String>,
+    #[serde(default)]
+    pub published_at: Option<String>,
+    #[serde(default)]
+    pub published_locales: Vec<String>,
+    #[serde(default)]
+    pub noindex: bool,
+    #[serde(default)]
+    pub members_only: bool,
+    #[serde(default)]
+    pub categories: Vec<i64>,
+    #[serde(default)]
+    pub new_categories: Vec<String>,
+    #[serde(default)]
+    pub layout: Option<Value>,
+}
+
+pub struct CheckedContent {
+    pub texts: TranslatedTexts,
+    pub slugs: BTreeMap<String, String>,
+    pub status: PublishingStatus,
+    pub published_at: Option<Timestamp>,
+    pub categories: Vec<i64>,
+    pub new_categories: Vec<String>,
+    pub locale: String,
+}
+
+pub struct EditorRules<'a> {
+    pub base_path: &'a str,
+    pub schedule_message: &'a str,
+    pub can_create_categories: bool,
+    pub developer: bool,
+}
+
+pub async fn version<C: HasBlocks + HasTranslations>(content: &C) -> laravel::Result<String> {
+    let mut blocks = content.block_rows().await?;
+    blocks.sort_by_key(|block| block.id);
+    let blocks: Vec<Value> = blocks
+        .into_iter()
+        .map(|block| json!([block.id, block.r#type, block.content]))
+        .collect();
+    let mut translations: Vec<(String, String, Option<String>)> = content
+        .translation_rows()
+        .await?
+        .into_iter()
+        .map(|row| (row.key, row.locale, row.body))
+        .collect();
+    translations.sort();
+    let row = json!([
+        content.metadata(),
+        content.status(),
+        content.published_at().map(|at| at.to_string()),
+        content.created_by(),
+        content.updated_by(),
+        content.revision_data(),
+    ]);
+
+    Ok(hex::encode(Sha256::digest(serde_json::to_vec(&json!([
+        row,
+        blocks,
+        translations
+    ]))?)))
+}
+
+pub fn status_value(status: PublishingStatus) -> &'static str {
+    match status {
+        PublishingStatus::Draft => "draft",
+        PublishingStatus::Published => "published",
+        PublishingStatus::Private => "private",
+        PublishingStatus::Scheduled => "scheduled",
+    }
+}
+
+pub fn requested_status(value: &str) -> Option<PublishingStatus> {
+    match value {
+        "draft" => Some(PublishingStatus::Draft),
+        "published" => Some(PublishingStatus::Published),
+        "private" => Some(PublishingStatus::Private),
+        "scheduled" => Some(PublishingStatus::Scheduled),
+        _ => None,
+    }
+}
+
+pub fn schedule_date(text: &str) -> Option<Timestamp> {
+    text.parse::<Timestamp>()
+        .ok()
+        .or_else(|| {
+            text.parse::<civil::DateTime>()
+                .ok()
+                .and_then(|datetime| tz::Offset::UTC.to_timestamp(datetime).ok())
+        })
+        .or_else(|| {
+            text.parse::<civil::Date>().ok().and_then(|date| {
+                tz::Offset::UTC
+                    .to_timestamp(date.to_datetime(civil::Time::midnight()))
+                    .ok()
+            })
+        })
+}
+
+fn schedule_day(at: Timestamp) -> String {
+    tz::Offset::UTC.to_datetime(at).date().to_string()
+}
+
+fn filled(values: &BTreeMap<String, Option<String>>, locale: &str) -> String {
+    values
+        .get(locale)
+        .cloned()
+        .flatten()
+        .map(|value| value.trim().to_owned())
+        .unwrap_or_default()
+}
+
+fn is_slug(value: &str) -> bool {
+    value
+        .chars()
+        .all(|character| character.is_ascii_lowercase() || character.is_ascii_digit() || character == '-')
+}
+
+async fn slug_taken<C: HasSlugs>(content: &C, slug: &str, locale: &str, base_path: &str) -> laravel::Result<bool> {
+    Slug::query()
+        .filter(
+            Slug::locale.eq(locale)
+                & Slug::slug.eq(slug)
+                & Slug::base_path.eq(base_path)
+                & (Slug::sluggable_id.ne(content.key()) | Slug::sluggable_type.ne(C::sluggable())),
+        )
+        .exists()
+        .await
+}
+
+async fn check_title(errors: &mut InvalidInput, field: String, title: &str, live: bool) {
+    let length = title.chars().count();
+
+    if title.is_empty() {
+        if live {
+            errors.add(field, localization::t("The title field is required.").await);
+        }
+    } else if live && length < 3 {
+        errors.add(
+            field,
+            localization::t("The title field must be at least 3 characters.").await,
+        );
+    } else if length > 255 {
+        errors.add(
+            field,
+            localization::t("The title field must not be greater than 255 characters.").await,
+        );
+    }
+}
+
+async fn check_slug<C: HasSlugs>(
+    errors: &mut InvalidInput,
+    content: &C,
+    locale: &str,
+    slug: &str,
+    live: bool,
+    base_path: &str,
+) -> laravel::Result<()> {
+    let field = format!("slugs.{locale}");
+    let length = slug.chars().count();
+
+    let message = if slug.is_empty() {
+        live.then_some("The web address field is required.")
+    } else if live && length < 3 {
+        Some("The web address field must be at least 3 characters.")
+    } else if length > 255 {
+        Some("The web address field must not be greater than 255 characters.")
+    } else if !is_slug(slug) {
+        Some("Web addresses can only use lowercase letters, numbers and hyphens.")
+    } else if base_path.is_empty() && RESERVED_PAGE_SLUGS.contains(&slug) {
+        Some("The site already uses this web address. Choose a different one.")
+    } else if slug_taken(content, slug, locale, base_path).await? {
+        Some("The web address has already been taken.")
+    } else {
+        None
+    };
+
+    if let Some(message) = message {
+        errors.add(field, localization::t(message).await);
+    }
+
+    Ok(())
+}
+
+async fn check_layout(errors: &mut InvalidInput, layout: Option<&Value>, developer: bool) {
+    let Some(layout) = layout else {
+        return;
+    };
+    let text = |key: &str| {
+        layout
+            .get(key)
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .trim()
+            .to_owned()
+    };
+
+    if text("backgroundColor").chars().count() > 30 {
+        errors.add(
+            "layout.backgroundColor",
+            localization::t("The background color must not be greater than 30 characters.").await,
+        );
+    }
+
+    if text("customCss").chars().count() > CUSTOM_CSS_MAX {
+        errors.add(
+            "layout.customCss",
+            localization::t("The custom CSS must not be greater than 50000 characters.").await,
+        );
+    }
+
+    let structured = text("structuredData");
+    if developer && !structured.is_empty() {
+        if structured.chars().count() > structured_data::MAX_LENGTH {
+            errors.add(
+                "layout.structuredData",
+                localization::t("The structured data must not be greater than 20000 characters.").await,
+            );
+        } else if structured_data::nodes(&structured).is_none() {
+            errors.add(
+                "layout.structuredData",
+                localization::t("Enter JSON-LD: an object with an \"@type\", or a list of them.").await,
+            );
+        }
+    }
+}
+
+pub async fn check<C: HasSlugs + HasPublishing>(
+    content: &C,
+    form: &ContentForm,
+    rules: &EditorRules<'_>,
+) -> laravel::Result<CheckedContent> {
+    let locales = localization::active_locale_codes().await?;
+    let mut errors = InvalidInput::new();
+
+    let status = form.status.as_deref().and_then(requested_status);
+    if status.is_none() {
+        errors.add("status", localization::t("Choose a status.").await);
+    }
+
+    if form.published_locales.iter().any(|code| !locales.contains(code)) {
+        errors.add(
+            "published_locales",
+            localization::t("Choose a language that is enabled in your site settings.").await,
+        );
+    }
+
+    let published_at = match form.published_at.as_deref() {
+        Some(text) => {
+            let parsed = schedule_date(text);
+            if parsed.is_none() {
+                errors.add("published_at", localization::t("Choose a valid date.").await);
+            }
+            parsed
+        }
+        None => None,
+    };
+
+    if status == Some(PublishingStatus::Scheduled) && form.published_at.is_some() == published_at.is_some() {
+        match published_at {
+            None => errors.add("published_at", localization::t(rules.schedule_message).await),
+            Some(at) if at <= laravel::now().timestamp() => errors.add(
+                "published_at",
+                localization::t("The scheduled date must be in the future.").await,
+            ),
+            Some(_) => &mut errors,
+        };
+    }
+
+    let mut texts = TranslatedTexts::new();
+    let mut slugs = BTreeMap::new();
+
+    for locale in &locales {
+        let live = form.published_locales.contains(locale);
+        let title = filled(&form.title, locale);
+        let description = filled(&form.description, locale);
+        let slug = filled(&form.slugs, locale);
+
+        check_title(&mut errors, format!("title.{locale}"), &title, live).await;
+
+        if description.chars().count() > 160 {
+            errors.add(
+                format!("description.{locale}"),
+                localization::t("The description must not be greater than 160 characters.").await,
+            );
+        }
+
+        check_slug(&mut errors, content, locale, &slug, live, rules.base_path).await?;
+
+        texts
+            .entry("title".to_owned())
+            .or_default()
+            .insert(locale.clone(), title);
+        texts
+            .entry("description".to_owned())
+            .or_default()
+            .insert(locale.clone(), description);
+        slugs.insert(locale.clone(), slug);
+    }
+
+    let mut categories = form.categories.clone();
+    categories.sort_unstable();
+    categories.dedup();
+    if !categories.is_empty() {
+        let known = Category::query()
+            .filter(Category::id.is_in(categories.clone()))
+            .count()
+            .await?;
+        if known != categories.len() as u64 {
+            errors.add("categories", localization::t("Choose a category from the list.").await);
+        }
+    }
+
+    let new_categories: Vec<String> = form
+        .new_categories
+        .iter()
+        .map(|name| name.trim().to_owned())
+        .filter(|name| !name.is_empty())
+        .collect();
+    if !new_categories.is_empty() && !rules.can_create_categories {
+        errors.add(
+            "categories",
+            localization::t("You don’t have permission to create categories.").await,
+        );
+    } else if new_categories.iter().any(|name| name.chars().count() > 255) {
+        errors.add(
+            "categories",
+            localization::t("Category names must not be greater than 255 characters.").await,
+        );
+    }
+
+    check_layout(&mut errors, form.layout.as_ref(), rules.developer).await;
+
+    if !errors.is_empty() {
+        return Err(errors.into());
+    }
+
+    let locale = form
+        .locale
+        .clone()
+        .filter(|locale| locales.contains(locale))
+        .unwrap_or_else(localization::default_locale);
+
+    Ok(CheckedContent {
+        texts,
+        slugs,
+        status: status.unwrap_or(PublishingStatus::Draft),
+        published_at,
+        categories,
+        new_categories,
+        locale,
+    })
+}
+
+pub fn layout_metadata<C: Content>(content: &C, input: Option<&Value>, developer: bool) -> Value {
+    let empty = Value::Null;
+    let input = input.unwrap_or(&empty);
+    let text = |key: &str| {
+        input
+            .get(key)
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .trim()
+            .to_owned()
+    };
+    let flag = |key: &str| input.get(key).and_then(Value::as_bool).unwrap_or(false);
+    let existing = content.metadata().and_then(|metadata| metadata.get("layout"));
+    let color = text("backgroundColor");
+    let menus: Vec<String> = input
+        .pointer("/sidebar/menus")
+        .and_then(Value::as_array)
+        .map(|menus| {
+            menus
+                .iter()
+                .filter_map(Value::as_str)
+                .filter(|key| !key.is_empty())
+                .map(str::to_owned)
+                .collect()
+        })
+        .unwrap_or_default();
+    let structured_data = if developer {
+        text("structuredData")
+    } else {
+        content.resolved_layout().structured_data
+    };
+
+    json!({
+        "hideHeader": flag("hideHeader"),
+        "hideFooter": flag("hideFooter"),
+        "backgroundColor": (!color.is_empty()).then_some(color),
+        "backgroundImage": existing.and_then(|layout| layout.get("backgroundImage")).cloned().unwrap_or(Value::Null),
+        "backgroundFixed": flag("backgroundFixed"),
+        "customCss": text("customCss"),
+        "structuredData": structured_data,
+        "sidebar": { "menus": menus },
+    })
+}
+
+pub fn metadata<C: Content>(content: &C, form: &ContentForm, layout: Value) -> Value {
+    let mut metadata = content
+        .metadata()
+        .and_then(Value::as_object)
+        .cloned()
+        .unwrap_or_default();
+    let mut published_locales = Vec::new();
+    for locale in &form.published_locales {
+        if !published_locales.contains(locale) {
+            published_locales.push(locale.clone());
+        }
+    }
+
+    metadata.insert("published_locales".into(), json!(published_locales));
+    metadata.insert("noindex".into(), json!(form.noindex));
+    metadata.insert("members_only".into(), json!(form.members_only));
+    metadata.insert("layout".into(), layout);
+
+    Value::Object(metadata)
+}
+
+pub async fn sync_categories<C: HasCategories>(content: &C, checked: &CheckedContent) -> laravel::Result<()> {
+    let mut ids = checked.categories.clone();
+
+    for name in &checked.new_categories {
+        let category = Category::factory().create().await?;
+        create!(Translation {
+            translatable_type: MorphType::of::<Category>(),
+            translatable_id: category.id,
+            locale: checked.locale.as_str(),
+            key: "name",
+            body: name.as_str(),
+        })
+        .await?;
+        entry(ActivityEvent::CategoryCreated)
+            .subject("category", category.id, name)
+            .record()
+            .await;
+        ids.push(category.id);
+    }
+
+    content.detach_categories().await?;
+    content.attach_categories(&ids).await
+}
+
+pub async fn menu_options() -> laravel::Result<Vec<Value>> {
+    Ok(SiteSettings::current()
+        .await?
+        .all_menus()
+        .into_iter()
+        .filter(|menu| !menu.builtin)
+        .map(|menu| json!({ "key": menu.key, "label": menu.name }))
+        .collect())
+}
+
+pub async fn editor_locales() -> laravel::Result<Vec<Value>> {
+    Ok(localization::active_locales()
+        .await
+        .iter()
+        .map(|locale| json!({ "code": locale.code, "name": locale.name }))
+        .collect())
+}
+
+pub async fn form_json<C: HasTranslations + HasSlugs + HasCategories + HasPublishing + HasBlocks>(
+    content: &C,
+    menu_keys: &[String],
+) -> laravel::Result<Value> {
+    let locales = localization::active_locale_codes().await?;
+    let per_locale = |values: BTreeMap<String, String>| -> Map<String, Value> {
+        locales
+            .iter()
+            .map(|locale| (locale.clone(), json!(values.get(locale).cloned().unwrap_or_default())))
+            .collect()
+    };
+    let metadata = content.metadata();
+    let flag = |key: &str| {
+        metadata
+            .and_then(|metadata| metadata.get(key))
+            .and_then(Value::as_bool)
+            .unwrap_or(false)
+    };
+    let raw_layout = metadata.and_then(|metadata| metadata.get("layout"));
+    let layout = content.resolved_layout();
+    let status = content.computed_status();
+    let published_at = (status == PublishingStatus::Scheduled)
+        .then(|| content.published_at().map(schedule_day))
+        .flatten();
+
+    Ok(json!({
+        "version": version(content).await?,
+        "title": per_locale(content.translations_for("title").await?),
+        "description": per_locale(content.translations_for("description").await?),
+        "slugs": per_locale(content.slugs_array().await?),
+        "status": status_value(status),
+        "published_at": published_at,
+        "published_locales": content
+            .published_locales()
+            .into_iter()
+            .filter(|locale| locales.contains(locale))
+            .collect::<Vec<_>>(),
+        "noindex": flag("noindex"),
+        "members_only": flag("members_only"),
+        "categories": content.category_ids().await?,
+        "layout": {
+            "hideHeader": layout.hide_header,
+            "hideFooter": layout.hide_footer,
+            "backgroundColor": raw_layout
+                .and_then(|layout| layout.get("backgroundColor"))
+                .and_then(Value::as_str)
+                .filter(|color| !color.trim().is_empty()),
+            "backgroundFixed": layout.background_fixed,
+            "customCss": raw_layout
+                .and_then(|layout| layout.get("customCss"))
+                .and_then(Value::as_str)
+                .unwrap_or_default(),
+            "structuredData": layout.structured_data,
+            "sidebar": {
+                "menus": layout
+                    .sidebar_menus
+                    .into_iter()
+                    .filter(|key| menu_keys.contains(key))
+                    .collect::<Vec<_>>(),
+            },
+        },
+    }))
+}
+
+pub fn requested_locale(requested: &str, locales: &[Value]) -> String {
+    locales
+        .iter()
+        .filter_map(|locale| locale["code"].as_str())
+        .find(|code| *code == requested)
+        .map_or_else(localization::default_locale, str::to_owned)
+}

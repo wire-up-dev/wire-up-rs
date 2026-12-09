@@ -13,7 +13,7 @@ import {
     TagsInputItemText,
     TagsInputRoot,
 } from 'reka-ui';
-import { provide, reactive, useId } from 'vue';
+import { provide, reactive, ref, useId } from 'vue';
 import { cn } from '@/lib/cn';
 import Description from './Description.vue';
 import Field from './Field.vue';
@@ -41,6 +41,8 @@ const props = withDefaults(
 const model = defineModel<SelectValue[]>({ default: () => [] });
 
 const id = useId();
+
+const search = ref('');
 
 const labels = reactive(new Map<SelectValue, string>());
 
@@ -78,6 +80,7 @@ function display(value: SelectValue): string {
                     :max="max"
                     :disabled="disabled"
                     :add-on-blur="false"
+                    @add-tag="search = ''"
                     :class="
                         cn(
                             'flex min-h-10 w-full flex-wrap items-center gap-1.5 rounded-lg border border-zinc-200 border-b-zinc-300/80 bg-white px-2 py-1.5 text-sm shadow-xs dark:border-white/10 dark:bg-white/10',
@@ -100,7 +103,7 @@ function display(value: SelectValue): string {
                             <Icon name="x-mark" variant="micro" />
                         </TagsInputItemDelete>
                     </TagsInputItem>
-                    <ComboboxInput as-child>
+                    <ComboboxInput v-model="search" as-child>
                         <TagsInputInput
                             :id="id"
                             :placeholder="model.length ? '' : placeholder"

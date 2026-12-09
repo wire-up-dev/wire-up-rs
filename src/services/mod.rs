@@ -4,6 +4,7 @@ pub mod admin_shell;
 pub mod block_html_sanitizer;
 pub mod breadcrumbs;
 pub mod content_actions;
+pub mod content_editor;
 pub mod content_markdown;
 pub mod csv_export;
 pub mod html_markdown;

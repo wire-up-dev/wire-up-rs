@@ -1,7 +1,9 @@
 use laravel::auth::Auth;
+use laravel::db;
 use laravel::inertia::{self, Page as InertiaPage, props};
+use laravel::model::update;
 use laravel::prelude::*;
-use laravel::validation::ValidRequest;
+use laravel::validation::{ValidRequest, invalid};
 use serde_json::{Value, json};
 
 use crate::http::handlers::content_list::{
@@ -9,14 +11,18 @@ use crate::http::handlers::content_list::{
 };
 use crate::http::handlers::users::{authorize, toast};
 use crate::localization;
-use crate::models::behaviours::{HasPublishing, HasTranslations, PublishingStatus};
+use crate::models::behaviours::{HasPublishing, HasRevisions, HasSlugs, HasTranslations, PublishingStatus};
 use crate::models::{ContentStatus, Page, User};
 use crate::services::content_actions::{self, status_json};
+use crate::services::content_editor::{self, CHANGED_ELSEWHERE, ContentForm, EditorRules};
+use crate::services::redirects;
+use crate::services::role_presets::DEVELOPER;
 use crate::services::site_settings::SiteSettings;
 
 pub const PER_PAGE: u64 = 20;
 pub const HOME_PAGE_KEPT: &str = "The homepage can’t be deleted. Choose another homepage in Settings → General first.";
 pub const PAGE_DELETED: &str = "Page deleted successfully.";
+pub const PAGE_UPDATED: &str = "Page content has been updated.";
 
 #[laravel::query]
 pub struct PageFilters {
@@ -137,14 +143,104 @@ fn edit_path(id: i64) -> String {
     format!("/admin/pages/{id}/edit")
 }
 
-pub async fn edit(auth: Auth<User>, Params(id): Params<i64>) -> laravel::Result<InertiaPage> {
-    authorize(&auth, "pages.view").await?;
+#[laravel::query]
+pub struct EditorQuery {
+    #[default]
+    locale: String,
+}
+
+pub async fn edit(
+    auth: Auth<User>,
+    Params(id): Params<i64>,
+    Query(query): Query<EditorQuery>,
+) -> laravel::Result<InertiaPage> {
+    let editor = authorize(&auth, "pages.edit").await?;
     let page = Page::find(id).await?.ok_or_else(|| laravel::abort(404))?;
+    let settings = SiteSettings::current().await?;
+    let menus = content_editor::menu_options().await?;
+    let menu_keys: Vec<String> = menus
+        .iter()
+        .filter_map(|menu| menu["key"].as_str().map(str::to_owned))
+        .collect();
+    let locales = content_editor::editor_locales().await?;
 
     Ok(inertia::render(
-        "Placeholder",
-        props! { title => page.translation("title").await?, settings => false },
+        "Pages/Edit",
+        props! {
+            page => json!({
+                "id": page.id,
+                "title": page.translation("title").await?,
+                "is_home": settings.home_page_id().await? == Some(page.id),
+                "updated_at": page.updated_at.to_string(),
+            }),
+            form => content_editor::form_json(&page, &menu_keys).await?,
+            locale => content_editor::requested_locale(&query.locale, &locales),
+            default_locale => localization::default_locale(),
+            locales => locales,
+            statuses => statuses().await,
+            categories => category_options().await?,
+            menus => menus,
+            app_url => laravel::config().app.url.trim_end_matches('/').to_owned(),
+            members => settings.allows_registration(),
+            can => json!({
+                "developer": editor.may(DEVELOPER).await?,
+                "create_categories": editor.may("categories.create").await?,
+            }),
+        },
     ))
+}
+
+pub async fn update(
+    auth: Auth<User>,
+    Params(id): Params<i64>,
+    form: ValidRequest<ContentForm>,
+) -> laravel::Result<Redirect> {
+    let editor = authorize(&auth, "pages.edit").await?;
+    let mut page = Page::find(id).await?.ok_or_else(|| laravel::abort(404))?;
+
+    if form.version.as_deref() != Some(content_editor::version(&page).await?.as_str()) {
+        invalid!(version => localization::t(CHANGED_ELSEWHERE).await);
+    }
+
+    let developer = editor.may(DEVELOPER).await?;
+    let checked = content_editor::check(
+        &page,
+        &form,
+        &EditorRules {
+            base_path: "",
+            schedule_message: "Choose a date to schedule this page.",
+            can_create_categories: editor.may("categories.create").await?,
+            developer,
+        },
+    )
+    .await?;
+    let layout = content_editor::layout_metadata(&page, form.layout.as_ref(), developer);
+    let metadata = content_editor::metadata(&page, &form, layout);
+
+    db::transaction(async |_| {
+        page.record_baseline_revision().await?;
+        let before = page.computed_status();
+        let previous_paths = redirects::live_paths(&page).await?;
+        let (status, published_at) = page.publication_attributes(checked.status, checked.published_at);
+
+        update!(page {
+            status,
+            published_at,
+            metadata: Some(metadata),
+            updated_at: laravel::now(),
+        })
+        .await?;
+        page.update_translations(&checked.texts).await?;
+        page.update_slugs(&checked.slugs).await?;
+        redirects::redirect_moved_content(&page, &previous_paths).await?;
+        content_editor::sync_categories(&page, &checked).await?;
+        let revised = page.record_revision().await?;
+
+        content_actions::content_saved(&page, before, revised).await
+    })
+    .await?;
+
+    Ok(Redirect::back().with("toast", toast(localization::t(PAGE_UPDATED).await, "success", None)))
 }
 
 pub async fn store(auth: Auth<User>, form: ValidRequest<NewPage>) -> laravel::Result<Redirect> {

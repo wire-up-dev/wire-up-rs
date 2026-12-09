@@ -1,0 +1,395 @@
+use std::collections::BTreeMap;
+
+use app::models::behaviours::{Content, HasRevisions};
+use app::models::{
+    Activity, Category, ContentStatus, HasCategories, HasSlugs, HasTranslations, Locale, Page, Redirect, Revision,
+    Role, Translation, User,
+};
+use app::services::content_editor::{self, CHANGED_ELSEWHERE};
+use laravel::db::Json;
+use laravel::model::{MorphType, create, update};
+use laravel::testing::TestResponse;
+use laravel::testing::prelude::*;
+use laravel::time::ToSpan;
+use serde_json::{Value, json};
+
+async fn user_with(key: &str) -> User {
+    let role = Role::preset(key).await.unwrap();
+
+    create!(User::factory().role(&role) {}).await.unwrap()
+}
+
+async fn titled(title: &str) -> Page {
+    let page = Page::factory().create().await.unwrap();
+    page.store_translations(&BTreeMap::from([(
+        "title".to_owned(),
+        BTreeMap::from([("en".to_owned(), title.to_owned())]),
+    )]))
+    .await
+    .unwrap();
+    page.set_slugs().await.unwrap();
+
+    page
+}
+
+async fn category(name: &str) -> Category {
+    let category = Category::factory().create().await.unwrap();
+    create!(Translation {
+        translatable_type: MorphType::of::<Category>(),
+        translatable_id: category.id,
+        locale: "en",
+        key: "name",
+        body: name,
+    })
+    .await
+    .unwrap();
+
+    category
+}
+
+async fn form(page: &Page) -> Value {
+    json!({
+        "version": content_editor::version(page).await.unwrap(),
+        "title": { "en": page.translation("title").await.unwrap() },
+        "description": { "en": "" },
+        "slugs": { "en": page.slug().await.unwrap() },
+        "status": "draft",
+        "published_at": null,
+        "published_locales": ["en"],
+        "noindex": false,
+        "members_only": false,
+        "categories": [],
+        "new_categories": [],
+        "layout": {
+            "hideHeader": false,
+            "hideFooter": false,
+            "backgroundColor": null,
+            "backgroundFixed": false,
+            "customCss": "",
+            "structuredData": "",
+            "sidebar": { "menus": [] },
+        },
+    })
+}
+
+fn with(mut form: Value, changes: Value) -> Value {
+    for (key, value) in changes.as_object().unwrap() {
+        form[key] = value.clone();
+    }
+
+    form
+}
+
+fn toast(response: &TestResponse) -> (String, String) {
+    let toast = response.session("toast").unwrap();
+
+    (
+        toast["text"].as_str().unwrap().to_owned(),
+        toast["variant"].as_str().unwrap().to_owned(),
+    )
+}
+
+fn saved() -> (String, String) {
+    ("Page content has been updated.".to_owned(), "success".to_owned())
+}
+
+async fn events() -> Vec<String> {
+    Activity::query()
+        .order_by(Activity::id)
+        .get()
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|activity| activity.event)
+        .collect()
+}
+
+#[laravel::test]
+async fn the_editor_loads_the_page_in_the_requested_language(app: Application) {
+    update!(Locale::query().filter(Locale::code.eq("fr")) { active: true })
+        .await
+        .unwrap();
+    let editor = user_with("editor").await;
+    let mut page = titled("About").await;
+    let menu_page = titled("Pricing").await;
+    update!(page {
+        metadata: Some(json!({
+            "published_locales": ["en", "de"],
+            "noindex": true,
+            "layout": { "customCss": ".a { color: red; }", "sidebar": { "menus": ["gone"] } },
+        })),
+    })
+    .await
+    .unwrap();
+    let news = category("News").await;
+    page.attach_categories(&[news.id]).await.unwrap();
+
+    app.get(format!("/admin/pages/{}/edit?locale=fr", page.id))
+        .acting_as(&editor)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Pages/Edit")
+        .equals("locale", "fr")
+        .has_count("locales", 2)
+        .equals("form.title.en", "About")
+        .equals("form.title.fr", "")
+        .equals("form.slugs.en", "about")
+        .equals("form.status", "draft")
+        .equals("form.published_locales", json!(["en"]))
+        .equals("form.noindex", true)
+        .equals("form.categories", json!([news.id]))
+        .equals("form.layout.customCss", ".a { color: red; }")
+        .equals("form.layout.sidebar.menus", json!([]))
+        .equals("can.developer", false)
+        .equals("can.create_categories", true);
+
+    app.get(format!("/admin/pages/{}/edit?locale=xx", menu_page.id))
+        .acting_as(&editor)
+        .await
+        .assert_inertia()
+        .equals("locale", "en");
+}
+
+#[laravel::test]
+async fn saving_updates_the_page_and_records_a_revision(app: Application) {
+    let editor = user_with("editor").await;
+    let page = titled("About").await;
+    let news = category("News").await;
+    let mut published = form(&page).await;
+    published = with(
+        published,
+        json!({
+            "title": { "en": "About us" },
+            "description": { "en": "Who we are." },
+            "slugs": { "en": "about-us" },
+            "status": "published",
+            "noindex": true,
+            "members_only": true,
+            "categories": [news.id],
+            "new_categories": ["Team"],
+            "layout": {
+                "hideHeader": true,
+                "backgroundColor": " #fff ",
+                "customCss": " .a { color: red; } ",
+                "structuredData": "{\"@type\": \"Thing\"}",
+                "sidebar": { "menus": ["docs", ""] },
+            },
+        }),
+    );
+
+    let response = app
+        .put(format!("/admin/pages/{}", page.id))
+        .json(published)
+        .acting_as(&editor)
+        .await;
+    assert_eq!(toast(&response), saved());
+
+    let page = Page::find(page.id).await.unwrap().unwrap();
+    assert_eq!(page.status, ContentStatus::Published);
+    assert!(page.published_at.is_some());
+    assert_eq!(page.translation("title").await.unwrap(), "About us");
+    assert_eq!(page.translation("description").await.unwrap(), "Who we are.");
+    assert_eq!(page.slug().await.unwrap(), "about-us");
+    assert_eq!(
+        page.metadata.as_ref().unwrap(),
+        &json!({
+            "published_locales": ["en"],
+            "noindex": true,
+            "members_only": true,
+            "layout": {
+                "hideHeader": true,
+                "hideFooter": false,
+                "backgroundColor": "#fff",
+                "backgroundImage": null,
+                "backgroundFixed": false,
+                "customCss": ".a { color: red; }",
+                "structuredData": "",
+                "sidebar": { "menus": ["docs"] },
+            },
+        })
+    );
+
+    let categories = page.category_ids().await.unwrap();
+    assert_eq!(categories.len(), 2);
+    assert!(categories.contains(&news.id));
+    assert_eq!(
+        Revision::query().filter(page.revision_owner()).count().await.unwrap(),
+        2
+    );
+    assert_eq!(events().await, vec!["category.created", "page.published"]);
+}
+
+#[laravel::test]
+async fn renaming_a_live_page_redirects_its_old_address(app: Application) {
+    let editor = user_with("editor").await;
+    let mut page = titled("About").await;
+    update!(page {
+        status: ContentStatus::Published,
+        published_at: Some(laravel::now().timestamp() - 1.hour()),
+        metadata: Some(json!({ "published_locales": ["en"] })),
+    })
+    .await
+    .unwrap();
+    let renamed = with(
+        form(&page).await,
+        json!({ "status": "published", "slugs": { "en": "who-we-are" } }),
+    );
+
+    let response = app
+        .put(format!("/admin/pages/{}", page.id))
+        .json(renamed)
+        .acting_as(&editor)
+        .await;
+    assert_eq!(toast(&response), saved());
+
+    let redirect = Redirect::query().first().await.unwrap().unwrap();
+    assert_eq!(
+        (redirect.from.as_str(), redirect.to.as_str()),
+        ("/about", "/who-we-are")
+    );
+}
+
+#[laravel::test]
+async fn only_developers_change_structured_data(app: Application) {
+    let developer = user_with("developer").await;
+    let page = titled("About").await;
+    let layout =
+        |structured_data: &str| json!({ "layout": { "structuredData": structured_data, "sidebar": { "menus": [] } } });
+
+    app.put(format!("/admin/pages/{}", page.id))
+        .json(with(form(&page).await, layout("[1, 2]")))
+        .acting_as(&developer)
+        .await
+        .assert_invalid_messages(&[(
+            "layout.structuredData",
+            "Enter JSON-LD: an object with an \"@type\", or a list of them.",
+        )]);
+
+    let response = app
+        .put(format!("/admin/pages/{}", page.id))
+        .json(with(form(&page).await, layout("{\"@type\": \"Thing\"}")))
+        .acting_as(&developer)
+        .await;
+    assert_eq!(toast(&response), saved());
+
+    let page = Page::find(page.id).await.unwrap().unwrap();
+    assert_eq!(page.resolved_layout().structured_data, "{\"@type\": \"Thing\"}");
+
+    let editor = user_with("editor").await;
+    let response = app
+        .put(format!("/admin/pages/{}", page.id))
+        .json(with(form(&page).await, layout("")))
+        .acting_as(&editor)
+        .await;
+    assert_eq!(toast(&response), saved());
+
+    let page = Page::find(page.id).await.unwrap().unwrap();
+    assert_eq!(page.resolved_layout().structured_data, "{\"@type\": \"Thing\"}");
+}
+
+#[laravel::test]
+async fn saving_reports_each_invalid_field(app: Application) {
+    let editor = user_with("editor").await;
+    let page = titled("About").await;
+    titled("Contact").await;
+    let invalid = with(
+        form(&page).await,
+        json!({
+            "title": { "en": "" },
+            "description": { "en": "x".repeat(161) },
+            "slugs": { "en": "contact" },
+            "status": "scheduled",
+            "published_at": "2001-01-01",
+            "published_locales": ["en", "xx"],
+            "categories": [999],
+        }),
+    );
+
+    app.put(format!("/admin/pages/{}", page.id))
+        .json(invalid)
+        .acting_as(&editor)
+        .await
+        .assert_invalid_messages(&[
+            ("title.en", "The title field is required."),
+            (
+                "description.en",
+                "The description must not be greater than 160 characters.",
+            ),
+            ("slugs.en", "The web address has already been taken."),
+            ("published_at", "The scheduled date must be in the future."),
+            (
+                "published_locales",
+                "Choose a language that is enabled in your site settings.",
+            ),
+            ("categories", "Choose a category from the list."),
+        ]);
+
+    for (slug, message) in [
+        (
+            "login",
+            "The site already uses this web address. Choose a different one.",
+        ),
+        (
+            "Not A Slug",
+            "Web addresses can only use lowercase letters, numbers and hyphens.",
+        ),
+    ] {
+        app.put(format!("/admin/pages/{}", page.id))
+            .json(with(form(&page).await, json!({ "slugs": { "en": slug } })))
+            .acting_as(&editor)
+            .await
+            .assert_invalid_messages(&[("slugs.en", message)]);
+    }
+
+    app.put(format!("/admin/pages/{}", page.id))
+        .json(with(form(&page).await, json!({ "status": "scheduled" })))
+        .acting_as(&editor)
+        .await
+        .assert_invalid_messages(&[("published_at", "Choose a date to schedule this page.")]);
+
+    let role = create!(Role::factory() {
+        key: "page-editor",
+        name: "Page editor",
+        abilities: Json(vec!["pages.edit".to_owned()]),
+    })
+    .await
+    .unwrap();
+    let author = create!(User::factory().role(&role) {}).await.unwrap();
+    app.put(format!("/admin/pages/{}", page.id))
+        .json(with(form(&page).await, json!({ "new_categories": ["Team"] })))
+        .acting_as(&author)
+        .await
+        .assert_invalid_messages(&[("categories", "You don’t have permission to create categories.")]);
+
+    assert_eq!(
+        Page::find(page.id)
+            .await
+            .unwrap()
+            .unwrap()
+            .translation("title")
+            .await
+            .unwrap(),
+        "About"
+    );
+    assert_eq!(Category::query().count().await.unwrap(), 0);
+}
+
+#[laravel::test]
+async fn saving_stops_when_the_page_changed_since_it_was_opened(app: Application) {
+    let editor = user_with("editor").await;
+    let page = titled("About").await;
+    let stale = with(form(&page).await, json!({ "title": { "en": "Mine" } }));
+
+    update!(Translation::query().filter(page.translation_owner()) { body: Some("Theirs".to_owned()) })
+        .await
+        .unwrap();
+
+    app.put(format!("/admin/pages/{}", page.id))
+        .json(stale)
+        .acting_as(&editor)
+        .await
+        .assert_invalid_messages(&[("version", CHANGED_ELSEWHERE)]);
+
+    assert_eq!(page.translation("title").await.unwrap(), "Theirs");
+}

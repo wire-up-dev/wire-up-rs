@@ -14,6 +14,7 @@ import {
     ArrowRightStartOnRectangleIcon as outline_ArrowRightStartOnRectangleIcon,
     ArrowTopRightOnSquareIcon as outline_ArrowTopRightOnSquareIcon,
     ArrowUpIcon as outline_ArrowUpIcon,
+    ArrowUpRightIcon as outline_ArrowUpRightIcon,
     ArrowUpTrayIcon as outline_ArrowUpTrayIcon,
     ArrowUturnLeftIcon as outline_ArrowUturnLeftIcon,
     ArrowUturnRightIcon as outline_ArrowUturnRightIcon,
@@ -61,6 +62,7 @@ import {
     ClockIcon as outline_ClockIcon,
     CloudArrowUpIcon as outline_CloudArrowUpIcon,
     CodeBracketIcon as outline_CodeBracketIcon,
+    CodeBracketSquareIcon as outline_CodeBracketSquareIcon,
     Cog6ToothIcon as outline_Cog6ToothIcon,
     CommandLineIcon as outline_CommandLineIcon,
     ComputerDesktopIcon as outline_ComputerDesktopIcon,
@@ -163,6 +165,7 @@ import {
     ArrowRightStartOnRectangleIcon as solid_ArrowRightStartOnRectangleIcon,
     ArrowTopRightOnSquareIcon as solid_ArrowTopRightOnSquareIcon,
     ArrowUpIcon as solid_ArrowUpIcon,
+    ArrowUpRightIcon as solid_ArrowUpRightIcon,
     ArrowUpTrayIcon as solid_ArrowUpTrayIcon,
     ArrowUturnLeftIcon as solid_ArrowUturnLeftIcon,
     ArrowUturnRightIcon as solid_ArrowUturnRightIcon,
@@ -210,6 +213,7 @@ import {
     ClockIcon as solid_ClockIcon,
     CloudArrowUpIcon as solid_CloudArrowUpIcon,
     CodeBracketIcon as solid_CodeBracketIcon,
+    CodeBracketSquareIcon as solid_CodeBracketSquareIcon,
     Cog6ToothIcon as solid_Cog6ToothIcon,
     CommandLineIcon as solid_CommandLineIcon,
     ComputerDesktopIcon as solid_ComputerDesktopIcon,
@@ -312,6 +316,7 @@ import {
     ArrowRightStartOnRectangleIcon as mini_ArrowRightStartOnRectangleIcon,
     ArrowTopRightOnSquareIcon as mini_ArrowTopRightOnSquareIcon,
     ArrowUpIcon as mini_ArrowUpIcon,
+    ArrowUpRightIcon as mini_ArrowUpRightIcon,
     ArrowUpTrayIcon as mini_ArrowUpTrayIcon,
     ArrowUturnLeftIcon as mini_ArrowUturnLeftIcon,
     ArrowUturnRightIcon as mini_ArrowUturnRightIcon,
@@ -359,6 +364,7 @@ import {
     ClockIcon as mini_ClockIcon,
     CloudArrowUpIcon as mini_CloudArrowUpIcon,
     CodeBracketIcon as mini_CodeBracketIcon,
+    CodeBracketSquareIcon as mini_CodeBracketSquareIcon,
     Cog6ToothIcon as mini_Cog6ToothIcon,
     CommandLineIcon as mini_CommandLineIcon,
     ComputerDesktopIcon as mini_ComputerDesktopIcon,
@@ -461,6 +467,7 @@ import {
     ArrowRightStartOnRectangleIcon as micro_ArrowRightStartOnRectangleIcon,
     ArrowTopRightOnSquareIcon as micro_ArrowTopRightOnSquareIcon,
     ArrowUpIcon as micro_ArrowUpIcon,
+    ArrowUpRightIcon as micro_ArrowUpRightIcon,
     ArrowUpTrayIcon as micro_ArrowUpTrayIcon,
     ArrowUturnLeftIcon as micro_ArrowUturnLeftIcon,
     ArrowUturnRightIcon as micro_ArrowUturnRightIcon,
@@ -508,6 +515,7 @@ import {
     ClockIcon as micro_ClockIcon,
     CloudArrowUpIcon as micro_CloudArrowUpIcon,
     CodeBracketIcon as micro_CodeBracketIcon,
+    CodeBracketSquareIcon as micro_CodeBracketSquareIcon,
     Cog6ToothIcon as micro_Cog6ToothIcon,
     CommandLineIcon as micro_CommandLineIcon,
     ComputerDesktopIcon as micro_ComputerDesktopIcon,
@@ -612,6 +620,7 @@ export type IconName =
     | 'arrow-right-start-on-rectangle'
     | 'arrow-top-right-on-square'
     | 'arrow-up'
+    | 'arrow-up-right'
     | 'arrow-up-tray'
     | 'arrow-uturn-left'
     | 'arrow-uturn-right'
@@ -659,6 +668,7 @@ export type IconName =
     | 'clock'
     | 'cloud-arrow-up'
     | 'code-bracket'
+    | 'code-bracket-square'
     | 'cog-6-tooth'
     | 'command-line'
     | 'computer-desktop'
@@ -761,6 +771,7 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         'arrow-right-start-on-rectangle': outline_ArrowRightStartOnRectangleIcon,
         'arrow-top-right-on-square': outline_ArrowTopRightOnSquareIcon,
         'arrow-up': outline_ArrowUpIcon,
+        'arrow-up-right': outline_ArrowUpRightIcon,
         'arrow-up-tray': outline_ArrowUpTrayIcon,
         'arrow-uturn-left': outline_ArrowUturnLeftIcon,
         'arrow-uturn-right': outline_ArrowUturnRightIcon,
@@ -808,6 +819,7 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         clock: outline_ClockIcon,
         'cloud-arrow-up': outline_CloudArrowUpIcon,
         'code-bracket': outline_CodeBracketIcon,
+        'code-bracket-square': outline_CodeBracketSquareIcon,
         'cog-6-tooth': outline_Cog6ToothIcon,
         'command-line': outline_CommandLineIcon,
         'computer-desktop': outline_ComputerDesktopIcon,
@@ -909,6 +921,7 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         'arrow-right-start-on-rectangle': solid_ArrowRightStartOnRectangleIcon,
         'arrow-top-right-on-square': solid_ArrowTopRightOnSquareIcon,
         'arrow-up': solid_ArrowUpIcon,
+        'arrow-up-right': solid_ArrowUpRightIcon,
         'arrow-up-tray': solid_ArrowUpTrayIcon,
         'arrow-uturn-left': solid_ArrowUturnLeftIcon,
         'arrow-uturn-right': solid_ArrowUturnRightIcon,
@@ -956,6 +969,7 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         clock: solid_ClockIcon,
         'cloud-arrow-up': solid_CloudArrowUpIcon,
         'code-bracket': solid_CodeBracketIcon,
+        'code-bracket-square': solid_CodeBracketSquareIcon,
         'cog-6-tooth': solid_Cog6ToothIcon,
         'command-line': solid_CommandLineIcon,
         'computer-desktop': solid_ComputerDesktopIcon,
@@ -1057,6 +1071,7 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         'arrow-right-start-on-rectangle': mini_ArrowRightStartOnRectangleIcon,
         'arrow-top-right-on-square': mini_ArrowTopRightOnSquareIcon,
         'arrow-up': mini_ArrowUpIcon,
+        'arrow-up-right': mini_ArrowUpRightIcon,
         'arrow-up-tray': mini_ArrowUpTrayIcon,
         'arrow-uturn-left': mini_ArrowUturnLeftIcon,
         'arrow-uturn-right': mini_ArrowUturnRightIcon,
@@ -1104,6 +1119,7 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         clock: mini_ClockIcon,
         'cloud-arrow-up': mini_CloudArrowUpIcon,
         'code-bracket': mini_CodeBracketIcon,
+        'code-bracket-square': mini_CodeBracketSquareIcon,
         'cog-6-tooth': mini_Cog6ToothIcon,
         'command-line': mini_CommandLineIcon,
         'computer-desktop': mini_ComputerDesktopIcon,
@@ -1205,6 +1221,7 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         'arrow-right-start-on-rectangle': micro_ArrowRightStartOnRectangleIcon,
         'arrow-top-right-on-square': micro_ArrowTopRightOnSquareIcon,
         'arrow-up': micro_ArrowUpIcon,
+        'arrow-up-right': micro_ArrowUpRightIcon,
         'arrow-up-tray': micro_ArrowUpTrayIcon,
         'arrow-uturn-left': micro_ArrowUturnLeftIcon,
         'arrow-uturn-right': micro_ArrowUturnRightIcon,
@@ -1252,6 +1269,7 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         clock: micro_ClockIcon,
         'cloud-arrow-up': micro_CloudArrowUpIcon,
         'code-bracket': micro_CodeBracketIcon,
+        'code-bracket-square': micro_CodeBracketSquareIcon,
         'cog-6-tooth': micro_Cog6ToothIcon,
         'command-line': micro_CommandLineIcon,
         'computer-desktop': micro_ComputerDesktopIcon,
