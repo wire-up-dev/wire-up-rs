@@ -2,7 +2,7 @@ use laravel::auth::{Authenticate, RedirectIfAuthenticated};
 use laravel::http::middleware::{PreventRequestForgery, Throttle};
 use laravel::prelude::*;
 
-use crate::http::handlers::{admin, auth, site, ui};
+use crate::http::handlers::{admin, auth, passkeys, site, ui};
 use crate::http::middleware::{SECURITY_PATH, cache_public_pages, only_admins, require_two_factor};
 
 pub fn routes(route: &mut Router) {
@@ -24,6 +24,8 @@ pub fn routes(route: &mut Router) {
         route.get("/two-factor-challenge", auth::show_two_factor_challenge);
         route.post("/two-factor-challenge", auth::two_factor_challenge);
         route.post("/login", auth::login);
+        route.post("/passkeys/sign-in/options", passkeys::sign_in_options);
+        route.post("/passkeys/sign-in", passkeys::sign_in);
         route.get("/forgot-password", auth::show_forgot_password);
         route.post("/forgot-password", auth::send_reset_link);
         route.get("/reset-password/{token}", auth::show_reset_password);
@@ -31,6 +33,9 @@ pub fn routes(route: &mut Router) {
     });
     route.middleware(Authenticate).group(|route| {
         route.post("/logout", auth::logout);
+        route.post("/user/passkeys/options", passkeys::registration_options);
+        route.post("/user/passkeys", passkeys::store);
+        route.delete("/user/passkeys/{passkey}", passkeys::destroy);
         route
             .get("/verify-email/{id}/{hash}", auth::verify_email)
             .middleware(Throttle::per_minute(6).bucket("verification-verify"));

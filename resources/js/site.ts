@@ -316,3 +316,9 @@ document.querySelectorAll('[data-carousel]').forEach((carousel) => {
     });
     updateCarousel(carousel);
 });
+
+const passkeySignIn = document.querySelector<HTMLElement>('[data-passkey-sign-in]');
+
+if (passkeySignIn) {
+    import('./passkeys').then(({ startPasskeySignIn }) => startPasskeySignIn(passkeySignIn)).catch(() => undefined);
+}

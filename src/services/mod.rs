@@ -6,6 +6,7 @@ pub mod invitations;
 pub mod media_urls;
 pub mod menu_resolver;
 pub mod page_cache;
+pub mod passkeys;
 pub mod permissions;
 pub mod previews;
 pub mod quotes;

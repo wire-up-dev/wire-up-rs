@@ -106,7 +106,7 @@ async fn ensure_not_limited(key: &str, limit: Limit) -> laravel::Result<()> {
     ensure_field_not_limited(key, limit, "email").await
 }
 
-async fn ensure_field_not_limited(key: &str, limit: Limit, field: &str) -> laravel::Result<()> {
+pub(crate) async fn ensure_field_not_limited(key: &str, limit: Limit, field: &str) -> laravel::Result<()> {
     if let Err(limited) = rate_limit::check(key, limit).await? {
         let seconds = limited.retry_after().as_secs().max(1).to_string();
         let message = localization::t(THROTTLED).await.replace(":seconds", &seconds);
@@ -117,7 +117,7 @@ async fn ensure_field_not_limited(key: &str, limit: Limit, field: &str) -> larav
     Ok(())
 }
 
-async fn signed_in_redirect(user: &User) -> laravel::Result<Redirect> {
+pub(crate) async fn signed_in_redirect(user: &User) -> laravel::Result<Redirect> {
     if user.can_access_admin().await? {
         return Ok(Redirect::intended(admin::show, ()));
     }
