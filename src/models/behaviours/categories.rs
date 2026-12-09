@@ -1,4 +1,4 @@
-use laravel::db::{self, Condition, col};
+use laravel::db::{self, Condition, col, values};
 
 use crate::models::behaviours::Content;
 
@@ -16,5 +16,27 @@ pub trait HasCategories: Content {
 
     fn detach_categories(&self) -> impl Future<Output = laravel::Result<u64>> + Send {
         db::table("categorizables").filter(self.categorizable_owner()).delete()
+    }
+
+    fn attach_categories(&self, ids: &[i64]) -> impl Future<Output = laravel::Result<()>> + Send {
+        async move {
+            if ids.is_empty() {
+                return Ok(());
+            }
+
+            let rows: Vec<_> = ids
+                .iter()
+                .map(|id| {
+                    values! {
+                        category_id: *id,
+                        categorizable_type: Self::categorizable().name(),
+                        categorizable_id: self.key(),
+                    }
+                })
+                .collect();
+            db::table("categorizables").insert(rows).await?;
+
+            Ok(())
+        }
     }
 }

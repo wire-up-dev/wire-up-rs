@@ -821,6 +821,10 @@ impl SiteSettings {
             .await
     }
 
+    pub fn configured_home_page_id(&self) -> Option<i64> {
+        numeric(self.get("home_page_id")).map(|id| id as i64)
+    }
+
     pub async fn home_page_id(&self) -> laravel::Result<Option<i64>> {
         Ok(self.home_page(true).await?.map(|page| page.id))
     }

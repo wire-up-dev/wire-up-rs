@@ -1,0 +1,387 @@
+<script setup lang="ts">
+import { router, useForm } from '@inertiajs/vue3';
+import { computed, ref, watch } from 'vue';
+import BulkBar from '@/components/admin/BulkBar.vue';
+import LanguageCodes, { type LocaleOption } from '@/components/admin/LanguageCodes.vue';
+import StatusBadge from '@/components/admin/StatusBadge.vue';
+import AdminLayout from '@/layouts/AdminLayout.vue';
+import { modal } from '@/lib/modals';
+import { useSelection } from '@/lib/selection';
+import {
+    Badge,
+    Breadcrumbs,
+    BreadcrumbsItem,
+    Button,
+    Checkbox,
+    Dropdown,
+    Input,
+    Menu,
+    MenuItem,
+    MenuRadio,
+    MenuRadioGroup,
+    MenuSeparator,
+    Modal,
+    ModalClose,
+    ModalTrigger,
+    Select,
+    SelectOption,
+    Spacer,
+    Table,
+    TableCell,
+    TableColumn,
+    TableColumns,
+    TableRow,
+    TableRows,
+    Text,
+} from '@/components/ui';
+import type { Paginator } from '@/components/ui/pagination';
+
+interface Status {
+    value: string;
+    label: string;
+    color: string;
+}
+
+interface PageRow {
+    id: number;
+    title: string;
+    url: string;
+    status: Status;
+    published_locales: string[];
+    updated_at: string;
+    is_home: boolean;
+    deletable: boolean;
+}
+
+interface Filters {
+    q: string;
+    status: string;
+    sort: string;
+    direction: 'asc' | 'desc';
+}
+
+const props = defineProps<{
+    pages: Paginator<PageRow>;
+    filters: Filters;
+    statuses: Status[];
+    locales: LocaleOption[];
+    categories: { id: number; name: string }[];
+    can: { create: boolean; edit: boolean; delete: boolean };
+}>();
+
+const search = ref(props.filters.q);
+const status = ref(props.filters.status);
+const statusLabel = computed(() => props.statuses.find((option) => option.value === status.value)?.label);
+const bulkEnabled = computed(() => props.can.edit || props.can.delete);
+
+function visit(changes: Partial<Filters>): void {
+    const query = { ...props.filters, q: search.value, status: status.value, ...changes };
+    const params = Object.fromEntries(Object.entries(query).filter(([, value]) => value !== ''));
+
+    router.get('/admin/pages', params, { preserveState: true, preserveScroll: true, replace: true });
+}
+
+let timer: ReturnType<typeof setTimeout> | undefined;
+watch(search, () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => visit({}), 300);
+});
+watch(status, () => visit({}));
+
+function sortBy(column: string): void {
+    const direction = props.filters.sort === column && props.filters.direction === 'asc' ? 'desc' : 'asc';
+    visit({ sort: column, direction });
+}
+
+const { selected, all, some, clear, toggleRow } = useSelection(() => props.pages.data.map((row) => row.id));
+
+const creating = useForm({ title: '' });
+
+function create(): void {
+    creating.post('/admin/pages');
+}
+
+const duplicating = useForm({ title: '' });
+const duplicateId = ref<number | null>(null);
+
+function duplicate(row: PageRow): void {
+    duplicateId.value = row.id;
+    duplicating.clearErrors();
+    duplicating.title = `Copy of ${row.title}`;
+    modal('duplicate').show();
+}
+
+function confirmDuplicate(): void {
+    duplicating.post(`/admin/pages/${duplicateId.value}/duplicate`);
+}
+
+const deleting = ref<PageRow | null>(null);
+
+function confirmDelete(row: PageRow): void {
+    deleting.value = row;
+    modal('confirm-delete').show();
+}
+
+function destroy(): void {
+    if (!deleting.value) {
+        return;
+    }
+
+    router.delete(`/admin/pages/${deleting.value.id}`, {
+        preserveScroll: true,
+        onFinish: () => modal('confirm-delete').close(),
+    });
+}
+
+function bulk(action: string): void {
+    router.post('/admin/pages/bulk', { action, ids: selected.value }, { preserveScroll: true, onSuccess: clear });
+}
+
+const categorizing = useForm<{ action: string; ids: number[]; category_id: number | null }>({
+    action: 'category',
+    ids: [],
+    category_id: null,
+});
+
+function addToCategory(): void {
+    categorizing.ids = selected.value;
+    categorizing.post('/admin/pages/bulk', {
+        preserveScroll: true,
+        onSuccess: () => {
+            categorizing.reset();
+            modal('bulk-category').close();
+            clear();
+        },
+    });
+}
+
+function deleteSelected(): void {
+    router.post(
+        '/admin/pages/bulk',
+        { action: 'delete', ids: selected.value },
+        {
+            preserveScroll: true,
+            onSuccess: clear,
+            onFinish: () => modal('bulk-delete').close(),
+        },
+    );
+}
+</script>
+
+<template>
+    <AdminLayout title="Pages">
+        <template #header>
+            <Breadcrumbs>
+                <BreadcrumbsItem>Pages</BreadcrumbsItem>
+            </Breadcrumbs>
+        </template>
+
+        <div class="grid gap-6">
+            <div v-if="selected.length === 0" class="flex flex-wrap items-center gap-3">
+                <ModalTrigger v-if="can.create" name="add-new">
+                    <Button variant="primary" size="sm" icon="plus" icon-variant="outline" class="shrink-0">Add</Button>
+                </ModalTrigger>
+
+                <Dropdown>
+                    <template #trigger>
+                        <Button size="sm" icon="funnel" icon-variant="outline" class="shrink-0">Filter</Button>
+                    </template>
+                    <Menu>
+                        <MenuRadioGroup v-model="status" heading="Status">
+                            <MenuRadio value="">All</MenuRadio>
+                            <MenuRadio v-for="option in statuses" :key="option.value" :value="option.value">{{
+                                option.label
+                            }}</MenuRadio>
+                        </MenuRadioGroup>
+                        <template v-if="status !== ''">
+                            <MenuSeparator />
+                            <MenuItem icon="x-mark" @select="status = ''">Clear filters</MenuItem>
+                        </template>
+                    </Menu>
+                </Dropdown>
+                <Badge v-if="statusLabel" as="button" size="sm" icon="x-mark" @click="status = ''">{{
+                    statusLabel
+                }}</Badge>
+
+                <Input
+                    v-model="search"
+                    icon="magnifying-glass"
+                    size="sm"
+                    placeholder="Search..."
+                    clearable
+                    class="ms-auto min-w-40 flex-1 sm:w-52 sm:flex-none"
+                />
+            </div>
+
+            <BulkBar v-else-if="bulkEnabled" :count="selected.length" @clear="clear">
+                <template v-if="can.edit">
+                    <MenuItem icon="eye" @select="bulk('publish')">Publish</MenuItem>
+                    <MenuItem icon="eye-slash" @select="bulk('unpublish')">Unpublish</MenuItem>
+                    <MenuItem v-if="categories.length > 0" icon="tag" @select="modal('bulk-category').show()"
+                        >Add to category</MenuItem
+                    >
+                </template>
+                <template v-if="can.delete">
+                    <MenuSeparator v-if="can.edit" />
+                    <MenuItem icon="trash" variant="danger" @select="modal('bulk-delete').show()">Delete</MenuItem>
+                </template>
+            </BulkBar>
+
+            <Table :paginate="pages" class="md:[&_table]:table-fixed">
+                <TableColumns>
+                    <TableColumn v-if="bulkEnabled" class="w-11 ps-3!">
+                        <Checkbox v-model="all" :indeterminate="some" aria-label="Select all" />
+                    </TableColumn>
+                    <TableColumn
+                        sortable
+                        :sorted="filters.sort === 'title'"
+                        :direction="filters.direction"
+                        @sort="sortBy('title')"
+                        >Title</TableColumn
+                    >
+                    <TableColumn v-if="locales.length > 0" class="w-1/5">Languages</TableColumn>
+                    <TableColumn class="w-1/6">Status</TableColumn>
+                    <TableColumn
+                        class="w-1/6"
+                        sortable
+                        :sorted="filters.sort === 'updated_at'"
+                        :direction="filters.direction"
+                        @sort="sortBy('updated_at')"
+                        >Last updated</TableColumn
+                    >
+                    <TableColumn class="w-12" />
+                </TableColumns>
+                <TableRows>
+                    <TableRow
+                        v-for="row in pages.data"
+                        :key="row.id"
+                        :class="selected.includes(row.id) ? 'bg-zinc-50 dark:bg-zinc-900' : undefined"
+                        @dblclick="bulkEnabled && toggleRow($event, row.id)"
+                        @mousedown="$event.detail > 1 && $event.preventDefault()"
+                    >
+                        <TableCell v-if="bulkEnabled" class="ps-3!">
+                            <Checkbox v-model="selected" :value="row.id" :aria-label="`Select ${row.title}`" />
+                        </TableCell>
+                        <TableCell>
+                            <div class="flex min-w-0 items-center justify-between gap-2">
+                                <a :href="`/admin/pages/${row.id}/edit`" class="flex min-w-0 items-center gap-2">
+                                    <Text variant="strong" class="truncate hover:underline">{{ row.title }}</Text>
+                                </a>
+                                <Badge v-if="row.is_home" size="sm" class="md:mr-6">Homepage</Badge>
+                            </div>
+                        </TableCell>
+                        <TableCell v-if="locales.length > 0" class="whitespace-nowrap">
+                            <LanguageCodes :locales="locales" :active="row.published_locales" />
+                        </TableCell>
+                        <TableCell>
+                            <StatusBadge :color="row.status.color">{{ row.status.label }}</StatusBadge>
+                        </TableCell>
+                        <TableCell class="whitespace-nowrap">{{ row.updated_at }}</TableCell>
+                        <TableCell align="end">
+                            <Dropdown align="end">
+                                <template #trigger>
+                                    <Button variant="ghost" size="sm" icon="ellipsis-horizontal" square />
+                                </template>
+                                <Menu>
+                                    <MenuItem icon="eye" :href="row.url" external>View</MenuItem>
+                                    <MenuItem v-if="can.create" icon="document-duplicate" @select="duplicate(row)"
+                                        >Duplicate</MenuItem
+                                    >
+                                    <MenuItem v-if="can.edit" icon="pencil" :href="`/admin/pages/${row.id}/edit`"
+                                        >Edit</MenuItem
+                                    >
+                                    <template v-if="row.deletable && can.delete">
+                                        <MenuSeparator />
+                                        <MenuItem icon="trash" variant="danger" @select="confirmDelete(row)"
+                                            >Delete</MenuItem
+                                        >
+                                    </template>
+                                </Menu>
+                            </Dropdown>
+                        </TableCell>
+                    </TableRow>
+                </TableRows>
+            </Table>
+        </div>
+
+        <Modal name="add-new" heading="Add a new page" class="md:w-96">
+            <form class="grid gap-6" @submit.prevent="create">
+                <Input
+                    v-model="creating.title"
+                    label="Title"
+                    badge="Required"
+                    :error="creating.errors.title"
+                    autofocus
+                />
+                <div class="flex">
+                    <Spacer />
+                    <Button type="submit" variant="primary" :loading="creating.processing">Create</Button>
+                </div>
+            </form>
+        </Modal>
+
+        <Modal name="duplicate" heading="Duplicate page" class="md:w-96">
+            <form class="grid gap-6" @submit.prevent="confirmDuplicate">
+                <Input v-model="duplicating.title" label="Title" :error="duplicating.errors.title" autofocus />
+                <div class="flex gap-3">
+                    <Spacer />
+                    <ModalClose>
+                        <Button variant="ghost">Cancel</Button>
+                    </ModalClose>
+                    <Button type="submit" variant="primary" icon="document-duplicate" :loading="duplicating.processing"
+                        >Duplicate</Button
+                    >
+                </div>
+            </form>
+        </Modal>
+
+        <Modal v-if="can.edit" name="bulk-category" heading="Add to category" class="md:w-96">
+            <form class="grid gap-6" @submit.prevent="addToCategory">
+                <Select
+                    v-model="categorizing.category_id"
+                    label="Category"
+                    placeholder="Choose a category…"
+                    searchable
+                    :error="categorizing.errors.category_id"
+                >
+                    <SelectOption v-for="category in categories" :key="category.id" :value="category.id">{{
+                        category.name
+                    }}</SelectOption>
+                </Select>
+                <div class="flex gap-3">
+                    <Spacer />
+                    <ModalClose>
+                        <Button variant="ghost">Cancel</Button>
+                    </ModalClose>
+                    <Button type="submit" variant="primary" :loading="categorizing.processing">Add</Button>
+                </div>
+            </form>
+        </Modal>
+
+        <Modal v-if="can.delete" name="bulk-delete" heading="Delete the selected pages?" class="min-w-88">
+            <Text>This action cannot be reversed.</Text>
+            <div class="mt-6 flex gap-3">
+                <Spacer />
+                <ModalClose>
+                    <Button>No, Keep them.</Button>
+                </ModalClose>
+                <Button variant="danger" @click="deleteSelected">Yes, Delete them!</Button>
+            </div>
+        </Modal>
+
+        <Modal name="confirm-delete" heading="Confirm delete" class="min-w-88">
+            <Text>
+                Are you sure you want to delete "<span class="text-black dark:text-white">{{ deleting?.title }}</span>"
+                ?
+            </Text>
+            <Text>This action cannot be reversed.</Text>
+            <div class="mt-6 flex gap-3">
+                <Spacer />
+                <ModalClose>
+                    <Button>No, Keep it.</Button>
+                </ModalClose>
+                <Button variant="danger" @click="destroy">Yes, Delete it!</Button>
+            </div>
+        </Modal>
+    </AdminLayout>
+</template>

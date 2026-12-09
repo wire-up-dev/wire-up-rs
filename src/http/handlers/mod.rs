@@ -6,6 +6,7 @@ pub mod admin_placeholders;
 pub mod admin_search;
 pub mod auth;
 pub mod mcp;
+pub mod pages;
 pub mod passkeys;
 pub mod roles;
 pub mod site;

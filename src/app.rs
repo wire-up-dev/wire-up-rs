@@ -36,6 +36,7 @@ pub fn configure() -> ApplicationBuilder {
             });
         })
         .with_middleware(|middleware, _| {
+            middleware.trust_proxies(["127.0.0.1", "::1"]);
             middleware.append(serve_redirects);
             middleware.append(set_locale);
             middleware.web(|web| {

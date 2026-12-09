@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use app::models::{RecordType, Role, User};
+use app::models::{Page, RecordType, Role, User};
 use laravel::db::Json;
 use laravel::http::Method;
 use laravel::model::create;
@@ -49,6 +49,11 @@ const ROUTES: &[AdminRoute] = &[
     write("POST", "/admin/users/{user}/invitation", Some("users.edit")),
     write("POST", "/admin/users/{user}/impersonate", Some("users.edit")),
     get("/admin/pages", Some("pages.view")),
+    write("POST", "/admin/pages", Some("pages.create")),
+    write("POST", "/admin/pages/bulk", Some("pages.edit")),
+    get("/admin/pages/{page}/edit", Some("pages.view")),
+    write("POST", "/admin/pages/{page}/duplicate", Some("pages.create")),
+    write("DELETE", "/admin/pages/{page}", Some("pages.delete")),
     get("/admin/records/{record_type}", Some("records.news.view")),
     get("/admin/categories", Some("categories.view")),
     get("/admin/redirects", SETTINGS),
@@ -111,6 +116,8 @@ fn body(route: &AdminRoute, role_id: i64) -> Value {
         "/admin/account/tokens" => json!({ "name": "Laptop", "access": "read", "days": 30, "password": "password" }),
         "/admin/account" => json!({ "name": "Nia", "email": "nia@example.com" }),
         "/admin/account/appearance" => json!({ "appearance": "dark" }),
+        "/admin/pages" | "/admin/pages/{page}/duplicate" => json!({ "title": "Copy" }),
+        "/admin/pages/bulk" => json!({ "action": "publish", "ids": [] }),
         _ => json!({}),
     }
 }
@@ -118,6 +125,7 @@ fn body(route: &AdminRoute, role_id: i64) -> Value {
 struct Fixtures {
     member: User,
     member_role: Role,
+    page: Page,
 }
 
 impl Fixtures {
@@ -129,13 +137,19 @@ impl Fixtures {
             .unwrap();
         let member_role = Role::preset("member").await.unwrap();
         let member = user_with(&member_role).await;
+        let page = Page::factory().create().await.unwrap();
 
-        Self { member, member_role }
+        Self {
+            member,
+            member_role,
+            page,
+        }
     }
 
     fn path(&self, uri: &str) -> String {
         uri.replace("{user}", &self.member.id.to_string())
             .replace("{token}", "1")
+            .replace("{page}", &self.page.id.to_string())
             .replace("{record_type}", "news")
     }
 }
@@ -233,11 +247,11 @@ async fn placeholder_pages_show_their_title_and_settings_tabs(app: Application) 
         .component("Placeholder")
         .equals("title", "Design")
         .equals("settings", true);
-    app.get("/admin/pages")
+    app.get("/admin/categories")
         .acting_as(&owner)
         .await
         .assert_inertia()
-        .equals("title", "Pages")
+        .equals("title", "Categories")
         .equals("settings", false);
     app.get("/admin/records/missing")
         .acting_as(&owner)
