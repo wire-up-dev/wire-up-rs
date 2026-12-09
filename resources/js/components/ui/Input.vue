@@ -23,6 +23,7 @@ const props = withDefaults(
         viewable?: boolean;
         clearable?: boolean;
         copyable?: boolean;
+        openable?: boolean;
         disabled?: boolean;
         readonly?: boolean;
         required?: boolean;
@@ -39,7 +40,11 @@ const copied = ref(false);
 
 const effectiveType = computed(() => (props.viewable && revealed.value ? 'text' : props.type));
 
-const hasTrailing = computed(() => props.viewable || props.clearable || props.copyable);
+function open() {
+    window.open(String(model.value ?? '').trim(), '_blank', 'noopener');
+}
+
+const hasTrailing = computed(() => props.openable || props.viewable || props.clearable || props.copyable);
 
 async function copy() {
     if (model.value === null || model.value === undefined) {
@@ -73,7 +78,7 @@ const sizes = {
                 :id="id"
                 v-model="model"
                 :type="effectiveType"
-                :placeholder="placeholder"
+                :placeholder="placeholder ?? (openable ? 'https://example.com' : undefined)"
                 :disabled="disabled"
                 :readonly="readonly"
                 :required="required"
@@ -102,6 +107,16 @@ const sizes = {
                     @click="revealed = !revealed"
                 >
                     <Icon :name="revealed ? 'eye-slash' : 'eye'" variant="mini" />
+                </button>
+                <button
+                    v-if="openable"
+                    type="button"
+                    class="rounded p-1 hover:text-zinc-800 disabled:opacity-50 disabled:hover:text-zinc-400 dark:hover:text-white"
+                    aria-label="Open in a new tab"
+                    :disabled="!/^https?:\/\//i.test(String(model ?? '').trim())"
+                    @click="open"
+                >
+                    <Icon name="arrow-up-right" variant="mini" />
                 </button>
                 <button
                     v-if="copyable"
@@ -137,7 +152,7 @@ const sizes = {
             :id="id"
             v-model="model"
             :type="effectiveType"
-            :placeholder="placeholder"
+            :placeholder="placeholder ?? (openable ? 'https://example.com' : undefined)"
             :disabled="disabled"
             :readonly="readonly"
             :required="required"
@@ -161,6 +176,16 @@ const sizes = {
                 @click="revealed = !revealed"
             >
                 <Icon :name="revealed ? 'eye-slash' : 'eye'" variant="mini" />
+            </button>
+            <button
+                v-if="openable"
+                type="button"
+                class="rounded p-1 hover:text-zinc-800 disabled:opacity-50 disabled:hover:text-zinc-400 dark:hover:text-white"
+                aria-label="Open in a new tab"
+                :disabled="!/^https?:\/\//i.test(String(model ?? '').trim())"
+                @click="open"
+            >
+                <Icon name="arrow-up-right" variant="mini" />
             </button>
             <button
                 v-if="copyable"

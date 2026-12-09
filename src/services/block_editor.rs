@@ -3,8 +3,13 @@ use laravel::validation::InvalidInput;
 use serde_json::{Map, Value, json};
 
 use crate::blocks::BlockType;
+use crate::http::handlers::content_list::category_options;
 use crate::localization;
-use crate::models::behaviours::{BlockInput, HasBlocks};
+use crate::models::behaviours::{BlockInput, HasBlocks, HasTranslations};
+use crate::models::{Page, Record, RecordType};
+use crate::services::menu_resolver::MENU_ICONS;
+use crate::services::settings;
+use crate::services::site_settings::SiteSettings;
 
 pub fn replace_recursive(base: &Value, replacement: &Value) -> Value {
     match (base, replacement) {
@@ -136,4 +141,83 @@ pub async fn check_blocks(errors: &mut InvalidInput, blocks: &[Value]) -> Vec<Bl
     }
 
     inputs
+}
+
+const NEWSLETTER_PROVIDERS: [&str; 3] = ["mailchimp", "kit", "buttondown"];
+
+pub async fn block_options() -> laravel::Result<Value> {
+    let mut record_types = Vec::new();
+    let mut bookable = Vec::new();
+
+    for record_type in RecordType::query().order_by(RecordType::position).get().await? {
+        if record_type.bookable {
+            bookable.push(record_type.id);
+        }
+        let fields: Vec<Value> = record_type
+            .displayable_fields()
+            .iter()
+            .map(|field| {
+                json!({
+                    "key": field.get("key").and_then(Value::as_str).unwrap_or_default(),
+                    "label": record_type.field_label(field),
+                })
+            })
+            .collect();
+        record_types.push(json!({
+            "id": record_type.id,
+            "name": record_type.display_name().await?,
+            "admin_only": record_type.admin_only,
+            "fields": fields,
+        }));
+    }
+
+    let mut services = Vec::new();
+    for record in Record::query()
+        .filter(Record::record_type_id.is_in(bookable))
+        .order_by(Record::id)
+        .get()
+        .await?
+    {
+        let title = record.translation("title").await?;
+        services.push(json!({
+            "id": record.id,
+            "title": if title.is_empty() { localization::t("Untitled").await } else { title },
+        }));
+    }
+
+    let mut pages = Vec::new();
+    for page in Page::all().await? {
+        pages.push((page.translation("title").await?, page.id.to_string()));
+    }
+    pages.sort();
+    let mut pages: Vec<Value> = pages
+        .into_iter()
+        .map(|(title, id)| json!({ "value": id, "label": title }))
+        .collect();
+    pages.push(json!({ "value": "auth:login", "label": localization::t("Login").await }));
+    let site = SiteSettings::current().await?;
+    if site.allows_registration() {
+        pages.push(json!({ "value": "auth:register", "label": localization::t("Register").await }));
+    }
+
+    let stored = settings::cached().await?;
+    let text = |key: &str| {
+        settings::path(&stored, key)
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned()
+    };
+    let newsletter =
+        NEWSLETTER_PROVIDERS.contains(&text("newsletter_provider").as_str()) && !text("newsletter_api_key").is_empty();
+
+    Ok(json!({
+        "record_types": record_types,
+        "pages": pages,
+        "categories": category_options().await?,
+        "services": services,
+        "newsletter_connected": newsletter,
+        "bookings_ready": !text("booking_timezone").is_empty(),
+        "icons": MENU_ICONS.to_vec(),
+        "header_bg": site.color("header_bg").unwrap_or_else(|| "#ffffff".to_owned()),
+    }))
 }

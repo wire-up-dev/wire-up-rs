@@ -154,6 +154,16 @@ impl RecordType {
             .unwrap_or_else(|| field_key(field))
     }
 
+    pub fn displayable_fields(&self) -> Vec<Field> {
+        self.field_list()
+            .into_iter()
+            .filter(|field| {
+                !["heading", "overview"].contains(&field_key(field).as_str())
+                    && !field_type(field).is_some_and(FieldType::is_media)
+            })
+            .collect()
+    }
+
     pub fn pick_fields(&self, keys: &[String]) -> Vec<Field> {
         keys.iter()
             .filter_map(|key| self.field_by_key(key))

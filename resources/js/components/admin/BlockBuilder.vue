@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, reactive, ref, watch } from 'vue';
 import { VueDraggable } from 'vue-draggable-plus';
+import { blockForms } from '@/components/admin/blocks';
+import type { BlockOptions } from '@/components/admin/blocks/fields';
 import BlockSourcePicker from '@/components/admin/BlockSourcePicker.vue';
 import {
     Button,
@@ -35,10 +37,14 @@ import {
 const props = defineProps<{
     blockTypes: BlockTypeOption[];
     locale: string;
+    multiLocale: boolean;
+    options: BlockOptions;
     errors: Partial<Record<string, string>>;
     excludeType: string;
     excludeId: number;
 }>();
+
+defineEmits<{ switchLocale: [] }>();
 
 const blocks = defineModel<EditorBlock[]>({ required: true });
 
@@ -209,7 +215,16 @@ function error(index: number): string | undefined {
                 </div>
 
                 <div v-if="open.has(key(block))" class="grid gap-6 p-4">
-                    <slot name="block" :block="block" :index="index" />
+                    <component
+                        :is="blockForms[block.type]"
+                        v-if="blockForms[block.type] && types.get(block.type)"
+                        :content="block.content"
+                        :locale="locale"
+                        :multi-locale="multiLocale"
+                        :options="options"
+                        :block-type="types.get(block.type)"
+                        @switch-locale="$emit('switchLocale')"
+                    />
 
                     <Input
                         v-if="types.get(block.type)?.has_anchor"

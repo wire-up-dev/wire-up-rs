@@ -2,6 +2,7 @@
 import { useForm } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import BlockBuilder from '@/components/admin/BlockBuilder.vue';
+import type { BlockOptions } from '@/components/admin/blocks/fields';
 import LayoutFields, { type LayoutForm } from '@/components/admin/LayoutFields.vue';
 import SlugInput from '@/components/admin/SlugInput.vue';
 import TranslatedField from '@/components/admin/TranslatedField.vue';
@@ -59,6 +60,7 @@ const props = defineProps<{
     form: EditorForm;
     blocks: EditorBlock[];
     block_types: BlockTypeOption[];
+    block_options: BlockOptions;
     locale: string;
     default_locale: string;
     locales: { code: string; name: string }[];
@@ -199,7 +201,10 @@ const lastEdited = computed(() => relativeTime(props.page.updated_at));
                             v-model="blocks"
                             :block-types="block_types"
                             :locale="locale"
+                            :multi-locale="multiLocale"
+                            :options="block_options"
                             :errors="form.errors"
+                            @switch-locale="switchLocale"
                             exclude-type="page"
                             :exclude-id="page.id"
                         />

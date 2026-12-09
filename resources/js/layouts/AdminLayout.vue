@@ -97,7 +97,7 @@ function logout() {
             </SidebarNav>
             <Spacer />
             <Text size="xs" variant="subtle" class="px-2 group-data-[collapsed]/sidebar:lg:hidden">
-                Made with <a href="https://wire-up.dev" target="_blank" class="underline">Wire Up</a>
+                Made with <a :href="'https://wire-up.dev'" target="_blank" class="underline">Wire Up</a>
                 {{ admin?.version }}
             </Text>
         </Sidebar>

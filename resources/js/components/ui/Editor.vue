@@ -310,7 +310,7 @@ const popoverCard = 'grid gap-3';
                             <input
                                 v-model="linkUrl"
                                 type="url"
-                                placeholder="https://"
+                                :placeholder="'https://'"
                                 class="h-8 w-full rounded-md border border-zinc-200 bg-white px-2 text-sm text-zinc-800 focus:ring-2 focus:ring-accent focus:outline-hidden dark:border-white/10 dark:bg-white/10 dark:text-white"
                             />
                             <div class="flex items-center justify-between gap-2">

@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use app::models::behaviours::BlockInput;
 use app::models::{Block, HasBlocks, HasTranslations, Page, Record, RecordType, Role, User};
 use app::services::block_editor::replace_recursive;
-use app::services::content_editor;
+use app::services::{content_editor, settings};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::{Map, Value, json};
@@ -213,4 +213,95 @@ async fn blocks_can_be_copied_from_pages_and_records_staff_can_view(app: Applica
         .acting_as(&editor)
         .await
         .assert_status(404);
+}
+
+#[laravel::test]
+async fn the_editor_sends_the_options_block_forms_choose_from(app: Application) {
+    let editor = user_with("editor").await;
+    let page = page_with("About", &[]).await;
+    let contact = page_with("Contact", &[]).await;
+    let events = RecordType::factory()
+        .state(|record_type, _| {
+            record_type
+                .key("events".to_owned())
+                .name("Events".to_owned())
+                .fields(Some(json!([
+                    { "key": "heading", "type": "text", "label": { "en": "Heading" } },
+                    { "key": "overview", "type": "rich-text", "label": { "en": "Overview" } },
+                    { "key": "location", "type": "text", "label": { "en": "Location" } },
+                    { "key": "photo", "type": "photo", "label": { "en": "Photo" } },
+                ])))
+        })
+        .create()
+        .await
+        .unwrap();
+    let services = RecordType::factory()
+        .state(|record_type, _| record_type.key("services".to_owned()).bookable(true))
+        .create()
+        .await
+        .unwrap();
+    let massage = create!(Record::factory() { record_type_id: services.id })
+        .await
+        .unwrap();
+    massage
+        .store_translations(&BTreeMap::from([(
+            "title".to_owned(),
+            BTreeMap::from([("en".to_owned(), "Massage".to_owned())]),
+        )]))
+        .await
+        .unwrap();
+    create!(Record::factory() { record_type_id: events.id }).await.unwrap();
+
+    let response = app
+        .get(format!("/admin/pages/{}/edit", page.id))
+        .acting_as(&editor)
+        .await;
+    let inertia = response.assert_inertia();
+    inertia
+        .equals(
+            "block_options.pages",
+            json!([
+                { "value": page.id.to_string(), "label": "About" },
+                { "value": contact.id.to_string(), "label": "Contact" },
+                { "value": "auth:login", "label": "Login" },
+            ]),
+        )
+        .equals(
+            "block_options.services",
+            json!([{ "id": massage.id, "title": "Massage" }]),
+        )
+        .equals("block_options.newsletter_connected", false)
+        .equals("block_options.bookings_ready", false);
+
+    let types = inertia.prop("block_options.record_types").cloned().unwrap_or_default();
+    let listed = types
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|record_type| record_type["id"] == events.id)
+        .cloned();
+    assert_eq!(
+        listed.map(|record_type| record_type["fields"].clone()),
+        Some(json!([{ "key": "location", "label": "Location" }]))
+    );
+
+    settings::set(vec![
+        ("newsletter_provider".to_owned(), json!("kit")),
+        ("newsletter_api_key".to_owned(), json!("key")),
+        ("booking_timezone".to_owned(), json!("America/Toronto")),
+        ("allow_registration".to_owned(), json!(true)),
+    ])
+    .await
+    .unwrap();
+
+    app.get(format!("/admin/pages/{}/edit", page.id))
+        .acting_as(&editor)
+        .await
+        .assert_inertia()
+        .equals("block_options.newsletter_connected", true)
+        .equals("block_options.bookings_ready", true)
+        .equals(
+            "block_options.pages.3",
+            json!({ "value": "auth:register", "label": "Register" }),
+        );
 }

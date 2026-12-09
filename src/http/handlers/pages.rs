@@ -177,6 +177,7 @@ pub async fn edit(
             form => content_editor::form_json(&page, &menu_keys).await?,
             blocks => block_editor::editor_blocks(&page).await?,
             block_types => block_editor::block_types(),
+            block_options => block_editor::block_options().await?,
             locale => content_editor::requested_locale(&query.locale, &locales),
             default_locale => localization::default_locale(),
             locales => locales,

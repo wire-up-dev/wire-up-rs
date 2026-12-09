@@ -1,0 +1,33 @@
+<script setup lang="ts">
+import { Switch } from '@/components/ui';
+import BlockRichText from './BlockRichText.vue';
+import type { BlockFormProps, Translated } from './fields';
+import HeadingLevel from './HeadingLevel.vue';
+
+defineProps<BlockFormProps & { content: { heading: Translated; intro: Translated; hasBackground: boolean } }>();
+
+defineEmits<{ switchLocale: [] }>();
+</script>
+
+<template>
+    <div class="flex flex-col gap-6">
+        <BlockRichText
+            :target="content"
+            field="heading"
+            label="Heading"
+            :locale="locale"
+            :multi-locale="multiLocale"
+            @switch-locale="$emit('switchLocale')"
+        />
+        <HeadingLevel :target="content" />
+        <BlockRichText
+            :target="content"
+            field="intro"
+            label="Subheading"
+            :locale="locale"
+            :multi-locale="multiLocale"
+            @switch-locale="$emit('switchLocale')"
+        />
+        <Switch v-model="content.hasBackground" label="Use background color" align="left" />
+    </div>
+</template>
