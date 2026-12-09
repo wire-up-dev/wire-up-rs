@@ -2,6 +2,7 @@ use std::net::IpAddr;
 
 use laravel::auth::{Authenticatable, RememberToken};
 use laravel::hash::PasswordHash;
+use laravel::mail::Address;
 use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
 use laravel::time::{Timestamp, civil};
 
@@ -97,6 +98,12 @@ impl User {
         } else {
             "Developer".to_string()
         })
+    }
+}
+
+impl From<&User> for Address {
+    fn from(user: &User) -> Self {
+        Address::new(&user.email).with_name(&user.name)
     }
 }
 

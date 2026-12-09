@@ -1,0 +1,76 @@
+{% from "auth.components" import home_link %}
+<!DOCTYPE html>
+<html lang="{{ locale }}" dir="{{ locale_dir }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    {% if site.favicon %}
+    <link rel="icon" href="{{ site.favicon }}">
+    {% else %}
+    <link rel="icon" type="image/png" href="/images/favicon-96x96.png" sizes="96x96">
+    <link rel="icon" type="image/svg+xml" href="/images/favicon.svg">
+    <link rel="shortcut icon" href="/favicon.ico">
+    <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon.png">
+    {% endif %}
+    {{ vite("resources/css/site.css", "resources/js/site.ts") }}
+    {% if site.consent %}<template data-consent="head">{% include "site.head-scripts" %}</template>{% else %}{% include "site.head-scripts" %}{% endif %}
+    {% with theme = site.theme %}{% include "site.theme" %}{% endwith %}
+    <title>{% if title %}{{ title }} | {% endif %}{{ site.site_name }}</title>
+</head>
+{% set panel_side = "md:order-last" if auth_image_side == "right" else "" %}
+{% macro panel(class, overlay) -%}
+<div class="relative hidden flex-col bg-cover bg-center text-white md:flex dark:border-neutral-800 {{ class }} {{ panel_side }}"{% if auth_image %} style="background-image: url('{{ auth_image }}')"{% endif %}>
+    <div class="absolute inset-0 {{ overlay if auth_image else "bg-neutral-900" }}"></div>
+    {{ home_link("relative z-20 flex items-center text-lg font-medium", "h-10 w-64") }}
+    <blockquote class="relative z-20 mt-auto space-y-2">
+        <p class="text-lg font-medium">&ldquo;{{ quote }}&rdquo;</p>
+        <footer class="font-medium">{{ quote_author }}</footer>
+    </blockquote>
+</div>
+{%- endmacro %}
+{% set body_bg = {"card": "bg-neutral-100", "split-card": "bg-zinc-100"} %}
+<body class="min-h-screen antialiased font-(family-name:--wire-body-font) text-zinc-800 dark:text-white {{ body_bg[layout] if layout in body_bg else "bg-white" }} dark:bg-linear-to-b dark:from-neutral-950 dark:to-neutral-900" data-auth-layout="{{ layout }}">
+    {% if layout == "card" %}
+    <div class="flex min-h-svh flex-col items-center justify-center gap-6 p-6 md:p-10">
+        <div class="flex w-full max-w-md flex-col gap-6">
+            {{ home_link(logo_class="h-9 w-72") }}
+            <div class="rounded-xl border bg-white text-stone-800 shadow-xs dark:border-stone-800 dark:bg-stone-950 dark:text-white">
+                <div class="flex flex-col gap-6 px-10 py-8">
+    {% elif layout == "split" %}
+    <div class="relative grid h-dvh flex-col items-center justify-center px-8 sm:px-0 md:max-w-none md:grid-cols-2 md:px-0">
+        {{ panel("h-full p-10 " ~ ("dark:border-s" if auth_image_side == "right" else "dark:border-e"), "bg-neutral-900/50") }}
+        <div class="w-full md:p-8">
+            <div class="mx-auto flex w-full flex-col justify-center gap-6 sm:w-87">
+                {{ home_link("z-20 flex flex-col items-center gap-2 font-medium md:hidden", "h-9 w-72") }}
+    {% elif layout == "split-card" %}
+    <div class="flex min-h-dvh items-center justify-center p-6">
+        <div class="grid w-full max-w-4xl overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-xl md:grid-cols-2 dark:border-neutral-800 dark:bg-neutral-900">
+            {{ panel("min-h-[26rem] p-8", "bg-neutral-900/40") }}
+            <div class="p-8 sm:p-10">
+                <div class="mx-auto flex w-full max-w-sm flex-col justify-center gap-6">
+                    {{ home_link("z-20 flex flex-col items-center gap-2 font-medium md:hidden", "h-9 w-72") }}
+    {% else %}
+    <div class="flex min-h-svh flex-col items-center justify-center gap-6 p-6 md:p-10">
+        <div class="flex w-full max-w-sm flex-col gap-2">
+            {{ home_link(logo_class="h-9 w-72") }}
+            <div class="flex flex-col gap-6">
+    {% endif %}
+    {% block form %}{% endblock %}
+    {% if layout == "split" %}
+            </div>
+        </div>
+    </div>
+    {% elif layout == "card" or layout == "split-card" %}
+                </div>
+            </div>
+        </div>
+    </div>
+    {% else %}
+            </div>
+        </div>
+    </div>
+    {% endif %}
+    {% if site.body_scripts %}{% if site.consent %}<template data-consent="body">{{ site.body_scripts|safe }}</template>{% else %}{{ site.body_scripts|safe }}{% endif %}{% endif %}
+</body>
+</html>

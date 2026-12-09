@@ -1,7 +1,8 @@
+use laravel::auth::{Authenticate, RedirectIfAuthenticated};
 use laravel::http::middleware::{PreventRequestForgery, Throttle};
 use laravel::prelude::*;
 
-use crate::http::handlers::{admin, site, ui};
+use crate::http::handlers::{admin, auth, site, ui};
 use crate::http::middleware::cache_public_pages;
 
 pub fn routes(route: &mut Router) {
@@ -15,6 +16,19 @@ pub fn routes(route: &mut Router) {
         .middleware(Throttle::per_minute(30));
     route.get("/", site::home).middleware(cache_public_pages);
     route.get("/ui", ui::show);
+
+    route.middleware(RedirectIfAuthenticated).group(|route| {
+        route.get("/login", auth::show_login);
+        route.post("/login", auth::login);
+        route.get("/forgot-password", auth::show_forgot_password);
+        route.post("/forgot-password", auth::send_reset_link);
+        route.get("/reset-password/{token}", auth::show_reset_password);
+        route.post("/reset-password", auth::reset_password);
+    });
+    route.middleware(Authenticate).group(|route| {
+        route.post("/logout", auth::logout);
+    });
+
     route.get("/admin", admin::show);
     route
         .get("/{record_type}/{slug}", site::record)

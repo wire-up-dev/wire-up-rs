@@ -1,0 +1,25 @@
+{% extends "auth.layout" %}
+{% from "auth.components" import heading, field, submit, link, status %}
+{% block form %}
+{{ heading(t("Log in to your account")) }}
+{{ status() }}
+<form method="POST" action="/login" class="flex flex-col gap-6">
+    {{ csrf_field() }}
+    {{ field("email", t("Email address"), type="email", value=old("email"), placeholder="email@example.com", autocomplete="email webauthn", autofocus=true) }}
+    <div class="relative">
+        {{ field("password", t("Password"), type="password", placeholder=t("Password"), autocomplete="current-password") }}
+        {{ link("/forgot-password", t("Forgot your password?"), "absolute end-0 top-0 text-sm") }}
+    </div>
+    <label class="flex items-center gap-2 text-sm">
+        <input type="checkbox" name="remember" value="1"{% if old("remember") %} checked{% endif %} class="size-4 rounded-sm accent-(--wire-accent)">
+        {{ t("Remember me") }}
+    </label>
+    {{ submit(t("Log in")) }}
+</form>
+{% if page.allows_registration %}
+<div class="space-x-1 text-center text-sm text-zinc-600 dark:text-zinc-400 rtl:space-x-reverse">
+    <span>{{ t("Don't have an account?") }}</span>
+    {{ link("/register", t("Sign up")) }}
+</div>
+{% endif %}
+{% endblock %}

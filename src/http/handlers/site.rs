@@ -18,7 +18,7 @@ use crate::services::site_view::{self, CurrentRequest};
 
 const INDEX_PER_PAGE: u64 = 12;
 
-async fn current_request(auth: &Auth<User>, request: &Request) -> laravel::Result<CurrentRequest> {
+pub(crate) async fn current_request(auth: &Auth<User>, request: &Request) -> laravel::Result<CurrentRequest> {
     let path = localization::url(request.path()).await;
 
     Ok(CurrentRequest {
