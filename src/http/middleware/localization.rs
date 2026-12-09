@@ -46,11 +46,7 @@ pub async fn set_locale(request: Request, next: Next) -> Response {
 
 #[middleware]
 pub async fn share_locale(request: Request, next: Next) -> Response {
-    let locale = localization::current_locale();
-
-    laravel::view::share("locale", &locale);
-    laravel::view::share("locale_dir", localization::locale_direction(Some(&locale)).await);
-    laravel::view::share(localization::UI_STRINGS_VIEW_KEY, localization::ui_lines(&locale).await);
+    localization::use_locale(&localization::current_locale()).await;
 
     next.run(request).await
 }

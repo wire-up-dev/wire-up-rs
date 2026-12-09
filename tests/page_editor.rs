@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use app::models::behaviours::{Content, HasRevisions};
+use app::models::behaviours::{Content, HasBlocks, HasRevisions};
 use app::models::{
     Activity, Category, ContentStatus, HasCategories, HasSlugs, HasTranslations, Locale, Page, Redirect, Revision,
     Role, Translation, User,
@@ -393,4 +393,102 @@ async fn saving_stops_when_the_page_changed_since_it_was_opened(app: Application
         .assert_invalid_messages(&[("version", CHANGED_ELSEWHERE)]);
 
     assert_eq!(page.translation("title").await.unwrap(), "Theirs");
+}
+
+async fn open_preview(app: &Application, editor: &User, page: &Page, changes: Value) -> String {
+    let response = app
+        .post(format!("/admin/pages/{}/preview", page.id))
+        .json(with(form(page).await, changes))
+        .acting_as(editor)
+        .await;
+    response.assert_ok();
+
+    response.json()["url"].as_str().unwrap().to_owned()
+}
+
+#[laravel::test]
+async fn previews_render_unsaved_changes_in_the_site_layout(app: Application) {
+    update!(Locale::query().filter(Locale::code.eq("fr")) { active: true })
+        .await
+        .unwrap();
+    let editor = user_with("editor").await;
+    let page = titled("About").await;
+    let url = open_preview(
+        &app,
+        &editor,
+        &page,
+        json!({
+            "locale": "fr",
+            "title": { "en": "About", "fr": "À propos" },
+            "layout": { "hideHeader": true },
+            "blocks": [{
+                "id": null,
+                "type": "rich-text",
+                "content": { "heading": { "fr": "Bonjour tout le monde" }, "body": { "fr": "<p>Brouillon</p>" } },
+            }],
+        }),
+    )
+    .await;
+
+    assert!(url.starts_with(&format!("/admin/pages/{}/preview/", page.id)));
+    app.get(&url)
+        .acting_as(&editor)
+        .await
+        .assert_ok()
+        .assert_see_html("<html lang=\"fr\"")
+        .assert_see("<title>À propos")
+        .assert_see("Bonjour tout le monde")
+        .assert_see("Brouillon")
+        .assert_dont_see_html("<header");
+
+    assert_eq!(page.translation("title").await.unwrap(), "About");
+    assert!(page.block_entries().await.unwrap().is_empty());
+}
+
+#[laravel::test]
+async fn previews_belong_to_the_editor_who_opened_them(app: Application) {
+    let editor = user_with("editor").await;
+    let other = user_with("editor").await;
+    let page = titled("About").await;
+    let url = open_preview(&app, &editor, &page, json!({})).await;
+
+    app.get(&url).acting_as(&other).await.assert_status(404);
+    app.get(format!("/admin/pages/{}/preview/missing", page.id))
+        .acting_as(&editor)
+        .await
+        .assert_status(404);
+}
+
+#[laravel::test]
+async fn the_editor_offers_draft_links_only_for_unpublished_languages(app: Application) {
+    let editor = user_with("editor").await;
+    let mut page = titled("About").await;
+
+    let draft = app
+        .get(format!("/admin/pages/{}/edit", page.id))
+        .acting_as(&editor)
+        .await;
+    let inertia = draft.assert_inertia();
+    inertia.equals("draft_days", 7);
+    let link = inertia
+        .prop("draft_links.en")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned();
+    assert!(link.contains("/about?expires="), "{link}");
+    assert!(link.contains("signature="), "{link}");
+
+    update!(page {
+        status: ContentStatus::Published,
+        published_at: Some(laravel::time::Timestamp::from(laravel::now())),
+        metadata: Some(json!({ "published_locales": ["en"] })),
+    })
+    .await
+    .unwrap();
+
+    app.get(format!("/admin/pages/{}/edit", page.id))
+        .acting_as(&editor)
+        .await
+        .assert_inertia()
+        .equals("draft_links", json!({}));
 }

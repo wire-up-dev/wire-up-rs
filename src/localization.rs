@@ -54,6 +54,13 @@ pub fn set_current_locale(code: &str) {
     context::add_hidden(LOCALE_KEY, code.to_owned());
 }
 
+pub async fn use_locale(code: &str) {
+    set_current_locale(code);
+    laravel::view::share("locale", code);
+    laravel::view::share("locale_dir", locale_direction(Some(code)).await);
+    laravel::view::share(UI_STRINGS_VIEW_KEY, ui_lines(code).await);
+}
+
 pub async fn with_locale<T>(code: &str, work: impl IntoFuture<Output = T>) -> T {
     let previous = current_locale();
     set_current_locale(code);

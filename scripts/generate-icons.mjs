@@ -136,6 +136,7 @@ const names = [
     'shield-check',
     'shield-exclamation',
     'shopping-bag',
+    'share',
     'shopping-cart',
     'signal',
     'sparkles',

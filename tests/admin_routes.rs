@@ -55,6 +55,8 @@ const ROUTES: &[AdminRoute] = &[
     write("POST", "/admin/pages", Some("pages.create")),
     write("POST", "/admin/pages/bulk", Some("pages.edit")),
     get("/admin/pages/{page}/edit", Some("pages.edit")),
+    write("POST", "/admin/pages/{page}/preview", Some("pages.edit")),
+    get("/admin/pages/{page}/preview/{token}", Some("pages.edit")),
     write("PUT", "/admin/pages/{page}", Some("pages.edit")),
     write("POST", "/admin/pages/{page}/duplicate", Some("pages.create")),
     write("DELETE", "/admin/pages/{page}", Some("pages.delete")),
@@ -254,7 +256,11 @@ async fn staff_with_the_ability_open_each_page(app: Application) {
             holders.insert(ability, holder_of(ability).await);
         }
         let response = app.get(fixtures.path(route.uri)).acting_as(&holders[ability]).await;
-        let expected = if route.uri == "/admin/settings" { 302 } else { 200 };
+        let expected = match route.uri {
+            "/admin/settings" => 302,
+            "/admin/pages/{page}/preview/{token}" => 404,
+            _ => 200,
+        };
 
         assert_eq!(response.status(), expected, "GET {} as {ability}", route.uri);
     }

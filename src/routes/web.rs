@@ -92,6 +92,8 @@ pub fn routes(route: &mut Router) {
             route.post("/admin/pages", pages::store);
             route.post("/admin/pages/bulk", pages::bulk);
             route.get("/admin/pages/{page}/edit", pages::edit);
+            route.post("/admin/pages/{page}/preview", pages::preview);
+            route.get("/admin/pages/{page}/preview/{token}", pages::show_preview);
             route.post("/admin/pages/{page}/duplicate", pages::duplicate);
             route.put("/admin/pages/{page}", pages::update);
             route.delete("/admin/pages/{page}", pages::destroy);

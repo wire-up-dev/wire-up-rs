@@ -6,6 +6,8 @@ import Icon from './Icon.vue';
 import Tooltip from './Tooltip.vue';
 import type { IconName, IconVariant } from './icons';
 
+defineOptions({ inheritAttrs: false });
+
 export type ButtonVariant = 'outline' | 'primary' | 'filled' | 'ghost' | 'subtle' | 'danger';
 export type ButtonSize = 'base' | 'sm' | 'xs';
 
@@ -73,6 +75,7 @@ const tag = computed(() => (props.href ? (props.external ? 'a' : Link) : 'button
             :class="classes"
             :aria-label="square && tooltip ? tooltip : undefined"
             :data-loading="loading || undefined"
+            v-bind="$attrs"
         >
             <Icon v-if="loading" name="arrow-path" :variant="iconSize" class="animate-spin" />
             <Icon v-else-if="icon" :name="icon" :variant="iconSize" />
@@ -88,6 +91,7 @@ const tag = computed(() => (props.href ? (props.external ? 'a' : Link) : 'button
         :disabled="disabled || loading"
         :class="classes"
         :data-loading="loading || undefined"
+        v-bind="$attrs"
     >
         <Icon v-if="loading" name="arrow-path" :variant="iconSize" class="animate-spin" />
         <Icon v-else-if="icon" :name="icon" :variant="iconSize" />

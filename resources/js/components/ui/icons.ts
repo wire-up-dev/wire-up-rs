@@ -137,6 +137,7 @@ import {
     ShieldCheckIcon as outline_ShieldCheckIcon,
     ShieldExclamationIcon as outline_ShieldExclamationIcon,
     ShoppingBagIcon as outline_ShoppingBagIcon,
+    ShareIcon as outline_ShareIcon,
     ShoppingCartIcon as outline_ShoppingCartIcon,
     SignalIcon as outline_SignalIcon,
     SparklesIcon as outline_SparklesIcon,
@@ -302,6 +303,7 @@ import {
     ShieldCheckIcon as solid_ShieldCheckIcon,
     ShieldExclamationIcon as solid_ShieldExclamationIcon,
     ShoppingBagIcon as solid_ShoppingBagIcon,
+    ShareIcon as solid_ShareIcon,
     ShoppingCartIcon as solid_ShoppingCartIcon,
     SignalIcon as solid_SignalIcon,
     SparklesIcon as solid_SparklesIcon,
@@ -467,6 +469,7 @@ import {
     ShieldCheckIcon as mini_ShieldCheckIcon,
     ShieldExclamationIcon as mini_ShieldExclamationIcon,
     ShoppingBagIcon as mini_ShoppingBagIcon,
+    ShareIcon as mini_ShareIcon,
     ShoppingCartIcon as mini_ShoppingCartIcon,
     SignalIcon as mini_SignalIcon,
     SparklesIcon as mini_SparklesIcon,
@@ -632,6 +635,7 @@ import {
     ShieldCheckIcon as micro_ShieldCheckIcon,
     ShieldExclamationIcon as micro_ShieldExclamationIcon,
     ShoppingBagIcon as micro_ShoppingBagIcon,
+    ShareIcon as micro_ShareIcon,
     ShoppingCartIcon as micro_ShoppingCartIcon,
     SignalIcon as micro_SignalIcon,
     SparklesIcon as micro_SparklesIcon,
@@ -799,6 +803,7 @@ export type IconName =
     | 'shield-check'
     | 'shield-exclamation'
     | 'shopping-bag'
+    | 'share'
     | 'shopping-cart'
     | 'signal'
     | 'sparkles'
@@ -964,6 +969,7 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         'shield-check': outline_ShieldCheckIcon,
         'shield-exclamation': outline_ShieldExclamationIcon,
         'shopping-bag': outline_ShoppingBagIcon,
+        share: outline_ShareIcon,
         'shopping-cart': outline_ShoppingCartIcon,
         signal: outline_SignalIcon,
         sparkles: outline_SparklesIcon,
@@ -1128,6 +1134,7 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         'shield-check': solid_ShieldCheckIcon,
         'shield-exclamation': solid_ShieldExclamationIcon,
         'shopping-bag': solid_ShoppingBagIcon,
+        share: solid_ShareIcon,
         'shopping-cart': solid_ShoppingCartIcon,
         signal: solid_SignalIcon,
         sparkles: solid_SparklesIcon,
@@ -1292,6 +1299,7 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         'shield-check': mini_ShieldCheckIcon,
         'shield-exclamation': mini_ShieldExclamationIcon,
         'shopping-bag': mini_ShoppingBagIcon,
+        share: mini_ShareIcon,
         'shopping-cart': mini_ShoppingCartIcon,
         signal: mini_SignalIcon,
         sparkles: mini_SparklesIcon,
@@ -1456,6 +1464,7 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         'shield-check': micro_ShieldCheckIcon,
         'shield-exclamation': micro_ShieldExclamationIcon,
         'shopping-bag': micro_ShoppingBagIcon,
+        share: micro_ShareIcon,
         'shopping-cart': micro_ShoppingCartIcon,
         signal: micro_SignalIcon,
         sparkles: micro_SparklesIcon,

@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 use crate::http::handlers::content_list::{
     category_options, counted, locale_options, slugs, sort_direction, status_filter, statuses, titles,
 };
+use crate::http::handlers::site;
 use crate::http::handlers::users::{authorize, toast};
 use crate::localization;
 use crate::models::behaviours::{HasBlocks, HasPublishing, HasRevisions, HasSlugs, HasTranslations, PublishingStatus};
@@ -16,6 +17,7 @@ use crate::models::{ContentStatus, Page, User};
 use crate::services::block_editor;
 use crate::services::content_actions::{self, status_json};
 use crate::services::content_editor::{self, CHANGED_ELSEWHERE, ContentForm, EditorRules};
+use crate::services::previews::{self, PageDraft};
 use crate::services::redirects;
 use crate::services::role_presets::DEVELOPER;
 use crate::services::site_settings::SiteSettings;
@@ -164,6 +166,15 @@ pub async fn edit(
         .filter_map(|menu| menu["key"].as_str().map(str::to_owned))
         .collect();
     let locales = content_editor::editor_locales().await?;
+    let mut draft_links = serde_json::Map::new();
+    for code in locales.iter().filter_map(|locale| locale["code"].as_str()) {
+        if !page.slug_in(code).await?.is_empty() && !page.is_live_in_locale(Some(code)).await? {
+            draft_links.insert(
+                code.to_owned(),
+                json!(previews::page_preview_url(&page, Some(code)).await?),
+            );
+        }
+    }
 
     Ok(inertia::render(
         "Pages/Edit",
@@ -178,6 +189,8 @@ pub async fn edit(
             blocks => block_editor::editor_blocks(&page).await?,
             block_types => block_editor::block_types(),
             block_options => block_editor::block_options().await?,
+            draft_links => draft_links,
+            draft_days => previews::PREVIEW_DAYS,
             locale => content_editor::requested_locale(&query.locale, &locales),
             default_locale => localization::default_locale(),
             locales => locales,
@@ -248,6 +261,46 @@ pub async fn update(
     .await?;
 
     Ok(Redirect::back().with("toast", toast(localization::t(PAGE_UPDATED).await, "success", None)))
+}
+
+pub async fn preview(
+    auth: Auth<User>,
+    Params(id): Params<i64>,
+    form: ValidRequest<ContentForm>,
+) -> laravel::Result<Json<Value>> {
+    let editor = authorize(&auth, "pages.edit").await?;
+    let page = Page::find(id).await?.ok_or_else(|| laravel::abort(404))?;
+    let locales = content_editor::editor_locales().await?;
+    let locale = content_editor::requested_locale(form.locale.as_deref().unwrap_or_default(), &locales);
+    let text = |texts: &std::collections::BTreeMap<String, Option<String>>| {
+        texts.get(&locale).cloned().flatten().unwrap_or_default()
+    };
+    let draft = PageDraft {
+        page_id: page.id,
+        title: text(&form.title),
+        description: text(&form.description),
+        layout: content_editor::layout_metadata(&page, form.layout.as_ref(), editor.may(DEVELOPER).await?),
+        blocks: previews::draft_blocks(form.blocks.as_deref().unwrap_or_default()),
+        locale,
+    };
+    let token = previews::store_page_draft(&draft, editor.id).await?;
+
+    Ok(Json(json!({ "url": format!("/admin/pages/{id}/preview/{token}") })))
+}
+
+pub async fn show_preview(
+    auth: Auth<User>,
+    Params((id, token)): Params<(i64, String)>,
+    request: Request,
+) -> laravel::Result<Response> {
+    let editor = authorize(&auth, "pages.edit").await?;
+    let page = Page::find(id).await?.ok_or_else(|| laravel::abort(404))?;
+    let draft = previews::page_draft(id, editor.id, &token)
+        .await?
+        .ok_or_else(|| laravel::abort(404))?;
+    localization::use_locale(&draft.locale).await;
+
+    site::render_draft(page, draft, auth, request).await
 }
 
 pub async fn store(auth: Auth<User>, form: ValidRequest<NewPage>) -> laravel::Result<Redirect> {

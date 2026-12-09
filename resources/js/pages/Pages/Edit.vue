@@ -4,6 +4,7 @@ import { computed, ref, watch } from 'vue';
 import BlockBuilder from '@/components/admin/BlockBuilder.vue';
 import type { BlockOptions } from '@/components/admin/blocks/fields';
 import LayoutFields, { type LayoutForm } from '@/components/admin/LayoutFields.vue';
+import PreviewFrame from '@/components/admin/PreviewFrame.vue';
 import SlugInput from '@/components/admin/SlugInput.vue';
 import TranslatedField from '@/components/admin/TranslatedField.vue';
 import {
@@ -35,6 +36,7 @@ import {
 } from '@/components/ui';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { warnWhenDirty } from '@/lib/dirty';
+import { postJson } from '@/lib/http';
 import type { BlockTypeOption, EditorBlock } from '@/lib/blocks';
 import { relativeTime } from '@/lib/time';
 import { toast } from '@/lib/toast';
@@ -61,6 +63,8 @@ const props = defineProps<{
     blocks: EditorBlock[];
     block_types: BlockTypeOption[];
     block_options: BlockOptions;
+    draft_links: Record<string, string>;
+    draft_days: number;
     locale: string;
     default_locale: string;
     locales: { code: string; name: string }[];
@@ -139,8 +143,8 @@ function revealErrors(errors: Record<string, string>): void {
     }
 }
 
-function update(): void {
-    form.transform((data) => ({
+function payload(data: EditorForm) {
+    return {
         ...data,
         locale: locale.value,
         categories: data.categories.filter((value) => typeof value === 'number'),
@@ -150,7 +154,29 @@ function update(): void {
             type: block.type,
             content: block.content,
         })),
-    })).put(`/admin/pages/${props.page.id}`, {
+    };
+}
+
+const previewUrl = ref<string | null>(null);
+const previewing = ref(false);
+
+async function preview(): Promise<void> {
+    previewing.value = true;
+
+    try {
+        const { url } = await postJson<{ url: string }>(`/admin/pages/${props.page.id}/preview`, payload(form.data()));
+        const scheme = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
+
+        previewUrl.value = `${url}?_scheme=${scheme}`;
+    } catch {
+        toast({ text: 'The preview could not be opened. Try again.', variant: 'danger' });
+    } finally {
+        previewing.value = false;
+    }
+}
+
+function update(): void {
+    form.transform(payload).put(`/admin/pages/${props.page.id}`, {
         preserveScroll: true,
         onSuccess: () => {
             form.defaults(clone(props.form));
@@ -374,6 +400,16 @@ const lastEdited = computed(() => relativeTime(props.page.updated_at));
                         </AccordionItem>
                     </Accordion>
 
+                    <Button
+                        type="button"
+                        variant="filled"
+                        icon="eye"
+                        :loading="previewing"
+                        class="w-full"
+                        @click="preview"
+                        >Preview</Button
+                    >
+
                     <div class="grid grid-cols-2 gap-4">
                         <Button type="submit" variant="primary" icon="check" :loading="form.processing">Update</Button>
                         <Button href="/admin/pages" icon="arrow-left">Back</Button>
@@ -383,6 +419,16 @@ const lastEdited = computed(() => relativeTime(props.page.updated_at));
                 </Card>
             </div>
         </form>
+
+        <PreviewFrame
+            v-if="previewUrl"
+            :src="previewUrl"
+            title="Page preview"
+            :share-link="draft_links[locale]"
+            :share-days="draft_days"
+            @share="update"
+            @close="previewUrl = null"
+        />
 
         <Modal v-model:open="changedElsewhere" heading="This was changed after you opened it" class="md:max-w-md">
             <div class="grid gap-6">

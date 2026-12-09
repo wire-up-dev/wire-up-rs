@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use serde::Serialize;
+use laravel::time::Timestamp;
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::BlockType;
@@ -43,10 +44,31 @@ impl BlockOwner<'_> {
         }
     }
 
-    async fn rows(&self) -> laravel::Result<Vec<Block>> {
-        match self {
-            Self::Page(page) => page.block_rows().await,
-            Self::Record(record) => record.block_rows().await,
+    async fn rows(&self) -> laravel::Result<Vec<BlockRow>> {
+        let rows = match self {
+            Self::Page(page) => page.block_rows().await?,
+            Self::Record(record) => record.block_rows().await?,
+        };
+
+        Ok(rows.into_iter().map(BlockRow::from).collect())
+    }
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct BlockRow {
+    pub id: i64,
+    pub r#type: String,
+    pub content: Option<Value>,
+    pub created_at: Timestamp,
+}
+
+impl From<Block> for BlockRow {
+    fn from(block: Block) -> Self {
+        Self {
+            id: block.id,
+            r#type: block.r#type,
+            content: block.content,
+            created_at: block.created_at,
         }
     }
 }
@@ -112,10 +134,19 @@ fn spacing(name: &str) -> Spacing {
 }
 
 pub async fn page_content(owner: BlockOwner<'_>, request: &SiteRequest) -> laravel::Result<PageContent> {
+    let rows = owner.rows().await?;
+
+    page_content_from(owner, rows, request).await
+}
+
+pub async fn page_content_from(
+    owner: BlockOwner<'_>,
+    rows: Vec<BlockRow>,
+    request: &SiteRequest,
+) -> laravel::Result<PageContent> {
     let settings = SiteSettings::current().await?;
     let spacing = spacing(&settings.block_spacing());
     let space_top = settings.block_space_top();
-    let rows = owner.rows().await?;
     let last_index = rows.len().saturating_sub(1);
     let locale = localization::current_locale();
     let fallback_locale = localization::default_locale();

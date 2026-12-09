@@ -12,6 +12,7 @@ use crate::services::breadcrumbs::{self, Crumbable};
 use crate::services::content_markdown::{self, Subject};
 use crate::services::impersonation;
 use crate::services::page_cache;
+use crate::services::previews::PageDraft;
 use crate::services::record_view;
 use crate::services::seo::Seo;
 use crate::services::site_settings::SiteSettings;
@@ -214,11 +215,34 @@ async fn render_page(
     auth: Auth<User>,
     request: Request,
 ) -> laravel::Result<Response> {
+    render(page, notice, None, auth, request).await
+}
+
+pub async fn render_draft(
+    page: Page,
+    draft: PageDraft,
+    auth: Auth<User>,
+    request: Request,
+) -> laravel::Result<Response> {
+    render(page, None, Some(draft), auth, request).await
+}
+
+async fn render(
+    page: Page,
+    notice: Option<&'static str>,
+    draft: Option<PageDraft>,
+    auth: Auth<User>,
+    request: Request,
+) -> laravel::Result<Response> {
     let origin = request.origin();
     let current = current_request(&auth, &request).await?;
-    let content = blocks::page_content(BlockOwner::Page(&page), &site_request(&request, &current)).await?;
+    let site_request = site_request(&request, &current);
+    let content = match &draft {
+        Some(draft) => blocks::page_content_from(BlockOwner::Page(&page), draft.blocks.clone(), &site_request).await?,
+        None => blocks::page_content(BlockOwner::Page(&page), &site_request).await?,
+    };
 
-    if wants_markdown(&request) {
+    if draft.is_none() && wants_markdown(&request) {
         if notice.is_some() {
             return Err(laravel::abort(404));
         }
@@ -235,9 +259,14 @@ async fn render_page(
 
     let seo = Seo::new(&origin).await?;
     let subject = Some(Crumbable::Page(&page));
-    let site = site_view::build(page.resolved_layout(), &language_urls(&seo, subject).await?, &current).await?;
-    let title = page.translation("title").await?;
-    let description = page.translation("description").await?;
+    let layout = draft
+        .as_ref()
+        .map_or_else(|| page.resolved_layout(), |draft| normalize_layout(&draft.layout));
+    let site = site_view::build(layout, &language_urls(&seo, subject).await?, &current).await?;
+    let (title, description) = match draft {
+        Some(draft) => (draft.title, draft.description),
+        None => (page.translation("title").await?, page.translation("description").await?),
+    };
     let head = seo
         .head(
             subject,
