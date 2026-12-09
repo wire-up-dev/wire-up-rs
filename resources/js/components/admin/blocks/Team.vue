@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { Input, Label, Radio, RadioGroup, Switch } from '@/components/ui';
+import { squareCrops } from '@/lib/media';
+import BlockMedia from './BlockMedia.vue';
 import BlockColumns from './BlockColumns.vue';
 import BlockItems from './BlockItems.vue';
 import BlockRichText from './BlockRichText.vue';
@@ -65,6 +67,7 @@ const title = (item: Item) => translatedText(item.name, props.locale).replace(/\
 
         <BlockItems v-model="content.items" label="Members" noun="Member" :block-type="blockType" :title="title">
             <template #default="{ item }">
+                <BlockMedia :target="item" field="photo" label="Photo" :types="['image']" :crops="squareCrops" />
                 <div class="grid gap-4 md:grid-cols-2">
                     <BlockText
                         :target="item"

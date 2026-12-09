@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { ColorPicker, Select, SelectOption, Switch } from '@/components/ui';
+import { squareCrops } from '@/lib/media';
+import BlockMedia from './BlockMedia.vue';
 import BlockColumns from './BlockColumns.vue';
 import BlockItems from './BlockItems.vue';
 import BlockRichText from './BlockRichText.vue';
@@ -84,6 +86,7 @@ const title = (item: Item) => translatedText(item.author, props.locale).replace(
                         @switch-locale="$emit('switchLocale')"
                     />
                 </div>
+                <BlockMedia :target="item" field="avatar" label="Avatar" :types="['image']" :crops="squareCrops" />
                 <Select
                     :model-value="Number(item.rating ?? 0)"
                     variant="listbox"

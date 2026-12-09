@@ -458,7 +458,7 @@ pub async fn preview(
         description: text(&form.description),
         layout: content_editor::layout(&record, form.layout.as_ref(), editor.may(DEVELOPER).await?).await?,
         data: Value::Object(data),
-        blocks: previews::draft_blocks(form.blocks.as_deref().unwrap_or_default()),
+        blocks: previews::draft_blocks(form.blocks.as_deref().unwrap_or_default()).await?,
         locale,
     };
     let token = previews::store_record_draft(&draft, editor.id).await?;

@@ -43,6 +43,10 @@ export function fieldText(target: Record<string, unknown>, path: string, locale:
     return translatedText(lookup(target, path), locale);
 }
 
+export function setFieldValue(target: Record<string, unknown>, field: string, value: unknown): void {
+    target[field] = value;
+}
+
 export function setFieldText(target: Record<string, unknown>, path: string, locale: string, text: string): void {
     const keys = path.split('.');
     const last = keys.pop() as string;

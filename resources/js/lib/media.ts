@@ -186,3 +186,10 @@ export function layoutPayload<T extends { backgroundImage: MediaValue | null }>(
         backgroundImage: layout.backgroundImage ? attachmentPayload(layout.backgroundImage) : null,
     };
 }
+
+export const photoCrops: Record<string, CropVariant> = {
+    desktop: { label: 'Desktop', q: 80, fm: 'jpg' },
+    mobile: { label: 'Mobile', w: 1080, h: 1350, q: 80, fm: 'jpg' },
+};
+
+export const squareCrops: Record<string, CropVariant> = { default: { label: 'Square', w: 400, h: 400 } };

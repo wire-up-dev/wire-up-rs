@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ColorPicker, Icon, Radio, RadioGroup, Select, SelectOption, Switch } from '@/components/ui';
 import type { IconName } from '@/components/ui/icons';
+import BlockMedia from './BlockMedia.vue';
 import BlockColumns from './BlockColumns.vue';
 import BlockCta, { type Cta } from './BlockCta.vue';
 import BlockItems from './BlockItems.vue';
@@ -70,6 +71,13 @@ const iconLabel = (name: string) => {
                     <Radio value="image" label="Image" />
                     <Radio value="icon" label="Icon" />
                 </RadioGroup>
+                <BlockMedia
+                    v-if="item.media === 'image'"
+                    :target="item"
+                    field="image"
+                    label="Image"
+                    :types="['image']"
+                />
                 <Select
                     v-if="item.media === 'icon'"
                     v-model="item.icon"

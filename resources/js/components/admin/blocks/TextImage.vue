@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ColorPicker, Radio, RadioGroup, Select, SelectOption, Switch } from '@/components/ui';
+import BlockMedia from './BlockMedia.vue';
 import BlockCta, { type Cta } from './BlockCta.vue';
 import BlockRichText from './BlockRichText.vue';
 import type { BlockFormProps, Translated } from './fields';
@@ -45,6 +46,8 @@ defineEmits<{ switchLocale: [] }>();
             :multi-locale="multiLocale"
             @switch-locale="$emit('switchLocale')"
         />
+
+        <BlockMedia :target="content" field="image" label="Image" :types="['image']" />
 
         <div class="flex flex-col gap-4">
             <Switch v-model="content.hasBackground" label="Use background color" align="left" />

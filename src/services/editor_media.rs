@@ -74,7 +74,7 @@ pub async fn editor_media<C: HasMedia>(content: &C, roles: &[MediaRole]) -> lara
     Ok(Value::Object(media))
 }
 
-fn clean_crop(crop: Option<&Value>) -> Option<Value> {
+pub fn clean_crop(crop: Option<&Value>) -> Option<Value> {
     let variants: Map<String, Value> = crop?
         .as_object()?
         .iter()
@@ -99,7 +99,7 @@ fn clean_crop(crop: Option<&Value>) -> Option<Value> {
     (!variants.is_empty()).then_some(Value::Object(variants))
 }
 
-fn clean_metadata(metadata: Option<&Value>) -> Option<Value> {
+pub fn clean_metadata(metadata: Option<&Value>) -> Option<Value> {
     let metadata: Map<String, Value> = metadata?
         .as_object()?
         .iter()
@@ -249,6 +249,23 @@ pub fn version_rows(rows: &[Mediable]) -> Vec<Value> {
     rows
 }
 
+pub fn stored_item(media: &Media, crop: Option<&Value>, metadata: Option<&Value>) -> Value {
+    json!({
+        "id": media.id,
+        "type": media.r#type,
+        "source": media.source,
+        "filename": media.filename,
+        "alt_text": media.alt_text,
+        "mime_type": media.mime_type,
+        "size": media.size,
+        "width": media.width,
+        "height": media.height,
+        "duration": media.duration,
+        "crop": clean_crop(crop).unwrap_or_else(|| json!({})),
+        "metadata": clean_metadata(metadata).unwrap_or_else(|| json!({})),
+    })
+}
+
 pub async fn stored_background(input: &Value) -> laravel::Result<Value> {
     let Some(id) = input.get("id").and_then(Value::as_i64) else {
         return Ok(Value::Null);
@@ -257,16 +274,7 @@ pub async fn stored_background(input: &Value) -> laravel::Result<Value> {
         return Ok(Value::Null);
     };
 
-    Ok(json!({
-        "id": media.id,
-        "source": media.source,
-        "filename": media.filename,
-        "alt_text": media.alt_text,
-        "mime_type": media.mime_type,
-        "width": media.width,
-        "height": media.height,
-        "crop": clean_crop(input.get("crop")).unwrap_or_else(|| json!({})),
-    }))
+    Ok(stored_item(&media, input.get("crop"), None))
 }
 
 pub async fn editor_background(stored: Option<&Value>) -> laravel::Result<Value> {

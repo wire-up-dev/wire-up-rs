@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { ColorPicker, Input, Radio, RadioGroup, Select, SelectOption, Switch } from '@/components/ui';
+import { photoCrops } from '@/lib/media';
+import BlockMedia from './BlockMedia.vue';
 import BlockCta, { type Cta } from './BlockCta.vue';
 import BlockRichText from './BlockRichText.vue';
 import type { BlockFormProps, Translated } from './fields';
@@ -69,6 +71,22 @@ defineEmits<{ switchLocale: [] }>();
             <Radio value="video" label="Video" icon="video-camera" />
             <Radio value="color" label="Color" icon="swatch" />
         </RadioGroup>
+
+        <BlockMedia
+            v-if="content.background.type === 'image'"
+            :target="content.background"
+            field="image"
+            label="Background image"
+            :types="['image']"
+            :crops="photoCrops"
+        />
+        <BlockMedia
+            v-if="content.background.type === 'video'"
+            :target="content.background"
+            field="video"
+            label="Background video"
+            :types="['video']"
+        />
 
         <div v-if="content.background.type === 'color'" class="flex flex-col gap-4">
             <div class="grid gap-4 sm:grid-cols-2">

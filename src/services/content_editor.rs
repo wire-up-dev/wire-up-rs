@@ -390,7 +390,7 @@ pub async fn check_with<C: HasSlugs + HasPublishing>(
     check_layout(&mut errors, form.layout.as_ref(), rules.developer).await;
 
     let blocks = match &form.blocks {
-        Some(blocks) => Some(block_editor::check_blocks(&mut errors, blocks).await),
+        Some(blocks) => Some(block_editor::check_blocks(&mut errors, blocks).await?),
         None => None,
     };
 

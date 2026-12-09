@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Switch } from '@/components/ui';
+import BlockMedia from './BlockMedia.vue';
 import BlockRichText from './BlockRichText.vue';
 import type { BlockFormProps, Translated } from './fields';
 import HeadingLevel from './HeadingLevel.vue';
@@ -28,6 +29,7 @@ defineEmits<{ switchLocale: [] }>();
             :multi-locale="multiLocale"
             @switch-locale="$emit('switchLocale')"
         />
+        <BlockMedia :target="content" field="audio" label="Audio file" :types="['audio']" />
         <Switch v-model="content.hasBackground" label="Use background color" align="left" />
     </div>
 </template>

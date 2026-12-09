@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Input, Radio, RadioGroup, Switch, Text } from '@/components/ui';
+import BlockMedia from './BlockMedia.vue';
 import BlockRichText from './BlockRichText.vue';
 import type { BlockFormProps, Translated } from './fields';
 import HeadingLevel from './HeadingLevel.vue';
@@ -50,6 +51,14 @@ defineEmits<{ switchLocale: [] }>();
             <Radio value="url" icon="link" label="Link / embed" />
         </RadioGroup>
 
+        <BlockMedia
+            v-if="content.source === 'upload'"
+            :target="content"
+            field="video"
+            label="Video"
+            :types="['video']"
+        />
+
         <Input
             v-if="content.source === 'url'"
             v-model="content.url"
@@ -58,6 +67,8 @@ defineEmits<{ switchLocale: [] }>();
             description="A YouTube or Vimeo link, or a direct .mp4 / .webm URL."
             openable
         />
+
+        <BlockMedia :target="content" field="poster" label="Poster image" :types="['image']" />
 
         <RadioGroup v-model="content.aspect" variant="segmented" label="Aspect ratio">
             <Radio value="16:9" label="16:9" />

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Input, Select, SelectOption, Switch } from '@/components/ui';
+import BlockMedia from './BlockMedia.vue';
 import BlockColumns from './BlockColumns.vue';
 import BlockItems from './BlockItems.vue';
 import BlockRichText from './BlockRichText.vue';
@@ -51,6 +52,7 @@ const title = (item: Item) => translatedText(item.name, props.locale).replace(/\
 
         <BlockItems v-model="content.items" label="Sponsors" noun="Sponsor" :block-type="blockType" :title="title">
             <template #default="{ item }">
+                <BlockMedia :target="item" field="logo" label="Logo" :types="['image']" />
                 <BlockText
                     :target="item"
                     field="name"

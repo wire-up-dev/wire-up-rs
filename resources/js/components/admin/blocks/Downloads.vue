@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Switch } from '@/components/ui';
+import BlockMedia from './BlockMedia.vue';
 import BlockColumns from './BlockColumns.vue';
 import BlockRichText from './BlockRichText.vue';
 import type { BlockFormProps, Translated } from './fields';
@@ -33,6 +34,8 @@ defineEmits<{ switchLocale: [] }>();
             :multi-locale="multiLocale"
             @switch-locale="$emit('switchLocale')"
         />
+
+        <BlockMedia :target="content" field="files" label="Files" :types="['document']" multiple with-caption />
 
         <BlockColumns :target="content" :choices="[1, 2, 3, 4, 5]" />
 

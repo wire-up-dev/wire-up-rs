@@ -5,11 +5,12 @@ use laravel::url::temporary_signed_route;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use crate::blocks::BlockRow;
+use crate::blocks::{BlockRow, BlockType};
 use crate::http::handlers::site;
 use crate::localization;
 use crate::models::behaviours::HasSlugs;
 use crate::models::{Page, Record, RecordType};
+use crate::services::block_media;
 use crate::services::site_settings::SiteSettings;
 
 pub const PREVIEW_DAYS: i64 = 7;
@@ -75,10 +76,10 @@ async fn store_draft<T: Serialize + Sync>(kind: &str, id: i64, draft: &T, user_i
     Ok(token)
 }
 
-pub fn draft_blocks(blocks: &[Value]) -> Vec<BlockRow> {
+pub async fn draft_blocks(blocks: &[Value]) -> laravel::Result<Vec<BlockRow>> {
     let now: Timestamp = laravel::now().into();
 
-    blocks
+    let mut rows: Vec<BlockRow> = blocks
         .iter()
         .filter_map(|block| {
             let r#type = block.get("type").and_then(Value::as_str)?.to_owned();
@@ -95,7 +96,15 @@ pub fn draft_blocks(blocks: &[Value]) -> Vec<BlockRow> {
                 created_at: now,
             })
         })
-        .collect()
+        .collect();
+
+    block_media::store_block_media(rows.iter_mut().filter_map(|row| {
+        let block_type = BlockType::from_value(&row.r#type)?;
+        Some((block_type, row.content.as_mut()?))
+    }))
+    .await?;
+
+    Ok(rows)
 }
 
 pub async fn store_page_draft(draft: &PageDraft, user_id: i64) -> laravel::Result<String> {

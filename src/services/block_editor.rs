@@ -7,6 +7,7 @@ use crate::http::handlers::content_list::category_options;
 use crate::localization;
 use crate::models::behaviours::{BlockInput, HasBlocks, HasTranslations};
 use crate::models::{Page, Record, RecordType};
+use crate::services::block_media;
 use crate::services::menu_resolver::MENU_ICONS;
 use crate::services::settings;
 use crate::services::site_settings::SiteSettings;
@@ -64,7 +65,7 @@ pub fn with_defaults(block_type: &str, content: &Value) -> Value {
 }
 
 pub async fn editor_blocks<C: HasBlocks>(content: &C) -> laravel::Result<Vec<Value>> {
-    Ok(content
+    let mut blocks: Vec<Value> = content
         .block_entries()
         .await?
         .into_iter()
@@ -75,7 +76,18 @@ pub async fn editor_blocks<C: HasBlocks>(content: &C) -> laravel::Result<Vec<Val
                 "content": with_defaults(&block.r#type, &block.content),
             })
         })
-        .collect())
+        .collect();
+
+    block_media::editor_block_media(blocks.iter_mut().filter_map(|block| {
+        let block_type = block
+            .get("type")
+            .and_then(Value::as_str)
+            .and_then(BlockType::from_value)?;
+        Some((block_type, block.get_mut("content")?))
+    }))
+    .await?;
+
+    Ok(blocks)
 }
 
 pub fn block_types() -> Vec<Value> {
@@ -96,7 +108,7 @@ pub fn block_types() -> Vec<Value> {
         .collect()
 }
 
-pub async fn check_blocks(errors: &mut InvalidInput, blocks: &[Value]) -> Vec<BlockInput> {
+pub async fn check_blocks(errors: &mut InvalidInput, blocks: &[Value]) -> laravel::Result<Vec<BlockInput>> {
     let mut inputs = Vec::new();
     let mut anchors: Vec<String> = Vec::new();
 
@@ -140,7 +152,21 @@ pub async fn check_blocks(errors: &mut InvalidInput, blocks: &[Value]) -> Vec<Bl
         });
     }
 
-    inputs
+    let mut contents: Vec<(BlockType, Value)> = inputs
+        .iter_mut()
+        .filter_map(|input| {
+            let block_type = BlockType::from_value(&input.r#type)?;
+            Some((block_type, Value::Object(std::mem::take(&mut input.content))))
+        })
+        .collect();
+    block_media::store_block_media(contents.iter_mut().map(|(block_type, content)| (*block_type, content))).await?;
+    for (input, (_, content)) in inputs.iter_mut().zip(contents) {
+        if let Value::Object(content) = content {
+            input.content = content;
+        }
+    }
+
+    Ok(inputs)
 }
 
 const NEWSLETTER_PROVIDERS: [&str; 3] = ["mailchimp", "kit", "buttondown"];

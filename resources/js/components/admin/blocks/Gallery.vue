@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Switch } from '@/components/ui';
+import BlockMedia from './BlockMedia.vue';
 import BlockColumns from './BlockColumns.vue';
 import BlockRichText from './BlockRichText.vue';
 import type { BlockFormProps, Translated } from './fields';
@@ -25,6 +26,15 @@ defineEmits<{ switchLocale: [] }>();
             @switch-locale="$emit('switchLocale')"
         />
         <HeadingLevel :target="content" />
+
+        <BlockMedia
+            :target="content"
+            field="media"
+            label="Images & videos"
+            :types="['image', 'video']"
+            multiple
+            with-caption
+        />
 
         <BlockColumns :target="content" :choices="[2, 3, 4, 5, 6]" />
 

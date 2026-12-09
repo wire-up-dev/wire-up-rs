@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { Input, Radio, RadioGroup, Select, SelectOption, Switch } from '@/components/ui';
+import { photoCrops } from '@/lib/media';
+import BlockMedia from './BlockMedia.vue';
 import BlockRichText from './BlockRichText.vue';
 import type { BlockFormProps, Translated } from './fields';
 import HeadingLevel from './HeadingLevel.vue';
@@ -39,6 +41,8 @@ defineEmits<{ switchLocale: [] }>();
             :multi-locale="multiLocale"
             @switch-locale="$emit('switchLocale')"
         />
+
+        <BlockMedia :target="content" field="image" label="Image" :types="['image']" :crops="photoCrops" />
 
         <RadioGroup v-model="content.width" variant="segmented" label="Width">
             <Radio value="normal" label="Normal" />
