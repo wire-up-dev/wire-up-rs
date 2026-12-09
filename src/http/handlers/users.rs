@@ -38,7 +38,7 @@ pub async fn authorize(auth: &Auth<User>, ability: &str) -> laravel::Result<User
     Ok(user)
 }
 
-fn toast(text: String, variant: &str, duration: Option<u32>) -> Value {
+pub fn toast(text: String, variant: &str, duration: Option<u32>) -> Value {
     json!({ "id": laravel::str::random(12), "text": text, "variant": variant, "duration": duration })
 }
 

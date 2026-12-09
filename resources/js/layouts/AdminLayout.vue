@@ -78,6 +78,13 @@ const settings: NavItem[] = [
     { label: 'Identity', icon: 'cog-6-tooth', href: '/admin/settings/identity', keywords: 'title tagline favicon seo' },
     { label: 'Design', icon: 'cog-6-tooth', href: '/admin/settings/design', keywords: 'theme colours fonts logo css' },
     { label: 'Menus', icon: 'cog-6-tooth', href: '/admin/settings/menus', keywords: 'navigation header footer links' },
+    { label: 'Roles', icon: 'cog-6-tooth', href: '/admin/settings/roles', keywords: 'permissions access abilities' },
+    {
+        label: 'Activity',
+        icon: 'cog-6-tooth',
+        href: '/admin/settings/activity',
+        keywords: 'log history audit sign-ins',
+    },
     {
         label: 'Integrations',
         icon: 'cog-6-tooth',
