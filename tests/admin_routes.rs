@@ -37,6 +37,12 @@ const ROUTES: &[AdminRoute] = &[
     get("/admin/block-sources/{type}/{id}", STAFF),
     get("/admin/blocks/{block}", STAFF),
     write("POST", "/admin/media", STAFF),
+    get("/admin/media", STAFF),
+    get("/admin/media/lookup", STAFF),
+    get("/admin/media/download", STAFF),
+    write("POST", "/admin/media/usages", STAFF),
+    write("POST", "/admin/media/delete", STAFF),
+    write("PUT", "/admin/media/{media}", STAFF),
     get("/admin/media/{media}/file", STAFF),
     get("/admin/account", STAFF),
     write("POST", "/admin/account", STAFF),
@@ -277,7 +283,8 @@ async fn staff_with_the_ability_open_each_page(app: Application) {
             "/admin/settings" => 302,
             "/admin/pages/{page}/preview/{token}"
             | "/admin/records/{record_type}/{record}/preview/{token}"
-            | "/admin/media/{media}/file" => 404,
+            | "/admin/media/{media}/file"
+            | "/admin/media/download" => 404,
             _ => 200,
         };
 

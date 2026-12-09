@@ -54,9 +54,17 @@ async fn images_are_stored_once_with_their_details(app: Application) {
     disk.assert_exists(&media.source).await;
     assert_eq!(json["url"], Value::from(format!("/storage/{}", media.source)));
 
-    let again = uploaded(upload(&app, &editor, Attachment::fake_image("copy.png", 40, 30), &[]).await)
-        .await
-        .0;
+    let again = uploaded(
+        upload(
+            &app,
+            &editor,
+            Attachment::fake_image("copy.png", 40, 30),
+            &[("types", "")],
+        )
+        .await,
+    )
+    .await
+    .0;
     assert_eq!(again.id, media.id);
     assert_eq!(Media::query().count().await.unwrap(), 1);
     assert_eq!(

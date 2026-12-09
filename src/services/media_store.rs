@@ -9,7 +9,7 @@ use crate::config::services::MediaUploads;
 use crate::models::Media;
 use crate::services::activity_log::{ActivityEvent, entry};
 use crate::services::site_bundle::media_disk;
-use crate::services::svg_sanitizer;
+use crate::services::{media_usage, svg_sanitizer};
 
 pub const IMAGE_MAX_KILOBYTES: u64 = 10_240;
 pub const VIDEO_MAX_KILOBYTES: u64 = 307_200;
@@ -48,6 +48,15 @@ impl MediaKind {
             Self::Document => "document",
             Self::Image => "image",
             Self::Video => "video",
+        }
+    }
+
+    pub const fn icon(self) -> &'static str {
+        match self {
+            Self::Audio => "speaker-wave",
+            Self::Document => "document",
+            Self::Image => "photo",
+            Self::Video => "video-camera",
         }
     }
 
@@ -430,5 +439,42 @@ pub fn media_json(media: &Media) -> serde_json::Value {
             .as_deref()
             .filter(|_| !media.is_private)
             .map(crate::blocks::template::media_url),
+        "preview_url": preview_url(media),
+        "icon": MediaKind::from_value(&media.r#type).map_or("document", MediaKind::icon),
+        "created_at": media.created_at,
     })
+}
+
+fn preview_url(media: &Media) -> Option<String> {
+    if media.is_private {
+        return None;
+    }
+
+    if media.r#type == MediaKind::Image.value() {
+        return Some(crate::blocks::template::media_url(&media.source));
+    }
+
+    media.thumbnail.as_deref().map(crate::blocks::template::media_url)
+}
+
+pub async fn delete(media: Media) -> laravel::Result<bool> {
+    if media_usage::is_in_use(&media).await? {
+        return Ok(false);
+    }
+
+    Media::query().filter(Media::id.eq(media.id)).delete().await?;
+
+    entry(ActivityEvent::MediaDeleted)
+        .subject("media", media.id, media.filename.as_deref().unwrap_or_default())
+        .record()
+        .await;
+
+    let disk = storage::disk(media_disk(media.is_private))?;
+    for path in std::iter::once(&media.source).chain(media.thumbnail.as_ref()) {
+        if disk.exists(path).await? {
+            disk.delete(path).await?;
+        }
+    }
+
+    Ok(true)
 }

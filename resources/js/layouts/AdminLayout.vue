@@ -24,9 +24,9 @@ import {
     SidebarToggle,
     Spacer,
     Text,
-    modal,
 } from '@/components/ui';
 import { isCurrent, useAdmin, type AdminNavItem } from '@/lib/admin';
+import { openMediaGallery } from '@/lib/media';
 
 const props = defineProps<{ title?: string }>();
 
@@ -36,7 +36,7 @@ const user = computed(() => admin.value?.user ?? { name: '', email: '', photo_ur
 
 function select(item: AdminNavItem) {
     if (item.action === 'media') {
-        modal('media-library').show();
+        openMediaGallery();
     }
 }
 

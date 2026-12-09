@@ -1,0 +1,234 @@
+use app::models::{Activity, Block, Media, Mediable, Page, Role, Setting, User};
+use app::services::media_usage;
+use laravel::model::create;
+use laravel::storage;
+use laravel::testing::prelude::*;
+use serde_json::{Value, json};
+
+async fn staff() -> User {
+    let role = Role::preset("editor").await.unwrap();
+
+    create!(User::factory().role(&role) {}).await.unwrap()
+}
+
+async fn media(kind: &str, name: &str) -> Media {
+    let (kind, name) = (kind.to_owned(), name.to_owned());
+
+    Media::factory()
+        .state(move |media, _| {
+            media
+                .r#type(kind.clone())
+                .source(format!("media/{name}"))
+                .filename(name.clone())
+                .alt_text(name.clone())
+        })
+        .create()
+        .await
+        .unwrap()
+}
+
+fn ids(response: &Value) -> Vec<i64> {
+    response["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|item| item["id"].as_i64().unwrap())
+        .collect()
+}
+
+#[laravel::test]
+async fn the_library_lists_filters_and_pages_media(app: Application) {
+    let editor = staff().await;
+    let photo = media("image", "beach.jpg").await;
+    let clip = media("video", "beach-tour.mp4").await;
+    let menu = media("document", "menu.pdf").await;
+
+    let all = app.get("/admin/media").acting_as(&editor).await;
+    all.assert_ok();
+    assert_eq!(ids(&all.json()), vec![menu.id, clip.id, photo.id]);
+    assert_eq!(all.json()["has_more"], json!(false));
+    assert_eq!(all.json()["limits"], json!({ "image": 10240, "video": 307200 }));
+    assert_eq!(all.json()["items"][0]["icon"], json!("document"));
+
+    let search = app.get("/admin/media?search=beach").acting_as(&editor).await;
+    assert_eq!(ids(&search.json()), vec![clip.id, photo.id]);
+
+    let videos = app.get("/admin/media?type=video").acting_as(&editor).await;
+    assert_eq!(ids(&videos.json()), vec![clip.id]);
+
+    let accepted = app.get("/admin/media?types=image,document").acting_as(&editor).await;
+    assert_eq!(ids(&accepted.json()), vec![menu.id, photo.id]);
+
+    for index in 0..20 {
+        media("image", &format!("extra-{index}.jpg")).await;
+    }
+    let first = app.get("/admin/media").acting_as(&editor).await;
+    assert_eq!(ids(&first.json()).len(), 20);
+    assert_eq!(first.json()["has_more"], json!(true));
+    let rest = app.get("/admin/media?offset=20").acting_as(&editor).await;
+    assert_eq!(ids(&rest.json()), vec![menu.id, clip.id, photo.id]);
+    assert_eq!(rest.json()["has_more"], json!(false));
+}
+
+#[laravel::test]
+async fn a_file_can_be_found_by_its_hash(app: Application) {
+    let editor = staff().await;
+    let mut photo = media("image", "logo.png").await;
+    laravel::model::update!(photo {
+        etag: Some("abc123".to_owned())
+    })
+    .await
+    .unwrap();
+
+    app.get("/admin/media/lookup?etag=abc123")
+        .acting_as(&editor)
+        .await
+        .assert_json_path("media.id", photo.id);
+    app.get("/admin/media/lookup?etag=missing")
+        .acting_as(&editor)
+        .await
+        .assert_json_path("media", Value::Null);
+}
+
+#[laravel::test]
+async fn names_and_access_can_be_changed(app: Application) {
+    let public = storage::fake("public").unwrap();
+    let private = storage::fake("local").unwrap();
+    let editor = staff().await;
+    let menu = media("document", "menu.pdf").await;
+    public.put(&menu.source, "pdf").await.unwrap();
+
+    let response = app
+        .put(format!("/admin/media/{}", menu.id))
+        .json(json!({ "alt_text": "  Dinner menu ", "private": true }))
+        .acting_as(&editor)
+        .await;
+
+    response.assert_ok();
+    assert_eq!(response.json()["media"]["alt_text"], json!("Dinner menu"));
+    assert_eq!(response.json()["media"]["is_private"], json!(true));
+    private.assert_exists(&menu.source).await;
+    public.assert_missing(&menu.source).await;
+
+    app.put(format!("/admin/media/{}", menu.id))
+        .json(json!({ "alt_text": "x".repeat(256), "private": true }))
+        .acting_as(&editor)
+        .await
+        .assert_invalid_messages(&[("alt_text", "The name must be 255 characters or fewer.")]);
+}
+
+#[laravel::test]
+async fn files_in_use_are_labelled_and_kept(app: Application) {
+    let disk = storage::fake("public").unwrap();
+    let editor = staff().await;
+    let attached = media("image", "cover.jpg").await;
+    let in_block = media("image", "block-photo.jpg").await;
+    let in_settings = media("image", "site-logo.png").await;
+    let unused = media("image", "spare.jpg").await;
+    disk.put(&unused.source, "jpg").await.unwrap();
+
+    let page = Page::factory().create().await.unwrap();
+    Mediable::factory()
+        .for_(Mediable::mediable, &page)
+        .for_(Mediable::media, &attached)
+        .create()
+        .await
+        .unwrap();
+    Block::factory()
+        .for_(Block::blockable, &page)
+        .state(|block, _| {
+            block
+                .r#type("photo")
+                .content(json!({ "image": { "source": "media/block-photo.jpg" } }))
+        })
+        .create()
+        .await
+        .unwrap();
+    create!(Setting {
+        key: "logo",
+        value: json!("media/site-logo.png")
+    })
+    .await
+    .unwrap();
+
+    assert_eq!(media_usage::unused_ids().await.unwrap(), vec![unused.id]);
+    let used = app.get("/admin/media?usage=used").acting_as(&editor).await;
+    assert_eq!(ids(&used.json()), vec![in_settings.id, in_block.id, attached.id]);
+
+    let usages = app
+        .post("/admin/media/usages")
+        .json(json!({ "ids": [attached.id, in_block.id, in_settings.id, unused.id] }))
+        .acting_as(&editor)
+        .await;
+    let blocked = usages.json()["blocked"].clone();
+    assert_eq!(blocked.as_array().unwrap().len(), 3);
+    assert_eq!(blocked[0]["labels"], json!([format!("Page #{}", page.id)]));
+    assert_eq!(blocked[1]["labels"], json!([format!("Page #{} — Photo", page.id)]));
+    assert_eq!(blocked[2]["labels"], json!(["Site settings"]));
+
+    let deleted = app
+        .post("/admin/media/delete")
+        .json(json!({ "ids": [attached.id, unused.id] }))
+        .acting_as(&editor)
+        .await;
+    assert_eq!(deleted.json()["deleted"], json!([unused.id]));
+    assert_eq!(deleted.json()["blocked"][0]["id"], json!(attached.id));
+    assert!(Media::find(unused.id).await.unwrap().is_none());
+    assert!(Media::find(attached.id).await.unwrap().is_some());
+    disk.assert_missing(&unused.source).await;
+    assert_eq!(
+        Activity::query()
+            .filter(Activity::event.eq("media.deleted"))
+            .count()
+            .await
+            .unwrap(),
+        1
+    );
+}
+
+#[test]
+fn file_names_are_found_like_the_php_pattern() {
+    assert_eq!(
+        media_usage::file_names_in(r#"{"src":"media\/a1_b-2.jpg","alt":"x.y","v":"one.jpg-1 two.tar.gz"}"#),
+        vec!["a1_b-2.jpg", "one.jpg", "two.tar.gz"]
+    );
+}
+
+#[laravel::test]
+async fn files_download_alone_or_zipped(app: Application) {
+    let disk = storage::fake("public").unwrap();
+    let editor = staff().await;
+    let first = media("document", "notes.txt").await;
+    let second = Media::factory()
+        .state(|media, _| {
+            media
+                .r#type("document")
+                .source("media/other_notes.txt")
+                .filename("notes.txt")
+        })
+        .create()
+        .await
+        .unwrap();
+    disk.put(&first.source, "first").await.unwrap();
+    disk.put(&second.source, "second").await.unwrap();
+
+    app.get(format!("/admin/media/download?ids={}", first.id))
+        .acting_as(&editor)
+        .await
+        .assert_ok()
+        .assert_download("notes.txt");
+
+    let zip = app
+        .get(format!("/admin/media/download?ids={},{}", first.id, second.id))
+        .acting_as(&editor)
+        .await;
+    zip.assert_ok()
+        .assert_header_contains("content-disposition", "media-")
+        .assert_header_contains("content-type", "zip");
+    assert!(zip.text().contains("notes.txt") && zip.text().contains("notes (2).txt"));
+
+    app.get("/admin/media/download?ids=")
+        .acting_as(&editor)
+        .await
+        .assert_not_found();
+}

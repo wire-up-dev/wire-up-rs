@@ -10,15 +10,10 @@ function xsrfToken(): string {
     return cookie ? decodeURIComponent(cookie.slice('XSRF-TOKEN='.length)) : '';
 }
 
-export async function postJson<T>(url: string, body: Record<string, unknown>): Promise<T> {
-    const response = await fetch(url, {
-        method: 'POST',
-        headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-XSRF-TOKEN': xsrfToken() },
-        body: JSON.stringify(body),
-    });
-    const payload = (await response.json()) as T & { errors?: Record<string, string | string[]> };
+type ErrorPayload = { errors?: Record<string, string | string[]> };
 
-    if (response.status === 422) {
+function settle<T>(status: number, statusText: string, payload: T & ErrorPayload): T {
+    if (status === 422) {
         const errors: Record<string, string> = {};
 
         for (const [field, messages] of Object.entries(payload.errors ?? {})) {
@@ -28,9 +23,60 @@ export async function postJson<T>(url: string, body: Record<string, unknown>): P
         throw new ValidationFailed(errors);
     }
 
-    if (!response.ok) {
-        throw new Error(response.statusText);
+    if (status < 200 || status >= 300) {
+        throw new Error(statusText || `Request failed (${status})`);
     }
 
     return payload;
+}
+
+export async function sendJson<T>(method: string, url: string, body?: Record<string, unknown>): Promise<T> {
+    const response = await fetch(url, {
+        method,
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-XSRF-TOKEN': xsrfToken() },
+        body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const payload = (await response.json().catch(() => ({}))) as T & ErrorPayload;
+
+    return settle(response.status, response.statusText, payload);
+}
+
+export function getJson<T>(url: string): Promise<T> {
+    return sendJson<T>('GET', url);
+}
+
+export function postJson<T>(url: string, body: Record<string, unknown>): Promise<T> {
+    return sendJson<T>('POST', url, body);
+}
+
+export function uploadForm<T>(url: string, form: FormData, onProgress?: (fraction: number) => void): Promise<T> {
+    return new Promise((resolve, reject) => {
+        const request = new XMLHttpRequest();
+
+        request.open('POST', url);
+        request.setRequestHeader('Accept', 'application/json');
+        request.setRequestHeader('X-XSRF-TOKEN', xsrfToken());
+        request.upload.addEventListener('progress', (event) => {
+            if (event.lengthComputable) {
+                onProgress?.(event.loaded / event.total);
+            }
+        });
+        request.addEventListener('load', () => {
+            let payload: T & ErrorPayload;
+
+            try {
+                payload = JSON.parse(request.responseText) as T & ErrorPayload;
+            } catch {
+                payload = {} as T & ErrorPayload;
+            }
+
+            try {
+                resolve(settle(request.status, request.statusText, payload));
+            } catch (error) {
+                reject(error);
+            }
+        });
+        request.addEventListener('error', () => reject(new Error('The upload was interrupted.')));
+        request.send(form);
+    });
 }

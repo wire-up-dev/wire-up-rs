@@ -73,6 +73,12 @@ pub fn routes(route: &mut Router) {
             route
                 .post("/admin/media", media::store)
                 .middleware(LimitUploads::megabytes(301));
+            route.get("/admin/media", media::index);
+            route.get("/admin/media/lookup", media::lookup);
+            route.get("/admin/media/download", media::download);
+            route.post("/admin/media/usages", media::usages);
+            route.post("/admin/media/delete", media::destroy);
+            route.put("/admin/media/{media}", media::update);
             route.get("/admin/media/{media}/file", media::file);
             route.get("/admin/account", admin_account::profile);
             route.post("/admin/account", admin_account::update_profile);

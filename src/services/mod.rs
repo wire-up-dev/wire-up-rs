@@ -14,6 +14,7 @@ pub mod impersonation;
 pub mod invitations;
 pub mod media_store;
 pub mod media_urls;
+pub mod media_usage;
 pub mod menu_resolver;
 pub mod page_cache;
 pub mod passkeys;
