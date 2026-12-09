@@ -1,23 +1,26 @@
 use std::collections::BTreeMap;
 
-use laravel::auth::{Auth, Passwords};
+use laravel::auth::{Auth, EmailVerification, Passwords};
 use laravel::hash::Password;
+use laravel::model::create;
 use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
 use laravel::validation::{ValidRequest, invalid};
 
 use crate::http::handlers::{admin, site};
 use crate::localization;
-use crate::models::User;
 use crate::models::behaviours::normalize_layout;
-use crate::services::quotes;
+use crate::models::{Role, User};
+use crate::services::role_presets::MEMBER;
 use crate::services::site_settings::SiteSettings;
 use crate::services::site_view;
+use crate::services::{invitations, quotes};
 
 pub const FAILED: &str = "These credentials do not match our records.";
 pub const THROTTLED: &str = "Too many attempts. Please try again in :seconds seconds.";
 pub const RESET_LINK_SENT: &str = "A reset link will be sent if the account exists.";
 pub const RESET_LINK_INVALID: &str = "This link has expired or is no longer valid. Request a new one.";
+pub const INVITATION_EXPIRED: &str = "This invitation has expired. Ask the person who invited you to send a new one.";
 
 const LOGIN_ATTEMPTS: Limit = Limit::per_minute(5);
 
@@ -35,6 +38,18 @@ pub struct Login {
     password: Password,
     #[serde(default)]
     remember: bool,
+}
+
+#[laravel::input]
+#[validate(anyone)]
+pub struct Register {
+    #[validate(required, max_length(255))]
+    name: String,
+    #[transform(lowercase)]
+    #[validate(required, email, max_length(255), unique(User::email))]
+    email: String,
+    #[validate(required, password, confirmed)]
+    password: Password,
 }
 
 #[laravel::input]
@@ -202,12 +217,84 @@ pub async fn reset_password(
     ensure_not_limited(&key, reset_attempts()).await?;
     rate_limit::hit(&key, reset_attempts()).await?;
 
+    let pending_invitee = invitations::is_pending_invitee(&form.email).await?;
+
+    if pending_invitee
+        && invitations::accept(&form.email, &form.token, &form.password)
+            .await?
+            .is_some()
+    {
+        rate_limit::clear(&key).await?;
+
+        return Ok(Redirect::to("/login"));
+    }
+
     if passwords.validate(&form.email, &form.token).await?.is_none() {
-        invalid!(email => localization::t(RESET_LINK_INVALID).await);
+        let message = if pending_invitee {
+            INVITATION_EXPIRED
+        } else {
+            RESET_LINK_INVALID
+        };
+
+        invalid!(email => localization::t(message).await);
     }
 
     passwords.reset(&form.email, &form.token, &form.password).await?;
     rate_limit::clear(&key).await?;
 
     Ok(Redirect::to("/login"))
+}
+
+pub async fn show_register(auth: Auth<User>, request: Request) -> laravel::Result<Response> {
+    if !SiteSettings::current().await?.allows_registration() {
+        return Ok(Redirect::to("/login").into_response());
+    }
+
+    auth_page(&auth, &request, "auth.register", "Register", BTreeMap::new()).await
+}
+
+pub async fn register(
+    auth: Auth<User>,
+    verification: EmailVerification<User>,
+    form: ValidRequest<Register>,
+) -> laravel::Result<Redirect> {
+    let settings = SiteSettings::current().await?;
+
+    if !settings.allows_registration() {
+        return Err(laravel::abort(403));
+    }
+
+    let key = format!("register:{}", form.request().ip());
+
+    ensure_not_limited(&key, reset_attempts()).await?;
+    rate_limit::hit(&key, reset_attempts()).await?;
+
+    let member_role = Role::query().filter(Role::key.eq(MEMBER)).first().await?;
+    let user = create!(User {
+        name: &form.name,
+        email: &form.email,
+        password: &form.password,
+        role_id: member_role.map(|role| role.id),
+        active: true,
+    })
+    .await?;
+
+    auth.login(&user).await?;
+
+    if settings.mail_configured() {
+        verification.send_link(&user).await?;
+    }
+
+    Ok(Redirect::intended(site::home, ()))
+}
+
+#[laravel::auth::page(verify_email)]
+pub async fn verify_email(verification: EmailVerification<User>, session: Session) -> laravel::Result<Redirect> {
+    let user = verification.verify().await?;
+    let fallback = if user.can_access_admin().await? { "/admin" } else { "/" };
+    let intended = session.pull::<String>("url.intended");
+
+    Ok(Redirect::to(
+        intended.unwrap_or_else(|| format!("{fallback}?verified=1")),
+    ))
 }

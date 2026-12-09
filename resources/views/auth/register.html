@@ -1,0 +1,17 @@
+{% extends "auth.layout" %}
+{% from "auth.components" import heading, field, submit, link %}
+{% block form %}
+{{ heading(t("Create an account"), t("Enter your details below to create your account")) }}
+<form method="POST" action="/register" class="flex flex-col gap-6">
+    {{ csrf_field() }}
+    {{ field("name", t("Name"), value=old("name"), placeholder=t("Full name"), autocomplete="name", autofocus=true) }}
+    {{ field("email", t("Email address"), type="email", value=old("email"), placeholder="email@example.com", autocomplete="email") }}
+    {{ field("password", t("Password"), type="password", placeholder=t("Password"), autocomplete="new-password") }}
+    {{ field("password_confirmation", t("Confirm password"), type="password", placeholder=t("Confirm password"), autocomplete="new-password") }}
+    {{ submit(t("Create account")) }}
+</form>
+<div class="space-x-1 text-center text-sm text-zinc-600 rtl:space-x-reverse dark:text-zinc-400">
+    <span>{{ t("Already have an account?") }}</span>
+    {{ link("/login", t("Log in")) }}
+</div>
+{% endblock %}

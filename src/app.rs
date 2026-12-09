@@ -2,7 +2,8 @@ use laravel::foundation::ApplicationBuilder;
 use laravel::{Application, inertia, model};
 
 use crate::http::middleware::{
-    HandleInertiaRequests, example_middleware, serve_redirects, set_locale, share_locale, themed_errors,
+    HandleInertiaRequests, example_middleware, log_out_inactive_users, serve_redirects, set_locale, share_locale,
+    themed_errors, track_user_access,
 };
 use crate::localization;
 use crate::models::User;
@@ -37,7 +38,9 @@ pub fn configure() -> ApplicationBuilder {
             middleware.append(serve_redirects);
             middleware.append(set_locale);
             middleware.web(|web| {
-                web.append(share_locale)
+                web.append(log_out_inactive_users)
+                    .append(track_user_access)
+                    .append(share_locale)
                     .append(themed_errors)
                     .append(inertia::middleware(HandleInertiaRequests))
                     .append(example_middleware);

@@ -1,9 +1,9 @@
-use app::http::handlers::auth::{FAILED, RESET_LINK_INVALID, RESET_LINK_SENT};
+use app::http::handlers::auth::{FAILED, INVITATION_EXPIRED, RESET_LINK_INVALID, RESET_LINK_SENT};
 use std::collections::BTreeMap;
 
 use app::models::{ContentStatus, HasSlugs, HasTranslations, Page, Role, User};
-use app::services::settings;
-use laravel::auth::ResetPasswordEmail;
+use app::services::{invitations, settings};
+use laravel::auth::{MustVerifyEmail, ResetPasswordEmail, VerificationEmail};
 use laravel::mail;
 use laravel::model::{create, update};
 use laravel::testing::prelude::*;
@@ -277,4 +277,193 @@ async fn an_expired_reset_link_explains_itself(app: Application) {
         ])
         .await
         .assert_invalid_messages(&[("email", RESET_LINK_INVALID)]);
+}
+
+async fn open_registration(with_mail: bool) {
+    let mut values = vec![("allow_registration".to_owned(), json!(true))];
+
+    if with_mail {
+        for (key, value) in [
+            ("mail_host", "smtp.example.com"),
+            ("mail_username", "mailer"),
+            ("mail_password", "secret"),
+            ("mail_from_address", "site@example.com"),
+        ] {
+            values.push((key.to_owned(), json!(value)));
+        }
+    }
+
+    settings::set(values).await.unwrap();
+}
+
+fn sign_up(email: &str) -> [(&str, &str); 4] {
+    [
+        ("name", "Ada Lovelace"),
+        ("email", email),
+        ("password", "a-long-password"),
+        ("password_confirmation", "a-long-password"),
+    ]
+}
+
+#[laravel::test]
+async fn registration_stays_closed_until_the_owner_opens_it(app: Application) {
+    app.get("/register").await.assert_redirect_to("/login");
+    app.post("/register")
+        .form(sign_up("ada@example.com"))
+        .await
+        .assert_forbidden();
+
+    assert!(
+        User::query()
+            .filter(User::email.eq("ada@example.com"))
+            .first()
+            .await
+            .unwrap()
+            .is_none()
+    );
+}
+
+#[laravel::test]
+async fn visitors_sign_up_as_members_and_get_a_verification_link(app: Application) {
+    let mail = mail::fake();
+    open_registration(true).await;
+
+    app.get("/register").await.assert_ok().assert_see("Create an account");
+
+    let response = app.post("/register").form(sign_up("Ada@Example.com")).await;
+    let user = User::query()
+        .filter(User::email.eq("ada@example.com"))
+        .first()
+        .await
+        .unwrap()
+        .unwrap();
+
+    response.assert_redirect_to("/").assert_authenticated_as(&user);
+    assert_eq!(user.assigned_role().await.unwrap().unwrap().key, "member");
+    assert!(user.active);
+    assert!(!user.has_verified_email());
+
+    let url = mail.queued::<VerificationEmail>()[0].mailable().url.clone();
+
+    app.get(url).acting_as(&user).await.assert_redirect_to("/?verified=1");
+
+    assert!(User::find(user.id).await.unwrap().unwrap().has_verified_email());
+
+    app.post("/register")
+        .from("/register")
+        .form(sign_up("ada@example.com"))
+        .await
+        .assert_invalid(&["email"]);
+}
+
+#[laravel::test]
+async fn no_verification_link_is_sent_without_a_mail_provider(app: Application) {
+    let mail = mail::fake();
+    open_registration(false).await;
+
+    app.post("/register")
+        .form(sign_up("ada@example.com"))
+        .await
+        .assert_redirect_to("/");
+
+    assert!(mail.queued::<VerificationEmail>().is_empty());
+}
+
+async fn invitee() -> User {
+    create!(User::factory().unverified() {
+        email: "new.editor@example.com",
+        password: "a-placeholder-password",
+        invited_at: laravel::now(),
+    })
+    .await
+    .unwrap()
+}
+
+fn accept(user: &User, token: &str) -> [(&'static str, String); 4] {
+    [
+        ("token", token.to_owned()),
+        ("email", user.email.clone()),
+        ("password", "my-own-password".to_owned()),
+        ("password_confirmation", "my-own-password".to_owned()),
+    ]
+}
+
+#[laravel::test]
+async fn an_invitation_link_sets_the_first_password(app: Application) {
+    let invitee = invitee().await;
+    let token = invitations::create(&invitee).await.unwrap().unwrap();
+
+    assert!(invitations::create(&invitee).await.unwrap().is_none());
+
+    app.post("/reset-password")
+        .form(accept(&invitee, &token))
+        .await
+        .assert_redirect_to("/login");
+
+    app.post("/login")
+        .form(credentials(&invitee, "my-own-password"))
+        .await
+        .assert_authenticated_as(&invitee);
+
+    app.post("/reset-password")
+        .form(accept(&invitee, &token))
+        .await
+        .assert_invalid(&["email"]);
+}
+
+#[laravel::test]
+async fn an_expired_invitation_says_who_to_ask(app: Application) {
+    let invitee = invitee().await;
+
+    app.post("/reset-password")
+        .form(accept(&invitee, "not-a-token"))
+        .await
+        .assert_invalid_messages(&[("email", INVITATION_EXPIRED)]);
+}
+
+#[laravel::test]
+async fn an_invitee_can_still_use_a_forgotten_password_link(app: Application) {
+    let mail = mail::fake();
+    let invitee = invitee().await;
+
+    app.post("/forgot-password")
+        .form([("email", invitee.email.as_str())])
+        .await;
+
+    let token = mail.queued::<ResetPasswordEmail>()[0].mailable().token.clone();
+
+    app.post("/reset-password")
+        .form(accept(&invitee, &token))
+        .await
+        .assert_redirect_to("/login");
+}
+
+#[laravel::test]
+async fn a_disabled_account_is_signed_out_on_its_next_request(app: Application) {
+    let mut member = member().await;
+    update!(member { active: false }).await.unwrap();
+
+    app.get("/robots.txt")
+        .acting_as(&member)
+        .await
+        .assert_redirect_to("/login")
+        .assert_guest();
+}
+
+#[laravel::test]
+async fn signed_in_requests_record_when_and_where_the_user_was_seen(app: Application) {
+    let member = member().await;
+
+    app.get("/robots.txt")
+        .acting_as(&member)
+        .header("user-agent", "Test Browser")
+        .with_ip([203, 0, 113, 9])
+        .await
+        .assert_ok();
+
+    let seen = User::find(member.id).await.unwrap().unwrap();
+
+    assert!(seen.last_seen_at.is_some());
+    assert_eq!(seen.user_agent.as_deref(), Some("Test Browser"));
+    assert_eq!(seen.last_ip.map(|ip| ip.to_string()).as_deref(), Some("203.0.113.9"));
 }

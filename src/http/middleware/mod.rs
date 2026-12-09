@@ -3,6 +3,7 @@ mod handle_inertia_requests;
 mod localization;
 mod page_cache;
 mod redirects;
+mod user_access;
 
 use laravel::http::{Next, middleware};
 use laravel::prelude::*;
@@ -12,6 +13,7 @@ pub use handle_inertia_requests::HandleInertiaRequests;
 pub use localization::{set_locale, share_locale};
 pub use page_cache::cache_public_pages;
 pub use redirects::serve_redirects;
+pub use user_access::{log_out_inactive_users, track_user_access};
 
 #[middleware]
 pub async fn example_middleware(request: Request, next: Next) -> Response {

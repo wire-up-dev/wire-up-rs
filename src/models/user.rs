@@ -1,6 +1,6 @@
 use std::net::IpAddr;
 
-use laravel::auth::{Authenticatable, RememberToken};
+use laravel::auth::{Authenticatable, MustVerifyEmail, RememberToken};
 use laravel::hash::PasswordHash;
 use laravel::mail::Address;
 use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
@@ -10,7 +10,7 @@ use crate::models::Role;
 use crate::services::role_presets::DEVELOPER;
 
 #[model]
-#[derive(Authenticatable)]
+#[derive(Authenticatable, MustVerifyEmail)]
 pub struct User {
     pub id: i64,
     pub name: String,

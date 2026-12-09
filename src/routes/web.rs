@@ -18,6 +18,8 @@ pub fn routes(route: &mut Router) {
     route.get("/ui", ui::show);
 
     route.middleware(RedirectIfAuthenticated).group(|route| {
+        route.get("/register", auth::show_register);
+        route.post("/register", auth::register);
         route.get("/login", auth::show_login);
         route.post("/login", auth::login);
         route.get("/forgot-password", auth::show_forgot_password);
@@ -27,6 +29,9 @@ pub fn routes(route: &mut Router) {
     });
     route.middleware(Authenticate).group(|route| {
         route.post("/logout", auth::logout);
+        route
+            .get("/verify-email/{id}/{hash}", auth::verify_email)
+            .middleware(Throttle::per_minute(6).bucket("verification-verify"));
     });
 
     route.get("/admin", admin::show);

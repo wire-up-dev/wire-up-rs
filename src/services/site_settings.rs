@@ -497,6 +497,11 @@ impl SiteSettings {
         self.flag("require_two_factor", false)
     }
 
+    pub fn mail_configured(&self) -> bool {
+        self.smtp_settings_complete()
+            || !matches!(laravel::config().mail.default.as_str(), "" | "log" | "null" | "array")
+    }
+
     pub fn smtp_settings_complete(&self) -> bool {
         MAIL_REQUIRED_SETTINGS
             .iter()
