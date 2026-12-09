@@ -105,6 +105,7 @@ async fn members_turn_two_factor_on_and_off(app: Application) {
 
     app.post("/account/two-factor")
         .acting_as(&member)
+        .from("/account")
         .await
         .assert_redirect_to("/account");
 
@@ -127,6 +128,7 @@ async fn members_turn_two_factor_on_and_off(app: Application) {
     let confirmed = app
         .post("/account/two-factor/confirm")
         .acting_as(&pending)
+        .from("/account")
         .form([("code", current_code(&pending).as_str())])
         .await;
     confirmed
@@ -202,6 +204,7 @@ async fn changes_are_refused_while_viewing_as_someone_else(app: Application) {
 
     app.post("/account/delete")
         .with_cookies_from(&started)
+        .from("/account")
         .form([("password", "password")])
         .await
         .assert_redirect_to("/account")

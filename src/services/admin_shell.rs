@@ -163,7 +163,7 @@ pub async fn navigation(user: &User, photo_url: Option<String>) -> laravel::Resu
     }
 
     Ok(json!({
-        "user": { "name": user.name, "email": user.email, "photo_url": photo_url },
+        "user": { "name": user.name, "email": user.email, "photo_url": photo_url, "appearance": user.appearance() },
         "items": items,
         "settings": settings,
         "update_available": false,

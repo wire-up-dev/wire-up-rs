@@ -1,12 +1,22 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3';
-import { onBeforeUnmount, onMounted } from 'vue';
+import { onBeforeUnmount, onMounted, watch } from 'vue';
 import AdminSearch from '@/components/admin/AdminSearch.vue';
 import MediaLibrary from '@/components/admin/MediaLibrary.vue';
 import RecordLibrary from '@/components/admin/RecordLibrary.vue';
 import type { SearchGroup } from '@/components/admin/search';
 import { ToastGroup } from '@/components/ui';
+import { useAdmin } from '@/lib/admin';
+import { applyAppearance } from '@/lib/appearance';
 import { UNSAVED_CHANGES, hasUnsavedChanges } from '@/lib/dirty';
+
+const { admin } = useAdmin();
+
+watch(
+    () => admin.value?.user.appearance,
+    (appearance) => appearance && applyAppearance(appearance),
+    { immediate: true },
+);
 
 async function search(query: string): Promise<SearchGroup[]> {
     const response = await fetch(`/admin/search?q=${encodeURIComponent(query)}`, {

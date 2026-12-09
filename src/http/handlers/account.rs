@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 
 use laravel::auth::{Auth, EmailVerification, MustVerifyEmail};
 use laravel::hash::{self, Password};
+use laravel::inertia;
 use laravel::model::update;
 use laravel::prelude::*;
 use laravel::validation::{ValidRequest, invalid};
@@ -25,25 +26,25 @@ pub const TWO_FACTOR_OFF: &str = "Two-factor authentication is now off.";
 pub const CODES_REGENERATED: &str = "New recovery codes generated.";
 pub const PASSWORD_INCORRECT: &str = "The password is incorrect.";
 pub const CODE_INVALID: &str = "The provided two factor authentication code was invalid.";
-const SHOW_CODES: &str = "account.show_recovery_codes";
+pub const SHOW_CODES: &str = "account.show_recovery_codes";
 
-async fn signed_in(auth: &Auth<User>) -> laravel::Result<User> {
+pub async fn signed_in(auth: &Auth<User>) -> laravel::Result<User> {
     auth.user().await?.ok_or_else(|| laravel::abort(401))
 }
 
-async fn refused(session: &Session) -> Option<Redirect> {
+pub async fn refused(session: &Session) -> Option<Redirect> {
     if impersonation::active(session) {
-        return Some(Redirect::to(PATH).with("warning", localization::t(NOT_WHILE_IMPERSONATING).await));
+        return Some(Redirect::back().with("warning", localization::t(NOT_WHILE_IMPERSONATING).await));
     }
 
     None
 }
 
 async fn saved(message: &str) -> Redirect {
-    Redirect::to(PATH).with("status", localization::t(message).await)
+    Redirect::back().with("status", localization::t(message).await)
 }
 
-async fn check_password(user: &User, field: &str, password: &str) -> laravel::Result<()> {
+pub async fn check_password(user: &User, field: &str, password: &str) -> laravel::Result<()> {
     if !hash::check(password, user.password.as_str()).await {
         invalid!(field.to_owned() => localization::t(PASSWORD_INCORRECT).await);
     }
@@ -166,7 +167,7 @@ pub async fn send_verification(auth: Auth<User>, verification: EmailVerification
     let user = signed_in(&auth).await?;
 
     if user.has_verified_email() {
-        return Ok(Redirect::to(PATH));
+        return Ok(Redirect::back());
     }
 
     verification.send_link(&user).await?;
@@ -182,7 +183,7 @@ pub async fn enable_two_factor(auth: Auth<User>, session: Session) -> laravel::R
 
     two_factor::enable(&mut user, true).await?;
 
-    Ok(Redirect::to(PATH))
+    Ok(Redirect::back())
 }
 
 #[laravel::input]
@@ -219,7 +220,7 @@ pub async fn cancel_two_factor(auth: Auth<User>, session: Session) -> laravel::R
         two_factor::disable(&mut user).await?;
     }
 
-    Ok(Redirect::to(PATH))
+    Ok(Redirect::back())
 }
 
 #[laravel::input]
@@ -257,7 +258,7 @@ pub async fn show_recovery_codes(
 
     check_password(&user, "password", &form.password).await?;
 
-    Ok(Redirect::to(PATH).with(SHOW_CODES, true))
+    Ok(Redirect::back().with(SHOW_CODES, true))
 }
 
 pub async fn regenerate_recovery_codes(auth: Auth<User>, session: Session) -> laravel::Result<Redirect> {
@@ -266,7 +267,7 @@ pub async fn regenerate_recovery_codes(auth: Auth<User>, session: Session) -> la
         return Ok(refusal);
     }
     if !user.has_enabled_two_factor() {
-        return Ok(Redirect::to(PATH));
+        return Ok(Redirect::back());
     }
 
     two_factor::regenerate_recovery_codes(&mut user).await?;
@@ -278,10 +279,10 @@ pub async fn destroy(
     auth: Auth<User>,
     session: Session,
     form: ValidRequest<ConfirmPassword>,
-) -> laravel::Result<Redirect> {
+) -> laravel::Result<Response> {
     let user = signed_in(&auth).await?;
     if let Some(refusal) = refused(&session).await {
-        return Ok(refusal);
+        return Ok(refusal.into_response());
     }
 
     check_password(&user, "password", &form.password).await?;
@@ -290,5 +291,5 @@ pub async fn destroy(
     auth.logout().await?;
     User::query().filter(User::id.eq(user.id)).delete().await?;
 
-    Ok(Redirect::to("/"))
+    Ok(inertia::location("/")?.into_response())
 }

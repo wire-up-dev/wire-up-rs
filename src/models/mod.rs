@@ -47,4 +47,4 @@ pub use role::{Role, RoleFactory};
 pub use setting::{Setting, SettingFactory};
 pub use slug::{Slug, SlugFactory, Sluggable};
 pub use translation::{Translatable, Translation, TranslationFactory};
-pub use user::{User, UserFactory};
+pub use user::{APPEARANCES, User, UserFactory};

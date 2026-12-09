@@ -2,7 +2,9 @@ use laravel::auth::{Authenticate, RedirectIfAuthenticated};
 use laravel::http::middleware::{PreventRequestForgery, Throttle};
 use laravel::prelude::*;
 
-use crate::http::handlers::{access_tokens, account, admin, admin_search, auth, passkeys, roles, site, ui, users};
+use crate::http::handlers::{
+    access_tokens, account, admin, admin_account, admin_search, auth, passkeys, roles, site, ui, users,
+};
 use crate::http::middleware::{SECURITY_PATH, cache_public_pages, only_admins, require_two_factor};
 
 pub fn routes(route: &mut Router) {
@@ -64,7 +66,12 @@ pub fn routes(route: &mut Router) {
         .group(|route| {
             route.get("/admin", admin::show);
             route.get("/admin/search", admin_search::search);
-            route.get(SECURITY_PATH, admin::account_security);
+            route.get("/admin/account", admin_account::profile);
+            route.post("/admin/account", admin_account::update_profile);
+            route.get("/admin/account/password", admin_account::password);
+            route.get(SECURITY_PATH, admin_account::security);
+            route.get("/admin/account/appearance", admin_account::show_appearance);
+            route.put("/admin/account/appearance", admin_account::update_appearance);
             route.get("/admin/users", users::index);
             route.post("/admin/users", users::store);
             route.get("/admin/users/{user}/edit", users::edit);

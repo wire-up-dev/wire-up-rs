@@ -78,6 +78,7 @@ import {
     ExclamationCircleIcon as outline_ExclamationCircleIcon,
     ExclamationTriangleIcon as outline_ExclamationTriangleIcon,
     EyeIcon as outline_EyeIcon,
+    FingerPrintIcon as outline_FingerPrintIcon,
     EyeSlashIcon as outline_EyeSlashIcon,
     FilmIcon as outline_FilmIcon,
     FolderIcon as outline_FolderIcon,
@@ -97,6 +98,7 @@ import {
     LinkIcon as outline_LinkIcon,
     ListBulletIcon as outline_ListBulletIcon,
     LockClosedIcon as outline_LockClosedIcon,
+    LockOpenIcon as outline_LockOpenIcon,
     MagnifyingGlassIcon as outline_MagnifyingGlassIcon,
     MapPinIcon as outline_MapPinIcon,
     MegaphoneIcon as outline_MegaphoneIcon,
@@ -121,6 +123,7 @@ import {
     RectangleStackIcon as outline_RectangleStackIcon,
     ServerIcon as outline_ServerIcon,
     ShieldCheckIcon as outline_ShieldCheckIcon,
+    ShieldExclamationIcon as outline_ShieldExclamationIcon,
     ShoppingBagIcon as outline_ShoppingBagIcon,
     SparklesIcon as outline_SparklesIcon,
     SpeakerWaveIcon as outline_SpeakerWaveIcon,
@@ -223,6 +226,7 @@ import {
     ExclamationCircleIcon as solid_ExclamationCircleIcon,
     ExclamationTriangleIcon as solid_ExclamationTriangleIcon,
     EyeIcon as solid_EyeIcon,
+    FingerPrintIcon as solid_FingerPrintIcon,
     EyeSlashIcon as solid_EyeSlashIcon,
     FilmIcon as solid_FilmIcon,
     FolderIcon as solid_FolderIcon,
@@ -242,6 +246,7 @@ import {
     LinkIcon as solid_LinkIcon,
     ListBulletIcon as solid_ListBulletIcon,
     LockClosedIcon as solid_LockClosedIcon,
+    LockOpenIcon as solid_LockOpenIcon,
     MagnifyingGlassIcon as solid_MagnifyingGlassIcon,
     MapPinIcon as solid_MapPinIcon,
     MegaphoneIcon as solid_MegaphoneIcon,
@@ -266,6 +271,7 @@ import {
     RectangleStackIcon as solid_RectangleStackIcon,
     ServerIcon as solid_ServerIcon,
     ShieldCheckIcon as solid_ShieldCheckIcon,
+    ShieldExclamationIcon as solid_ShieldExclamationIcon,
     ShoppingBagIcon as solid_ShoppingBagIcon,
     SparklesIcon as solid_SparklesIcon,
     SpeakerWaveIcon as solid_SpeakerWaveIcon,
@@ -368,6 +374,7 @@ import {
     ExclamationCircleIcon as mini_ExclamationCircleIcon,
     ExclamationTriangleIcon as mini_ExclamationTriangleIcon,
     EyeIcon as mini_EyeIcon,
+    FingerPrintIcon as mini_FingerPrintIcon,
     EyeSlashIcon as mini_EyeSlashIcon,
     FilmIcon as mini_FilmIcon,
     FolderIcon as mini_FolderIcon,
@@ -387,6 +394,7 @@ import {
     LinkIcon as mini_LinkIcon,
     ListBulletIcon as mini_ListBulletIcon,
     LockClosedIcon as mini_LockClosedIcon,
+    LockOpenIcon as mini_LockOpenIcon,
     MagnifyingGlassIcon as mini_MagnifyingGlassIcon,
     MapPinIcon as mini_MapPinIcon,
     MegaphoneIcon as mini_MegaphoneIcon,
@@ -411,6 +419,7 @@ import {
     RectangleStackIcon as mini_RectangleStackIcon,
     ServerIcon as mini_ServerIcon,
     ShieldCheckIcon as mini_ShieldCheckIcon,
+    ShieldExclamationIcon as mini_ShieldExclamationIcon,
     ShoppingBagIcon as mini_ShoppingBagIcon,
     SparklesIcon as mini_SparklesIcon,
     SpeakerWaveIcon as mini_SpeakerWaveIcon,
@@ -513,6 +522,7 @@ import {
     ExclamationCircleIcon as micro_ExclamationCircleIcon,
     ExclamationTriangleIcon as micro_ExclamationTriangleIcon,
     EyeIcon as micro_EyeIcon,
+    FingerPrintIcon as micro_FingerPrintIcon,
     EyeSlashIcon as micro_EyeSlashIcon,
     FilmIcon as micro_FilmIcon,
     FolderIcon as micro_FolderIcon,
@@ -532,6 +542,7 @@ import {
     LinkIcon as micro_LinkIcon,
     ListBulletIcon as micro_ListBulletIcon,
     LockClosedIcon as micro_LockClosedIcon,
+    LockOpenIcon as micro_LockOpenIcon,
     MagnifyingGlassIcon as micro_MagnifyingGlassIcon,
     MapPinIcon as micro_MapPinIcon,
     MegaphoneIcon as micro_MegaphoneIcon,
@@ -556,6 +567,7 @@ import {
     RectangleStackIcon as micro_RectangleStackIcon,
     ServerIcon as micro_ServerIcon,
     ShieldCheckIcon as micro_ShieldCheckIcon,
+    ShieldExclamationIcon as micro_ShieldExclamationIcon,
     ShoppingBagIcon as micro_ShoppingBagIcon,
     SparklesIcon as micro_SparklesIcon,
     SpeakerWaveIcon as micro_SpeakerWaveIcon,
@@ -660,6 +672,7 @@ export type IconName =
     | 'exclamation-circle'
     | 'exclamation-triangle'
     | 'eye'
+    | 'finger-print'
     | 'eye-slash'
     | 'film'
     | 'folder'
@@ -679,6 +692,7 @@ export type IconName =
     | 'link'
     | 'list-bullet'
     | 'lock-closed'
+    | 'lock-open'
     | 'magnifying-glass'
     | 'map-pin'
     | 'megaphone'
@@ -703,6 +717,7 @@ export type IconName =
     | 'rectangle-stack'
     | 'server'
     | 'shield-check'
+    | 'shield-exclamation'
     | 'shopping-bag'
     | 'sparkles'
     | 'speaker-wave'
@@ -805,6 +820,7 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         'exclamation-circle': outline_ExclamationCircleIcon,
         'exclamation-triangle': outline_ExclamationTriangleIcon,
         eye: outline_EyeIcon,
+        'finger-print': outline_FingerPrintIcon,
         'eye-slash': outline_EyeSlashIcon,
         film: outline_FilmIcon,
         folder: outline_FolderIcon,
@@ -824,6 +840,7 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         link: outline_LinkIcon,
         'list-bullet': outline_ListBulletIcon,
         'lock-closed': outline_LockClosedIcon,
+        'lock-open': outline_LockOpenIcon,
         'magnifying-glass': outline_MagnifyingGlassIcon,
         'map-pin': outline_MapPinIcon,
         megaphone: outline_MegaphoneIcon,
@@ -848,6 +865,7 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         'rectangle-stack': outline_RectangleStackIcon,
         server: outline_ServerIcon,
         'shield-check': outline_ShieldCheckIcon,
+        'shield-exclamation': outline_ShieldExclamationIcon,
         'shopping-bag': outline_ShoppingBagIcon,
         sparkles: outline_SparklesIcon,
         'speaker-wave': outline_SpeakerWaveIcon,
@@ -949,6 +967,7 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         'exclamation-circle': solid_ExclamationCircleIcon,
         'exclamation-triangle': solid_ExclamationTriangleIcon,
         eye: solid_EyeIcon,
+        'finger-print': solid_FingerPrintIcon,
         'eye-slash': solid_EyeSlashIcon,
         film: solid_FilmIcon,
         folder: solid_FolderIcon,
@@ -968,6 +987,7 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         link: solid_LinkIcon,
         'list-bullet': solid_ListBulletIcon,
         'lock-closed': solid_LockClosedIcon,
+        'lock-open': solid_LockOpenIcon,
         'magnifying-glass': solid_MagnifyingGlassIcon,
         'map-pin': solid_MapPinIcon,
         megaphone: solid_MegaphoneIcon,
@@ -992,6 +1012,7 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         'rectangle-stack': solid_RectangleStackIcon,
         server: solid_ServerIcon,
         'shield-check': solid_ShieldCheckIcon,
+        'shield-exclamation': solid_ShieldExclamationIcon,
         'shopping-bag': solid_ShoppingBagIcon,
         sparkles: solid_SparklesIcon,
         'speaker-wave': solid_SpeakerWaveIcon,
@@ -1093,6 +1114,7 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         'exclamation-circle': mini_ExclamationCircleIcon,
         'exclamation-triangle': mini_ExclamationTriangleIcon,
         eye: mini_EyeIcon,
+        'finger-print': mini_FingerPrintIcon,
         'eye-slash': mini_EyeSlashIcon,
         film: mini_FilmIcon,
         folder: mini_FolderIcon,
@@ -1112,6 +1134,7 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         link: mini_LinkIcon,
         'list-bullet': mini_ListBulletIcon,
         'lock-closed': mini_LockClosedIcon,
+        'lock-open': mini_LockOpenIcon,
         'magnifying-glass': mini_MagnifyingGlassIcon,
         'map-pin': mini_MapPinIcon,
         megaphone: mini_MegaphoneIcon,
@@ -1136,6 +1159,7 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         'rectangle-stack': mini_RectangleStackIcon,
         server: mini_ServerIcon,
         'shield-check': mini_ShieldCheckIcon,
+        'shield-exclamation': mini_ShieldExclamationIcon,
         'shopping-bag': mini_ShoppingBagIcon,
         sparkles: mini_SparklesIcon,
         'speaker-wave': mini_SpeakerWaveIcon,
@@ -1237,6 +1261,7 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         'exclamation-circle': micro_ExclamationCircleIcon,
         'exclamation-triangle': micro_ExclamationTriangleIcon,
         eye: micro_EyeIcon,
+        'finger-print': micro_FingerPrintIcon,
         'eye-slash': micro_EyeSlashIcon,
         film: micro_FilmIcon,
         folder: micro_FolderIcon,
@@ -1256,6 +1281,7 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         link: micro_LinkIcon,
         'list-bullet': micro_ListBulletIcon,
         'lock-closed': micro_LockClosedIcon,
+        'lock-open': micro_LockOpenIcon,
         'magnifying-glass': micro_MagnifyingGlassIcon,
         'map-pin': micro_MapPinIcon,
         megaphone: micro_MegaphoneIcon,
@@ -1280,6 +1306,7 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         'rectangle-stack': micro_RectangleStackIcon,
         server: micro_ServerIcon,
         'shield-check': micro_ShieldCheckIcon,
+        'shield-exclamation': micro_ShieldExclamationIcon,
         'shopping-bag': micro_ShoppingBagIcon,
         sparkles: micro_SparklesIcon,
         'speaker-wave': micro_SpeakerWaveIcon,

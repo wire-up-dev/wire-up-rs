@@ -1,6 +1,7 @@
 import { usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import type { IconName } from '@/components/ui';
+import type { Appearance } from '@/lib/appearance';
 
 export interface AdminNavItem {
     label: string;
@@ -9,6 +10,19 @@ export interface AdminNavItem {
     action?: 'media';
     badge: string | number | null;
 }
+
+export interface PillTab {
+    label: string;
+    href: string;
+    badge?: string | null;
+}
+
+export const ACCOUNT_TABS: PillTab[] = [
+    { label: 'Profile', href: '/admin/account' },
+    { label: 'Password', href: '/admin/account/password' },
+    { label: 'Security', href: '/admin/account/security' },
+    { label: 'Appearance', href: '/admin/account/appearance' },
+];
 
 export interface AdminSettingsTab {
     label: string;
@@ -25,7 +39,7 @@ export interface AdminSettingsSection {
 }
 
 export interface AdminShell {
-    user: { name: string; email: string; photo_url: string | null };
+    user: { name: string; email: string; photo_url: string | null; appearance: Appearance };
     items: AdminNavItem[];
     settings: AdminSettingsSection[];
     update_available: boolean;

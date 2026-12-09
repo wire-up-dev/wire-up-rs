@@ -47,7 +47,22 @@ pub struct User {
     pub role: BelongsTo<Option<Role>>,
 }
 
+pub const APPEARANCES: [&str; 3] = ["light", "dark", "system"];
+
 impl User {
+    pub fn appearance(&self) -> &'static str {
+        let stored = self
+            .metadata
+            .as_ref()
+            .and_then(|metadata| metadata.get("appearance"))
+            .and_then(serde_json::Value::as_str);
+
+        APPEARANCES
+            .into_iter()
+            .find(|value| Some(*value) == stored)
+            .unwrap_or("system")
+    }
+
     pub async fn assigned_role(&self) -> laravel::Result<Option<Role>> {
         let Some(role_id) = self.role_id else {
             return Ok(None);

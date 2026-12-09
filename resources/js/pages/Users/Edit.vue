@@ -3,6 +3,7 @@ import { router, useForm } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { warnWhenDirty } from '@/lib/dirty';
+import { relativeTime } from '@/lib/time';
 import {
     Accordion,
     AccordionContent,
@@ -58,30 +59,7 @@ warnWhenDirty(() => form.isDirty && !form.processing);
 
 const roleName = computed(() => props.roles.find((role) => role.id === form.role_id)?.name);
 
-const lastSeen = computed(() => {
-    if (!props.user.last_seen_at) {
-        return 'Never';
-    }
-
-    const seconds = Math.round((Date.now() - new Date(props.user.last_seen_at).getTime()) / 1000);
-    const units: [Intl.RelativeTimeFormatUnit, number][] = [
-        ['year', 31_536_000],
-        ['month', 2_592_000],
-        ['week', 604_800],
-        ['day', 86_400],
-        ['hour', 3_600],
-        ['minute', 60],
-    ];
-    const format = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
-
-    for (const [unit, size] of units) {
-        if (Math.abs(seconds) >= size) {
-            return format.format(-Math.round(seconds / size), unit);
-        }
-    }
-
-    return format.format(-seconds, 'second');
-});
+const lastSeen = computed(() => (props.user.last_seen_at ? relativeTime(props.user.last_seen_at) : 'Never'));
 
 function update(): void {
     form.put(`/admin/users/${props.user.id}`, {

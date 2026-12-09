@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 
 use laravel::auth::{Auth, EmailVerification, Passwords};
 use laravel::hash::Password;
+use laravel::inertia;
 use laravel::model::create;
 use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
@@ -211,13 +212,13 @@ pub async fn login(auth: Auth<User>, login: ValidRequest<Login>) -> laravel::Res
     signed_in_redirect(&user).await
 }
 
-pub async fn logout(auth: Auth<User>, session: Session) -> laravel::Result<Redirect> {
+pub async fn logout(auth: Auth<User>, session: Session) -> laravel::Result<Response> {
     let user = auth.user().await?;
 
     if let Some(member) = &user
         && impersonation::active(&session)
     {
-        return Ok(Redirect::to(impersonation::stop(&auth, &session, member).await?));
+        return Ok(inertia::location(impersonation::stop(&auth, &session, member).await?)?.into_response());
     }
 
     if let Some(user) = &user {
@@ -231,7 +232,7 @@ pub async fn logout(auth: Auth<User>, session: Session) -> laravel::Result<Redir
 
     auth.logout().await?;
 
-    Ok(Redirect::to(if returns_to_login { "/login" } else { "/" }))
+    Ok(inertia::location(if returns_to_login { "/login" } else { "/" })?.into_response())
 }
 
 pub async fn show_forgot_password(auth: Auth<User>, request: Request) -> laravel::Result<Response> {
