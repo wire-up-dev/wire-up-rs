@@ -36,6 +36,8 @@ const ROUTES: &[AdminRoute] = &[
     get("/admin/block-sources", STAFF),
     get("/admin/block-sources/{type}/{id}", STAFF),
     get("/admin/blocks/{block}", STAFF),
+    write("POST", "/admin/media", STAFF),
+    get("/admin/media/{media}/file", STAFF),
     get("/admin/account", STAFF),
     write("POST", "/admin/account", STAFF),
     get("/admin/account/password", STAFF),
@@ -193,6 +195,7 @@ impl Fixtures {
             .replace("{type}", "page")
             .replace("{id}", &self.page.id.to_string())
             .replace("{block}", "1")
+            .replace("{media}", "1")
             .replace("{record_type}", "news")
             .replace("{record}", &self.record.id.to_string())
     }
@@ -272,7 +275,9 @@ async fn staff_with_the_ability_open_each_page(app: Application) {
         let response = app.get(fixtures.path(route.uri)).acting_as(&holders[ability]).await;
         let expected = match route.uri {
             "/admin/settings" => 302,
-            "/admin/pages/{page}/preview/{token}" | "/admin/records/{record_type}/{record}/preview/{token}" => 404,
+            "/admin/pages/{page}/preview/{token}"
+            | "/admin/records/{record_type}/{record}/preview/{token}"
+            | "/admin/media/{media}/file" => 404,
             _ => 200,
         };
 

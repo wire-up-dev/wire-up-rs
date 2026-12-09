@@ -8,6 +8,7 @@ pub mod auth;
 pub mod block_sources;
 pub mod content_list;
 pub mod mcp;
+pub mod media;
 pub mod pages;
 pub mod passkeys;
 pub mod records;

@@ -1,0 +1,434 @@
+use laravel::http::UploadedFile;
+use laravel::model::{create, update};
+use laravel::prelude::*;
+use laravel::storage;
+use md5::{Digest, Md5};
+use tokio::io::AsyncReadExt;
+
+use crate::config::services::MediaUploads;
+use crate::models::Media;
+use crate::services::activity_log::{ActivityEvent, entry};
+use crate::services::site_bundle::media_disk;
+use crate::services::svg_sanitizer;
+
+pub const IMAGE_MAX_KILOBYTES: u64 = 10_240;
+pub const VIDEO_MAX_KILOBYTES: u64 = 307_200;
+const HEADER_BYTES: u64 = 1024 * 1024;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MediaKind {
+    Audio,
+    Document,
+    Image,
+    Video,
+}
+
+impl MediaKind {
+    pub const ALL: [Self; 4] = [Self::Audio, Self::Document, Self::Image, Self::Video];
+
+    pub fn from_mime(mime_type: &str) -> Self {
+        if mime_type.starts_with("image/") {
+            Self::Image
+        } else if mime_type.starts_with("video/") {
+            Self::Video
+        } else if mime_type.starts_with("audio/") {
+            Self::Audio
+        } else {
+            Self::Document
+        }
+    }
+
+    pub fn from_value(value: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|kind| kind.value() == value)
+    }
+
+    pub const fn value(self) -> &'static str {
+        match self {
+            Self::Audio => "audio",
+            Self::Document => "document",
+            Self::Image => "image",
+            Self::Video => "video",
+        }
+    }
+
+    pub const fn allowed_mime_types(self) -> &'static [&'static str] {
+        match self {
+            Self::Image => &[
+                "image/jpeg",
+                "image/png",
+                "image/gif",
+                "image/webp",
+                "image/svg+xml",
+                "image/heic",
+                "image/heif",
+            ],
+            Self::Video => &["video/mp4", "video/quicktime", "video/x-msvideo"],
+            Self::Audio => &["audio/mpeg", "audio/wav", "audio/ogg"],
+            Self::Document => &[
+                "application/pdf",
+                "application/msword",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                "application/vnd.ms-excel",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                "application/vnd.ms-powerpoint",
+                "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+                "application/vnd.oasis.opendocument.text",
+                "application/vnd.oasis.opendocument.spreadsheet",
+                "application/vnd.oasis.opendocument.presentation",
+                "application/epub+zip",
+                "text/plain",
+                "text/csv",
+                "application/csv",
+                "application/rtf",
+                "text/rtf",
+                "application/zip",
+                "application/x-rar-compressed",
+                "application/vnd.rar",
+                "application/x-7z-compressed",
+                "application/x-tar",
+                "application/gzip",
+                "application/x-gzip",
+            ],
+        }
+    }
+
+    pub const fn max_kilobytes(self) -> u64 {
+        match self {
+            Self::Video => VIDEO_MAX_KILOBYTES,
+            _ => IMAGE_MAX_KILOBYTES,
+        }
+    }
+}
+
+pub fn allows_mime(mime_type: &str, kinds: &[MediaKind]) -> bool {
+    kinds.iter().any(|kind| kind.allowed_mime_types().contains(&mime_type))
+}
+
+pub fn upload_cap_kilobytes(kinds: &[MediaKind]) -> u64 {
+    let cap = if kinds.contains(&MediaKind::Video) {
+        VIDEO_MAX_KILOBYTES
+    } else {
+        IMAGE_MAX_KILOBYTES
+    };
+    let configured = laravel::config()
+        .section::<MediaUploads>()
+        .max_upload_kilobytes
+        .filter(|value| *value > 0);
+
+    configured.map_or(cap, |configured| cap.min(configured))
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum UploadError {
+    #[error("This kind of file can’t be uploaded.")]
+    Unsupported,
+    #[error("This SVG file could not be read.")]
+    InvalidSvg,
+    #[error("HEIC photos can’t be converted yet. Upload it as a JPG or PNG instead.")]
+    Heic,
+    #[error("The file could not be stored.")]
+    Failed(laravel::Error),
+}
+
+impl From<laravel::Error> for UploadError {
+    fn from(error: laravel::Error) -> Self {
+        Self::Failed(error)
+    }
+}
+
+impl From<std::io::Error> for UploadError {
+    fn from(error: std::io::Error) -> Self {
+        Self::Failed(error.into())
+    }
+}
+
+#[derive(Debug, Default)]
+pub struct UploadDetails<'a> {
+    pub width: Option<u32>,
+    pub height: Option<u32>,
+    pub duration: Option<u64>,
+    pub alt_text: Option<String>,
+    pub thumbnail: Option<&'a UploadedFile>,
+}
+
+pub fn detected_mime(file: &UploadedFile) -> Option<String> {
+    if let Some(sniffed) = file.content_type() {
+        return Some(normalized_mime(sniffed).to_owned());
+    }
+
+    match client_extension(file.client_name()).as_str() {
+        "svg" => Some("image/svg+xml".to_owned()),
+        "txt" | "text" | "log" => Some("text/plain".to_owned()),
+        "csv" => Some("text/csv".to_owned()),
+        "rtf" => Some("application/rtf".to_owned()),
+        _ => None,
+    }
+}
+
+fn normalized_mime(mime_type: &str) -> &str {
+    match mime_type {
+        "audio/x-wav" | "audio/wave" | "audio/vnd.wave" => "audio/wav",
+        "image/heic-sequence" => "image/heic",
+        "image/heif-sequence" => "image/heif",
+        "video/avi" | "video/msvideo" => "video/x-msvideo",
+        "application/x-zip-compressed" => "application/zip",
+        other => other,
+    }
+}
+
+fn client_extension(name: &str) -> String {
+    std::path::Path::new(name)
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .unwrap_or_default()
+        .to_lowercase()
+}
+
+fn basename(name: &str) -> String {
+    std::path::Path::new(name)
+        .file_stem()
+        .and_then(|stem| stem.to_str())
+        .filter(|stem| !stem.trim().is_empty())
+        .unwrap_or("file")
+        .to_owned()
+}
+
+fn extension_for(mime_type: &str, original: &str) -> String {
+    let known = mime_guess::get_mime_extensions_str(mime_type).unwrap_or_default();
+    if !original.is_empty() && known.contains(&original) {
+        return original.to_owned();
+    }
+
+    let preferred = match mime_type {
+        "image/jpeg" => "jpg",
+        "image/png" => "png",
+        "image/gif" => "gif",
+        "image/webp" => "webp",
+        "video/mp4" => "mp4",
+        "video/quicktime" => "mov",
+        "video/x-msvideo" => "avi",
+        "audio/mpeg" => "mp3",
+        "audio/wav" => "wav",
+        "audio/ogg" => "ogg",
+        "application/pdf" => "pdf",
+        "text/plain" => "txt",
+        "text/csv" | "application/csv" => "csv",
+        "application/rtf" | "text/rtf" => "rtf",
+        "application/gzip" | "application/x-gzip" => "gz",
+        "application/vnd.rar" | "application/x-rar-compressed" => "rar",
+        _ => "",
+    };
+    if !preferred.is_empty() {
+        return preferred.to_owned();
+    }
+
+    known
+        .first()
+        .map_or_else(|| "bin".to_owned(), |extension| (*extension).to_owned())
+}
+
+async fn md5_of(path: &std::path::Path) -> std::io::Result<String> {
+    let mut file = tokio::fs::File::open(path).await?;
+    let mut hasher = Md5::new();
+    let mut buffer = vec![0; 64 * 1024];
+
+    loop {
+        let read = file.read(&mut buffer).await?;
+        if read == 0 {
+            break;
+        }
+        hasher.update(&buffer[..read]);
+    }
+
+    Ok(hex::encode(hasher.finalize()))
+}
+
+async fn image_size(path: &std::path::Path) -> Option<(u32, u32)> {
+    let file = tokio::fs::File::open(path).await.ok()?;
+    let mut header = Vec::new();
+    file.take(HEADER_BYTES).read_to_end(&mut header).await.ok()?;
+    let size = imagesize::blob_size(&header).ok()?;
+
+    Some((u32::try_from(size.width).ok()?, u32::try_from(size.height).ok()?))
+}
+
+pub async fn store_upload(
+    file: &UploadedFile,
+    details: UploadDetails<'_>,
+    private: bool,
+) -> Result<Media, UploadError> {
+    let etag = md5_of(file.path()).await?;
+
+    if let Some(existing) = Media::query().filter(Media::etag.eq(&etag)).first().await? {
+        if private {
+            set_privacy(existing.clone(), true).await?;
+            return Ok(Media::query().find_or_fail(existing.id).await?);
+        }
+
+        return Ok(existing);
+    }
+
+    let mime_type = detected_mime(file).ok_or(UploadError::Unsupported)?;
+    if !allows_mime(&mime_type, &MediaKind::ALL) {
+        return Err(UploadError::Unsupported);
+    }
+    if matches!(mime_type.as_str(), "image/heic" | "image/heif") {
+        return Err(UploadError::Heic);
+    }
+
+    let kind = MediaKind::from_mime(&mime_type);
+    let private = private && kind == MediaKind::Document;
+    let disk = storage::disk(media_disk(private))?;
+    let basename = basename(file.client_name());
+    let slug = basename.slug();
+    let slug = if slug.is_empty() { "file".to_owned() } else { slug };
+    let original_extension = client_extension(file.client_name());
+    let is_svg = mime_type == "image/svg+xml";
+    let extension = if is_svg {
+        "svg".to_owned()
+    } else {
+        extension_for(&mime_type, &original_extension)
+    };
+    let filename = format!("{}_{slug}.{extension}", laravel::str::uuid());
+    let source = format!("media/{filename}");
+    let mut width = details.width;
+    let mut height = details.height;
+
+    let size = if is_svg {
+        let bytes: Vec<u8> = file.bytes().await?;
+        let text = std::str::from_utf8(&bytes).map_err(|_| UploadError::InvalidSvg)?;
+        let clean = svg_sanitizer::sanitize(text).map_err(|_| UploadError::InvalidSvg)?;
+        let size = clean.len() as u64;
+        disk.put(&source, clean).await?;
+        size
+    } else {
+        if width.is_none()
+            && kind == MediaKind::Image
+            && let Some((detected_width, detected_height)) = image_size(file.path()).await
+        {
+            width = Some(detected_width);
+            height = Some(detected_height);
+        }
+        disk.put_file_as("media", file, &filename).await?;
+        file.size()
+    };
+
+    let thumbnail = match details.thumbnail {
+        Some(thumbnail) => store_thumbnail(thumbnail, &slug, private).await?,
+        None => None,
+    };
+
+    let media = create!(Media {
+        r#type: kind.value(),
+        source: source,
+        etag: Some(etag),
+        filename: Some(format!("{basename}.{extension}")),
+        alt_text: Some(
+            details
+                .alt_text
+                .filter(|alt| !alt.trim().is_empty())
+                .unwrap_or_else(|| basename.clone())
+        ),
+        mime_type: Some(mime_type),
+        thumbnail: thumbnail,
+        size: Some(size),
+        duration: details.duration,
+        width: width,
+        height: height,
+        is_private: private,
+    })
+    .await?;
+
+    entry(ActivityEvent::MediaUploaded)
+        .subject("media", media.id, media.filename.as_deref().unwrap_or_default())
+        .record()
+        .await;
+
+    Ok(media)
+}
+
+async fn store_thumbnail(thumbnail: &UploadedFile, slug: &str, private: bool) -> laravel::Result<Option<String>> {
+    let Some(extension) = thumbnail
+        .content_type()
+        .filter(|mime| matches!(*mime, "image/png" | "image/jpeg" | "image/webp" | "image/gif"))
+        .and(thumbnail.extension())
+    else {
+        return Ok(None);
+    };
+    let name = format!("{}_{slug}_thumb.{extension}", laravel::str::uuid());
+
+    storage::disk(media_disk(private))?
+        .put_file_as("media", thumbnail, &name)
+        .await
+        .map(Some)
+}
+
+pub async fn set_privacy(mut media: Media, private: bool) -> laravel::Result<()> {
+    if media.is_private == private || (private && media.r#type != MediaKind::Document.value()) {
+        return Ok(());
+    }
+
+    let from = storage::disk(media_disk(media.is_private))?;
+    let to = storage::disk(media_disk(private))?;
+    for path in std::iter::once(&media.source).chain(media.thumbnail.as_ref()) {
+        if from.exists(path).await? {
+            from.move_to_disk(&to, path).await?;
+        }
+    }
+
+    update!(media { is_private: private }).await?;
+
+    let event = if private {
+        ActivityEvent::MediaMadePrivate
+    } else {
+        ActivityEvent::MediaMadePublic
+    };
+    entry(event)
+        .subject("media", media.id, media.filename.as_deref().unwrap_or_default())
+        .record()
+        .await;
+
+    Ok(())
+}
+
+pub fn readable_size(bytes: u64) -> String {
+    let units = ["B", "KB", "MB", "GB", "TB"];
+    let mut size = bytes as f64;
+    let mut unit = 0;
+
+    while size >= 1024.0 && unit < units.len() - 1 {
+        size /= 1024.0;
+        unit += 1;
+    }
+
+    format!("{size:.0} {}", units[unit])
+}
+
+pub fn file_url(media: &Media) -> String {
+    if media.is_private {
+        format!("/admin/media/{}/file", media.id)
+    } else {
+        crate::blocks::template::media_url(&media.source)
+    }
+}
+
+pub fn media_json(media: &Media) -> serde_json::Value {
+    serde_json::json!({
+        "id": media.id,
+        "type": media.r#type,
+        "filename": media.filename,
+        "alt_text": media.alt_text,
+        "mime_type": media.mime_type,
+        "size": media.size,
+        "width": media.width,
+        "height": media.height,
+        "duration": media.duration,
+        "is_private": media.is_private,
+        "url": file_url(media),
+        "thumbnail_url": media
+            .thumbnail
+            .as_deref()
+            .filter(|_| !media.is_private)
+            .map(crate::blocks::template::media_url),
+    })
+}

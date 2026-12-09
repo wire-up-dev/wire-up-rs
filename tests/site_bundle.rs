@@ -203,7 +203,7 @@ fn svg_sanitizing_keeps_drawing_and_drops_script() {
         r##"<use href="https://evil.test/sprite.svg#icon"/><use href="#local"/>"##,
         r##"<foreignObject><div>html</div></foreignObject></svg>"##,
     );
-    let clean = svg_sanitizer::sanitize(dirty);
+    let clean = svg_sanitizer::sanitize(dirty).unwrap();
 
     assert!(clean.contains(r#"<circle cx="5" cy="5" r="4" fill="red""#));
     assert!(clean.contains(r##"<use href="#local"/>"##));

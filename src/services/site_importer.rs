@@ -387,7 +387,9 @@ async fn restore_media(zip: &mut ZipArchive<File>, sources: &[String]) -> larave
 
         if site_bundle::is_svg(source) {
             contents = String::from_utf8(contents)
-                .map(|svg| svg_sanitizer::sanitize(&svg).into_bytes())
+                .ok()
+                .and_then(|svg| svg_sanitizer::sanitize(&svg).ok())
+                .map(String::into_bytes)
                 .unwrap_or_default();
         }
 

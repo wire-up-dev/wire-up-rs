@@ -12,6 +12,7 @@ pub mod csv_export;
 pub mod html_markdown;
 pub mod impersonation;
 pub mod invitations;
+pub mod media_store;
 pub mod media_urls;
 pub mod menu_resolver;
 pub mod page_cache;
