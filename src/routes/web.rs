@@ -3,7 +3,8 @@ use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    access_tokens, account, admin, admin_account, admin_search, auth, passkeys, roles, site, ui, users,
+    access_tokens, account, admin, admin_account, admin_placeholders, admin_search, auth, passkeys, roles, site, ui,
+    users,
 };
 use crate::http::middleware::{SECURITY_PATH, cache_public_pages, only_admins, require_two_factor};
 
@@ -84,6 +85,11 @@ pub fn routes(route: &mut Router) {
             route.put("/admin/settings/roles", roles::update);
             route.post("/admin/account/tokens", access_tokens::store);
             route.delete("/admin/account/tokens/{token}", access_tokens::destroy);
+            route.get("/admin/settings", admin_placeholders::settings_home);
+            route.get("/admin/records/{record_type}", admin_placeholders::records);
+            for placeholder in admin_placeholders::PLACEHOLDERS {
+                route.get(placeholder.path, admin_placeholders::show);
+            }
         });
     route
         .get("/{record_type}/{slug}", site::record)

@@ -2,6 +2,7 @@ pub mod access_tokens;
 pub mod account;
 pub mod admin;
 pub mod admin_account;
+pub mod admin_placeholders;
 pub mod admin_search;
 pub mod auth;
 pub mod mcp;

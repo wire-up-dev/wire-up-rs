@@ -179,13 +179,20 @@ async fn the_activity_tab_filters_by_area_person_and_search(app: Application) {
 
     let all = app.get("/admin/settings/activity").acting_as(&admin).await;
     let page = all.assert_ok().assert_inertia();
-    page.has_count("activities.data", 5)
+    page.component("Settings/Activity")
+        .equals("days", 180)
+        .has_count("activities.data", 5)
         .has_count("areas", ActivityArea::ALL.len())
         .equals("activities.data.0.actor", "System")
         .equals("activities.data.0.label", "Updated Wire Up")
         .equals("activities.data.1.actor", "Ada")
         .equals("activities.data.1.acting_as", "Mo")
         .equals("activities.data.2.details", "Member → No role")
+        .equals(
+            "activities.data.2.subject_url",
+            format!("/admin/users/{}/edit", member.id),
+        )
+        .equals("activities.data.0.subject_url", serde_json::Value::Null)
         .equals("activities.data.3.details", "Brand Name, Theme Accent")
         .equals("activities.data.4.area", "sign_ins");
     page.satisfies::<Vec<serde_json::Value>>("staff", |staff| {

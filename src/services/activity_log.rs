@@ -338,9 +338,11 @@ pub struct ActivityRow {
     pub subject: Option<String>,
     pub subject_type: Option<String>,
     pub subject_id: Option<i64>,
+    pub subject_url: Option<String>,
     pub details: Option<String>,
     pub ip: Option<String>,
     pub created_at: String,
+    pub when: String,
 }
 
 async fn hides_developers(viewer: &User) -> laravel::Result<bool> {
@@ -418,6 +420,22 @@ async fn names(viewer: &User, activities: &[Activity]) -> laravel::Result<BTreeM
 pub async fn rows(viewer: &User, activities: &[Activity]) -> laravel::Result<Vec<ActivityRow>> {
     let names = names(viewer, activities).await?;
     let deleted = localization::t("Deleted user").await;
+    let user_subjects: Vec<i64> = activities
+        .iter()
+        .filter(|activity| activity.subject_type.as_deref() == Some("user"))
+        .filter_map(|activity| activity.subject_id)
+        .collect();
+    let subject_users: Vec<i64> = if user_subjects.is_empty() {
+        Vec::new()
+    } else {
+        User::query()
+            .filter(User::id.is_in(user_subjects))
+            .get()
+            .await?
+            .into_iter()
+            .map(|user| user.id)
+            .collect()
+    };
     let mut rows = Vec::with_capacity(activities.len());
 
     for activity in activities {
@@ -447,13 +465,25 @@ pub async fn rows(viewer: &User, activities: &[Activity]) -> laravel::Result<Vec
             subject: activity.subject_label.clone(),
             subject_type: activity.subject_type.clone(),
             subject_id: activity.subject_id,
+            subject_url: subject_url(activity, &subject_users),
             details: details(event, activity.properties.as_ref()).await,
             ip: activity.ip.clone(),
             created_at: activity.created_at.to_string(),
+            when: activity.created_at.strftime("%b %d, %Y %H:%M").to_string(),
         });
     }
 
     Ok(rows)
+}
+
+fn subject_url(activity: &Activity, users: &[i64]) -> Option<String> {
+    let id = activity.subject_id?;
+
+    match activity.subject_type.as_deref() {
+        Some("user") if users.contains(&id) => Some(format!("/admin/users/{id}/edit")),
+        Some("role") => Some("/admin/settings/roles".to_owned()),
+        _ => None,
+    }
 }
 
 fn source_label(source: &str) -> &'static str {

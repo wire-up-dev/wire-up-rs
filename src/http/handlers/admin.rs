@@ -58,12 +58,13 @@ pub async fn activity(auth: Auth<User>, Query(query): Query<ActivityFilters>) ->
     }
 
     Ok(inertia::render(
-        "Admin",
+        "Settings/Activity",
         props! {
             activities => activities,
             areas => areas,
             staff => staff,
             filters => json!({ "q": filters.search, "area": filters.area, "person": filters.person }),
+            days => activity_log::DAYS_KEPT,
         },
     ))
 }

@@ -122,6 +122,7 @@ import {
     RectangleGroupIcon as outline_RectangleGroupIcon,
     RectangleStackIcon as outline_RectangleStackIcon,
     ServerIcon as outline_ServerIcon,
+    ServerStackIcon as outline_ServerStackIcon,
     ShieldCheckIcon as outline_ShieldCheckIcon,
     ShieldExclamationIcon as outline_ShieldExclamationIcon,
     ShoppingBagIcon as outline_ShoppingBagIcon,
@@ -270,6 +271,7 @@ import {
     RectangleGroupIcon as solid_RectangleGroupIcon,
     RectangleStackIcon as solid_RectangleStackIcon,
     ServerIcon as solid_ServerIcon,
+    ServerStackIcon as solid_ServerStackIcon,
     ShieldCheckIcon as solid_ShieldCheckIcon,
     ShieldExclamationIcon as solid_ShieldExclamationIcon,
     ShoppingBagIcon as solid_ShoppingBagIcon,
@@ -418,6 +420,7 @@ import {
     RectangleGroupIcon as mini_RectangleGroupIcon,
     RectangleStackIcon as mini_RectangleStackIcon,
     ServerIcon as mini_ServerIcon,
+    ServerStackIcon as mini_ServerStackIcon,
     ShieldCheckIcon as mini_ShieldCheckIcon,
     ShieldExclamationIcon as mini_ShieldExclamationIcon,
     ShoppingBagIcon as mini_ShoppingBagIcon,
@@ -566,6 +569,7 @@ import {
     RectangleGroupIcon as micro_RectangleGroupIcon,
     RectangleStackIcon as micro_RectangleStackIcon,
     ServerIcon as micro_ServerIcon,
+    ServerStackIcon as micro_ServerStackIcon,
     ShieldCheckIcon as micro_ShieldCheckIcon,
     ShieldExclamationIcon as micro_ShieldExclamationIcon,
     ShoppingBagIcon as micro_ShoppingBagIcon,
@@ -716,6 +720,7 @@ export type IconName =
     | 'rectangle-group'
     | 'rectangle-stack'
     | 'server'
+    | 'server-stack'
     | 'shield-check'
     | 'shield-exclamation'
     | 'shopping-bag'
@@ -864,6 +869,7 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         'rectangle-group': outline_RectangleGroupIcon,
         'rectangle-stack': outline_RectangleStackIcon,
         server: outline_ServerIcon,
+        'server-stack': outline_ServerStackIcon,
         'shield-check': outline_ShieldCheckIcon,
         'shield-exclamation': outline_ShieldExclamationIcon,
         'shopping-bag': outline_ShoppingBagIcon,
@@ -1011,6 +1017,7 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         'rectangle-group': solid_RectangleGroupIcon,
         'rectangle-stack': solid_RectangleStackIcon,
         server: solid_ServerIcon,
+        'server-stack': solid_ServerStackIcon,
         'shield-check': solid_ShieldCheckIcon,
         'shield-exclamation': solid_ShieldExclamationIcon,
         'shopping-bag': solid_ShoppingBagIcon,
@@ -1158,6 +1165,7 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         'rectangle-group': mini_RectangleGroupIcon,
         'rectangle-stack': mini_RectangleStackIcon,
         server: mini_ServerIcon,
+        'server-stack': mini_ServerStackIcon,
         'shield-check': mini_ShieldCheckIcon,
         'shield-exclamation': mini_ShieldExclamationIcon,
         'shopping-bag': mini_ShoppingBagIcon,
@@ -1305,6 +1313,7 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         'rectangle-group': micro_RectangleGroupIcon,
         'rectangle-stack': micro_RectangleStackIcon,
         server: micro_ServerIcon,
+        'server-stack': micro_ServerStackIcon,
         'shield-check': micro_ShieldCheckIcon,
         'shield-exclamation': micro_ShieldExclamationIcon,
         'shopping-bag': micro_ShoppingBagIcon,

@@ -121,6 +121,7 @@ const names = [
     'rectangle-group',
     'rectangle-stack',
     'server',
+    'server-stack',
     'shield-check',
     'shield-exclamation',
     'shopping-bag',

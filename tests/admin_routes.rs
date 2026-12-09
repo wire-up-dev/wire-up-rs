@@ -1,0 +1,246 @@
+use std::collections::{BTreeMap, BTreeSet};
+
+use app::models::{RecordType, Role, User};
+use laravel::db::Json;
+use laravel::http::Method;
+use laravel::model::create;
+use laravel::testing::prelude::*;
+use serde_json::{Value, json};
+
+const STAFF: Option<&str> = None;
+
+struct AdminRoute {
+    method: &'static str,
+    uri: &'static str,
+    ability: Option<&'static str>,
+}
+
+const fn get(uri: &'static str, ability: Option<&'static str>) -> AdminRoute {
+    AdminRoute {
+        method: "GET",
+        uri,
+        ability,
+    }
+}
+
+const fn write(method: &'static str, uri: &'static str, ability: Option<&'static str>) -> AdminRoute {
+    AdminRoute { method, uri, ability }
+}
+
+const SETTINGS: Option<&str> = Some("settings.view");
+const DEVELOPER: Option<&str> = Some("developer");
+
+const ROUTES: &[AdminRoute] = &[
+    get("/admin", STAFF),
+    get("/admin/search", STAFF),
+    get("/admin/account", STAFF),
+    write("POST", "/admin/account", STAFF),
+    get("/admin/account/password", STAFF),
+    get("/admin/account/security", STAFF),
+    get("/admin/account/appearance", STAFF),
+    write("PUT", "/admin/account/appearance", STAFF),
+    write("POST", "/admin/account/tokens", Some("mcp.use")),
+    write("DELETE", "/admin/account/tokens/{token}", STAFF),
+    get("/admin/users", Some("users.view")),
+    write("POST", "/admin/users", Some("users.create")),
+    get("/admin/users/{user}/edit", Some("users.edit")),
+    write("PUT", "/admin/users/{user}", Some("users.edit")),
+    write("POST", "/admin/users/{user}/toggle", Some("users.edit")),
+    write("POST", "/admin/users/{user}/invitation", Some("users.edit")),
+    write("POST", "/admin/users/{user}/impersonate", Some("users.edit")),
+    get("/admin/pages", Some("pages.view")),
+    get("/admin/records/{record_type}", Some("records.news.view")),
+    get("/admin/categories", Some("categories.view")),
+    get("/admin/redirects", SETTINGS),
+    get("/admin/settings", SETTINGS),
+    get("/admin/settings/general", SETTINGS),
+    get("/admin/settings/identity", SETTINGS),
+    get("/admin/settings/social", SETTINGS),
+    get("/admin/settings/cookie-consent", SETTINGS),
+    get("/admin/settings/design", SETTINGS),
+    get("/admin/settings/menus", SETTINGS),
+    get("/admin/settings/content-types", SETTINGS),
+    get("/admin/settings/translations", SETTINGS),
+    get("/admin/settings/integrations", SETTINGS),
+    get("/admin/settings/webhooks", SETTINGS),
+    get("/admin/settings/updates", SETTINGS),
+    get("/admin/settings/backups", SETTINGS),
+    get("/admin/settings/export-import", SETTINGS),
+    get("/admin/settings/roles", Some("roles.view")),
+    write("PUT", "/admin/settings/roles", Some("roles.edit")),
+    get("/admin/settings/activity", Some("activity.view")),
+    get("/admin/settings/developer", DEVELOPER),
+    get("/admin/settings/monitoring", DEVELOPER),
+    get("/admin/settings/remote-mcp", DEVELOPER),
+    get("/admin/settings/errors", DEVELOPER),
+];
+
+async fn role(key: &str, abilities: &[&str]) -> Role {
+    create!(Role::factory() {
+        key: key,
+        name: key,
+        abilities: Json(abilities.iter().map(|ability| (*ability).to_owned()).collect::<Vec<_>>()),
+    })
+    .await
+    .unwrap()
+}
+
+async fn user_with(role: &Role) -> User {
+    create!(User::factory().role(role) { password: "password", active: true })
+        .await
+        .unwrap()
+}
+
+async fn holder_of(ability: &str) -> User {
+    if ability == "developer" {
+        return user_with(&Role::preset("developer").await.unwrap()).await;
+    }
+
+    user_with(&role(&ability.replace('.', "-"), &[ability]).await).await
+}
+
+fn method(name: &str) -> Method {
+    name.parse().unwrap()
+}
+
+fn body(route: &AdminRoute, role_id: i64) -> Value {
+    match route.uri {
+        "/admin/users" | "/admin/users/{user}" => {
+            json!({ "name": "Nia", "email": "nia@example.com", "role_id": role_id })
+        }
+        "/admin/account/tokens" => json!({ "name": "Laptop", "access": "read", "days": 30, "password": "password" }),
+        "/admin/account" => json!({ "name": "Nia", "email": "nia@example.com" }),
+        "/admin/account/appearance" => json!({ "appearance": "dark" }),
+        _ => json!({}),
+    }
+}
+
+struct Fixtures {
+    member: User,
+    member_role: Role,
+}
+
+impl Fixtures {
+    async fn new() -> Self {
+        RecordType::factory()
+            .state(|record_type, _| record_type.key("news".to_owned()).slug_prefix("news".to_owned()))
+            .create()
+            .await
+            .unwrap();
+        let member_role = Role::preset("member").await.unwrap();
+        let member = user_with(&member_role).await;
+
+        Self { member, member_role }
+    }
+
+    fn path(&self, uri: &str) -> String {
+        uri.replace("{user}", &self.member.id.to_string())
+            .replace("{token}", "1")
+            .replace("{record_type}", "news")
+    }
+}
+
+#[laravel::test]
+async fn every_admin_route_is_listed_here(app: Application) {
+    let registered: BTreeSet<(String, String)> = app
+        .routes()
+        .iter()
+        .filter(|route| route.uri == "/admin" || route.uri.starts_with("/admin/"))
+        .flat_map(|route| {
+            route
+                .methods
+                .iter()
+                .filter(|method| *method != "HEAD")
+                .map(|method| (method.clone(), route.uri.clone()))
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    let listed: BTreeSet<(String, String)> = ROUTES
+        .iter()
+        .map(|route| (route.method.to_owned(), route.uri.to_owned()))
+        .collect();
+
+    assert_eq!(registered, listed);
+}
+
+#[laravel::test]
+async fn guests_and_members_never_reach_the_admin(app: Application) {
+    let fixtures = Fixtures::new().await;
+
+    for route in ROUTES {
+        let path = fixtures.path(route.uri);
+        let body = body(route, fixtures.member_role.id);
+
+        app.request(method(route.method), &path)
+            .json(body.clone())
+            .await
+            .assert_redirect_to("/login");
+        app.request(method(route.method), &path)
+            .json(body)
+            .acting_as(&fixtures.member)
+            .await
+            .assert_redirect_to("/");
+    }
+}
+
+#[laravel::test]
+async fn staff_without_the_ability_are_forbidden(app: Application) {
+    let fixtures = Fixtures::new().await;
+    let limited = user_with(&role("limited", &["media.view"]).await).await;
+
+    for route in ROUTES.iter().filter(|route| route.ability.is_some()) {
+        let response = app
+            .request(method(route.method), fixtures.path(route.uri))
+            .json(body(route, fixtures.member_role.id))
+            .acting_as(&limited)
+            .await;
+
+        assert_eq!(response.status(), 403, "{} {}", route.method, route.uri);
+    }
+}
+
+#[laravel::test]
+async fn staff_with_the_ability_open_each_page(app: Application) {
+    let fixtures = Fixtures::new().await;
+    let mut holders = BTreeMap::new();
+
+    for route in ROUTES.iter().filter(|route| route.method == "GET") {
+        let Some(ability) = route.ability else {
+            continue;
+        };
+        if !holders.contains_key(ability) {
+            holders.insert(ability, holder_of(ability).await);
+        }
+        let response = app.get(fixtures.path(route.uri)).acting_as(&holders[ability]).await;
+        let expected = if route.uri == "/admin/settings" { 302 } else { 200 };
+
+        assert_eq!(response.status(), expected, "GET {} as {ability}", route.uri);
+    }
+}
+
+#[laravel::test]
+async fn placeholder_pages_show_their_title_and_settings_tabs(app: Application) {
+    let owner = user_with(&Role::preset("owner").await.unwrap()).await;
+
+    app.get("/admin/settings")
+        .acting_as(&owner)
+        .await
+        .assert_redirect_to("/admin/settings/general");
+    app.get("/admin/settings/design")
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .component("Placeholder")
+        .equals("title", "Design")
+        .equals("settings", true);
+    app.get("/admin/pages")
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .equals("title", "Pages")
+        .equals("settings", false);
+    app.get("/admin/records/missing")
+        .acting_as(&owner)
+        .await
+        .assert_not_found();
+}
