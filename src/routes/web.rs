@@ -2,7 +2,7 @@ use laravel::auth::{Authenticate, RedirectIfAuthenticated};
 use laravel::http::middleware::{PreventRequestForgery, Throttle};
 use laravel::prelude::*;
 
-use crate::http::handlers::{access_tokens, admin, auth, passkeys, roles, site, ui, users};
+use crate::http::handlers::{access_tokens, account, admin, auth, passkeys, roles, site, ui, users};
 use crate::http::middleware::{SECURITY_PATH, cache_public_pages, only_admins, require_two_factor};
 
 pub fn routes(route: &mut Router) {
@@ -33,6 +33,22 @@ pub fn routes(route: &mut Router) {
     });
     route.middleware(Authenticate).group(|route| {
         route.post("/logout", auth::logout);
+        route.get(account::PATH, account::show);
+        route.post("/account/details", account::update_details);
+        route.post("/account/password", account::update_password);
+        route
+            .post("/account/verification", account::send_verification)
+            .middleware(Throttle::per_minute(6).bucket("verification-send"));
+        route.post("/account/two-factor", account::enable_two_factor);
+        route.post("/account/two-factor/confirm", account::confirm_two_factor);
+        route.post("/account/two-factor/cancel", account::cancel_two_factor);
+        route.post("/account/two-factor/disable", account::disable_two_factor);
+        route.post("/account/two-factor/recovery-codes", account::show_recovery_codes);
+        route.post(
+            "/account/two-factor/recovery-codes/regenerate",
+            account::regenerate_recovery_codes,
+        );
+        route.post("/account/delete", account::destroy);
         route.post("/impersonation/stop", auth::stop_impersonating);
         route.post("/user/passkeys/options", passkeys::registration_options);
         route.post("/user/passkeys", passkeys::store);

@@ -319,6 +319,16 @@ document.querySelectorAll('[data-carousel]').forEach((carousel) => {
 
 const passkeySignIn = document.querySelector<HTMLElement>('[data-passkey-sign-in]');
 
+const passkeyRegister = document.querySelector<HTMLElement>('[data-passkey-register]');
+
+if (passkeyRegister) {
+    import('./passkeys')
+        .then(({ startPasskeyRegistration }) => startPasskeyRegistration(passkeyRegister))
+        .catch(() => undefined);
+}
+
+document.querySelectorAll<HTMLDialogElement>('dialog[data-dialog-autoopen]').forEach((dialog) => dialog.showModal());
+
 if (passkeySignIn) {
     import('./passkeys').then(({ startPasskeySignIn }) => startPasskeySignIn(passkeySignIn)).catch(() => undefined);
 }

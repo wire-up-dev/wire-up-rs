@@ -5,7 +5,7 @@ type RequestOptions = Omit<PublicKeyCredentialRequestOptions, 'challenge' | 'all
     allowCredentials?: Descriptor[];
 };
 
-type CreationOptions = Omit<PublicKeyCredentialCreationOptions, 'challenge' | 'user' | 'excludeCredentials'> & {
+export type CreationOptions = Omit<PublicKeyCredentialCreationOptions, 'challenge' | 'user' | 'excludeCredentials'> & {
     challenge: string;
     user: Omit<PublicKeyCredentialUserEntity, 'id'> & { id: string };
     excludeCredentials?: Descriptor[];
@@ -216,4 +216,73 @@ export function startPasskeySignIn(root: HTMLElement): void {
     });
 
     listen().catch(() => undefined);
+}
+
+export function startPasskeyRegistration(root: HTMLElement): void {
+    const form = root.querySelector<HTMLFormElement>('[data-passkey-add]');
+    const credentialInput = form?.querySelector<HTMLInputElement>('input[name="credential"]');
+    const passwordInput = form?.querySelector<HTMLInputElement>('input[name="password"]');
+    const token = form?.querySelector<HTMLInputElement>('input[name="_token"]')?.value ?? '';
+    const errorMessage = form?.querySelector<HTMLElement>('[data-passkey-error]');
+    const supported = passkeysSupported();
+
+    root.querySelector<HTMLElement>('[data-passkey-supported]')?.toggleAttribute('hidden', !supported);
+    root.querySelector<HTMLElement>('[data-passkey-unsupported]')?.toggleAttribute('hidden', supported);
+
+    if (!form || !credentialInput || !passwordInput || !errorMessage || !supported) {
+        return;
+    }
+
+    let busy = false;
+
+    const fail = (message: string | undefined): void => {
+        errorMessage.textContent = message ?? errorMessage.dataset.failed ?? '';
+        errorMessage.hidden = false;
+    };
+
+    form.addEventListener('submit', (event) => {
+        if (credentialInput.value !== '') {
+            return;
+        }
+
+        event.preventDefault();
+
+        if (busy) {
+            return;
+        }
+
+        busy = true;
+        errorMessage.hidden = true;
+
+        fetch(form.action + '/options', {
+            method: 'POST',
+            headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': token },
+            body: JSON.stringify({ password: passwordInput.value }),
+        })
+            .then(async (response) => {
+                const body = (await response.json()) as CreationOptions & { errors?: Record<string, string[]> };
+
+                if (!response.ok) {
+                    fail(body.errors?.password?.[0]);
+                    return;
+                }
+
+                const credential = await createPasskey(body);
+
+                if (credential) {
+                    credentialInput.value = credential;
+                    form.submit();
+                }
+            })
+            .catch((error: unknown) => {
+                fail(
+                    error instanceof DOMException && error.name === 'InvalidStateError'
+                        ? errorMessage.dataset.duplicate
+                        : undefined,
+                );
+            })
+            .finally(() => {
+                busy = false;
+            });
+    });
 }

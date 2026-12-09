@@ -1,0 +1,208 @@
+{% extends "site.layout" %}
+{% from "site.components" import logout_form %}
+{% macro input(name, label, type="text", value="", autocomplete="", description="", readonly=false, required=true, inputmode="", dialog="") -%}
+{% set message = error(name) if (not dialog or old("_dialog") == dialog) else none %}
+<div class="flex flex-col gap-2">
+    <label for="{{ dialog ~ name }}" class="text-sm font-medium">{{ label }}</label>
+    <input
+        id="{{ dialog ~ name }}"
+        name="{{ name }}"
+        type="{{ type }}"
+        {% if value %}value="{{ value }}"{% endif %}
+        {% if autocomplete %}autocomplete="{{ autocomplete }}"{% endif %}
+        {% if inputmode %}inputmode="{{ inputmode }}"{% endif %}
+        {% if readonly %}readonly{% endif %}
+        {% if required %}required{% endif %}
+        {% if message %}aria-invalid="true" aria-describedby="{{ dialog ~ name }}-error"{% endif %}
+        class="block h-10 w-full appearance-none rounded-(--wire-radius) border border-zinc-200 bg-white px-3 py-2 text-base text-zinc-700 shadow-xs outline-none read-only:opacity-75 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-800 aria-invalid:border-red-500 sm:text-sm dark:border-white/10 dark:bg-white/10 dark:text-zinc-300 dark:focus-visible:outline-white"
+    >
+    {% if description %}<p class="text-sm opacity-70">{{ description }}</p>{% endif %}
+    {% if message %}<p id="{{ dialog ~ name }}-error" role="alert" class="text-sm font-medium text-red-500">{{ message }}</p>{% endif %}
+</div>
+{%- endmacro %}
+{% macro button(label, variant="primary", type="submit", attrs="") -%}
+<button type="{{ type }}" {{ attrs|safe }} class="inline-flex h-10 items-center justify-center gap-2 rounded-(--wire-radius) px-4 text-sm font-medium shadow-xs transition disabled:opacity-60 {% if variant == "primary" %}wire-btn bg-(--wire-primary-bg) text-(--wire-primary-text) [--wire-btn-border:var(--wire-primary-border)] hover:opacity-90{% elif variant == "danger" %}bg-red-600 text-white hover:bg-red-500{% else %}border border-zinc-200 bg-white text-zinc-800 hover:bg-zinc-50 dark:border-white/10 dark:bg-white/10 dark:text-white dark:hover:bg-white/15{% endif %}">{{ label }}</button>
+{%- endmacro %}
+{% macro confirm_dialog(id, action, heading, text, submit_label, variant="primary") -%}
+<dialog id="{{ id }}"{% if old("_dialog") == id %} data-dialog-autoopen{% endif %} class="m-auto w-full max-w-md rounded-(--wire-radius) bg-(--wire-card-bg) p-6 text-(--wire-card-text) shadow-xl backdrop:bg-black/40">
+    <form method="POST" action="{{ action }}" class="flex flex-col gap-6">
+        {{ csrf_field() }}
+        <input type="hidden" name="_dialog" value="{{ id }}">
+        {{ caller() if caller is defined }}
+        <div>
+            <h2 class="text-lg font-medium">{{ heading }}</h2>
+            <p class="mt-2 text-sm opacity-80">{{ text }}</p>
+        </div>
+        {{ input("password", t("Password"), type="password", autocomplete="current-password", dialog=id) }}
+        <div class="flex justify-end gap-3">
+            {{ button(t("Cancel"), variant="ghost", type="button", attrs="data-dialog-close") }}
+            {{ button(submit_label, variant=variant) }}
+        </div>
+    </form>
+</dialog>
+{%- endmacro %}
+{% block content %}
+<div class="mx-auto flex w-full max-w-2xl flex-col gap-12 px-(--wire-gutter) py-16">
+    <div class="flex flex-wrap items-center justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-medium text-(--wire-heading)">{{ t("My account") }}</h1>
+            <p class="mt-1 text-sm opacity-80">{{ t("Signed in as :email", email=user.email) }}</p>
+        </div>
+        {{ logout_form("/logout", t("Log out"), "inline-flex h-10 items-center gap-2 rounded-(--wire-radius) px-4 text-sm font-medium hover:bg-zinc-800/5 dark:hover:bg-white/10") }}
+    </div>
+
+    {% if session("status") %}
+    <div role="status" class="rounded-(--wire-radius) border border-green-500/30 bg-green-500/10 px-4 py-3 text-sm text-green-700 dark:text-green-300">{{ session("status") }}</div>
+    {% endif %}
+    {% if session("warning") %}
+    <div role="alert" class="rounded-(--wire-radius) border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-800 dark:text-amber-200">{{ session("warning") }}</div>
+    {% endif %}
+
+    <hr class="border-zinc-800/10 dark:border-white/10">
+
+    <form method="POST" action="/account/details" class="flex flex-col gap-6">
+        {{ csrf_field() }}
+        <h2 class="text-lg font-medium">{{ t("Details") }}</h2>
+        {{ input("name", t("Full name"), value=(old("name") if not old("_dialog") else none) or user.name, autocomplete="name") }}
+        <div class="flex flex-col gap-3">
+            {{ input("email", t("Email"), type="email", value=(old("email") if not old("_dialog") else none) or user.email, autocomplete="email") }}
+            {% if not user.verified %}
+            <p class="text-sm">
+                {{ t("Your email address is unverified.") }}
+                <button type="submit" form="resend-verification" class="font-medium underline underline-offset-4">{{ t("Re-send the verification email.") }}</button>
+            </p>
+            {% endif %}
+        </div>
+        <div>{{ button(t("Save")) }}</div>
+    </form>
+    <form id="resend-verification" method="POST" action="/account/verification" hidden>{{ csrf_field() }}</form>
+
+    <hr class="border-zinc-800/10 dark:border-white/10">
+
+    <form method="POST" action="/account/password" class="flex flex-col gap-6">
+        {{ csrf_field() }}
+        <h2 class="text-lg font-medium">{{ t("Password") }}</h2>
+        {{ input("current_password", t("Current password"), type="password", autocomplete="current-password") }}
+        {{ input("password", t("New password"), type="password", autocomplete="new-password", dialog="new-" if old("_dialog") else "") }}
+        {{ input("password_confirmation", t("Confirm new password"), type="password", autocomplete="new-password") }}
+        <div>{{ button(t("Update password")) }}</div>
+    </form>
+
+    <hr class="border-zinc-800/10 dark:border-white/10">
+
+    <section class="flex flex-col gap-6">
+        <div>
+            <h2 class="text-lg font-medium">{{ t("Two-factor authentication") }}</h2>
+            <p class="mt-1 text-sm opacity-80">{{ t("Require a code from your authenticator app when you sign in.") }}</p>
+        </div>
+
+        {% if two_factor.confirmed %}
+        <div><span class="inline-flex items-center rounded-full bg-green-500/15 px-2.5 py-0.5 text-sm font-medium text-green-700 dark:text-green-300">{{ t("On") }}</span></div>
+        <div class="flex flex-wrap gap-3">
+            {% if not two_factor.recovery_codes %}
+            {{ button(t("Show recovery codes"), variant="ghost", type="button", attrs='data-dialog-open="show-recovery-codes"') }}
+            {% endif %}
+            {{ button(t("Turn off"), variant="danger", type="button", attrs='data-dialog-open="disable-two-factor"') }}
+        </div>
+        {% elif two_factor.awaiting %}
+        <div class="flex flex-col gap-4">
+            <p class="text-sm">{{ t("Scan this with your authenticator app, then enter the code it shows.") }}</p>
+            <div data-two-factor-qr class="inline-flex self-start rounded-(--wire-radius) bg-white p-3">{{ two_factor.qr_code|safe }}</div>
+            {{ input("setup_key", t("Setup key"), value=two_factor.setup_key, readonly=true, required=false, description=t("Enter this by hand if you cannot scan the code.")) }}
+            <form method="POST" action="/account/two-factor/confirm" class="flex flex-col gap-3 sm:flex-row sm:items-end">
+                {{ csrf_field() }}
+                <div class="sm:max-w-48">{{ input("code", t("Code from your app"), inputmode="numeric", autocomplete="one-time-code") }}</div>
+                <div class="flex gap-3">
+                    {{ button(t("Confirm")) }}
+                    {{ button(t("Cancel"), variant="ghost", attrs='form="cancel-two-factor"') }}
+                </div>
+            </form>
+            <form id="cancel-two-factor" method="POST" action="/account/two-factor/cancel" hidden>{{ csrf_field() }}</form>
+        </div>
+        {% else %}
+        <form method="POST" action="/account/two-factor">
+            {{ csrf_field() }}
+            {{ button(t("Turn on two-factor authentication")) }}
+        </form>
+        {% endif %}
+
+        {% if two_factor.recovery_codes %}
+        <div class="rounded-(--wire-radius) border border-zinc-800/10 p-4 dark:border-white/10">
+            <h3 class="font-medium">{{ t("Recovery codes") }}</h3>
+            <p class="mt-1 text-sm opacity-80">{{ t("Save these somewhere safe. Each one works once if you lose your authenticator app.") }}</p>
+            <div class="mt-3 grid grid-cols-2 gap-2 font-mono text-sm sm:grid-cols-4">
+                {% for code in two_factor.recovery_codes %}<div>{{ code }}</div>{% endfor %}
+            </div>
+            {% if two_factor.confirmed %}
+            <form method="POST" action="/account/two-factor/recovery-codes/regenerate" class="mt-4">
+                {{ csrf_field() }}
+                {{ button(t("Generate new codes"), variant="ghost") }}
+            </form>
+            {% endif %}
+        </div>
+        {% endif %}
+    </section>
+    {{ confirm_dialog("show-recovery-codes", "/account/two-factor/recovery-codes", t("Show recovery codes"), t("Enter your password to see your recovery codes."), t("Show codes")) }}
+    {{ confirm_dialog("disable-two-factor", "/account/two-factor/disable", t("Turn off two-factor authentication?"), t("You will only need your password to sign in. Enter your password to confirm."), t("Turn off"), variant="danger") }}
+
+    <hr class="border-zinc-800/10 dark:border-white/10">
+
+    <section class="flex flex-col gap-6" data-passkey-register>
+        <div>
+            <h2 class="text-lg font-medium">{{ t("Passkeys") }}</h2>
+            <p class="mt-1 text-sm opacity-80">{{ t("Sign in with your fingerprint, face or device PIN instead of a password.") }}</p>
+        </div>
+
+        {% if passkeys %}
+        <div class="divide-y divide-zinc-800/10 dark:divide-white/10">
+            {% for passkey in passkeys %}
+            <div class="flex items-center justify-between gap-4 py-3">
+                <div class="min-w-0">
+                    <p class="truncate font-medium">{{ passkey.name }}</p>
+                    <p class="text-sm opacity-70">{{ t("Added :date", date=passkey.added) }} · {% if passkey.used %}{{ t("Last used :time", time=passkey.used) }}{% else %}{{ t("Never used") }}{% endif %}</p>
+                </div>
+                {{ button(t("Remove"), variant="ghost", type="button", attrs='data-dialog-open="remove-passkey-' ~ passkey.id ~ '"') }}
+            </div>
+            {% call confirm_dialog("remove-passkey-" ~ passkey.id, "/user/passkeys/" ~ passkey.id, t("Remove this passkey?"), t("You won't be able to sign in with it any more. Enter your password to confirm."), t("Remove"), variant="danger") %}<input type="hidden" name="_method" value="DELETE">{% endcall %}
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <div data-passkey-supported hidden>
+            {{ button(t("Add a passkey"), type="button", attrs='data-dialog-open="add-passkey"') }}
+        </div>
+        <p data-passkey-unsupported class="text-sm">{{ t("This browser can't create passkeys.") }}</p>
+        {% if error("credential") %}<p role="alert" class="text-sm font-medium text-red-500">{{ error("credential") }}</p>{% endif %}
+
+        <dialog id="add-passkey" class="m-auto w-full max-w-md rounded-(--wire-radius) bg-(--wire-card-bg) p-6 text-(--wire-card-text) shadow-xl backdrop:bg-black/40">
+            <form method="POST" action="/user/passkeys" data-passkey-add class="flex flex-col gap-6">
+                {{ csrf_field() }}
+                <input type="hidden" name="credential">
+                <input type="hidden" name="_dialog" value="add-passkey">
+                <div>
+                    <h2 class="text-lg font-medium">{{ t("Add a passkey") }}</h2>
+                    <p class="mt-2 text-sm opacity-80">{{ t("Enter your password, then follow your browser's prompt.") }}</p>
+                </div>
+                {{ input("name", t("Name"), required=false, dialog="add-passkey") }}
+                {{ input("password", t("Password"), type="password", autocomplete="current-password", dialog="add-passkey") }}
+                <p data-passkey-error data-failed="{{ t("That passkey didn't work. Please try again.") }}" data-duplicate="{{ t("This device already has a passkey for your account.") }}" role="alert" class="text-sm font-medium text-red-500" hidden></p>
+                <div class="flex justify-end gap-3">
+                    {{ button(t("Cancel"), variant="ghost", type="button", attrs="data-dialog-close") }}
+                    {{ button(t("Continue")) }}
+                </div>
+            </form>
+        </dialog>
+    </section>
+
+    <hr class="border-zinc-800/10 dark:border-white/10">
+
+    <section class="flex flex-col gap-4">
+        <div>
+            <h2 class="text-lg font-medium">{{ t("Delete account") }}</h2>
+            <p class="mt-1 text-sm opacity-80">{{ t("Permanently delete your account and all of its data. This cannot be undone.") }}</p>
+        </div>
+        <div>{{ button(t("Delete account"), variant="danger", type="button", attrs='data-dialog-open="confirm-account-deletion"') }}</div>
+    </section>
+    {{ confirm_dialog("confirm-account-deletion", "/account/delete", t("Are you sure?"), t("Once deleted, your account and all of its data are gone for good. Enter your password to confirm."), t("Delete account"), variant="danger") }}
+</div>
+{% endblock %}

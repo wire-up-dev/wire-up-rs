@@ -173,8 +173,7 @@ function impersonate(user: UserRow): void {
                                 <div class="min-w-0">
                                     <Text
                                         variant="strong"
-                                        class="truncate"
-                                        :class="{ 'hover:underline': row.can_manage }"
+                                        :class="row.can_manage ? 'truncate hover:underline' : 'truncate'"
                                         >{{ row.name }}</Text
                                     >
                                     <Text class="truncate">{{ row.email }}</Text>

@@ -1,0 +1,211 @@
+use app::http::handlers::account::{
+    CODE_INVALID, DETAILS_SAVED, NOT_WHILE_IMPERSONATING, PASSWORD_INCORRECT, PASSWORD_UPDATED, TWO_FACTOR_OFF,
+    TWO_FACTOR_ON,
+};
+use app::models::{Activity, Role, User};
+use app::services::two_factor;
+use laravel::hash;
+use laravel::model::create;
+use laravel::testing::prelude::*;
+use totp_rs::{Builder, Secret};
+
+async fn member() -> User {
+    let role = Role::preset("member").await.unwrap();
+
+    create!(User::factory().role(&role) { name: "Mia Member", password: "password" })
+        .await
+        .unwrap()
+}
+
+async fn fresh(user: &User) -> User {
+    User::find(user.id).await.unwrap().unwrap()
+}
+
+fn current_code(user: &User) -> String {
+    let secret = two_factor::secret(user).unwrap().unwrap();
+
+    Builder::new()
+        .with_secret(Secret::try_from_base32(secret).unwrap())
+        .build_noncompliant()
+        .generate_current()
+        .to_string()
+}
+
+#[laravel::test]
+async fn the_account_page_needs_a_signed_in_user(app: Application) {
+    app.get("/account").await.assert_redirect_to("/login");
+
+    let member = member().await;
+
+    app.get("/account")
+        .acting_as(&member)
+        .await
+        .assert_ok()
+        .assert_see("My account")
+        .assert_see("Signed in as")
+        .assert_see(&member.email)
+        .assert_see("Turn on two-factor authentication")
+        .assert_see("Delete account");
+}
+
+#[laravel::test]
+async fn members_update_their_details_and_password(app: Application) {
+    let member = member().await;
+    let other = create!(User::factory() { email: "taken@example.com" }).await.unwrap();
+
+    app.post("/account/details")
+        .acting_as(&member)
+        .from("/account")
+        .form([("name", "Mia Renamed"), ("email", other.email.as_str())])
+        .await
+        .assert_invalid(&["email"]);
+
+    app.post("/account/details")
+        .acting_as(&member)
+        .from("/account")
+        .form([("name", "Mia Renamed"), ("email", "Mia@Example.com")])
+        .await
+        .assert_redirect_to("/account")
+        .assert_session_has("status", DETAILS_SAVED);
+
+    let renamed = fresh(&member).await;
+    assert_eq!(renamed.name, "Mia Renamed");
+    assert_eq!(renamed.email, "mia@example.com");
+    assert!(renamed.email_verified_at.is_none());
+
+    app.post("/account/password")
+        .acting_as(&member)
+        .from("/account")
+        .form([
+            ("current_password", "wrong"),
+            ("password", "a-new-password"),
+            ("password_confirmation", "a-new-password"),
+        ])
+        .await
+        .assert_invalid_messages(&[("current_password", PASSWORD_INCORRECT)]);
+
+    app.post("/account/password")
+        .acting_as(&member)
+        .from("/account")
+        .form([
+            ("current_password", "password"),
+            ("password", "a-new-password"),
+            ("password_confirmation", "a-new-password"),
+        ])
+        .await
+        .assert_redirect_to("/account")
+        .assert_session_has("status", PASSWORD_UPDATED);
+
+    assert!(hash::check("a-new-password", fresh(&member).await.password.as_str()).await);
+}
+
+#[laravel::test]
+async fn members_turn_two_factor_on_and_off(app: Application) {
+    let member = member().await;
+
+    app.post("/account/two-factor")
+        .acting_as(&member)
+        .await
+        .assert_redirect_to("/account");
+
+    let pending = fresh(&member).await;
+    assert!(pending.two_factor_secret.is_some());
+
+    app.get("/account")
+        .acting_as(&pending)
+        .await
+        .assert_see("Scan this with your authenticator app")
+        .assert_see(&two_factor::secret(&pending).unwrap().unwrap());
+
+    app.post("/account/two-factor/confirm")
+        .acting_as(&pending)
+        .from("/account")
+        .form([("code", "000000")])
+        .await
+        .assert_invalid_messages(&[("code", CODE_INVALID)]);
+
+    let confirmed = app
+        .post("/account/two-factor/confirm")
+        .acting_as(&pending)
+        .form([("code", current_code(&pending).as_str())])
+        .await;
+    confirmed
+        .assert_redirect_to("/account")
+        .assert_session_has("status", TWO_FACTOR_ON);
+
+    let enabled = fresh(&member).await;
+    assert!(enabled.has_enabled_two_factor());
+
+    app.get("/account")
+        .acting_as(&enabled)
+        .with_cookies_from(&confirmed)
+        .await
+        .assert_see("Recovery codes")
+        .assert_see(&two_factor::recovery_codes(&enabled).unwrap()[0]);
+
+    app.post("/account/two-factor/disable")
+        .acting_as(&enabled)
+        .from("/account")
+        .form([("password", "wrong")])
+        .await
+        .assert_invalid_messages(&[("password", PASSWORD_INCORRECT)]);
+
+    app.post("/account/two-factor/disable")
+        .acting_as(&enabled)
+        .form([("password", "password")])
+        .await
+        .assert_session_has("status", TWO_FACTOR_OFF);
+
+    assert!(fresh(&member).await.two_factor_secret.is_none());
+}
+
+#[laravel::test]
+async fn members_delete_their_account_with_their_password(app: Application) {
+    let member = member().await;
+
+    app.post("/account/delete")
+        .acting_as(&member)
+        .from("/account")
+        .form([("password", "wrong")])
+        .await
+        .assert_invalid_messages(&[("password", PASSWORD_INCORRECT)]);
+
+    app.post("/account/delete")
+        .acting_as(&member)
+        .form([("password", "password")])
+        .await
+        .assert_redirect_to("/")
+        .assert_guest();
+
+    assert!(User::find(member.id).await.unwrap().is_none());
+    let events: Vec<String> = Activity::query()
+        .get()
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|a| a.event)
+        .collect();
+    assert!(events.contains(&"user.deleted".to_owned()));
+}
+
+#[laravel::test]
+async fn changes_are_refused_while_viewing_as_someone_else(app: Application) {
+    let admin = create!(User::factory().role(&Role::preset("admin").await.unwrap()) {})
+        .await
+        .unwrap();
+    let member = member().await;
+
+    let started = app
+        .post(format!("/admin/users/{}/impersonate", member.id))
+        .acting_as(&admin)
+        .await;
+
+    app.post("/account/delete")
+        .with_cookies_from(&started)
+        .form([("password", "password")])
+        .await
+        .assert_redirect_to("/account")
+        .assert_session_has("warning", NOT_WHILE_IMPERSONATING);
+
+    assert!(User::find(member.id).await.unwrap().is_some());
+}
