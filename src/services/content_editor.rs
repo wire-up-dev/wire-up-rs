@@ -51,6 +51,12 @@ pub struct ContentForm {
     pub layout: Option<Value>,
     #[serde(default)]
     pub blocks: Option<Vec<Value>>,
+    #[serde(default)]
+    pub data: Option<Value>,
+    #[serde(default)]
+    pub stock: Option<Value>,
+    #[serde(default)]
+    pub loaded_stock: Option<Value>,
 }
 
 pub struct CheckedContent {
@@ -270,8 +276,16 @@ pub async fn check<C: HasSlugs + HasPublishing>(
     form: &ContentForm,
     rules: &EditorRules<'_>,
 ) -> laravel::Result<CheckedContent> {
+    check_with(content, form, rules, InvalidInput::new()).await
+}
+
+pub async fn check_with<C: HasSlugs + HasPublishing>(
+    content: &C,
+    form: &ContentForm,
+    rules: &EditorRules<'_>,
+    mut errors: InvalidInput,
+) -> laravel::Result<CheckedContent> {
     let locales = localization::active_locale_codes().await?;
-    let mut errors = InvalidInput::new();
 
     let status = form.status.as_deref().and_then(requested_status);
     if status.is_none() {

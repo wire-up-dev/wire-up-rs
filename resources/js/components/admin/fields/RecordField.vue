@@ -1,0 +1,227 @@
+<script setup lang="ts">
+import { computed } from 'vue';
+import TranslatedField from '@/components/admin/TranslatedField.vue';
+import {
+    ColorPicker,
+    Description,
+    Editor,
+    FieldError,
+    Input,
+    Pillbox,
+    PillboxOption,
+    Select,
+    SelectOption,
+    Switch,
+    Text,
+    Textarea,
+} from '@/components/ui';
+import type { Currency, EditorField, FieldData, FieldScalar, FieldValue } from './types';
+
+const props = defineProps<{
+    field: EditorField;
+    data: FieldData;
+    locale: string;
+    multiLocale: boolean;
+    errors: Record<string, string>;
+    currency: Currency;
+}>();
+
+defineEmits<{ switchLocale: [] }>();
+
+const path = computed(() =>
+    props.field.translatable ? `data.${props.field.key}.${props.locale}` : `data.${props.field.key}`,
+);
+
+const error = computed(() => props.errors[path.value]);
+
+function translations(): Record<string, FieldScalar> {
+    const current = props.data[props.field.key];
+
+    if (current !== null && current !== undefined && typeof current === 'object' && !Array.isArray(current)) {
+        return current;
+    }
+
+    const created: Record<string, FieldScalar> = {};
+    props.data[props.field.key] = created;
+
+    return created;
+}
+
+const value = computed({
+    get: (): FieldValue | undefined =>
+        props.field.translatable ? translations()[props.locale] : props.data[props.field.key],
+    set: (next: FieldValue) => {
+        if (props.field.translatable) {
+            translations()[props.locale] =
+                Array.isArray(next) || (next !== null && typeof next === 'object') ? null : next;
+        } else {
+            props.data[props.field.key] = next;
+        }
+    },
+});
+
+const text = computed({
+    get: () => (value.value === null || value.value === undefined ? '' : String(value.value)),
+    set: (next: string | number | null) => {
+        value.value = next === null ? '' : String(next);
+    },
+});
+
+const flag = computed({
+    get: () => value.value === true || value.value === 1 || value.value === '1',
+    set: (next: boolean) => {
+        value.value = next;
+    },
+});
+
+const color = computed({
+    get: () => (typeof value.value === 'string' && value.value !== '' ? value.value : null),
+    set: (next: string | null) => {
+        value.value = next;
+    },
+});
+
+const allowed = computed<string[] | null>(() => {
+    if (props.field.type === 'multi-select') {
+        return props.field.options;
+    }
+
+    if (props.field.type === 'relationship') {
+        return props.field.choices.map((choice) => choice.value);
+    }
+
+    return null;
+});
+
+const list = computed({
+    get: (): string[] => (Array.isArray(value.value) ? value.value.map(String) : []),
+    set: (next: (string | number | boolean | null)[]) => {
+        const items = next.map((item) => String(item).trim()).filter((item) => item !== '');
+        const known = allowed.value;
+
+        value.value = [...new Set(known ? items.filter((item) => known.includes(item)) : items)];
+    },
+});
+
+const selected = computed({
+    get: () => (typeof value.value === 'string' && value.value !== '' ? value.value : null),
+    set: (next: unknown) => {
+        value.value = typeof next === 'string' ? next : null;
+    },
+});
+</script>
+
+<template>
+    <Switch
+        v-if="field.type === 'boolean'"
+        v-model="flag"
+        :label="field.label"
+        :description="field.help || undefined"
+        align="left"
+    />
+
+    <TranslatedField
+        v-else
+        :label="field.label"
+        :locale="locale"
+        :multi-locale="multiLocale && field.translatable"
+        :error="error"
+        @switch-locale="$emit('switchLocale')"
+    >
+        <Textarea v-if="field.type === 'textarea'" :key="path" v-model="text" :rows="4" :required="field.required" />
+
+        <Editor v-else-if="field.type === 'rich-text'" :key="path" v-model="text" min-height="min-h-25" />
+
+        <Input
+            v-else-if="field.type === 'number'"
+            :key="path"
+            v-model="text"
+            type="number"
+            :step="field.minutes ? 5 : 'any'"
+            :min="field.minutes ? 5 : undefined"
+            :suffix="field.minutes ? 'min' : undefined"
+            :required="field.required"
+        />
+
+        <Input
+            v-else-if="field.type === 'money'"
+            :key="path"
+            v-model="text"
+            inputmode="decimal"
+            :prefix="currency.symbol"
+            :required="field.required"
+        />
+
+        <Input
+            v-else-if="field.type === 'url'"
+            :key="path"
+            v-model="text"
+            type="url"
+            icon="link"
+            openable
+            :required="field.required"
+        />
+
+        <Input
+            v-else-if="field.type === 'email'"
+            v-model="text"
+            type="email"
+            icon="envelope"
+            :required="field.required"
+        />
+
+        <ColorPicker v-else-if="field.type === 'color'" v-model="color" clearable />
+
+        <Input v-else-if="field.type === 'date'" :key="path" v-model="text" type="date" :required="field.required" />
+
+        <Input
+            v-else-if="field.type === 'datetime'"
+            :key="path"
+            v-model="text"
+            type="datetime-local"
+            :required="field.required"
+        />
+
+        <Select
+            v-else-if="field.type === 'select'"
+            :key="path"
+            v-model="selected"
+            variant="listbox"
+            placeholder="Choose an option"
+            clearable
+        >
+            <SelectOption v-for="option in field.options" :key="option" :value="option">{{ option }}</SelectOption>
+        </Select>
+
+        <Pillbox v-else-if="field.type === 'multi-select'" v-model="list" placeholder="Choose options…">
+            <PillboxOption v-for="option in field.options" :key="option" :value="option">{{ option }}</PillboxOption>
+        </Pillbox>
+
+        <Pillbox v-else-if="field.type === 'tags'" v-model="list" variant="combobox" placeholder="Type a tag…">
+            <PillboxOption v-for="tag in list" :key="tag" :value="tag">{{ tag }}</PillboxOption>
+        </Pillbox>
+
+        <template v-else-if="field.type === 'relationship'">
+            <Pillbox
+                v-if="field.linkable"
+                v-model="list"
+                variant="combobox"
+                :max="field.multiple ? 30 : 1"
+                placeholder="Choose records…"
+                empty="No records found."
+            >
+                <PillboxOption v-for="choice in field.choices" :key="choice.value" :value="choice.value">{{
+                    choice.label
+                }}</PillboxOption>
+            </Pillbox>
+            <Text v-else variant="subtle"
+                >Choose which content type this field links to under Settings → Content types.</Text
+            >
+        </template>
+
+        <Input v-else :key="path" v-model="text" :required="field.required" />
+
+        <Description v-if="field.help">{{ field.help }}</Description>
+    </TranslatedField>
+    <FieldError v-if="field.type === 'boolean'" :message="error" />
+</template>

@@ -20,6 +20,7 @@ pub mod permissions;
 pub mod previews;
 pub mod quotes;
 pub mod record_collection_query;
+pub mod record_editor;
 pub mod record_field_text;
 pub mod record_neighbour_query;
 pub mod record_schema;

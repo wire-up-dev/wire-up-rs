@@ -101,6 +101,28 @@ impl FieldType {
     pub const fn is_list(self) -> bool {
         matches!(self, Self::Tags | Self::MultiSelect | Self::Relationship)
     }
+
+    pub const fn can_be_translated(self) -> bool {
+        !matches!(
+            self,
+            Self::Email | Self::Color | Self::Tags | Self::MultiSelect | Self::Relationship
+        )
+    }
+
+    pub const fn is_compact(self) -> bool {
+        matches!(
+            self,
+            Self::Text
+                | Self::Number
+                | Self::Money
+                | Self::Date
+                | Self::Datetime
+                | Self::Select
+                | Self::Boolean
+                | Self::Email
+                | Self::Color
+        )
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

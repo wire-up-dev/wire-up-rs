@@ -346,3 +346,208 @@ async fn the_csv_export_follows_the_filters_and_selection(app: Application) {
     assert_eq!(csv_export::cell("-inf"), "'-inf");
     assert_eq!(csv_export::cell("@cmd"), "'@cmd");
 }
+
+async fn shop_type() -> RecordType {
+    RecordType::factory()
+        .state(|record_type, _| {
+            record_type
+                .key("shop".to_owned())
+                .slug_prefix("shop".to_owned())
+                .name("Shop".to_owned())
+                .sellable(true)
+                .has_detail_page(true)
+                .fields(Some(json!([
+                    { "key": "subtitle", "type": "text", "translatable": true, "required": true, "label": { "en": "Subtitle" }, "prefills": "title" },
+                    { "key": "price", "type": "money", "label": { "en": "Price" } },
+                    { "key": "weight", "type": "number", "label": { "en": "Weight" } },
+                    { "key": "website", "type": "url", "label": { "en": "Website" } },
+                    { "key": "contact", "type": "email", "label": { "en": "Contact" } },
+                    { "key": "accent", "type": "color", "label": { "en": "Accent" } },
+                    { "key": "featured", "type": "boolean", "label": { "en": "Featured" } },
+                    { "key": "size", "type": "select", "label": { "en": "Size" }, "options": ["S", "M"] },
+                    { "key": "colors", "type": "multi-select", "label": { "en": "Colors" }, "options": ["red", "blue"] },
+                    { "key": "tags", "type": "tags", "label": { "en": "Tags" } },
+                    { "key": "related", "type": "relationship", "label": { "en": "Related" }, "record_type": "shop", "multiple": true },
+                    { "key": "launch", "type": "date", "label": { "en": "Launch" } },
+                    { "key": "photo", "type": "photo", "label": { "en": "Photo" } },
+                ])))
+        })
+        .create()
+        .await
+        .unwrap()
+}
+
+async fn editor_form(record: &Record, values: Value) -> Value {
+    json!({
+        "version": app::services::content_editor::version(record).await.unwrap(),
+        "title": { "en": record.translation("title").await.unwrap() },
+        "description": { "en": "" },
+        "slugs": { "en": record.slug().await.unwrap() },
+        "status": "draft",
+        "published_locales": [],
+        "categories": [],
+        "data": values,
+        "stock": "",
+        "loaded_stock": null,
+    })
+}
+
+#[laravel::test]
+async fn the_record_editor_loads_fields_and_values(app: Application) {
+    let shop = shop_type().await;
+    let editor = user_with("editor").await;
+    let lamp = record(&shop, "Lamp", json!({})).await;
+    let chair = record(
+        &shop,
+        "Chair",
+        json!({ "subtitle": { "en": "Oak" }, "price": 120, "related": [lamp.id], "featured": 1 }),
+    )
+    .await;
+
+    let response = app
+        .get(format!("/admin/records/shop/{}/edit", chair.id))
+        .acting_as(&editor)
+        .await;
+    let inertia = response.assert_inertia();
+    inertia
+        .equals("record_type.sellable", true)
+        .has_count("fields", 12)
+        .equals("fields.0.translatable", true)
+        .equals("fields.0.compact", true)
+        .equals(
+            "fields.10.choices",
+            json!([{ "value": lamp.id.to_string(), "label": "Lamp" }]),
+        )
+        .equals("form.values.subtitle", json!({ "en": "Oak" }))
+        .equals("form.values.price", 120)
+        .equals("form.values.featured", true)
+        .equals("form.values.related", json!([lamp.id.to_string()]))
+        .equals("form.values.tags", json!([]))
+        .equals("form.stock", "");
+}
+
+#[laravel::test]
+async fn saving_a_record_cleans_its_field_values(app: Application) {
+    let shop = shop_type().await;
+    let editor = user_with("editor").await;
+    let lamp = record(&shop, "Lamp", json!({})).await;
+    let chair = record(&shop, "", json!({})).await;
+
+    app.put(format!("/admin/records/shop/{}", chair.id))
+        .json(with_stock(
+            editor_form(
+                &chair,
+                json!({
+                    "subtitle": { "en": "Oak chair", "fr": null },
+                    "price": "$1,234.50",
+                    "weight": "7",
+                    "website": "https://example.com/chair",
+                    "contact": "shop@example.com",
+                    "accent": "#aabbcc",
+                    "featured": true,
+                    "size": "M",
+                    "colors": ["blue", "blue", "red"],
+                    "tags": [" new ", "new", "sale"],
+                    "related": [lamp.id.to_string()],
+                    "launch": "",
+                }),
+            )
+            .await,
+            "4",
+        ))
+        .from(&format!("/admin/records/shop/{}/edit", chair.id))
+        .acting_as(&editor)
+        .await
+        .assert_redirect_back_without_errors();
+
+    let chair = Record::find(chair.id).await.unwrap().unwrap();
+    assert_eq!(
+        chair.data,
+        Some(json!({
+            "subtitle": { "en": "Oak chair" },
+            "price": 1234.5,
+            "weight": 7,
+            "website": "https://example.com/chair",
+            "contact": "shop@example.com",
+            "accent": "#aabbcc",
+            "featured": true,
+            "size": "M",
+            "colors": ["blue", "red"],
+            "tags": ["new", "sale"],
+            "related": [lamp.id],
+            "launch": null,
+        }))
+    );
+    assert_eq!(chair.stock, Some(4));
+    assert_eq!(chair.translation("title").await.unwrap(), "Oak chair");
+    assert_eq!(events().await, vec!["record.unpublished"]);
+}
+
+fn with_stock(mut form: Value, stock: &str) -> Value {
+    form["stock"] = json!(stock);
+    form
+}
+
+#[laravel::test]
+async fn saving_reports_invalid_field_values_by_name(app: Application) {
+    let shop = shop_type().await;
+    let editor = user_with("editor").await;
+    let other_type = record_type("notes", false, json!([])).await;
+    let note = record(&other_type, "Note", json!({})).await;
+    let chair = record(&shop, "Chair", json!({})).await;
+    let mut form = editor_form(
+        &chair,
+        json!({
+            "subtitle": { "en": "" },
+            "price": "1.2.3",
+            "website": "example.com",
+            "contact": "shop",
+            "accent": "blue",
+            "size": "XL",
+            "colors": ["green"],
+            "related": [note.id],
+            "launch": "soon",
+        }),
+    )
+    .await;
+    form["published_locales"] = json!(["en"]);
+    form["stock"] = json!("-1");
+
+    app.put(format!("/admin/records/shop/{}", chair.id))
+        .json(form)
+        .acting_as(&editor)
+        .await
+        .assert_invalid_messages(&[
+            ("data.subtitle.en", "The Subtitle field is required."),
+            ("data.price", "The Price field must be a number."),
+            ("data.website", "The Website field must be a valid URL."),
+            ("data.contact", "The Contact field must be a valid email address."),
+            ("data.accent", "The Accent field format is invalid."),
+            ("data.size", "The selected Size is invalid."),
+            ("data.colors", "The selected Colors is invalid."),
+            ("data.related", "The selected Related is invalid."),
+            ("data.launch", "The Launch field must be a valid date."),
+            ("stock", "The stock field must be at least 0."),
+        ]);
+}
+
+#[laravel::test]
+async fn saving_leaves_stock_alone_unless_the_editor_changed_it(app: Application) {
+    let shop = shop_type().await;
+    let editor = user_with("editor").await;
+    let mut chair = record(&shop, "Chair", json!({ "subtitle": { "en": "Oak" } })).await;
+    laravel::model::update!(chair { stock: Some(5) }).await.unwrap();
+    let mut form = editor_form(&chair, json!({ "subtitle": { "en": "Oak" } })).await;
+    form["stock"] = json!("5");
+    form["loaded_stock"] = json!(5);
+    laravel::model::update!(chair { stock: Some(3) }).await.unwrap();
+
+    app.put(format!("/admin/records/shop/{}", chair.id))
+        .json(form)
+        .from(&format!("/admin/records/shop/{}/edit", chair.id))
+        .acting_as(&editor)
+        .await
+        .assert_redirect_back_without_errors();
+
+    assert_eq!(Record::find(chair.id).await.unwrap().unwrap().stock, Some(3));
+}

@@ -103,6 +103,7 @@ pub fn routes(route: &mut Router) {
             route.post("/admin/records/{record_type}/bulk", records::bulk);
             route.get("/admin/records/{record_type}/export", records::export);
             route.get("/admin/records/{record_type}/{record}/edit", records::edit);
+            route.put("/admin/records/{record_type}/{record}", records::update);
             route.post("/admin/records/{record_type}/{record}/duplicate", records::duplicate);
             route.delete("/admin/records/{record_type}/{record}", records::destroy);
             for placeholder in admin_placeholders::PLACEHOLDERS {

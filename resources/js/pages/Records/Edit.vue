@@ -1,0 +1,485 @@
+<script setup lang="ts">
+import { useForm } from '@inertiajs/vue3';
+import { computed, ref, watch } from 'vue';
+import BlockBuilder from '@/components/admin/BlockBuilder.vue';
+import type { BlockOptions } from '@/components/admin/blocks/fields';
+import LayoutFields, { type LayoutForm } from '@/components/admin/LayoutFields.vue';
+import RecordField from '@/components/admin/fields/RecordField.vue';
+import type { Currency, EditorField, FieldData } from '@/components/admin/fields/types';
+import SlugInput from '@/components/admin/SlugInput.vue';
+import TranslatedField from '@/components/admin/TranslatedField.vue';
+import {
+    Accordion,
+    AccordionContent,
+    AccordionHeading,
+    AccordionItem,
+    Breadcrumbs,
+    BreadcrumbsItem,
+    Button,
+    Card,
+    Checkbox,
+    DatePicker,
+    Description,
+    Heading,
+    Input,
+    Modal,
+    ModalClose,
+    Pillbox,
+    PillboxOption,
+    Select,
+    SelectOption,
+    Separator,
+    Spacer,
+    Switch,
+    Text,
+    Textarea,
+} from '@/components/ui';
+import AdminLayout from '@/layouts/AdminLayout.vue';
+import { warnWhenDirty } from '@/lib/dirty';
+import type { BlockTypeOption, EditorBlock } from '@/lib/blocks';
+import { relativeTime } from '@/lib/time';
+import { toast } from '@/lib/toast';
+
+type Translated = Record<string, string>;
+
+interface EditorForm {
+    version: string;
+    title: Translated;
+    description: Translated;
+    slugs: Translated;
+    status: string;
+    published_at: string | null;
+    published_locales: string[];
+    noindex: boolean;
+    members_only: boolean;
+    categories: (number | string)[];
+    layout: LayoutForm;
+    values: FieldData;
+    stock: string;
+    loaded_stock: number | null;
+}
+
+const props = defineProps<{
+    record: { id: number; title: string; updated_at: string };
+    record_type: { key: string; name: string; admin_only: boolean; sellable: boolean; slug_prefix: string };
+    fields: EditorField[];
+    form: EditorForm;
+    blocks: EditorBlock[];
+    block_types: BlockTypeOption[];
+    block_options: BlockOptions;
+    locale: string;
+    default_locale: string;
+    locales: { code: string; name: string }[];
+    statuses: { value: string; label: string; color: string }[];
+    categories: { id: number; name: string }[];
+    menus: { key: string; label: string }[];
+    app_url: string;
+    members: boolean;
+    currency: Currency;
+    can: { developer: boolean; create_categories: boolean };
+}>();
+
+const statusColors: Record<string, string> = {
+    green: 'text-green-600 dark:text-green-400',
+    orange: 'text-orange-600 dark:text-orange-400',
+    red: 'text-red-600 dark:text-red-400',
+    zinc: 'text-zinc-500 dark:text-zinc-400',
+};
+
+const TRANSLATED = ['title', 'description', 'slugs'];
+
+const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+
+const form = useForm<EditorForm>(clone(props.form));
+const blocks = ref<EditorBlock[]>(clone(props.blocks));
+const savedBlocks = ref(JSON.stringify(props.blocks));
+const blocksChanged = computed(() => JSON.stringify(blocks.value) !== savedBlocks.value);
+
+const locale = ref(props.locale);
+const changedElsewhere = ref(false);
+
+const multiLocale = computed(() => props.locales.length > 1);
+const codes = computed(() => props.locales.map((option) => option.code));
+const status = computed(() => props.statuses.find((option) => option.value === form.status));
+const pathPrefix = computed(
+    () =>
+        `${props.app_url}/${locale.value === props.default_locale ? '' : `${locale.value}/`}${props.record_type.slug_prefix}/`,
+);
+const base = computed(() => `/admin/records/${props.record_type.key}`);
+const heading = computed(() => props.record.title || 'Untitled');
+const stockBefore = computed(() =>
+    props.record_type.sellable && props.fields.some((field) => field.key === 'sku') ? 'sku' : null,
+);
+
+warnWhenDirty(() => (form.isDirty || blocksChanged.value) && !form.processing);
+
+watch(locale, (code) => {
+    const url = new URL(window.location.href);
+
+    if (code === props.default_locale) {
+        url.searchParams.delete('locale');
+    } else {
+        url.searchParams.set('locale', code);
+    }
+
+    window.history.replaceState(window.history.state, '', url);
+});
+
+watch(
+    () => form.categories,
+    (selected) => {
+        if (!props.can.create_categories && selected.some((value) => typeof value === 'string')) {
+            form.categories = selected.filter((value) => typeof value === 'number');
+        }
+    },
+);
+
+function switchLocale(): void {
+    const index = codes.value.indexOf(locale.value);
+
+    locale.value = codes.value[(index + 1) % codes.value.length] ?? locale.value;
+}
+
+function revealErrors(errors: Record<string, string>): void {
+    for (const key of Object.keys(errors)) {
+        const [field, code] = key.split('.');
+
+        if (field && code && TRANSLATED.includes(field) && codes.value.includes(code)) {
+            locale.value = code;
+
+            return;
+        }
+
+        const [, , dataLocale] = key.split('.');
+
+        if (field === 'data' && dataLocale && codes.value.includes(dataLocale)) {
+            locale.value = dataLocale;
+
+            return;
+        }
+    }
+}
+
+function payload({ values, ...data }: EditorForm) {
+    return {
+        ...data,
+        data: values,
+        locale: locale.value,
+        categories: data.categories.filter((value) => typeof value === 'number'),
+        new_categories: data.categories.filter((value) => typeof value === 'string'),
+        blocks: props.record_type.admin_only
+            ? undefined
+            : blocks.value.map((block) => ({
+                  id: typeof block.id === 'number' ? block.id : null,
+                  type: block.type,
+                  content: block.content,
+              })),
+    };
+}
+
+function update(): void {
+    form.transform(payload).put(`${base.value}/${props.record.id}`, {
+        preserveScroll: true,
+        onSuccess: () => {
+            form.defaults(clone(props.form));
+            form.reset();
+            blocks.value = clone(props.blocks);
+            savedBlocks.value = JSON.stringify(props.blocks);
+        },
+        onError: (errors) => {
+            if (errors.version) {
+                changedElsewhere.value = true;
+
+                return;
+            }
+
+            revealErrors(errors);
+            toast({ text: 'Please review the highlighted fields before saving.', variant: 'danger' });
+        },
+    });
+}
+
+function reload(): void {
+    window.location.reload();
+}
+
+const lastEdited = computed(() => relativeTime(props.record.updated_at));
+</script>
+
+<template>
+    <AdminLayout :title="`Edit ${record.title || record_type.name}`">
+        <template #header>
+            <Breadcrumbs>
+                <BreadcrumbsItem :href="base">{{ record_type.name }}</BreadcrumbsItem>
+                <BreadcrumbsItem>{{ heading }}</BreadcrumbsItem>
+            </Breadcrumbs>
+        </template>
+
+        <form class="grid grid-cols-1 items-stretch gap-10 md:grid-cols-5" @submit.prevent="update">
+            <div class="grid min-w-0 content-start gap-6 md:col-span-3">
+                <template v-if="fields.length > 0 || record_type.sellable">
+                    <fieldset class="grid gap-2">
+                        <Heading :level="2">Fields</Heading>
+                        <Description>Custom fields for this content type.</Description>
+
+                        <div class="mt-4 grid grid-cols-1 gap-6 md:grid-cols-2">
+                            <template v-for="field in fields" :key="field.key">
+                                <Input
+                                    v-if="field.key === stockBefore"
+                                    v-model="form.stock"
+                                    type="number"
+                                    min="0"
+                                    step="1"
+                                    label="Stock"
+                                    placeholder="Not tracked"
+                                    description="Leave empty to sell without counting."
+                                    :error="form.errors.stock"
+                                />
+                                <div :class="{ 'md:col-span-2': !field.compact }">
+                                    <RecordField
+                                        :field="field"
+                                        :data="form.values"
+                                        :locale="locale"
+                                        :multi-locale="multiLocale"
+                                        :errors="form.errors"
+                                        :currency="currency"
+                                        @switch-locale="switchLocale"
+                                    />
+                                </div>
+                            </template>
+                            <Input
+                                v-if="record_type.sellable && stockBefore === null"
+                                v-model="form.stock"
+                                type="number"
+                                min="0"
+                                step="1"
+                                label="Stock"
+                                placeholder="Not tracked"
+                                description="Leave empty to sell without counting."
+                                :error="form.errors.stock"
+                            />
+                        </div>
+                    </fieldset>
+
+                    <Separator />
+                </template>
+
+                <template v-if="!record_type.admin_only">
+                    <fieldset class="grid gap-2 pb-6">
+                        <Heading :level="2">Content</Heading>
+                        <Description>Build and customize this record using flexible content blocks.</Description>
+
+                        <div class="mt-4">
+                            <BlockBuilder
+                                v-model="blocks"
+                                :block-types="block_types"
+                                :locale="locale"
+                                :multi-locale="multiLocale"
+                                :options="block_options"
+                                :errors="form.errors"
+                                @switch-locale="switchLocale"
+                                exclude-type="record"
+                                :exclude-id="record.id"
+                            />
+                        </div>
+                    </fieldset>
+
+                    <Separator />
+                </template>
+
+                <fieldset class="grid gap-2 pb-6">
+                    <Heading :level="2">{{ record_type.admin_only ? 'Details' : 'SEO Settings' }}</Heading>
+                    <Description v-if="!record_type.admin_only"
+                        >The main information for this record and how it appears in search results.</Description
+                    >
+
+                    <div class="mt-4 flex flex-col gap-6">
+                        <TranslatedField
+                            label="Title"
+                            :locale="locale"
+                            :multi-locale="multiLocale"
+                            :error="form.errors[`title.${locale}`]"
+                            @switch-locale="switchLocale"
+                        >
+                            <Input :key="`title-${locale}`" v-model="form.title[locale]" />
+                        </TranslatedField>
+
+                        <template v-if="!record_type.admin_only">
+                            <TranslatedField
+                                label="Web Address"
+                                :locale="locale"
+                                :multi-locale="multiLocale"
+                                :error="form.errors[`slugs.${locale}`]"
+                                @switch-locale="switchLocale"
+                            >
+                                <SlugInput
+                                    :key="`slugs-${locale}`"
+                                    v-model="form.slugs[locale]"
+                                    :prefix="pathPrefix"
+                                    :error="form.errors[`slugs.${locale}`]"
+                                />
+                            </TranslatedField>
+
+                            <TranslatedField
+                                label="Description"
+                                :locale="locale"
+                                :multi-locale="multiLocale"
+                                :error="form.errors[`description.${locale}`]"
+                                @switch-locale="switchLocale"
+                            >
+                                <Textarea :key="`description-${locale}`" v-model="form.description[locale]" :rows="3" />
+                            </TranslatedField>
+
+                            <Switch
+                                v-model="form.noindex"
+                                label="Discourage search engines from indexing this record"
+                                description="Adds a noindex tag to this record only and leaves it out of the sitemap."
+                                align="left"
+                            />
+                        </template>
+                    </div>
+                </fieldset>
+
+                <template v-if="!record_type.admin_only">
+                    <Separator />
+
+                    <LayoutFields
+                        v-model="form.layout"
+                        name="record"
+                        :menus="menus"
+                        :developer="can.developer"
+                        :errors="form.errors"
+                        description="Optional design overrides for this record’s page."
+                        css-description="Add custom CSS rules that apply only to this record’s page."
+                    />
+                </template>
+            </div>
+
+            <div class="mb-10 md:col-span-2 md:mb-0">
+                <Card class="flex flex-col gap-6 md:sticky md:top-24">
+                    <Accordion>
+                        <template v-if="!record_type.admin_only">
+                            <AccordionItem>
+                                <AccordionHeading>
+                                    <div class="flex flex-1 items-center justify-between">
+                                        Status
+                                        <Text :class="statusColors[status?.color ?? 'zinc']">{{ status?.label }}</Text>
+                                    </div>
+                                </AccordionHeading>
+                                <AccordionContent class="mt-3 flex flex-col gap-6">
+                                    <Select
+                                        v-model="form.status"
+                                        variant="listbox"
+                                        placeholder="Choose status"
+                                        :error="form.errors.status"
+                                    >
+                                        <SelectOption
+                                            v-for="option in statuses"
+                                            :key="option.value"
+                                            :value="option.value"
+                                            >{{ option.label }}</SelectOption
+                                        >
+                                    </Select>
+                                    <DatePicker
+                                        v-if="form.status === 'scheduled'"
+                                        v-model="form.published_at"
+                                        label="Publish on"
+                                        selectable-header
+                                        :error="form.errors.published_at"
+                                    />
+                                </AccordionContent>
+                            </AccordionItem>
+
+                            <AccordionItem v-if="members">
+                                <AccordionHeading>
+                                    <div class="flex flex-1 items-center justify-between">
+                                        Members only
+                                        <Text>{{ form.members_only ? 'Yes' : 'No' }}</Text>
+                                    </div>
+                                </AccordionHeading>
+                                <AccordionContent class="mt-3">
+                                    <Switch
+                                        v-model="form.members_only"
+                                        label="Require visitors to sign in to view this record."
+                                        align="left"
+                                    />
+                                </AccordionContent>
+                            </AccordionItem>
+
+                            <AccordionItem v-if="multiLocale">
+                                <AccordionHeading>
+                                    <div class="flex flex-1 items-center justify-between">
+                                        Languages
+                                        <Text>{{ form.published_locales.length }} Live</Text>
+                                    </div>
+                                </AccordionHeading>
+                                <AccordionContent class="mt-3 flex max-h-40 flex-col gap-3 overflow-y-auto">
+                                    <Checkbox
+                                        v-for="option in locales"
+                                        :key="option.code"
+                                        v-model="form.published_locales"
+                                        :value="option.code"
+                                        :label="option.name"
+                                        :disabled="
+                                            form.published_locales.length === 1 &&
+                                            form.published_locales.includes(option.code)
+                                        "
+                                    />
+                                    <Text v-if="form.errors.published_locales" size="sm" class="text-red-500">{{
+                                        form.errors.published_locales
+                                    }}</Text>
+                                </AccordionContent>
+                            </AccordionItem>
+                        </template>
+
+                        <AccordionItem>
+                            <AccordionHeading>
+                                <div class="flex flex-1 items-center justify-between">
+                                    Categories
+                                    <Text>{{
+                                        form.categories.length === 0 ? 'Not set' : `${form.categories.length} selected`
+                                    }}</Text>
+                                </div>
+                            </AccordionHeading>
+                            <AccordionContent class="mt-3">
+                                <Pillbox
+                                    v-model="form.categories"
+                                    variant="combobox"
+                                    placeholder="Add a category…"
+                                    :error="form.errors.categories"
+                                >
+                                    <PillboxOption v-for="option in categories" :key="option.id" :value="option.id">{{
+                                        option.name
+                                    }}</PillboxOption>
+                                </Pillbox>
+                            </AccordionContent>
+                        </AccordionItem>
+                    </Accordion>
+
+                    <div class="grid grid-cols-2 gap-4">
+                        <Button type="submit" variant="primary" icon="check" :loading="form.processing">Update</Button>
+                        <Button :href="base" icon="arrow-left">Back</Button>
+                    </div>
+
+                    <Text size="sm">Last edited {{ lastEdited }}</Text>
+                </Card>
+            </div>
+        </form>
+
+        <Modal v-model:open="changedElsewhere" heading="This was changed after you opened it" class="md:max-w-md">
+            <div class="grid gap-6">
+                <Text
+                    >Your save was stopped so the changes saved since aren’t lost. Reload to see them. Anything you
+                    haven’t saved will be lost.</Text
+                >
+                <div class="flex gap-2">
+                    <Spacer />
+                    <ModalClose>
+                        <Button type="button" variant="ghost">Keep editing</Button>
+                    </ModalClose>
+                    <Button type="button" variant="primary" @click="reload">Reload</Button>
+                </div>
+            </div>
+        </Modal>
+    </AdminLayout>
+</template>

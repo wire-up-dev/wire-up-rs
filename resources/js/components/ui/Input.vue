@@ -24,6 +24,8 @@ const props = withDefaults(
         clearable?: boolean;
         copyable?: boolean;
         openable?: boolean;
+        prefix?: string;
+        suffix?: string;
         disabled?: boolean;
         readonly?: boolean;
         required?: boolean;
@@ -56,6 +58,11 @@ async function copy() {
     setTimeout(() => (copied.value = false), 1500);
 }
 
+const padding = computed(() => ({
+    ...(props.prefix ? { paddingLeft: `calc(${props.prefix.length}ch + 1.25rem)` } : {}),
+    ...(props.suffix ? { paddingRight: `calc(${props.suffix.length}ch + 1.25rem)` } : {}),
+}));
+
 const sizes = {
     base: 'h-10 py-2 text-base sm:text-sm',
     sm: 'h-8 py-1.5 text-sm',
@@ -73,6 +80,16 @@ const sizes = {
                 variant="mini"
                 class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-zinc-400"
             />
+            <span
+                v-if="prefix"
+                class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm text-zinc-500 dark:text-zinc-400"
+                >{{ prefix }}</span
+            >
+            <span
+                v-if="suffix"
+                class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-zinc-500 dark:text-zinc-400"
+                >{{ suffix }}</span
+            >
             <input
                 v-bind="$attrs"
                 :id="id"
@@ -82,6 +99,7 @@ const sizes = {
                 :disabled="disabled"
                 :readonly="readonly"
                 :required="required"
+                :style="padding"
                 :aria-invalid="error ? 'true' : undefined"
                 :class="
                     cn(
@@ -147,6 +165,16 @@ const sizes = {
             variant="mini"
             class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-zinc-400"
         />
+        <span
+            v-if="prefix"
+            class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm text-zinc-500 dark:text-zinc-400"
+            >{{ prefix }}</span
+        >
+        <span
+            v-if="suffix"
+            class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-zinc-500 dark:text-zinc-400"
+            >{{ suffix }}</span
+        >
         <input
             v-bind="$attrs"
             :id="id"
@@ -156,6 +184,7 @@ const sizes = {
             :disabled="disabled"
             :readonly="readonly"
             :required="required"
+            :style="padding"
             :class="
                 cn(
                     'w-full rounded-lg border border-zinc-200 border-b-zinc-300/80 bg-white px-3 text-zinc-700 shadow-xs placeholder:text-zinc-400 dark:border-white/10 dark:bg-white/10 dark:text-zinc-300 dark:placeholder:text-zinc-500',

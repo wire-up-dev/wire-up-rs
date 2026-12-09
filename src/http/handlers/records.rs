@@ -1,12 +1,14 @@
 use std::collections::BTreeMap;
 
 use laravel::auth::Auth;
+use laravel::db;
 use laravel::db::{Builder, Condition};
 use laravel::http::Download;
 use laravel::inertia::{self, Page as InertiaPage, props};
+use laravel::model::update;
 use laravel::prelude::*;
 use laravel::str::Str;
-use laravel::validation::ValidRequest;
+use laravel::validation::{InvalidInput, ValidRequest, invalid};
 use serde_json::{Value, json};
 
 use crate::http::handlers::content_list::{
@@ -15,13 +17,19 @@ use crate::http::handlers::content_list::{
 use crate::http::handlers::pages::{BulkAction, NewPage, PER_PAGE};
 use crate::http::handlers::users::{authorize, toast};
 use crate::localization;
-use crate::models::behaviours::{HasCategories, HasPublishing, HasTranslations, PublishingStatus};
+use crate::models::behaviours::{
+    HasBlocks, HasCategories, HasPublishing, HasRevisions, HasSlugs, HasTranslations, PublishingStatus,
+};
 use crate::models::{
     ContentStatus, Field, FieldType, Record, RecordType, User, field_key, field_type, is_translatable,
 };
 use crate::services::content_actions::{self, status_json};
+use crate::services::content_editor::{self, CHANGED_ELSEWHERE, ContentForm, EditorRules};
 use crate::services::media_urls::media_image_url;
+use crate::services::role_presets::DEVELOPER;
 use crate::services::site_search_query::matching_search;
+use crate::services::site_settings::SiteSettings;
+use crate::services::{block_editor, record_editor, redirects};
 use crate::services::{csv_export, record_field_text};
 
 #[laravel::query]
@@ -39,6 +47,8 @@ pub struct RecordFilters {
     #[default]
     ids: Vec<i64>,
 }
+
+pub const RECORD_UPDATED: &str = "Changes saved.";
 
 async fn record_type(key: &str) -> laravel::Result<RecordType> {
     RecordType::query()
@@ -257,15 +267,146 @@ fn edit_path(record_type: &RecordType, id: i64) -> String {
     format!("/admin/records/{}/{id}/edit", record_type.key)
 }
 
-pub async fn edit(auth: Auth<User>, Params((key, id)): Params<(String, i64)>) -> laravel::Result<InertiaPage> {
+#[laravel::query]
+pub struct EditorQuery {
+    #[default]
+    locale: String,
+}
+
+pub async fn edit(
+    auth: Auth<User>,
+    Params((key, id)): Params<(String, i64)>,
+    Query(query): Query<EditorQuery>,
+) -> laravel::Result<InertiaPage> {
     let record_type = record_type(&key).await?;
-    authorize(&auth, &ability(&record_type, "view")).await?;
+    let editor = authorize(&auth, &ability(&record_type, "edit")).await?;
     let record = record_of(&record_type, id).await?;
+    let settings = SiteSettings::current().await?;
+    let menus = content_editor::menu_options().await?;
+    let menu_keys: Vec<String> = menus
+        .iter()
+        .filter_map(|menu| menu["key"].as_str().map(str::to_owned))
+        .collect();
+    let locales = content_editor::editor_locales().await?;
+    let codes = localization::active_locale_codes().await?;
+    let mut form = content_editor::form_json(&record, &menu_keys).await?;
+    form["values"] = record_editor::editor_data(&record_type, &record, &codes);
+    form["stock"] = json!(record.stock.map(|stock| stock.to_string()).unwrap_or_default());
+    form["loaded_stock"] = json!(record.stock);
 
     Ok(inertia::render(
-        "Placeholder",
-        props! { title => record.translation("title").await?, settings => false },
+        "Records/Edit",
+        props! {
+            record => json!({
+                "id": record.id,
+                "title": record.translation("title").await?,
+                "updated_at": record.updated_at.to_string(),
+            }),
+            record_type => json!({
+                "key": record_type.key,
+                "name": record_type.display_name().await?,
+                "admin_only": record_type.admin_only,
+                "sellable": record_type.sellable,
+                "slug_prefix": record_type.slug_prefix,
+            }),
+            fields => record_editor::editor_fields(&record_type, &record).await?,
+            form => form,
+            blocks => block_editor::editor_blocks(&record).await?,
+            block_types => block_editor::block_types(),
+            block_options => block_editor::block_options().await?,
+            locale => content_editor::requested_locale(&query.locale, &locales),
+            default_locale => localization::default_locale(),
+            locales => locales,
+            statuses => statuses().await,
+            categories => category_options().await?,
+            menus => menus,
+            app_url => laravel::config().app.url.trim_end_matches('/').to_owned(),
+            members => settings.allows_registration(),
+            currency => json!({
+                "symbol": settings.currency_symbol().await?,
+                "decimals": settings.currency_decimals().await?,
+            }),
+            can => json!({
+                "developer": editor.may(DEVELOPER).await?,
+                "create_categories": editor.may("categories.create").await?,
+            }),
+        },
     ))
+}
+
+pub async fn update(
+    auth: Auth<User>,
+    Params((key, id)): Params<(String, i64)>,
+    mut form: ValidRequest<ContentForm>,
+) -> laravel::Result<Redirect> {
+    let record_type = record_type(&key).await?;
+    let editor = authorize(&auth, &ability(&record_type, "edit")).await?;
+    let mut record = record_of(&record_type, id).await?;
+
+    if form.version.as_deref() != Some(content_editor::version(&record).await?.as_str()) {
+        invalid!(version => localization::t(CHANGED_ELSEWHERE).await);
+    }
+
+    let locales = localization::active_locale_codes().await?;
+    let input = form.data.clone().unwrap_or(Value::Null);
+    record_editor::apply_prefills(&record_type, &input, &mut form, &locales);
+
+    let mut errors = InvalidInput::new();
+    let data = record_editor::check_data(&mut errors, &record_type, &input, &form.published_locales, &locales).await?;
+    let stock = record_editor::check_stock(&mut errors, form.stock.as_ref()).await;
+    let loaded_stock = form
+        .loaded_stock
+        .as_ref()
+        .and_then(Value::as_u64)
+        .map(|stock| stock as u32);
+    let stock_changed = record_type.sellable && stock != loaded_stock;
+    let developer = editor.may(DEVELOPER).await?;
+    let checked = content_editor::check_with(
+        &record,
+        &form,
+        &EditorRules {
+            base_path: &record_type.slug_prefix,
+            schedule_message: "Choose a date to schedule this record.",
+            can_create_categories: editor.may("categories.create").await?,
+            developer,
+        },
+        errors,
+    )
+    .await?;
+    let layout = content_editor::layout_metadata(&record, form.layout.as_ref(), developer);
+    let metadata = content_editor::metadata(&record, &form, layout);
+
+    db::transaction(async |_| {
+        record.record_baseline_revision().await?;
+        let before = record.computed_status();
+        let previous_paths = redirects::live_paths(&record).await?;
+        let (status, published_at) = record.publication_attributes(checked.status, checked.published_at);
+
+        update!(record {
+            status,
+            published_at,
+            metadata: Some(metadata),
+            data: Some(Value::Object(data)),
+            updated_at: laravel::now(),
+        })
+        .await?;
+        if stock_changed {
+            update!(record { stock }).await?;
+        }
+        record.update_translations(&checked.texts).await?;
+        record.update_slugs(&checked.slugs).await?;
+        redirects::redirect_moved_content(&record, &previous_paths).await?;
+        if let Some(blocks) = &checked.blocks {
+            record.update_blocks(blocks).await?;
+        }
+        content_editor::sync_categories(&record, &checked).await?;
+        let revised = record.record_revision().await?;
+
+        content_actions::content_saved(&record, before, revised).await
+    })
+    .await?;
+
+    Ok(Redirect::back().with("toast", toast(localization::t(RECORD_UPDATED).await, "success", None)))
 }
 
 pub async fn store(
