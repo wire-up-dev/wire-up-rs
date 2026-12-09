@@ -9,7 +9,7 @@ export type EditorField = {
     options: string[];
     multiple: boolean;
     linkable: boolean;
-    choices: { value: string; label: string }[];
+    record_type_id: number | null;
     minutes: boolean;
 };
 

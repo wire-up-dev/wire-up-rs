@@ -417,10 +417,7 @@ async fn the_record_editor_loads_fields_and_values(app: Application) {
         .equals("form.media.og_image.en", json!([]))
         .equals("fields.0.translatable", true)
         .equals("fields.0.compact", true)
-        .equals(
-            "fields.10.choices",
-            json!([{ "value": lamp.id.to_string(), "label": "Lamp" }]),
-        )
+        .equals("fields.10.record_type_id", shop.id)
         .equals("form.values.subtitle", json!({ "en": "Oak" }))
         .equals("form.values.price", 120)
         .equals("form.values.featured", true)

@@ -13,6 +13,7 @@ import {
     Switch,
     Text,
 } from '@/components/ui';
+import RecordSelector from '@/components/admin/RecordSelector.vue';
 import BlockColumns from './BlockColumns.vue';
 import BlockCta, { type Cta } from './BlockCta.vue';
 import BlockRichText from './BlockRichText.vue';
@@ -25,6 +26,7 @@ const props = defineProps<
             heading: Translated;
             recordTypeId: number | string | null;
             source: string;
+            recordIds: string[];
             limit: number | string | null;
             categoryId: number | string | null;
             layout: string;
@@ -61,6 +63,13 @@ const recordTypeId = numeric('recordTypeId');
 const categoryId = numeric('categoryId');
 
 const selectedType = computed(() => props.options.record_types.find((type) => type.id === recordTypeId.value));
+
+const recordIds = computed({
+    get: () => (Array.isArray(props.content.recordIds) ? props.content.recordIds.map(String) : []),
+    set: (value: string[]) => {
+        props.content.recordIds = value;
+    },
+});
 
 const fields = computed({
     get: () => (Array.isArray(props.content.fields) ? props.content.fields : []),
@@ -119,7 +128,12 @@ const fields = computed({
             <Input v-model="content.limit" type="number" min="1" max="100" label="Maximum records" />
         </div>
 
-        <Text v-if="content.source === 'manual' && recordTypeId === null">Choose a content type first.</Text>
+        <RecordSelector
+            v-if="content.source === 'manual'"
+            v-model="recordIds"
+            :record-type-id="recordTypeId"
+            label="Records"
+        />
 
         <div class="grid gap-4 md:grid-cols-2">
             <RadioGroup v-model="content.layout" variant="segmented" label="Layout">

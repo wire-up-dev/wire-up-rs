@@ -11,6 +11,7 @@ pub mod mcp;
 pub mod media;
 pub mod pages;
 pub mod passkeys;
+pub mod record_library;
 pub mod records;
 pub mod roles;
 pub mod site;

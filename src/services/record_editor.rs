@@ -2,7 +2,6 @@ use laravel::validation::InvalidInput;
 use serde_json::{Map, Value, json};
 
 use crate::localization;
-use crate::models::behaviours::HasTranslations;
 use crate::models::behaviours::strip_tags;
 use crate::models::{DURATION_FIELD, Field, FieldType, Record, RecordType, field_key, field_type};
 use crate::services::content_editor::ContentForm;
@@ -33,7 +32,7 @@ async fn target_type(field: &Field) -> laravel::Result<Option<RecordType>> {
     RecordType::query().filter(RecordType::key.eq(key)).first().await
 }
 
-pub async fn editor_fields(record_type: &RecordType, record: &Record) -> laravel::Result<Vec<Value>> {
+pub async fn editor_fields(record_type: &RecordType) -> laravel::Result<Vec<Value>> {
     let mut fields = Vec::new();
 
     for field in record_type.field_list() {
@@ -41,23 +40,11 @@ pub async fn editor_fields(record_type: &RecordType, record: &Record) -> laravel
             continue;
         };
         let key = field_key(&field);
-        let mut choices = Vec::new();
-        if kind == FieldType::Relationship
-            && let Some(target) = target_type(&field).await?
-        {
-            for linked in Record::query()
-                .filter(Record::record_type_id.eq(target.id) & Record::id.ne(record.id))
-                .order_by(Record::id)
-                .get()
-                .await?
-            {
-                let title = linked.translation("title").await?;
-                choices.push(json!({
-                    "value": linked.id.to_string(),
-                    "label": if title.is_empty() { localization::t("Untitled").await } else { title },
-                }));
-            }
-        }
+        let target = if kind == FieldType::Relationship {
+            target_type(&field).await?
+        } else {
+            None
+        };
 
         fields.push(json!({
             "key": key,
@@ -69,8 +56,8 @@ pub async fn editor_fields(record_type: &RecordType, record: &Record) -> laravel
             "compact": kind.is_compact(),
             "options": options(&field),
             "multiple": flag(&field, "multiple"),
-            "linkable": kind != FieldType::Relationship || target_type(&field).await?.is_some(),
-            "choices": choices,
+            "linkable": kind != FieldType::Relationship || target.is_some(),
+            "record_type_id": target.map(|target| target.id),
             "minutes": key == DURATION_FIELD && record_type.bookable,
         }));
     }

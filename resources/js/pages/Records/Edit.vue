@@ -315,6 +315,7 @@ const lastEdited = computed(() => relativeTime(props.record.updated_at));
                                         :multi-locale="multiLocale"
                                         :errors="form.errors"
                                         :currency="currency"
+                                        :record-id="record.id"
                                         @switch-locale="switchLocale"
                                     />
                                 </div>

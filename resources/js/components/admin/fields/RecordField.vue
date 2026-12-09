@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import RecordSelector from '@/components/admin/RecordSelector.vue';
 import TranslatedField from '@/components/admin/TranslatedField.vue';
 import {
     ColorPicker,
@@ -24,6 +25,7 @@ const props = defineProps<{
     multiLocale: boolean;
     errors: Record<string, string>;
     currency: Currency;
+    recordId?: number;
 }>();
 
 defineEmits<{ switchLocale: [] }>();
@@ -84,10 +86,6 @@ const color = computed({
 const allowed = computed<string[] | null>(() => {
     if (props.field.type === 'multi-select') {
         return props.field.options;
-    }
-
-    if (props.field.type === 'relationship') {
-        return props.field.choices.map((choice) => choice.value);
     }
 
     return null;
@@ -202,18 +200,14 @@ const selected = computed({
         </Pillbox>
 
         <template v-else-if="field.type === 'relationship'">
-            <Pillbox
+            <RecordSelector
                 v-if="field.linkable"
                 v-model="list"
-                variant="combobox"
+                :record-type-id="field.record_type_id"
                 :max="field.multiple ? 30 : 1"
-                placeholder="Choose records…"
-                empty="No records found."
-            >
-                <PillboxOption v-for="choice in field.choices" :key="choice.value" :value="choice.value">{{
-                    choice.label
-                }}</PillboxOption>
-            </Pillbox>
+                :reorderable="field.multiple"
+                :exclude="recordId"
+            />
             <Text v-else variant="subtle"
                 >Choose which content type this field links to under Settings → Content types.</Text
             >

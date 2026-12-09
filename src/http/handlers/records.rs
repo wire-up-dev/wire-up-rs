@@ -325,7 +325,7 @@ pub async fn edit(
                 "sellable": record_type.sellable,
                 "slug_prefix": record_type.slug_prefix,
             }),
-            fields => record_editor::editor_fields(&record_type, &record).await?,
+            fields => record_editor::editor_fields(&record_type).await?,
             form => form,
             blocks => block_editor::editor_blocks(&record).await?,
             block_types => block_editor::block_types(),
