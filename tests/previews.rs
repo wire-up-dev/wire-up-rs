@@ -107,6 +107,7 @@ async fn error_pages_have_themed_and_static_forms(_app: Application) {
         path: "/secret".to_owned(),
         full_url: "http://localhost/secret".to_owned(),
         signed_in: false,
+        impersonating: None,
     };
     let forbidden = app::http::handlers::site::error_page(403, &current).await.unwrap();
     assert_eq!(forbidden.status().as_u16(), 403);

@@ -10,6 +10,7 @@ use crate::models::behaviours::{Content, HasSeo, normalize_layout};
 use crate::models::{HasPublishing, HasSlugs, HasTranslations, Page, Record, RecordType, User};
 use crate::services::breadcrumbs::{self, Crumbable};
 use crate::services::content_markdown::{self, Subject};
+use crate::services::impersonation;
 use crate::services::page_cache;
 use crate::services::record_view;
 use crate::services::seo::Seo;
@@ -21,11 +22,18 @@ const INDEX_PER_PAGE: u64 = 12;
 pub(crate) async fn current_request(auth: &Auth<User>, request: &Request) -> laravel::Result<CurrentRequest> {
     let path = localization::url(request.path()).await;
 
+    let user = auth.user().await?;
+    let impersonating = match &user {
+        Some(user) if request.session().is_ok_and(impersonation::active) => Some(user.name.clone()),
+        _ => None,
+    };
+
     Ok(CurrentRequest {
         url: format!("{}{}", request.origin(), path),
         path,
         full_url: request.full_url(),
-        signed_in: auth.check().await?,
+        signed_in: user.is_some(),
+        impersonating,
     })
 }
 

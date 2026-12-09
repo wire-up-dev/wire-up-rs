@@ -23,6 +23,17 @@
 <body class="antialiased font-(family-name:--wire-body-font) bg-(--wire-body-bg) text-(--wire-body-text){% if site.layout.background_image %} bg-cover bg-center bg-no-repeat{% endif %}"{% if site.body_style %} style="{{ site.body_style }}"{% endif %}>
     {% if site.layout.custom_css %}<style>{{ site.layout.custom_css|safe }}</style>{% endif %}
     <div class="flex min-h-screen flex-col">
+        {% if site.impersonating %}
+        <div class="bg-amber-400 text-sm text-amber-950">
+            <div class="mx-auto flex max-w-(--wire-container) flex-wrap items-center justify-center gap-x-3 gap-y-1 px-(--wire-gutter) py-2">
+                <span>{{ t("Viewing the site as :name.", name=site.impersonating) }}</span>
+                <form method="POST" action="/impersonation/stop">
+                    {{ csrf_field() }}
+                    <button type="submit" class="cursor-pointer font-semibold underline underline-offset-2">{{ t("Back to the admin") }}</button>
+                </form>
+            </div>
+        </div>
+        {% endif %}
         {% if site.header %}{% include "site.header" %}{% endif %}
         {% set has_sidebar = site.left_sidebars or site.right_sidebars %}
         <main class="flex-1 flex flex-col{% if not has_sidebar %} overflow-y-auto{% endif %}">

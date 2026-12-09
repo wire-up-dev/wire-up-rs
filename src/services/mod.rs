@@ -2,6 +2,7 @@ pub mod block_html_sanitizer;
 pub mod breadcrumbs;
 pub mod content_markdown;
 pub mod html_markdown;
+pub mod impersonation;
 pub mod invitations;
 pub mod media_urls;
 pub mod menu_resolver;

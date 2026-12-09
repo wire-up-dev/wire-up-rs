@@ -91,6 +91,7 @@ pub struct SiteView {
     pub footer: Option<FooterView>,
     pub left_sidebars: Vec<SidebarView>,
     pub right_sidebars: Vec<SidebarView>,
+    pub impersonating: Option<String>,
 }
 
 pub struct CurrentRequest {
@@ -98,6 +99,7 @@ pub struct CurrentRequest {
     pub path: String,
     pub full_url: String,
     pub signed_in: bool,
+    pub impersonating: Option<String>,
 }
 
 fn setting_string(settings: &SiteSettings, key: &str, default: &str) -> String {
@@ -347,5 +349,6 @@ pub async fn build(
         footer,
         left_sidebars,
         right_sidebars,
+        impersonating: request.impersonating.clone(),
     })
 }

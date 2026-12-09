@@ -4,6 +4,7 @@ use laravel::model::update;
 use laravel::prelude::*;
 
 use crate::models::User;
+use crate::services::impersonation;
 
 const STALE_AFTER_SECONDS: i64 = 60;
 
@@ -25,8 +26,16 @@ pub async fn log_out_inactive_users(auth: Auth<User>, request: Request, next: Ne
 }
 
 #[middleware]
-pub async fn track_user_access(auth: Auth<User>, request: Request, next: Next) -> laravel::Result<Response> {
-    let user = auth.user().await?;
+pub async fn track_user_access(
+    auth: Auth<User>,
+    session: Session,
+    request: Request,
+    next: Next,
+) -> laravel::Result<Response> {
+    let user = match impersonation::active(&session) {
+        true => None,
+        false => auth.user().await?,
+    };
     let user_agent = request.header("user-agent").map(str::to_owned);
     let ip = request.ip();
     let response = next.run(request).await;

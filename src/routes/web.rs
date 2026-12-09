@@ -33,6 +33,7 @@ pub fn routes(route: &mut Router) {
     });
     route.middleware(Authenticate).group(|route| {
         route.post("/logout", auth::logout);
+        route.post("/impersonation/stop", auth::stop_impersonating);
         route.post("/user/passkeys/options", passkeys::registration_options);
         route.post("/user/passkeys", passkeys::store);
         route.delete("/user/passkeys/{passkey}", passkeys::destroy);
@@ -47,6 +48,7 @@ pub fn routes(route: &mut Router) {
         .group(|route| {
             route.get("/admin", admin::show);
             route.get(SECURITY_PATH, admin::account_security);
+            route.post("/admin/users/{user}/impersonate", admin::impersonate);
         });
     route
         .get("/{record_type}/{slug}", site::record)

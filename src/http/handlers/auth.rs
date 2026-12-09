@@ -14,7 +14,7 @@ use crate::models::{Role, User};
 use crate::services::role_presets::MEMBER;
 use crate::services::site_settings::SiteSettings;
 use crate::services::site_view;
-use crate::services::{invitations, quotes, two_factor};
+use crate::services::{impersonation, invitations, quotes, two_factor};
 
 pub const FAILED: &str = "These credentials do not match our records.";
 pub const THROTTLED: &str = "Too many attempts. Please try again in :seconds seconds.";
@@ -195,8 +195,16 @@ pub async fn login(auth: Auth<User>, login: ValidRequest<Login>) -> laravel::Res
     signed_in_redirect(&user).await
 }
 
-pub async fn logout(auth: Auth<User>) -> laravel::Result<Redirect> {
-    let returns_to_login = match auth.user().await? {
+pub async fn logout(auth: Auth<User>, session: Session) -> laravel::Result<Redirect> {
+    let user = auth.user().await?;
+
+    if let Some(member) = &user
+        && impersonation::active(&session)
+    {
+        return Ok(Redirect::to(impersonation::stop(&auth, &session, member).await?));
+    }
+
+    let returns_to_login = match user {
         Some(user) => user.can_access_admin().await?,
         None => false,
     };
@@ -394,4 +402,13 @@ pub async fn two_factor_challenge(
     auth.login(&user).remember(remember).await?;
 
     signed_in_redirect(&user).await
+}
+
+pub async fn stop_impersonating(auth: Auth<User>, session: Session) -> laravel::Result<Redirect> {
+    match auth.user().await? {
+        Some(member) if impersonation::active(&session) => {
+            Ok(Redirect::to(impersonation::stop(&auth, &session, &member).await?))
+        }
+        _ => Ok(Redirect::to("/account")),
+    }
 }
