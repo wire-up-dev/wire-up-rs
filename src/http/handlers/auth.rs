@@ -141,6 +141,7 @@ async fn auth_page(
     site.footer = None;
     site.left_sidebars.clear();
     site.right_sidebars.clear();
+    site.theme.custom_css.clear();
     let (quote, author) = quotes::pick();
 
     data.insert("allows_registration", settings.allows_registration().into());

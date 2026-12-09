@@ -59,6 +59,61 @@ async fn the_login_page_uses_the_chosen_auth_layout(app: Application) {
 }
 
 #[laravel::test]
+async fn split_layouts_show_the_auth_image_on_the_chosen_side(app: Application) {
+    for layout in ["split", "split-card"] {
+        settings::set([("auth_layout".to_owned(), json!(layout))])
+            .await
+            .unwrap();
+
+        app.get("/login")
+            .await
+            .assert_ok()
+            .assert_dont_see_html("images/auth.jpg")
+            .assert_dont_see_html("md:order-last");
+
+        settings::set([
+            ("auth_image".to_owned(), json!({ "source": "images/auth.jpg" })),
+            ("auth_image_side".to_owned(), json!("right")),
+        ])
+        .await
+        .unwrap();
+
+        app.get("/login")
+            .await
+            .assert_ok()
+            .assert_see_html("images/auth.jpg")
+            .assert_see_html("md:order-last");
+
+        settings::set([
+            ("auth_image".to_owned(), json!(null)),
+            ("auth_image_side".to_owned(), json!("left")),
+        ])
+        .await
+        .unwrap();
+    }
+}
+
+#[laravel::test]
+async fn auth_pages_keep_the_theme_but_not_the_site_custom_css(app: Application) {
+    for layout in ["simple", "card", "split", "split-card"] {
+        settings::set([
+            ("auth_layout".to_owned(), json!(layout)),
+            ("custom_css".to_owned(), json!("body { background-image: none; }")),
+        ])
+        .await
+        .unwrap();
+
+        app.get("/login")
+            .await
+            .assert_ok()
+            .assert_see_html("--wire-body-bg")
+            .assert_dont_see_html("background-image: none");
+    }
+
+    app.get("/").await.assert_see_html("background-image: none");
+}
+
+#[laravel::test]
 async fn staff_land_in_the_admin_and_members_on_the_home_page(app: Application) {
     let editor = user_with("editor").await;
     let member = member().await;
