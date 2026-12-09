@@ -34,3 +34,21 @@ export function dismissToast(id: number): void {
         toasts.splice(index, 1);
     }
 }
+
+export interface FlashToast {
+    id: string;
+    text: string;
+    variant: ToastVariant;
+    duration?: number | null;
+}
+
+let lastFlash: string | null = null;
+
+export function toastFlash(flash: FlashToast | null | undefined): void {
+    if (!flash || flash.id === lastFlash) {
+        return;
+    }
+
+    lastFlash = flash.id;
+    toast({ text: flash.text, variant: flash.variant, ...(flash.duration ? { duration: flash.duration } : {}) });
+}

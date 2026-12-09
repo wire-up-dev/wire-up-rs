@@ -1,0 +1,412 @@
+use laravel::auth::Auth;
+use laravel::hash::{self, Password};
+use laravel::inertia::{self, Page, props};
+use laravel::model::{create, update};
+use laravel::prelude::*;
+use laravel::storage;
+use laravel::validation::{ValidRequest, invalid};
+use serde_json::{Value, json};
+
+use crate::localization;
+use crate::models::{Role, User};
+use crate::services::activity_log::{ActivityEvent, entry};
+use crate::services::impersonation;
+use crate::services::invitations::{self, SendStatus};
+use crate::services::site_bundle::MEDIA_DISK;
+use crate::services::site_settings::SiteSettings;
+use crate::services::user_guard::UserGuard;
+
+pub const PER_PAGE: u64 = 20;
+pub const MANAGE_REFUSED: &str = "You can’t change an account with more access than yours.";
+pub const ROLE_TOO_HIGH: &str = "You can’t give out more access than you have.";
+pub const OWN_ROLE: &str = "You cannot change your own role.";
+pub const KEEP_FULL_ACCESS_ROLE: &str = "The site must keep at least one full-access role.";
+pub const ADDED_WITHOUT_MAIL: &str = ":name was added, but no invitation could be emailed because no email provider is set up. Set one up under Settings → Integrations, then send the invitation from their profile.";
+pub const MAIL_NOT_CONFIGURED: &str =
+    "No email provider is set up, so the invitation cannot be sent. Set one up under Settings → Integrations.";
+pub const INVITATION_SENT: &str = "Invitation email sent to :email";
+pub const INVITATION_TOO_SOON: &str = "The invitation could not be sent just yet. Please try again in a minute.";
+pub const UPDATED: &str = "User details have been updated.";
+
+pub async fn authorize(auth: &Auth<User>, ability: &str) -> laravel::Result<User> {
+    let user = auth.user().await?.ok_or_else(|| laravel::abort(403))?;
+
+    if !user.may(ability).await? {
+        return Err(laravel::abort(403));
+    }
+
+    Ok(user)
+}
+
+fn toast(text: String, variant: &str, duration: Option<u32>) -> Value {
+    json!({ "id": laravel::str::random(12), "text": text, "variant": variant, "duration": duration })
+}
+
+async fn assignable_roles(guard: &UserGuard) -> laravel::Result<Vec<Role>> {
+    Ok(Role::query()
+        .order_by(Role::id.asc())
+        .get()
+        .await?
+        .into_iter()
+        .filter(|role| role.can_access_admin() && guard.can_assign(role))
+        .collect())
+}
+
+async fn manageable(auth: &Auth<User>, id: i64) -> laravel::Result<(User, User, UserGuard)> {
+    let actor = authorize(auth, "users.edit").await?;
+    let target = User::find(id).await?.ok_or_else(|| laravel::abort(404))?;
+    let guard = UserGuard::for_actor(Some(&actor)).await?;
+
+    if !guard.can_manage(&target).await? {
+        return Err(laravel::abort(403));
+    }
+
+    Ok((actor, target, guard))
+}
+
+async fn photo_url(user: &User) -> laravel::Result<Option<String>> {
+    match &user.photo {
+        Some(photo) => Ok(Some(storage::disk(MEDIA_DISK)?.url(photo).await?)),
+        None => Ok(None),
+    }
+}
+
+#[laravel::query]
+pub struct UserFilters {
+    #[default]
+    q: String,
+    #[default]
+    status: String,
+    #[default]
+    sort: String,
+    #[default]
+    direction: String,
+}
+
+pub async fn index(auth: Auth<User>, session: Session, Query(filters): Query<UserFilters>) -> laravel::Result<Page> {
+    let viewer = authorize(&auth, "users.view").await?;
+    let guard = UserGuard::for_actor(Some(&viewer)).await?;
+    let can_edit = viewer.may("users.edit").await?;
+    let mut query = User::query();
+
+    if !viewer.is_developer().await? {
+        query = query.filter(User::id.is_not_in(UserGuard::developer_ids().await?));
+    }
+    match filters.status.as_str() {
+        "active" => query = query.filter(User::active.eq(true)),
+        "disabled" => query = query.filter(User::active.eq(false)),
+        _ => {}
+    }
+    let search = filters.q.trim();
+    if !search.is_empty() {
+        query = query.filter(User::name.like(format!("%{search}%")) | User::email.like(format!("%{search}%")));
+    }
+    let ascending = filters.direction == "asc";
+    let sort = match filters.sort.as_str() {
+        "name" => "name",
+        "last_seen_at" => "last_seen_at",
+        _ => "created_at",
+    };
+    query = match (sort, ascending) {
+        ("name", true) => query.order_by(User::name.asc()),
+        ("name", false) => query.order_by(User::name.desc()),
+        ("last_seen_at", true) => query.order_by(User::last_seen_at.asc()),
+        ("last_seen_at", false) => query.order_by(User::last_seen_at.desc()),
+        (_, true) => query.order_by(User::created_at.asc()),
+        _ => query.order_by(User::created_at.desc()),
+    };
+
+    let page = query
+        .order_by(User::id.desc())
+        .paginate(PER_PAGE)
+        .await?
+        .with_query_string();
+    let roles = Role::query().get().await?;
+    let never = localization::t("Never").await;
+    let mut rows = Vec::new();
+
+    for user in page.items() {
+        let manageable = can_edit && guard.can_manage(user).await?;
+
+        rows.push(json!({
+            "id": user.id,
+            "name": user.name,
+            "email": user.email,
+            "photo_url": photo_url(user).await?,
+            "role": roles.iter().find(|role| Some(role.id) == user.role_id).map(|role| role.name.clone()),
+            "active": user.active,
+            "last_seen": user.last_seen_at.map_or_else(|| never.clone(), |seen| seen.strftime("%b %d, %Y %H:%M").to_string()),
+            "can_manage": manageable,
+            "can_impersonate": manageable && impersonation::can_start(&viewer, user, &session).await?,
+        }));
+    }
+
+    let mut users = serde_json::to_value(page.map(|user| user.id))?;
+    users["data"] = Value::Array(rows);
+    let assignable = assignable_roles(&guard).await?;
+    let default_role = assignable
+        .iter()
+        .find(|role| role.key == "editor")
+        .or_else(|| assignable.first())
+        .map(|role| role.id);
+
+    Ok(inertia::render(
+        "Users/Index",
+        props! {
+            users => users,
+            filters => json!({ "q": filters.q, "status": filters.status, "sort": sort, "direction": if ascending { "asc" } else { "desc" } }),
+            roles => assignable.iter().map(|role| json!({ "id": role.id, "name": role.name })).collect::<Vec<_>>(),
+            default_role_id => default_role,
+            mail_configured => SiteSettings::current().await?.mail_configured(),
+            can_create => viewer.may("users.create").await?,
+        },
+    ))
+}
+
+#[laravel::input]
+#[validate(anyone)]
+pub struct NewUser {
+    #[validate(required, max_length(255))]
+    name: String,
+    #[validate(required, email, max_length(255), unique(User::email))]
+    email: String,
+    #[validate(required)]
+    role_id: i64,
+}
+
+pub async fn store(auth: Auth<User>, form: ValidRequest<NewUser>) -> laravel::Result<Redirect> {
+    let inviter = authorize(&auth, "users.create").await?;
+    let guard = UserGuard::for_actor(Some(&inviter)).await?;
+    let Some(role) = assignable_roles(&guard)
+        .await?
+        .into_iter()
+        .find(|role| role.id == form.role_id)
+    else {
+        invalid!(role_id => localization::t("The selected role is invalid.").await);
+    };
+
+    let password = hash::make(&Password::from(laravel::str::random(16))).await?;
+    let mut user = create!(User {
+        name: form.name.clone(),
+        email: form.email.to_lowercase(),
+        password: password,
+        role_id: role.id,
+        active: true,
+    })
+    .await?;
+
+    entry(ActivityEvent::UserInvited)
+        .user_subject(&user)
+        .properties(json!({ "role": role.name }))
+        .record()
+        .await;
+
+    let message = match invitations::send(&inviter, &mut user).await? {
+        SendStatus::NotConfigured => toast(
+            localization::t(ADDED_WITHOUT_MAIL).await.replace(":name", &user.name),
+            "warning",
+            Some(10_000),
+        ),
+        _ => toast(
+            localization::t(INVITATION_SENT).await.replace(":email", &user.email),
+            "success",
+            None,
+        ),
+    };
+
+    Ok(Redirect::back().with("toast", message))
+}
+
+pub async fn toggle(auth: Auth<User>, Params(id): Params<i64>) -> laravel::Result<Redirect> {
+    let actor = authorize(&auth, "users.edit").await?;
+    let mut target = User::find(id).await?.ok_or_else(|| laravel::abort(404))?;
+    let guard = UserGuard::for_actor(Some(&actor)).await?;
+
+    let refusal = if !guard.can_manage(&target).await? {
+        Some(MANAGE_REFUSED)
+    } else if target.active {
+        guard.login_lock_reason(&target).await?
+    } else {
+        None
+    };
+
+    if let Some(refusal) = refusal {
+        return Ok(Redirect::back().with("toast", toast(localization::t(refusal).await, "danger", None)));
+    }
+
+    let active = !target.active;
+    update!(target { active: active }).await?;
+    entry(if active {
+        ActivityEvent::UserEnabled
+    } else {
+        ActivityEvent::UserDisabled
+    })
+    .user_subject(&target)
+    .record()
+    .await;
+
+    Ok(Redirect::back())
+}
+
+pub async fn edit(auth: Auth<User>, session: Session, Params(id): Params<i64>) -> laravel::Result<Page> {
+    let (actor, user, guard) = manageable(&auth, id).await?;
+    let roles: Vec<Value> = Role::query()
+        .order_by(Role::id.asc())
+        .get()
+        .await?
+        .into_iter()
+        .filter(|role| Some(role.id) == user.role_id || guard.can_assign(role))
+        .map(|role| json!({ "id": role.id, "name": role.name }))
+        .collect();
+    let lock_reason = match guard.login_lock_reason(&user).await? {
+        Some(reason) => Some(localization::t(reason).await),
+        None => None,
+    };
+
+    Ok(inertia::render(
+        "Users/Edit",
+        props! {
+            user => json!({
+                "id": user.id,
+                "name": user.name,
+                "email": user.email,
+                "photo_url": photo_url(&user).await?,
+                "role_id": user.role_id,
+                "active": user.active,
+                "invited_on": user.invited_at.map(|at| at.strftime("%B %-d, %Y").to_string()),
+                "invite_pending": user.last_seen_at.is_none(),
+                "last_seen_at": user.last_seen_at.map(|at| at.to_string()),
+            }),
+            roles => roles,
+            lock_reason => lock_reason,
+            is_self => actor.id == user.id,
+            can_impersonate => impersonation::can_start(&actor, &user, &session).await?,
+        },
+    ))
+}
+
+#[laravel::input]
+#[validate(anyone)]
+pub struct UserUpdate {
+    #[validate(required, max_length(255))]
+    name: String,
+    #[validate(required, email, max_length(255))]
+    email: String,
+    #[validate(required)]
+    role_id: i64,
+    #[serde(default)]
+    active: bool,
+    #[serde(default)]
+    remove_photo: bool,
+    #[validate(password, confirmed)]
+    password: Option<Password>,
+}
+
+pub async fn update(
+    auth: Auth<User>,
+    Params(id): Params<i64>,
+    form: ValidRequest<UserUpdate>,
+) -> laravel::Result<Redirect> {
+    let (actor, mut user, guard) = manageable(&auth, id).await?;
+    let email = form.email.trim().to_lowercase();
+
+    if User::query()
+        .filter(User::email.eq(email.clone()) & User::id.ne(user.id))
+        .exists()
+        .await?
+    {
+        invalid!(email => localization::t("The email has already been taken.").await);
+    }
+
+    let Some(target_role) = Role::find(form.role_id).await? else {
+        invalid!(role_id => localization::t("The selected role is invalid.").await);
+    };
+    let current_role = user.assigned_role().await?;
+    let role_changed = user.role_id != Some(target_role.id);
+
+    if role_changed && !guard.can_assign(&target_role) {
+        invalid!(role_id => localization::t(ROLE_TOO_HIGH).await);
+    }
+    if role_changed && user.id == actor.id {
+        invalid!(role_id => localization::t(OWN_ROLE).await);
+    }
+    if current_role.as_ref().is_some_and(|role| role.bypass)
+        && !target_role.bypass
+        && UserGuard::is_last_full_access_user(&user).await?
+    {
+        invalid!(role_id => localization::t(KEEP_FULL_ACCESS_ROLE).await);
+    }
+    if !form.active
+        && let Some(reason) = guard.login_lock_reason(&user).await?
+    {
+        invalid!(active => localization::t(reason).await);
+    }
+
+    let active_changed = user.active != form.active;
+    let email_changed = user.email != email;
+    let remove_photo = form.remove_photo && user.photo.is_some();
+
+    if remove_photo && let Some(photo) = &user.photo {
+        storage::disk(MEDIA_DISK)?.delete(photo).await?;
+    }
+
+    update!(user {
+        name: form.name.clone(),
+        email: email,
+        role_id: target_role.id,
+        active: form.active,
+    })
+    .await?;
+
+    if email_changed {
+        update!(user {
+            email_verified_at: None::<laravel::time::Timestamp>
+        })
+        .await?;
+    }
+    if remove_photo {
+        update!(user { photo: None::<String> }).await?;
+    }
+    if let Some(password) = form.password.as_ref().filter(|password| !password.as_str().is_empty()) {
+        let hash = hash::make(password).await?;
+        update!(user { password: hash }).await?;
+    }
+    if role_changed {
+        entry(ActivityEvent::UserRoleChanged)
+            .user_subject(&user)
+            .properties(json!({
+                "from": current_role.map(|role| role.name),
+                "to": target_role.name,
+            }))
+            .record()
+            .await;
+    }
+    if active_changed {
+        entry(if user.active {
+            ActivityEvent::UserEnabled
+        } else {
+            ActivityEvent::UserDisabled
+        })
+        .user_subject(&user)
+        .record()
+        .await;
+    }
+
+    Ok(Redirect::back().with("toast", toast(localization::t(UPDATED).await, "success", None)))
+}
+
+pub async fn send_invitation(auth: Auth<User>, Params(id): Params<i64>) -> laravel::Result<Redirect> {
+    let (actor, mut user, _) = manageable(&auth, id).await?;
+
+    let message = match invitations::send(&actor, &mut user).await? {
+        SendStatus::NotConfigured => toast(localization::t(MAIL_NOT_CONFIGURED).await, "warning", Some(10_000)),
+        SendStatus::Sent => toast(
+            localization::t(INVITATION_SENT).await.replace(":email", &user.email),
+            "success",
+            None,
+        ),
+        SendStatus::TooSoon => toast(localization::t(INVITATION_TOO_SOON).await, "warning", None),
+    };
+
+    Ok(Redirect::back().with("toast", message))
+}

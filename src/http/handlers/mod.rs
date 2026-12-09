@@ -5,3 +5,4 @@ pub mod mcp;
 pub mod passkeys;
 pub mod site;
 pub mod ui;
+pub mod users;

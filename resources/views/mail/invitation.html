@@ -1,0 +1,15 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <p>{{ greeting }}</p>
+    <p>{{ invited }}</p>
+
+    {{ mail.button(accept, url) }}
+
+    <p>{{ ignore }}</p>
+{% endblock %}
+
+{% block subcopy %}
+    {% call mail.subcopy() %}{{ fallback }} <a href="{{ url }}">{{ url }}</a>{% endcall %}
+{% endblock %}

@@ -1,4 +1,5 @@
 use crate::models::{Role, User};
+use crate::services::role_presets::DEVELOPER;
 
 pub const SELF_LOCK: &str = "You cannot lock yourself out.";
 pub const LAST_FULL_ACCESS: &str = "The site must keep one full-access user who can sign in.";
@@ -80,6 +81,24 @@ impl UserGuard {
             .filter(User::id.ne(user.id) & User::active.eq(true) & User::role_id.is_in(bypass_roles))
             .exists()
             .await?)
+    }
+
+    pub async fn developer_ids() -> laravel::Result<Vec<i64>> {
+        let roles: Vec<i64> = Role::query()
+            .filter(Role::key.eq(DEVELOPER))
+            .get()
+            .await?
+            .into_iter()
+            .map(|role| role.id)
+            .collect();
+
+        Ok(User::query()
+            .filter(User::role_id.is_in(roles))
+            .get()
+            .await?
+            .into_iter()
+            .map(|user| user.id)
+            .collect())
     }
 
     fn actor_bypasses(&self) -> bool {

@@ -1,0 +1,240 @@
+<script setup lang="ts">
+import { router, useForm } from '@inertiajs/vue3';
+import { ref, watch } from 'vue';
+import AdminLayout from '@/layouts/AdminLayout.vue';
+import { modal } from '@/lib/modals';
+import {
+    Avatar,
+    Badge,
+    Breadcrumbs,
+    BreadcrumbsItem,
+    Button,
+    Callout,
+    Dropdown,
+    Input,
+    Menu,
+    MenuItem,
+    MenuRadio,
+    MenuRadioGroup,
+    MenuSeparator,
+    Modal,
+    ModalTrigger,
+    Select,
+    SelectOption,
+    Spacer,
+    Table,
+    TableCell,
+    TableColumn,
+    TableColumns,
+    TableRow,
+    TableRows,
+    Text,
+} from '@/components/ui';
+import type { Paginator } from '@/components/ui/pagination';
+
+interface UserRow {
+    id: number;
+    name: string;
+    email: string;
+    photo_url: string | null;
+    role: string | null;
+    active: boolean;
+    last_seen: string;
+    can_manage: boolean;
+    can_impersonate: boolean;
+}
+
+const props = defineProps<{
+    users: Paginator<UserRow>;
+    filters: { q: string; status: string; sort: string; direction: 'asc' | 'desc' };
+    roles: { id: number; name: string }[];
+    default_role_id: number | null;
+    mail_configured: boolean;
+    can_create: boolean;
+}>();
+
+const search = ref(props.filters.q);
+const status = ref(props.filters.status);
+
+function visit(changes: Partial<typeof props.filters>): void {
+    const query = { ...props.filters, q: search.value, status: status.value, ...changes };
+    const params = Object.fromEntries(Object.entries(query).filter(([, value]) => value !== ''));
+
+    router.get('/admin/users', params, { preserveState: true, preserveScroll: true, replace: true });
+}
+
+let timer: ReturnType<typeof setTimeout> | undefined;
+watch(search, () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => visit({}), 300);
+});
+watch(status, () => visit({}));
+
+function sortBy(column: string): void {
+    const direction = props.filters.sort === column && props.filters.direction === 'asc' ? 'desc' : 'asc';
+    visit({ sort: column, direction });
+}
+
+const form = useForm({ name: '', email: '', role_id: props.default_role_id });
+
+function invite(): void {
+    form.post('/admin/users', {
+        preserveScroll: true,
+        onSuccess: () => {
+            form.reset();
+            modal('add-new').close();
+        },
+    });
+}
+
+function toggle(user: UserRow): void {
+    router.post(`/admin/users/${user.id}/toggle`, {}, { preserveScroll: true });
+}
+
+function impersonate(user: UserRow): void {
+    router.post(`/admin/users/${user.id}/impersonate`);
+}
+</script>
+
+<template>
+    <AdminLayout title="Users">
+        <template #header>
+            <Breadcrumbs>
+                <BreadcrumbsItem>Users</BreadcrumbsItem>
+            </Breadcrumbs>
+        </template>
+
+        <div class="grid gap-6">
+            <div class="flex flex-wrap items-center gap-3">
+                <ModalTrigger v-if="can_create" name="add-new">
+                    <Button variant="primary" size="sm" icon="plus" icon-variant="outline">Add</Button>
+                </ModalTrigger>
+
+                <Dropdown>
+                    <template #trigger>
+                        <Button size="sm" icon="funnel" icon-variant="outline">Filter</Button>
+                    </template>
+                    <Menu>
+                        <MenuRadioGroup v-model="status" heading="Status">
+                            <MenuRadio value="">All</MenuRadio>
+                            <MenuRadio value="active">Active</MenuRadio>
+                            <MenuRadio value="disabled">Disabled</MenuRadio>
+                        </MenuRadioGroup>
+                        <template v-if="status !== ''">
+                            <MenuSeparator />
+                            <MenuItem icon="x-mark" @select="status = ''">Clear filters</MenuItem>
+                        </template>
+                    </Menu>
+                </Dropdown>
+                <Badge v-if="status !== ''" as="button" size="sm" icon="x-mark" @click="status = ''">
+                    {{ status === 'active' ? 'Active' : 'Disabled' }}
+                </Badge>
+
+                <Input
+                    v-model="search"
+                    icon="magnifying-glass"
+                    size="sm"
+                    placeholder="Search..."
+                    clearable
+                    class="ms-auto min-w-40 flex-1 sm:w-52 sm:flex-none"
+                />
+            </div>
+
+            <Table :paginate="users">
+                <TableColumns>
+                    <TableColumn
+                        sortable
+                        :sorted="filters.sort === 'name'"
+                        :direction="filters.direction"
+                        @sort="sortBy('name')"
+                        >Name</TableColumn
+                    >
+                    <TableColumn class="w-1/6">Role</TableColumn>
+                    <TableColumn class="w-1/6">Status</TableColumn>
+                    <TableColumn
+                        class="w-1/6"
+                        sortable
+                        :sorted="filters.sort === 'last_seen_at'"
+                        :direction="filters.direction"
+                        @sort="sortBy('last_seen_at')"
+                        >Last login</TableColumn
+                    >
+                    <TableColumn class="w-10" />
+                </TableColumns>
+                <TableRows>
+                    <TableRow v-for="row in users.data" :key="row.id">
+                        <TableCell>
+                            <component
+                                :is="row.can_manage ? 'a' : 'div'"
+                                :href="row.can_manage ? `/admin/users/${row.id}/edit` : undefined"
+                                class="flex min-w-0 items-center gap-3"
+                            >
+                                <Avatar :src="row.photo_url" :name="row.name" />
+                                <div class="min-w-0">
+                                    <Text
+                                        variant="strong"
+                                        class="truncate"
+                                        :class="{ 'hover:underline': row.can_manage }"
+                                        >{{ row.name }}</Text
+                                    >
+                                    <Text class="truncate">{{ row.email }}</Text>
+                                </div>
+                            </component>
+                        </TableCell>
+                        <TableCell class="whitespace-nowrap">{{ row.role }}</TableCell>
+                        <TableCell>
+                            <Badge :color="row.active ? 'green' : 'zinc'" size="sm" variant="pill">
+                                {{ row.active ? 'Active' : 'Disabled' }}
+                            </Badge>
+                        </TableCell>
+                        <TableCell class="whitespace-nowrap">{{ row.last_seen }}</TableCell>
+                        <TableCell align="end">
+                            <Dropdown v-if="row.can_manage" align="end">
+                                <template #trigger>
+                                    <Button variant="ghost" size="sm" icon="ellipsis-horizontal" square />
+                                </template>
+                                <Menu>
+                                    <MenuItem icon="pencil" :href="`/admin/users/${row.id}/edit`">Edit</MenuItem>
+                                    <MenuItem
+                                        v-if="row.can_impersonate"
+                                        icon="arrow-right-end-on-rectangle"
+                                        @select="impersonate(row)"
+                                        >Log in as</MenuItem
+                                    >
+                                    <MenuSeparator />
+                                    <MenuItem v-if="row.active" icon="no-symbol" variant="danger" @select="toggle(row)"
+                                        >Disable</MenuItem
+                                    >
+                                    <MenuItem v-else icon="check-circle" icon-variant="outline" @select="toggle(row)"
+                                        >Enable</MenuItem
+                                    >
+                                </Menu>
+                            </Dropdown>
+                        </TableCell>
+                    </TableRow>
+                </TableRows>
+            </Table>
+        </div>
+
+        <Modal name="add-new" heading="Add a new user" class="md:w-96">
+            <Callout
+                v-if="!mail_configured"
+                variant="warning"
+                icon="exclamation-triangle"
+                class="mb-6"
+                text="No email provider is set up, so the invitation cannot be emailed yet. You can still add the user and send the invitation later from their profile."
+            />
+            <form class="grid gap-6" @submit.prevent="invite">
+                <Input v-model="form.name" label="Name" badge="Required" :error="form.errors.name" autofocus />
+                <Input v-model="form.email" label="Email" badge="Required" :error="form.errors.email" />
+                <Select v-model="form.role_id" label="Role" badge="Required" :error="form.errors.role_id">
+                    <SelectOption v-for="role in roles" :key="role.id" :value="role.id">{{ role.name }}</SelectOption>
+                </Select>
+                <div class="flex">
+                    <Spacer />
+                    <Button type="submit" variant="primary" :loading="form.processing">Send Invite</Button>
+                </div>
+            </form>
+        </Modal>
+    </AdminLayout>
+</template>

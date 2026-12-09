@@ -1,0 +1,317 @@
+use app::http::handlers::users::{
+    ADDED_WITHOUT_MAIL, INVITATION_SENT, INVITATION_TOO_SOON, MANAGE_REFUSED, OWN_ROLE, ROLE_TOO_HIGH, UPDATED,
+};
+use app::models::{Activity, Role, User};
+use app::services::invitations::InvitationEmail;
+use app::services::settings;
+use app::services::user_guard::{LAST_FULL_ACCESS, SELF_LOCK};
+use laravel::hash;
+use laravel::mail;
+use laravel::model::{create, update};
+use laravel::testing::prelude::*;
+use serde_json::json;
+
+async fn user_with(key: &str, name: &str) -> User {
+    let role = Role::preset(key).await.unwrap();
+
+    create!(User::factory().role(&role) { name: name, password: "password" })
+        .await
+        .unwrap()
+}
+
+async fn role_id(key: &str) -> i64 {
+    Role::preset(key).await.unwrap().id
+}
+
+async fn configure_mail() {
+    settings::set(
+        [
+            ("mail_host", "smtp.example.com"),
+            ("mail_username", "mailer"),
+            ("mail_password", "secret"),
+            ("mail_from_address", "site@example.com"),
+        ]
+        .map(|(key, value)| (key.to_owned(), json!(value))),
+    )
+    .await
+    .unwrap();
+}
+
+async fn events() -> Vec<String> {
+    Activity::query()
+        .order_by(Activity::id.asc())
+        .get()
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|activity| activity.event)
+        .collect()
+}
+
+fn toast_text(response: &laravel::testing::TestResponse) -> String {
+    response.session("toast").unwrap()["text"].as_str().unwrap().to_owned()
+}
+
+#[laravel::test]
+async fn the_user_list_filters_by_status_and_search_and_hides_developers(app: Application) {
+    let owner = user_with("owner", "Olive").await;
+    let developer = user_with("developer", "Dev").await;
+    let editor = user_with("editor", "Edna").await;
+    let mut member = user_with("member", "Mo").await;
+    update!(member { active: false }).await.unwrap();
+
+    app.get("/admin/users").acting_as(&editor).await.assert_forbidden();
+
+    let all = app.get("/admin/users").acting_as(&owner).await;
+    all.assert_ok()
+        .assert_inertia()
+        .component("Users/Index")
+        .has_count("users.data", 3)
+        .equals("can_create", true);
+    all.assert_inertia()
+        .satisfies::<Vec<serde_json::Value>>("users.data", |rows| rows.iter().all(|row| row["name"] != "Dev"));
+
+    app.get("/admin/users")
+        .acting_as(&developer)
+        .await
+        .assert_inertia()
+        .has_count("users.data", 4);
+    app.get("/admin/users?status=disabled")
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .has_count("users.data", 1)
+        .equals("users.data.0.name", "Mo");
+    app.get("/admin/users?q=edna")
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .has_count("users.data", 1)
+        .equals("users.data.0.can_manage", true);
+    app.get("/admin/users?sort=name&direction=asc")
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .equals("users.data.0.name", "Edna");
+}
+
+#[laravel::test]
+async fn an_invitation_is_emailed_and_recorded(app: Application) {
+    let mail = mail::fake();
+    configure_mail().await;
+    let owner = user_with("owner", "Olive").await;
+
+    let response = app
+        .post("/admin/users")
+        .acting_as(&owner)
+        .from("/admin/users")
+        .json(json!({ "name": "Nia", "email": "Nia@Example.com", "role_id": role_id("editor").await }))
+        .await;
+    response.assert_redirect_to("/admin/users");
+
+    let invitee = User::query()
+        .filter(User::email.eq("nia@example.com"))
+        .first()
+        .await
+        .unwrap()
+        .unwrap();
+    let queued = mail.queued::<InvitationEmail>();
+
+    assert_eq!(
+        toast_text(&response),
+        INVITATION_SENT.replace(":email", "nia@example.com")
+    );
+    assert!(invitee.invited_at.is_some());
+    assert_eq!(invitee.role_id, Some(role_id("editor").await));
+    assert_eq!(queued.len(), 1);
+    assert!(queued[0].mailable().invited.starts_with("Olive has invited you"));
+    assert!(queued[0].mailable().url.contains("/reset-password/"));
+    assert_eq!(events().await, ["user.invited"]);
+
+    app.post("/admin/users/{}/invitation".replace("{}", &invitee.id.to_string()))
+        .acting_as(&owner)
+        .await
+        .assert_redirect();
+    assert_eq!(mail.queued::<InvitationEmail>().len(), 1);
+}
+
+#[laravel::test]
+async fn an_invitation_without_mail_still_adds_the_user_and_roles_are_limited(app: Application) {
+    let admin = user_with("admin", "Ada").await;
+
+    let response = app
+        .post("/admin/users")
+        .acting_as(&admin)
+        .json(json!({ "name": "Nia", "email": "nia@example.com", "role_id": role_id("editor").await }))
+        .await;
+
+    assert_eq!(toast_text(&response), ADDED_WITHOUT_MAIL.replace(":name", "Nia"));
+    assert!(
+        User::query()
+            .filter(User::email.eq("nia@example.com"))
+            .first()
+            .await
+            .unwrap()
+            .unwrap()
+            .invited_at
+            .is_none()
+    );
+
+    for key in ["owner", "developer", "member"] {
+        app.post("/admin/users")
+            .acting_as(&admin)
+            .json(json!({ "name": "Max", "email": format!("{key}@example.com"), "role_id": role_id(key).await }))
+            .await
+            .assert_invalid(&["role_id"]);
+    }
+}
+
+#[laravel::test]
+async fn enabling_and_disabling_respect_the_guard(app: Application) {
+    let owner = user_with("owner", "Olive").await;
+    let admin = user_with("admin", "Ada").await;
+    let editor = user_with("editor", "Edna").await;
+
+    let refused = app
+        .post(format!("/admin/users/{}/toggle", owner.id))
+        .acting_as(&admin)
+        .await;
+    assert_eq!(toast_text(&refused), MANAGE_REFUSED);
+
+    let last = app
+        .post(format!("/admin/users/{}/toggle", owner.id))
+        .acting_as(&owner)
+        .await;
+    assert_eq!(toast_text(&last), SELF_LOCK);
+
+    app.post(format!("/admin/users/{}/toggle", editor.id))
+        .acting_as(&admin)
+        .await
+        .assert_redirect();
+    assert!(!User::find(editor.id).await.unwrap().unwrap().active);
+    app.post(format!("/admin/users/{}/toggle", editor.id))
+        .acting_as(&admin)
+        .await
+        .assert_redirect();
+    assert!(User::find(editor.id).await.unwrap().unwrap().active);
+
+    assert_eq!(events().await, ["user.disabled", "user.enabled"]);
+    assert_eq!(
+        LAST_FULL_ACCESS,
+        "The site must keep one full-access user who can sign in."
+    );
+}
+
+#[laravel::test]
+async fn the_edit_page_is_only_for_people_who_can_manage_the_account(app: Application) {
+    let owner = user_with("owner", "Olive").await;
+    let admin = user_with("admin", "Ada").await;
+    let editor = user_with("editor", "Edna").await;
+
+    app.get(format!("/admin/users/{}/edit", owner.id))
+        .acting_as(&admin)
+        .await
+        .assert_forbidden();
+
+    let page = app
+        .get(format!("/admin/users/{}/edit", editor.id))
+        .acting_as(&admin)
+        .await;
+    page.assert_ok()
+        .assert_inertia()
+        .component("Users/Edit")
+        .equals("user.name", "Edna")
+        .equals("is_self", false)
+        .equals("lock_reason", serde_json::Value::Null)
+        .equals("user.invite_pending", true);
+    page.assert_inertia()
+        .satisfies::<Vec<serde_json::Value>>("roles", |roles| {
+            roles
+                .iter()
+                .all(|role| role["name"] != "Owner" && role["name"] != "Developer")
+        });
+
+    app.get(format!("/admin/users/{}/edit", owner.id))
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .equals("is_self", true)
+        .equals("lock_reason", SELF_LOCK);
+}
+
+#[laravel::test]
+async fn updating_a_user_changes_details_role_and_password(app: Application) {
+    let owner = user_with("owner", "Olive").await;
+    let editor = user_with("editor", "Edna").await;
+
+    let response = app
+        .put(format!("/admin/users/{}", editor.id))
+        .acting_as(&owner)
+        .json(json!({
+            "name": "Edna Mode",
+            "email": "EDNA@example.com",
+            "role_id": role_id("author").await,
+            "active": false,
+            "password": "a-long-new-password",
+            "password_confirmation": "a-long-new-password",
+        }))
+        .await;
+    response.assert_redirect();
+    assert_eq!(toast_text(&response), UPDATED);
+
+    let updated = User::find(editor.id).await.unwrap().unwrap();
+    assert_eq!(updated.name, "Edna Mode");
+    assert_eq!(updated.email, "edna@example.com");
+    assert!(updated.email_verified_at.is_none());
+    assert_eq!(updated.role_id, Some(role_id("author").await));
+    assert!(!updated.active);
+    assert!(hash::check("a-long-new-password", updated.password.as_str()).await);
+
+    let activities = Activity::query().order_by(Activity::id.asc()).get().await.unwrap();
+    assert_eq!(activities[0].event, "user.role_changed");
+    assert_eq!(
+        activities[0].properties,
+        Some(json!({ "from": "Editor", "to": "Author" }))
+    );
+    assert_eq!(activities[1].event, "user.disabled");
+}
+
+#[laravel::test]
+async fn role_changes_are_refused_when_they_would_break_the_rules(app: Application) {
+    let owner = user_with("owner", "Olive").await;
+    let admin = user_with("admin", "Ada").await;
+    let editor = user_with("editor", "Edna").await;
+    let fields =
+        |user: &User, role: i64| json!({ "name": user.name, "email": user.email, "role_id": role, "active": true });
+
+    app.put(format!("/admin/users/{}", editor.id))
+        .acting_as(&admin)
+        .json(fields(&editor, role_id("owner").await))
+        .await
+        .assert_invalid_messages(&[("role_id", ROLE_TOO_HIGH)]);
+    app.put(format!("/admin/users/{}", admin.id))
+        .acting_as(&admin)
+        .json(fields(&admin, role_id("editor").await))
+        .await
+        .assert_invalid_messages(&[("role_id", OWN_ROLE)]);
+
+    app.put(format!("/admin/users/{}", editor.id))
+        .acting_as(&owner)
+        .json(json!({ "name": "Edna", "email": admin.email, "role_id": role_id("editor").await, "active": true }))
+        .await
+        .assert_invalid(&["email"]);
+}
+
+#[laravel::test]
+async fn a_resend_too_soon_says_so(app: Application) {
+    let _mail = mail::fake();
+    configure_mail().await;
+    let owner = user_with("owner", "Olive").await;
+    let editor = user_with("editor", "Edna").await;
+    let path = format!("/admin/users/{}/invitation", editor.id);
+
+    app.post(&path).acting_as(&owner).await.assert_redirect();
+    let again = app.post(&path).acting_as(&owner).await;
+
+    assert_eq!(toast_text(&again), INVITATION_TOO_SOON);
+}

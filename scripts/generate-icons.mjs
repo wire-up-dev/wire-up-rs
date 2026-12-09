@@ -9,6 +9,7 @@ const names = [
     'arrow-left',
     'arrow-path',
     'arrow-right',
+    'arrow-right-end-on-rectangle',
     'arrow-right-start-on-rectangle',
     'arrow-top-right-on-square',
     'arrow-up',

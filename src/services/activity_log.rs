@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 
 use crate::localization;
 use crate::models::{Activity, Role, User};
+use crate::services::user_guard::UserGuard;
 
 pub const DAYS_KEPT: i64 = 180;
 pub const PER_PAGE: u64 = 50;
@@ -346,24 +347,6 @@ async fn hides_developers(viewer: &User) -> laravel::Result<bool> {
     Ok(!viewer.is_developer().await?)
 }
 
-async fn developer_ids() -> laravel::Result<Vec<i64>> {
-    let roles: Vec<i64> = Role::query()
-        .filter(Role::key.eq(crate::services::role_presets::DEVELOPER))
-        .get()
-        .await?
-        .into_iter()
-        .map(|role| role.id)
-        .collect();
-
-    Ok(User::query()
-        .filter(User::role_id.is_in(roles))
-        .get()
-        .await?
-        .into_iter()
-        .map(|user| user.id)
-        .collect())
-}
-
 pub async fn staff(viewer: &User) -> laravel::Result<Vec<User>> {
     let show_developers = !hides_developers(viewer).await?;
     let roles: Vec<i64> = Role::query()
@@ -394,7 +377,7 @@ pub async fn search(viewer: &User, filters: &Filters) -> laravel::Result<Value> 
     if !search.is_empty() {
         let mut people = User::query().filter(User::name.like(format!("%{search}%")));
         if hides_developers(viewer).await? {
-            people = people.filter(User::id.is_not_in(developer_ids().await?));
+            people = people.filter(User::id.is_not_in(UserGuard::developer_ids().await?));
         }
         let people: Vec<i64> = people.get().await?.into_iter().map(|user| user.id).collect();
 

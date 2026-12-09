@@ -10,6 +10,7 @@ import {
     ArrowLeftIcon as outline_ArrowLeftIcon,
     ArrowPathIcon as outline_ArrowPathIcon,
     ArrowRightIcon as outline_ArrowRightIcon,
+    ArrowRightEndOnRectangleIcon as outline_ArrowRightEndOnRectangleIcon,
     ArrowRightStartOnRectangleIcon as outline_ArrowRightStartOnRectangleIcon,
     ArrowTopRightOnSquareIcon as outline_ArrowTopRightOnSquareIcon,
     ArrowUpIcon as outline_ArrowUpIcon,
@@ -154,6 +155,7 @@ import {
     ArrowLeftIcon as solid_ArrowLeftIcon,
     ArrowPathIcon as solid_ArrowPathIcon,
     ArrowRightIcon as solid_ArrowRightIcon,
+    ArrowRightEndOnRectangleIcon as solid_ArrowRightEndOnRectangleIcon,
     ArrowRightStartOnRectangleIcon as solid_ArrowRightStartOnRectangleIcon,
     ArrowTopRightOnSquareIcon as solid_ArrowTopRightOnSquareIcon,
     ArrowUpIcon as solid_ArrowUpIcon,
@@ -298,6 +300,7 @@ import {
     ArrowLeftIcon as mini_ArrowLeftIcon,
     ArrowPathIcon as mini_ArrowPathIcon,
     ArrowRightIcon as mini_ArrowRightIcon,
+    ArrowRightEndOnRectangleIcon as mini_ArrowRightEndOnRectangleIcon,
     ArrowRightStartOnRectangleIcon as mini_ArrowRightStartOnRectangleIcon,
     ArrowTopRightOnSquareIcon as mini_ArrowTopRightOnSquareIcon,
     ArrowUpIcon as mini_ArrowUpIcon,
@@ -442,6 +445,7 @@ import {
     ArrowLeftIcon as micro_ArrowLeftIcon,
     ArrowPathIcon as micro_ArrowPathIcon,
     ArrowRightIcon as micro_ArrowRightIcon,
+    ArrowRightEndOnRectangleIcon as micro_ArrowRightEndOnRectangleIcon,
     ArrowRightStartOnRectangleIcon as micro_ArrowRightStartOnRectangleIcon,
     ArrowTopRightOnSquareIcon as micro_ArrowTopRightOnSquareIcon,
     ArrowUpIcon as micro_ArrowUpIcon,
@@ -588,6 +592,7 @@ export type IconName =
     | 'arrow-left'
     | 'arrow-path'
     | 'arrow-right'
+    | 'arrow-right-end-on-rectangle'
     | 'arrow-right-start-on-rectangle'
     | 'arrow-top-right-on-square'
     | 'arrow-up'
@@ -732,6 +737,7 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         'arrow-left': outline_ArrowLeftIcon,
         'arrow-path': outline_ArrowPathIcon,
         'arrow-right': outline_ArrowRightIcon,
+        'arrow-right-end-on-rectangle': outline_ArrowRightEndOnRectangleIcon,
         'arrow-right-start-on-rectangle': outline_ArrowRightStartOnRectangleIcon,
         'arrow-top-right-on-square': outline_ArrowTopRightOnSquareIcon,
         'arrow-up': outline_ArrowUpIcon,
@@ -875,6 +881,7 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         'arrow-left': solid_ArrowLeftIcon,
         'arrow-path': solid_ArrowPathIcon,
         'arrow-right': solid_ArrowRightIcon,
+        'arrow-right-end-on-rectangle': solid_ArrowRightEndOnRectangleIcon,
         'arrow-right-start-on-rectangle': solid_ArrowRightStartOnRectangleIcon,
         'arrow-top-right-on-square': solid_ArrowTopRightOnSquareIcon,
         'arrow-up': solid_ArrowUpIcon,
@@ -1018,6 +1025,7 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         'arrow-left': mini_ArrowLeftIcon,
         'arrow-path': mini_ArrowPathIcon,
         'arrow-right': mini_ArrowRightIcon,
+        'arrow-right-end-on-rectangle': mini_ArrowRightEndOnRectangleIcon,
         'arrow-right-start-on-rectangle': mini_ArrowRightStartOnRectangleIcon,
         'arrow-top-right-on-square': mini_ArrowTopRightOnSquareIcon,
         'arrow-up': mini_ArrowUpIcon,
@@ -1161,6 +1169,7 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         'arrow-left': micro_ArrowLeftIcon,
         'arrow-path': micro_ArrowPathIcon,
         'arrow-right': micro_ArrowRightIcon,
+        'arrow-right-end-on-rectangle': micro_ArrowRightEndOnRectangleIcon,
         'arrow-right-start-on-rectangle': micro_ArrowRightStartOnRectangleIcon,
         'arrow-top-right-on-square': micro_ArrowTopRightOnSquareIcon,
         'arrow-up': micro_ArrowUpIcon,

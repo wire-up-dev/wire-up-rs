@@ -2,7 +2,7 @@
 import { usePage } from '@inertiajs/vue3';
 import { watch } from 'vue';
 import { cn } from '@/lib/cn';
-import { dismissToast, toast, toasts, type ToastOptions, type ToastVariant } from '@/lib/toast';
+import { dismissToast, toastFlash, toasts, type FlashToast, type ToastVariant } from '@/lib/toast';
 import Icon from './Icon.vue';
 import type { IconName } from './icons';
 
@@ -27,17 +27,9 @@ const icons: Record<ToastVariant, { name: IconName; class: string }> = {
     danger: { name: 'exclamation-circle', class: 'text-red-600 dark:text-red-400' },
 };
 
-const page = usePage<{ toast?: ToastOptions | null }>();
+const page = usePage<{ toast?: FlashToast | null }>();
 
-watch(
-    () => page.props.toast,
-    (flash) => {
-        if (flash && flash.text) {
-            toast(flash);
-        }
-    },
-    { immediate: true, deep: true },
-);
+watch(() => page.props.toast, toastFlash, { immediate: true });
 </script>
 
 <template>
