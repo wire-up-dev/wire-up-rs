@@ -24,6 +24,7 @@ pub fn configure() -> ApplicationBuilder {
             ("SEARCH_ENGINE", "database"),
             ("SESSION_DRIVER", "memory"),
             ("SMS_SENDER", "log"),
+            ("WIREUP_BACKUP_PATH", "storage/framework/testing/backups/shared"),
             ("WIREUP_OG_PATH", "storage/framework/testing/og"),
             ("WIREUP_TRANSFER_PATH", "storage/framework/testing/transfers"),
             ("WORKFLOW_STORE", "memory"),

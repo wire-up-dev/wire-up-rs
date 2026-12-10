@@ -6,6 +6,7 @@ pub mod admin_placeholders;
 pub mod admin_search;
 pub mod app_integrations;
 pub mod auth;
+pub mod backups;
 pub mod block_sources;
 pub mod booking_settings;
 pub mod booking_site;

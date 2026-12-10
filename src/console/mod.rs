@@ -1,3 +1,4 @@
+mod create_backup;
 mod export_site;
 mod generate_share_images;
 mod import_media;
@@ -5,6 +6,7 @@ mod import_site;
 mod prune_abandoned_orders;
 mod prune_image_cache;
 mod reconcile_orders;
+mod restore_backup;
 mod send_booking_reminders;
 
 use std::path::Path;
@@ -57,7 +59,8 @@ async fn prune_failed_jobs() -> laravel::Result<()> {
 
 #[schedule::tasks]
 fn schedule(schedule: &mut Schedule, config: &Config) {
-    let nightly = format!("00:{:02}", stagger_minute(&config.app.base_path));
+    let minute = stagger_minute(&config.app.base_path);
+    let nightly = format!("00:{minute:02}");
 
     schedule
         .command("queue:work --queue=system --stop-when-empty")
@@ -93,4 +96,8 @@ fn schedule(schedule: &mut Schedule, config: &Config) {
         .call(|| async { Booking::prune().await.map(|_| ()) })
         .daily_at(&nightly);
     schedule.call(prune_failed_jobs).daily_at(&nightly);
+    schedule
+        .command("wireup:backup:create --scheduled")
+        .daily_at(format!("03:{minute:02}"))
+        .without_overlapping_for(120.minutes());
 }

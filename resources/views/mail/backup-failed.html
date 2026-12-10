@@ -1,0 +1,10 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <p>{{ greeting }}</p>
+    <p>{{ summary }}</p>
+    <p>{{ reason }}</p>
+
+    {{ mail.button(action, url, "error") }}
+{% endblock %}

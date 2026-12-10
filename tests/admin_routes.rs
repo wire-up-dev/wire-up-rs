@@ -197,6 +197,11 @@ const ROUTES: &[AdminRoute] = &[
     ),
     get("/admin/settings/updates", SETTINGS),
     get("/admin/settings/backups", SETTINGS),
+    write("PUT", "/admin/settings/backups", SETTINGS_EDIT),
+    write("POST", "/admin/settings/backups/run", SETTINGS_EDIT),
+    write("DELETE", "/admin/settings/backups/state", SETTINGS_EDIT),
+    get("/admin/settings/backups/{file}/download", SETTINGS_EDIT),
+    write("DELETE", "/admin/settings/backups/{file}", SETTINGS_EDIT),
     get("/admin/settings/export-import", SETTINGS),
     get("/admin/settings/export-import/download", SETTINGS_EDIT),
     write("POST", "/admin/settings/export-import/inspect", SETTINGS_EDIT),
@@ -340,6 +345,7 @@ impl Fixtures {
             .replace("{error}", &self.error.id.to_string())
             .replace("{booking}", &self.booking.id.to_string())
             .replace("{order}", &self.order.id.to_string())
+            .replace("{file}", "backup-2026-01-01-000000-manual.zip")
     }
 }
 
@@ -421,7 +427,8 @@ async fn staff_with_the_ability_open_each_page(app: Application) {
             | "/admin/records/{record_type}/{record}/preview/{token}"
             | "/admin/media/{media}/file"
             | "/admin/img/{options}/{*path}"
-            | "/admin/media/download" => 404,
+            | "/admin/media/download"
+            | "/admin/settings/backups/{file}/download" => 404,
             _ => 200,
         };
 

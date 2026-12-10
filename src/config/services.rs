@@ -45,6 +45,12 @@ pub struct BotBlock {
 }
 
 #[derive(Debug, Clone, Section)]
+pub struct Backups {
+    #[env("WIREUP_BACKUP_PATH")]
+    pub path: Option<String>,
+}
+
+#[derive(Debug, Clone, Section)]
 pub struct Transfers {
     #[env("WIREUP_TRANSFER_PATH")]
     pub path: Option<String>,

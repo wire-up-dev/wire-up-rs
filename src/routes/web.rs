@@ -3,7 +3,7 @@ use laravel::http::middleware::{LimitUploads, Throttle};
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    access_tokens, account, admin, admin_account, admin_placeholders, admin_search, app_integrations, auth,
+    access_tokens, account, admin, admin_account, admin_placeholders, admin_search, app_integrations, auth, backups,
     block_sources, booking_settings, booking_site, bookings_admin, categories, content_types, cookie_consent,
     dashboard, design, error_reports, export_import, forms, general_settings, identity, images, inbox, integrations,
     media, menus, monitoring, orders_admin, pages, passkeys, record_library, records, redirects, roles, shop_settings,
@@ -201,6 +201,12 @@ pub fn routes(route: &mut Router) {
             route.delete("/admin/inbox/{submission}", inbox::destroy);
             route.post("/admin/inbox/{submission}/read", inbox::toggle_read);
             route.post("/admin/inbox/{submission}/newsletter", inbox::retry_newsletter);
+            route.get("/admin/settings/backups", backups::show);
+            route.put("/admin/settings/backups", backups::update);
+            route.post("/admin/settings/backups/run", backups::start);
+            route.delete("/admin/settings/backups/state", backups::dismiss);
+            route.get("/admin/settings/backups/{file}/download", backups::download);
+            route.delete("/admin/settings/backups/{file}", backups::destroy);
             route.get("/admin/settings/export-import", export_import::show);
             route.get("/admin/settings/export-import/download", export_import::download);
             route.post("/admin/settings/export-import/inspect", export_import::inspect);
