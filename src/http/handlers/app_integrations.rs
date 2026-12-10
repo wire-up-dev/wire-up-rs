@@ -164,7 +164,7 @@ async fn connected(message: String) -> laravel::Result<Redirect> {
     Ok(Redirect::back().with("toast", toast(message, "success", None)))
 }
 
-async fn allows_another_test(user: &User) -> laravel::Result<Option<Redirect>> {
+pub async fn allows_another_test(user: &User) -> laravel::Result<Option<Redirect>> {
     let key = format!("integration-test:{}", user.id);
 
     if rate_limit::check(&key, TEST_LIMIT).await?.is_err() {
@@ -182,7 +182,7 @@ async fn allows_another_test(user: &User) -> laravel::Result<Option<Redirect>> {
     Ok(None)
 }
 
-fn report(result: Result<String, String>) -> Redirect {
+pub fn report(result: Result<String, String>) -> Redirect {
     let (text, variant) = match result {
         Ok(text) => (text, "success"),
         Err(text) => (text, "danger"),

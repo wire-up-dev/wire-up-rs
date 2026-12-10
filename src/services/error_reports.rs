@@ -63,6 +63,7 @@ pub fn install(errors: &mut Errors) {
         }
         let captured = capture(error);
         let recorded = laravel::task::background(async move {
+            crate::services::sentry::report(&captured).await;
             if let Err(error) = record(captured).await {
                 tracing::warn!(%error, "the error log could not record an error");
             }

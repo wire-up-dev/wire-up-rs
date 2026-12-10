@@ -61,7 +61,7 @@ fn live<C: HasPublishing>() -> Condition {
         & (C::published_at_column().is_null() | C::published_at_column().le(laravel::now().timestamp()))
 }
 
-async fn health() -> laravel::Result<Value> {
+pub async fn health() -> laravel::Result<Value> {
     Ok(json!({
         "shows_warnings": !laravel::config().app.env.is_local(),
         "scheduler_running": system_health::scheduler_is_running().await?,

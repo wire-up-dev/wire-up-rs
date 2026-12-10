@@ -27,6 +27,7 @@ pub mod integrations;
 pub mod mcp;
 pub mod media;
 pub mod menus;
+pub mod monitoring;
 pub mod orders_admin;
 pub mod pages;
 pub mod passkeys;
