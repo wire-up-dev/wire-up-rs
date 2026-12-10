@@ -8,7 +8,7 @@ use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
 use laravel::validation::{ValidRequest, invalid};
 
-use crate::http::handlers::{dashboard, site};
+use crate::http::handlers::{dashboard, forms, site};
 use crate::localization;
 use crate::models::behaviours::normalize_layout;
 use crate::models::{Role, User};
@@ -16,7 +16,7 @@ use crate::services::activity_log::{ActivityEvent, entry};
 use crate::services::role_presets::MEMBER;
 use crate::services::site_settings::SiteSettings;
 use crate::services::site_view;
-use crate::services::{impersonation, invitations, quotes, two_factor};
+use crate::services::{impersonation, invitations, quotes, turnstile, two_factor};
 
 pub const FAILED: &str = "These credentials do not match our records.";
 pub const THROTTLED: &str = "Too many attempts. Please try again in :seconds seconds.";
@@ -45,6 +45,8 @@ pub struct Login {
     password: Password,
     #[serde(default)]
     remember: bool,
+    #[serde(rename = "cf-turnstile-response", default)]
+    turnstile: String,
 }
 
 #[laravel::input]
@@ -57,6 +59,8 @@ pub struct Register {
     email: String,
     #[validate(required, password, confirmed)]
     password: Password,
+    #[serde(rename = "cf-turnstile-response", default)]
+    turnstile: String,
 }
 
 #[laravel::input]
@@ -65,6 +69,8 @@ pub struct ForgotPassword {
     #[transform(lowercase)]
     #[validate(required, email)]
     email: String,
+    #[serde(rename = "cf-turnstile-response", default)]
+    turnstile: String,
 }
 
 #[laravel::input]
@@ -108,6 +114,16 @@ async fn ensure_not_limited(key: &str, limit: Limit) -> laravel::Result<()> {
     ensure_field_not_limited(key, limit, "email").await
 }
 
+async fn ensure_human(token: &str, request: &Request) -> laravel::Result<()> {
+    let settings = SiteSettings::current().await?;
+
+    if !turnstile::verify(&settings, token, &request.ip().to_string()).await {
+        invalid!("turnstile" => localization::t(forms::NOT_HUMAN).await);
+    }
+
+    Ok(())
+}
+
 pub(crate) async fn ensure_field_not_limited(key: &str, limit: Limit, field: &str) -> laravel::Result<()> {
     if let Err(limited) = rate_limit::check(key, limit).await? {
         let seconds = limited.retry_after().as_secs().max(1).to_string();
@@ -145,6 +161,12 @@ async fn auth_page(
     let (quote, author) = quotes::pick();
 
     data.insert("allows_registration", settings.allows_registration().into());
+    data.insert(
+        "turnstile",
+        turnstile::enabled(&settings)
+            .then(|| turnstile::site_key(&settings))
+            .into(),
+    );
 
     Ok(view(
         template,
@@ -171,6 +193,7 @@ pub async fn login(auth: Auth<User>, login: ValidRequest<Login>) -> laravel::Res
     let key = throttle_key("login", &login.email, login.request());
 
     ensure_not_limited(&key, LOGIN_ATTEMPTS).await?;
+    ensure_human(&login.turnstile, login.request()).await?;
 
     let user = auth
         .validate(&login.email, &login.password)
@@ -255,6 +278,7 @@ pub async fn send_reset_link(
 
     ensure_not_limited(&key, reset_attempts()).await?;
     rate_limit::hit(&key, reset_attempts()).await?;
+    ensure_human(&form.turnstile, form.request()).await?;
 
     if let Err(error) = passwords.send_reset_link(&form.email).await {
         tracing::error!(%error, "unable to send a password reset link");
@@ -320,6 +344,16 @@ pub async fn show_register(auth: Auth<User>, request: Request) -> laravel::Resul
     auth_page(&auth, &request, "auth.register", "Register", BTreeMap::new()).await
 }
 
+#[laravel::http::middleware]
+pub async fn throttle_sign_ups(request: Request, next: laravel::http::Next) -> laravel::Result<Response> {
+    let key = format!("register:{}", request.ip());
+
+    ensure_not_limited(&key, reset_attempts()).await?;
+    rate_limit::hit(&key, reset_attempts()).await?;
+
+    Ok(next.run(request).await)
+}
+
 pub async fn register(
     auth: Auth<User>,
     verification: EmailVerification<User>,
@@ -330,11 +364,7 @@ pub async fn register(
     if !settings.allows_registration() {
         return Err(laravel::abort(403));
     }
-
-    let key = format!("register:{}", form.request().ip());
-
-    ensure_not_limited(&key, reset_attempts()).await?;
-    rate_limit::hit(&key, reset_attempts()).await?;
+    ensure_human(&form.turnstile, form.request()).await?;
 
     let member_role = Role::query().filter(Role::key.eq(MEMBER)).first().await?;
     let user = create!(User {

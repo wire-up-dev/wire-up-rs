@@ -236,6 +236,23 @@ async fn page_layout_options_shape_the_document(app: Application) {
 }
 
 #[laravel::test]
+async fn page_css_stays_inside_its_style_tag_when_the_closing_tag_is_split(app: Application) {
+    page(
+        "Split",
+        json!({
+            "customCss": ".a { background: url(\"data:image/svg+xml,<svg></svg>\"); } </sty</stylele><script>alert(1)</script>",
+        }),
+    )
+    .await;
+
+    app.get("/split")
+        .await
+        .assert_ok()
+        .assert_see_html(r#"url("data:image/svg+xml,\3C svg>\3C /svg>")"#)
+        .assert_dont_see_html("<script>alert(1)");
+}
+
+#[laravel::test]
 async fn unknown_and_unpublished_pages_are_not_found(app: Application) {
     app.get("/").await.assert_status(404);
     app.get("/missing").await.assert_status(404);

@@ -15,6 +15,15 @@ pub async fn two_factor_satisfied(user: &User, session: &Session) -> laravel::Re
 }
 
 #[middleware]
+pub async fn redirect_signed_in(auth: Auth<User>, request: Request, next: Next) -> laravel::Result<Response> {
+    let Some(user) = auth.user().await? else {
+        return Ok(next.run(request).await);
+    };
+
+    Ok(Redirect::to(if user.can_access_admin().await? { "/admin" } else { "/" }).into_response())
+}
+
+#[middleware]
 pub async fn only_admins(auth: Auth<User>, request: Request, next: Next) -> laravel::Result<Response> {
     let Some(user) = auth.user().await? else {
         return Ok(Redirect::to("/login").into_response());

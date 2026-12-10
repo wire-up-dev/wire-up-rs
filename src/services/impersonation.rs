@@ -56,7 +56,7 @@ pub async fn stop(auth: &Auth<User>, session: &Session, member: &User) -> larave
                 .record()
                 .await;
 
-            Ok(format!("/admin/users/{}", member.id))
+            Ok(format!("/admin/users/{}/edit", member.id))
         }
         _ => {
             auth.logout().await?;

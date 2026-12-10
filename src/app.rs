@@ -1,6 +1,7 @@
 use laravel::foundation::ApplicationBuilder;
 use laravel::{Application, inertia, model};
 
+use crate::config::services::Proxies;
 use crate::http::middleware::{
     HandleInertiaRequests, block_bots, example_middleware, log_out_inactive_users, remember_activity_context,
     remember_error_address, serve_redirects, set_locale, share_locale, themed_errors, trace_requests,
@@ -51,8 +52,12 @@ pub fn configure() -> ApplicationBuilder {
             });
         })
         .with_errors(|errors, _| crate::services::error_reports::install(errors))
-        .with_middleware(|middleware, _| {
-            middleware.trust_proxies(["127.0.0.1", "::1"]);
+        .with_middleware(|middleware, config| {
+            let proxies = config.section::<Proxies>().addresses();
+            if let Err(error) = middleware.try_trust_proxies(&proxies) {
+                tracing::warn!("TRUSTED_PROXIES is not a list of addresses or networks: {error}");
+                middleware.trust_proxies(["127.0.0.1", "::1"]);
+            }
             middleware.append(remember_error_address);
             middleware.append(serve_redirects);
             middleware.append(block_bots);

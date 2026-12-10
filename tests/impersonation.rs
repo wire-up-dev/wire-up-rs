@@ -56,11 +56,23 @@ async fn an_admin_views_the_site_as_a_member_and_comes_back(app: Application) {
         "visits as someone else are not their visits"
     );
 
+    let mut remembered = User::find(member.id).await.unwrap().unwrap();
+    update!(remembered {
+        remember_token: Some(laravel::auth::RememberToken::from("member-remember-token"))
+    })
+    .await
+    .unwrap();
+
     app.post("/impersonation/stop")
         .with_cookies_from(&started)
         .await
-        .assert_redirect_to(format!("/admin/users/{}", member.id))
+        .assert_redirect_to(format!("/admin/users/{}/edit", member.id))
         .assert_authenticated_as(&admin);
+    let member_after = User::find(member.id).await.unwrap().unwrap();
+    assert_eq!(
+        member_after.remember_token.as_ref().map(|token| token.as_str()),
+        Some("member-remember-token")
+    );
 }
 
 #[laravel::test]
@@ -72,7 +84,7 @@ async fn logging_out_while_impersonating_returns_to_the_admin(app: Application) 
     app.post("/logout")
         .with_cookies_from(&started)
         .await
-        .assert_redirect_to(format!("/admin/users/{}", member.id))
+        .assert_redirect_to(format!("/admin/users/{}/edit", member.id))
         .assert_authenticated_as(&admin);
 }
 

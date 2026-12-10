@@ -28,6 +28,8 @@ pub const CODES_REGENERATED: &str = "New recovery codes generated.";
 pub const PASSWORD_INCORRECT: &str = "The password is incorrect.";
 pub const CODE_INVALID: &str = "The provided two factor authentication code was invalid.";
 pub const SHOW_CODES: &str = "account.show_recovery_codes";
+const CODES_REVEALED_AT: &str = "account.recovery_codes_revealed_at";
+const CODES_REVEAL_SECONDS: i64 = 15 * 60;
 
 pub async fn signed_in(auth: &Auth<User>) -> laravel::Result<User> {
     auth.user().await?.ok_or_else(|| laravel::abort(401))
@@ -299,6 +301,7 @@ pub async fn show_recovery_codes(
     }
 
     check_password(&user, "password", &form.password).await?;
+    session.put(CODES_REVEALED_AT, laravel::now().timestamp().as_second());
 
     Ok(Redirect::back().with(SHOW_CODES, true))
 }
@@ -308,7 +311,10 @@ pub async fn regenerate_recovery_codes(auth: Auth<User>, session: Session) -> la
     if let Some(refusal) = refused(&session).await {
         return Ok(refusal);
     }
-    if !user.has_enabled_two_factor() {
+    let revealed = session
+        .get::<i64>(CODES_REVEALED_AT)
+        .is_some_and(|at| laravel::now().timestamp().as_second() - at < CODES_REVEAL_SECONDS);
+    if !user.has_enabled_two_factor() || !revealed {
         return Ok(Redirect::back());
     }
 

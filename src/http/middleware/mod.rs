@@ -12,7 +12,7 @@ mod user_access;
 use laravel::http::{Next, middleware};
 use laravel::prelude::*;
 
-pub use admin_access::{SECURITY_PATH, only_admins, require_two_factor, two_factor_satisfied};
+pub use admin_access::{SECURITY_PATH, only_admins, redirect_signed_in, require_two_factor, two_factor_satisfied};
 pub use bot_block::block_bots;
 pub use error_pages::themed_errors;
 pub use handle_inertia_requests::HandleInertiaRequests;

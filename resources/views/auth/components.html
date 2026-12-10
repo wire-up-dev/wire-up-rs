@@ -45,3 +45,12 @@
 <div role="status" class="rounded-lg border border-green-500/30 bg-green-500/10 px-4 py-3 text-sm text-green-700 dark:text-green-300">{{ session("status") }}</div>
 {% endif %}
 {%- endmacro %}
+
+{% macro human(site_key) -%}
+{% if site_key %}
+<div class="flex flex-col gap-2">
+    <div data-turnstile data-sitekey="{{ site_key }}"></div>
+    {% if error("turnstile") %}<p role="alert" class="text-sm font-medium text-red-500">{{ error("turnstile") }}</p>{% endif %}
+</div>
+{% endif %}
+{%- endmacro %}

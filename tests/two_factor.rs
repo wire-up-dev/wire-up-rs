@@ -203,3 +203,35 @@ async fn required_two_factor_sends_staff_to_set_it_up(app: Application) {
 
     app.get("/admin").acting_as(&editor).await.assert_ok();
 }
+
+#[laravel::test]
+async fn recovery_codes_are_only_replaced_after_the_password_revealed_them(app: Application) {
+    let member = with_two_factor(user_with("member").await).await;
+    let codes = two_factor::recovery_codes(&member).unwrap();
+
+    app.post("/account/two-factor/recovery-codes/regenerate")
+        .acting_as(&member)
+        .from("/account")
+        .await
+        .assert_redirect_to("/account");
+    let unchanged = User::find(member.id).await.unwrap().unwrap();
+    assert!(unchanged.has_enabled_two_factor());
+    assert_eq!(two_factor::recovery_codes(&unchanged).unwrap(), codes);
+
+    let revealed = app
+        .post("/account/two-factor/recovery-codes")
+        .acting_as(&member)
+        .from("/account")
+        .form([("password", "password")])
+        .await;
+    revealed.assert_redirect_to("/account");
+
+    app.post("/account/two-factor/recovery-codes/regenerate")
+        .with_cookies_from(&revealed)
+        .acting_as(&member)
+        .from("/account")
+        .await
+        .assert_redirect_to("/account");
+    let replaced = User::find(member.id).await.unwrap().unwrap();
+    assert_ne!(two_factor::recovery_codes(&replaced).unwrap(), codes);
+}

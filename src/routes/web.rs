@@ -1,4 +1,4 @@
-use laravel::auth::{Authenticate, RedirectIfAuthenticated};
+use laravel::auth::Authenticate;
 use laravel::http::middleware::{LimitUploads, Throttle};
 use laravel::prelude::*;
 
@@ -9,7 +9,7 @@ use crate::http::handlers::{
     integrations, media, menus, monitoring, orders_admin, pages, passkeys, record_library, records, redirects, roles,
     shop_settings, shop_site, site, social, stripe_integration, translations, ui, updates, users, webhooks,
 };
-use crate::http::middleware::{SECURITY_PATH, cache_public_pages, only_admins, require_two_factor};
+use crate::http::middleware::{SECURITY_PATH, cache_public_pages, only_admins, redirect_signed_in, require_two_factor};
 
 pub fn routes(route: &mut Router) {
     route.get("/robots.txt", site::robots);
@@ -41,9 +41,11 @@ pub fn routes(route: &mut Router) {
     route.post("/checkout", shop_site::checkout);
     route.get("/checkout/success", shop_site::success);
 
-    route.middleware(RedirectIfAuthenticated).group(|route| {
+    route.middleware(redirect_signed_in).group(|route| {
         route.get("/register", auth::show_register);
-        route.post("/register", auth::register);
+        route
+            .post("/register", auth::register)
+            .middleware(auth::throttle_sign_ups);
         route.get("/login", auth::show_login);
         route.get("/two-factor-challenge", auth::show_two_factor_challenge);
         route.post("/two-factor-challenge", auth::two_factor_challenge);

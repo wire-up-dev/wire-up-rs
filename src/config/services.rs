@@ -73,3 +73,26 @@ pub struct Transfers {
     #[env("WIREUP_TRANSFER_PATH")]
     pub path: Option<String>,
 }
+
+#[derive(Debug, Clone, Section)]
+pub struct Proxies {
+    #[env("TRUSTED_PROXIES")]
+    pub trusted: Option<String>,
+}
+
+impl Proxies {
+    pub fn addresses(&self) -> Vec<String> {
+        let mut addresses = vec!["127.0.0.1".to_owned(), "::1".to_owned()];
+        addresses.extend(
+            self.trusted
+                .as_deref()
+                .unwrap_or_default()
+                .split(',')
+                .map(str::trim)
+                .filter(|address| !address.is_empty())
+                .map(str::to_owned),
+        );
+
+        addresses
+    }
+}

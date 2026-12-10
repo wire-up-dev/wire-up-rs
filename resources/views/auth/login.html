@@ -1,5 +1,5 @@
 {% extends "auth.layout" %}
-{% from "auth.components" import heading, field, submit, link, status %}
+{% from "auth.components" import heading, field, human, submit, link, status %}
 {% block form %}
 {{ heading(t("Log in to your account")) }}
 {{ status() }}
@@ -14,6 +14,7 @@
         <input type="checkbox" name="remember" value="1"{% if old("remember") %} checked{% endif %} class="size-4 rounded-sm accent-(--wire-accent)">
         {{ t("Remember me") }}
     </label>
+    {{ human(page.turnstile) }}
     {{ submit(t("Log in")) }}
 </form>
 <div data-passkey-sign-in hidden class="flex flex-col gap-3">

@@ -609,6 +609,14 @@ Gate: install on a clean Ubuntu VM with systemd and nginx, update from one tagge
     - `wireup:clean-temp` cleaned Livewire's temporary uploads, which don't exist here.
     - `wireup:prune-stale-data` deleted expired cache rows, which the framework's database store already prunes, and old assistant conversations, which come with Phase 6.
 - Walk the PHP test suite file by file (361 files) and confirm each behaviour has a Rust test or a written reason it does not apply.
+  - Done 2026-12-10 (audit): all 325 non-Phase-6 test files (3,511 cases) were checked. `PARITY.md` has the totals and a checklist of the 83 missing-feature cases, grouped into about 45 items. The per-case results, with the Rust test that covers each case or the reason it doesn't apply, are in `parity/`. The 1,282 cases with no Rust test are listed there too and get filled in area by area.
+  - Done 2026-12-10 (security and sign-in fixes):
+    - Ending impersonation now returns to `/admin/users/{id}/edit`.
+    - Signed-in staff who open a guest page land on `/admin`.
+    - Every sign-up attempt counts toward the throttle.
+    - Regenerating recovery codes needs a password reveal in the last 15 minutes.
+    - `TRUSTED_PROXIES` adds proxies to loopback (`*` or a list of networks).
+    - Turnstile protects sign-in, sign-up and password reset.
 - Coverage gate at 100% line coverage, matching the PHP project's rule.
 - Release pipeline: tag, build binaries for Linux x86_64 and aarch64 and the assets tarball, draft release, local `release:sign` step, publish.
 - Documentation on wireup.rs: install, update, differences from the PHP app.

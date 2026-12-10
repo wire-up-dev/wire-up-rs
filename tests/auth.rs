@@ -2,8 +2,9 @@ use app::http::handlers::auth::{FAILED, INVITATION_EXPIRED, RESET_LINK_INVALID, 
 use std::collections::BTreeMap;
 
 use app::models::{ContentStatus, HasSlugs, HasTranslations, Page, Role, User};
-use app::services::{invitations, settings};
+use app::services::{invitations, settings, turnstile};
 use laravel::auth::{MustVerifyEmail, ResetPasswordEmail, VerificationEmail};
+use laravel::http::client;
 use laravel::mail;
 use laravel::model::{create, update};
 use laravel::testing::prelude::*;
@@ -259,8 +260,11 @@ async fn staff_log_out_to_the_login_page_and_members_to_the_home_page(app: Appli
 async fn signed_in_users_skip_the_guest_pages(app: Application) {
     let member = member().await;
 
-    for path in ["/login", "/forgot-password", "/reset-password/token"] {
-        app.get(path).acting_as(&member).await.assert_redirect();
+    let owner = user_with("owner").await;
+
+    for path in ["/login", "/register", "/forgot-password", "/reset-password/token"] {
+        app.get(path).acting_as(&member).await.assert_redirect_to("/");
+        app.get(path).acting_as(&owner).await.assert_redirect_to("/admin");
     }
 }
 
@@ -424,6 +428,33 @@ async fn no_verification_link_is_sent_without_a_mail_provider(app: Application) 
     assert!(mail.queued::<VerificationEmail>().is_empty());
 }
 
+#[laravel::test]
+async fn sign_ups_are_throttled_after_five_tries_even_when_they_fail(app: Application) {
+    open_registration(false).await;
+
+    for _ in 0..5 {
+        app.post("/register")
+            .from("/register")
+            .form([("email", "not-an-email")])
+            .await
+            .assert_invalid(&["email"]);
+    }
+
+    app.post("/register")
+        .from("/register")
+        .form(sign_up("throttled@example.com"))
+        .await
+        .assert_invalid_messages(&[("email", "Too many attempts. Please try again in")]);
+    assert!(
+        User::query()
+            .filter(User::email.eq("throttled@example.com"))
+            .first()
+            .await
+            .unwrap()
+            .is_none()
+    );
+}
+
 async fn invitee() -> User {
     create!(User::factory().unverified() {
         email: "new.editor@example.com",
@@ -521,4 +552,113 @@ async fn signed_in_requests_record_when_and_where_the_user_was_seen(app: Applica
     assert!(seen.last_seen_at.is_some());
     assert_eq!(seen.user_agent.as_deref(), Some("Test Browser"));
     assert_eq!(seen.last_ip.map(|ip| ip.to_string()).as_deref(), Some("203.0.113.9"));
+}
+
+async fn address_seen_behind_a_proxy(app: &Application) -> String {
+    let member = member().await;
+
+    app.get("/robots.txt")
+        .acting_as(&member)
+        .with_ip([172, 70, 1, 1])
+        .header("x-forwarded-for", "203.0.113.9")
+        .await
+        .assert_ok();
+
+    User::find(member.id)
+        .await
+        .unwrap()
+        .unwrap()
+        .last_ip
+        .map(|ip| ip.to_string())
+        .unwrap_or_default()
+}
+
+fn every_proxy_trusted() -> Application {
+    app::testing::configure().with_env("TRUSTED_PROXIES", "*").create()
+}
+
+fn cloudflare_ranges_trusted() -> Application {
+    app::testing::configure()
+        .with_env("TRUSTED_PROXIES", "172.64.0.0/13, 104.16.0.0/13")
+        .create()
+}
+
+#[laravel::test]
+async fn forwarded_addresses_are_ignored_unless_the_proxy_is_trusted(app: Application) {
+    assert_eq!(address_seen_behind_a_proxy(&app).await, "172.70.1.1");
+}
+
+#[laravel::test(app = every_proxy_trusted)]
+async fn every_proxy_can_be_trusted(app: Application) {
+    assert_eq!(address_seen_behind_a_proxy(&app).await, "203.0.113.9");
+}
+
+#[laravel::test(app = cloudflare_ranges_trusted)]
+async fn listed_proxy_ranges_are_trusted(app: Application) {
+    assert_eq!(address_seen_behind_a_proxy(&app).await, "203.0.113.9");
+}
+
+async fn connect_turnstile() {
+    settings::set(vec![
+        ("allow_registration".to_owned(), json!(true)),
+        ("turnstile_site_key".to_owned(), json!("site-key")),
+        ("turnstile_secret_key".to_owned(), json!("secret-key")),
+    ])
+    .await
+    .unwrap();
+}
+
+#[laravel::test]
+async fn turnstile_protects_signing_in_signing_up_and_resetting_a_password(app: Application) {
+    connect_turnstile().await;
+    let _http = client::fake().with(turnstile::VERIFY_URL, |_: &laravel::http::client::Request| {
+        client::response().json(json!({ "success": false }))
+    });
+
+    let pages: [(&str, Vec<(&str, &str)>); 3] = [
+        ("/login", vec![("email", "new@example.com"), ("password", "secret")]),
+        ("/register", sign_up("new@example.com").to_vec()),
+        ("/forgot-password", vec![("email", "new@example.com")]),
+    ];
+
+    for (path, mut fields) in pages {
+        app.get(path)
+            .await
+            .assert_ok()
+            .assert_see_html(r#"data-turnstile data-sitekey="site-key""#);
+
+        fields.push(("cf-turnstile-response", "bad-token"));
+        app.post(path)
+            .from(path)
+            .form(fields)
+            .await
+            .assert_invalid_messages(&[("turnstile", "Please confirm you’re human and try again.")]);
+    }
+    assert!(
+        User::query()
+            .filter(User::email.eq("new@example.com"))
+            .first()
+            .await
+            .unwrap()
+            .is_none()
+    );
+}
+
+#[laravel::test]
+async fn signing_in_works_once_cloudflare_accepts_the_token(app: Application) {
+    connect_turnstile().await;
+    let member = member_with_password("member@example.com").await;
+    let _http = client::fake().with(turnstile::VERIFY_URL, |_: &laravel::http::client::Request| {
+        client::response().json(json!({ "success": true }))
+    });
+
+    app.post("/login")
+        .form([
+            ("email", "member@example.com"),
+            ("password", "password"),
+            ("cf-turnstile-response", "good-token"),
+        ])
+        .await
+        .assert_redirect_to("/")
+        .assert_authenticated_as(&member);
 }
