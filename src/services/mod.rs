@@ -60,6 +60,7 @@ pub mod site_importer;
 pub mod site_search_query;
 pub mod site_settings;
 pub mod site_view;
+pub mod stripe;
 pub mod structured_data;
 pub mod submissions;
 pub mod svg_sanitizer;

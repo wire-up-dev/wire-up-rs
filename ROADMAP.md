@@ -79,7 +79,7 @@ Verified against the Laravel Rust docs on 2026-12-02. "Documented" means the doc
 | Deployment | Documented | One release binary run from a folder with `public/`, `resources/views/`, `storage/`; migrations embedded; `SERVER_HOST`/`SERVER_PORT`; process manager plus one cron. |
 | MCP server | Missing | Build on the official Rust MCP SDK (`rmcp`): stdio and streamable HTTP transports. |
 | AI agent SDK | Missing | No equivalent of `laravel/ai`. Build a small agent loop over the provider HTTP APIs (Anthropic, OpenAI, Gemini, OpenRouter) with tool calling and streaming. |
-| Stripe / billing | Missing | No Cashier. Build on `async-stripe` (checkout sessions, webhooks, refunds, billing portal, subscriptions). |
+| Stripe / billing | Missing | No Cashier. Calls the Stripe REST API through the HTTP client (checkout sessions, webhooks, refunds, billing portal, subscriptions); decided 2026-12-10 instead of `async-stripe`. |
 | Feature flags, workflows, "agent skills" per app | Documented | Not needed for the port. |
 
 ## Public site rendering
@@ -474,7 +474,7 @@ Gate: Claude Code connected over stdio runs the `replicate-site` playbook agains
 
 ### Phase 7: shop and bookings
 
-- Stripe on `async-stripe`: integration card that creates the webhook endpoint through the API, checkout sessions with shipping countries and rates and Stripe Tax, webhook handling for the four checkout events, `charge.refunded`, and subscription and customer events, SCA payment page, billing portal link.
+- Stripe through the HTTP client (no Stripe crate, decided 2026-12-10): integration card that creates the webhook endpoint through the API, checkout sessions with shipping countries and rates and Stripe Tax, webhook handling for the four checkout events, `charge.refunded`, and subscription and customer events, SCA payment page, billing portal link.
 - Orders: `orders` and `order_items` in minor units, statuses, idempotent fulfil and reconcile, stock reservation and release, oversold flag, refund with optional restock, abandoned-order prune, reconcile command every 5 minutes, customer and owner notifications.
 - Cart: session cart, quantity caps from stock, buy box with subscribe for recurring products.
 - Admin: orders index with filters and CSV, order detail, fulfil, cancel, refund modal; shop settings tab.
@@ -503,6 +503,11 @@ Gate: Claude Code connected over stdio runs the `replicate-site` playbook agains
     - The Bookings sidebar item and ⌘K entry show once a content type takes bookings or a booking exists. The Availability section shows once booking is open. ⌘K also searches bookings, and booking activity rows link to the booking while it exists. The booking block editor's callout links to the Availability tab.
     - Tested in `tests/admin_bookings.rs` (12 tests) and clicked through in Chrome.
     - Not yet: the dashboard's "Upcoming bookings" card waits for the dashboard (Phase 8), and the order link and refund note wait for Stripe (step 4).
+  - Step 4 (paid bookings) needs the shop first, so it is split: the Stripe connection, then orders, cart and checkout, then admin orders, refunds and shop settings, then subscriptions and paid bookings.
+  - Done 2026-12-10 (Stripe connection, step 4a): `services/stripe.rs` calls the Stripe REST API through the HTTP client with nested form encoding, the pinned API version `2026-08-26.dahlia` and Stripe's error messages.
+    - The Stripe card on App Integrations, first in the grid as in PHP. It checks the key formats, refuses mixed test and live keys, and reads the account name. When the site is publicly reachable it replaces any endpoint for the same URL and registers the webhook for the twelve events; otherwise it uses the pasted signing secret. Disconnecting removes the registered endpoint, and warns when Stripe can't.
+    - `POST /stripe/webhook` sits with the image routes, so it has no session or CSRF. It answers 403 without a signing secret or a valid `v1` signature within 5 minutes (HMAC-SHA256 on the existing helper). Events are accepted but not acted on until orders exist.
+    - Tested in `tests/stripe.rs` (12 tests) with an HTTP fake that answers by method and path, like PHP's FakeStripe. Checked in Chrome without calling Stripe.
 
 Gate: a paid booking and a product order complete against Stripe test mode, webhooks reconcile them, refunds restock, and the PHP app's order and booking tests have Rust equivalents.
 
@@ -542,7 +547,7 @@ Listed so the first session does not rediscover them.
 - SMTP. Not in the framework. `lettre` behind the `Transport` trait, with the six provider presets.
 - Two-factor and passkeys. Both are packages in PHP. Budget real time for the WebAuthn flow, the fake authenticator for tests, and the options-in-session race the PHP app already fixed.
 - No AI SDK. The assistant is an agent loop with streaming and tool calls over four provider APIs, plus skills loading. Scope it as a small library inside the crate.
-- No Cashier. Subscriptions, customer sync and the billing portal are hand-built on `async-stripe`.
+- No Cashier. Subscriptions, customer sync and the billing portal are hand-built on the HTTP client.
 - Self-update becomes binary replacement. Simpler than git plus Composer, but it is a different operational story. The signing scheme can be shared with the PHP app.
 - Unique jobs. The framework has no `ShouldBeUnique`; use cache locks with explicit release, and remember the stale-lock force-release the PHP app does with pid and host.
 - `afterCommit` semantics. The PHP app dispatches jobs after commit everywhere that matters (OG generation, webhooks, newsletter). The Rust queue docs mention transactional dispatch; verify it covers nested transactions before relying on it.
@@ -566,7 +571,7 @@ Candidates only. Check each on crates.io for maintenance and licence before depe
 | Need | Candidate |
 | --- | --- |
 | MCP server (stdio and HTTP) | `rmcp` (official Rust SDK) |
-| Stripe | `async-stripe` |
+| Stripe | None: the framework HTTP client (decided 2026-12-10) |
 | WebAuthn | `webauthn-rs` |
 | TOTP | `totp-rs` |
 | Image decoding and resizing | `image`, `fast_image_resize` |

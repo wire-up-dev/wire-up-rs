@@ -5,6 +5,7 @@ import KeyIntegration from '@/components/admin/integrations/KeyIntegration.vue';
 import MailIntegration from '@/components/admin/integrations/MailIntegration.vue';
 import NewsletterIntegration from '@/components/admin/integrations/NewsletterIntegration.vue';
 import SlackIntegration from '@/components/admin/integrations/SlackIntegration.vue';
+import StripeIntegration from '@/components/admin/integrations/StripeIntegration.vue';
 import TurnstileIntegration from '@/components/admin/integrations/TurnstileIntegration.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { warnWhenDirty } from '@/lib/dirty';
@@ -24,6 +25,7 @@ import {
 const props = defineProps<{
     mail: InstanceType<typeof MailIntegration>['$props']['mail'];
     cards: {
+        stripe: InstanceType<typeof StripeIntegration>['$props']['state'];
         pexels: { connected: boolean; hint: string };
         google_maps: { connected: boolean; hint: string };
         slack: InstanceType<typeof SlackIntegration>['$props']['state'];
@@ -60,6 +62,7 @@ function updateCode(): void {
 
         <div class="space-y-10">
             <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                <StripeIntegration :state="cards.stripe" :can-edit="can_edit" />
                 <KeyIntegration
                     integration="pexels"
                     name="Pexels"

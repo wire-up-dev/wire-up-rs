@@ -157,6 +157,8 @@ const ROUTES: &[AdminRoute] = &[
     write("PUT", "/admin/settings/integrations/mail", SETTINGS_EDIT),
     write("POST", "/admin/settings/integrations/mail/test", SETTINGS_EDIT),
     write("DELETE", "/admin/settings/integrations/mail", SETTINGS_EDIT),
+    write("PUT", "/admin/settings/integrations/stripe", SETTINGS_EDIT),
+    write("DELETE", "/admin/settings/integrations/stripe", SETTINGS_EDIT),
     write("PUT", "/admin/settings/integrations/pexels", SETTINGS_EDIT),
     write("DELETE", "/admin/settings/integrations/pexels", SETTINGS_EDIT),
     write("PUT", "/admin/settings/integrations/google-maps", SETTINGS_EDIT),

@@ -122,6 +122,7 @@ pub async fn props(settings: &SiteSettings) -> Value {
     let newsletter_connected = newsletter::provider(settings).is_some();
 
     json!({
+        "stripe": crate::http::handlers::stripe_integration::props(settings),
         "pexels": {
             "connected": !saved(settings, "pexels_api_key").is_empty(),
             "hint": last_four(&saved(settings, "pexels_api_key")),

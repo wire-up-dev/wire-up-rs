@@ -34,6 +34,8 @@ pub mod roles;
 pub mod share_images;
 pub mod site;
 pub mod social;
+pub mod stripe_integration;
+pub mod stripe_webhook;
 pub mod translations;
 pub mod ui;
 pub mod users;

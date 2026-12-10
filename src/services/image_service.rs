@@ -483,7 +483,7 @@ pub fn signature(key: &[u8], message: &str) -> String {
     hex::encode(Sha256::new().chain_update(&outer_pad).chain_update(inner).finalize())
 }
 
-fn constant_time_eq(expected: &str, given: &str) -> bool {
+pub fn constant_time_eq(expected: &str, given: &str) -> bool {
     expected.len() == given.len()
         && expected
             .bytes()
