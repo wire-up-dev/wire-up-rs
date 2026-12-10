@@ -19,9 +19,9 @@ use crate::services::content_actions::{self, status_json};
 use crate::services::content_editor::{self, CHANGED_ELSEWHERE, ContentForm, EditorRules};
 use crate::services::editor_media::{self, MediaRole};
 use crate::services::previews::{self, PageDraft};
-use crate::services::redirects;
 use crate::services::role_presets::DEVELOPER;
 use crate::services::site_settings::SiteSettings;
+use crate::services::{redirects, revision_history};
 
 pub const PER_PAGE: u64 = 20;
 pub const HOME_PAGE_KEPT: &str = "The homepage can’t be deleted. Choose another homepage in Settings → General first.";
@@ -151,6 +151,7 @@ fn edit_path(id: i64) -> String {
 pub struct EditorQuery {
     #[default]
     locale: String,
+    restore: Option<i64>,
 }
 
 pub async fn edit(
@@ -167,6 +168,13 @@ pub async fn edit(
         .filter_map(|menu| menu["key"].as_str().map(str::to_owned))
         .collect();
     let locales = content_editor::editor_locales().await?;
+    let mut form = page_form(&page, &menu_keys).await?;
+    let mut blocks = block_editor::editor_blocks(&page).await?;
+    let restoring = revision_history::requested(&page, query.restore).await?;
+    if let Some(revision) = &restoring {
+        revision_history::restore_form(revision, &mut form, &media_roles().await?, &menu_keys).await?;
+        blocks = revision_history::restored_blocks(&page, revision).await?;
+    }
     let mut draft_links = serde_json::Map::new();
     for code in locales.iter().filter_map(|locale| locale["code"].as_str()) {
         if !page.slug_in(code).await?.is_empty() && !page.is_live_in_locale(Some(code)).await? {
@@ -186,8 +194,9 @@ pub async fn edit(
                 "is_home": settings.home_page_id().await? == Some(page.id),
                 "updated_at": page.updated_at.to_string(),
             }),
-            form => page_form(&page, &menu_keys).await?,
-            blocks => block_editor::editor_blocks(&page).await?,
+            form => form,
+            blocks => blocks,
+            restored_from => restoring.and_then(|revision| revision.created_at.map(|created_at| created_at.to_string())),
             block_types => block_editor::block_types(),
             block_options => block_editor::block_options().await?,
             draft_links => draft_links,
@@ -217,6 +226,13 @@ async fn page_form(page: &Page, menu_keys: &[String]) -> laravel::Result<Value> 
     form["media"] = editor_media::editor_media(page, &media_roles().await?).await?;
 
     Ok(form)
+}
+
+pub async fn revisions(auth: Auth<User>, Params(id): Params<i64>) -> laravel::Result<Json<Value>> {
+    let editor = authorize(&auth, "pages.edit").await?;
+    let page = Page::find(id).await?.ok_or_else(|| laravel::abort(404))?;
+
+    Ok(Json(json!(revision_history::history(&page, &editor).await?)))
 }
 
 pub async fn update(
@@ -276,7 +292,11 @@ pub async fn update(
     })
     .await?;
 
-    Ok(Redirect::back().with("toast", toast(localization::t(PAGE_UPDATED).await, "success", None)))
+    Ok(
+        content_editor::edit_redirect(&format!("/admin/pages/{}/edit", page.id), form.locale.as_deref())
+            .await?
+            .with("toast", toast(localization::t(PAGE_UPDATED).await, "success", None)),
+    )
 }
 
 pub async fn preview(

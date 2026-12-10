@@ -65,6 +65,7 @@ const ROUTES: &[AdminRoute] = &[
     write("POST", "/admin/pages", Some("pages.create")),
     write("POST", "/admin/pages/bulk", Some("pages.edit")),
     get("/admin/pages/{page}/edit", Some("pages.edit")),
+    get("/admin/pages/{page}/revisions", Some("pages.edit")),
     write("POST", "/admin/pages/{page}/preview", Some("pages.edit")),
     get("/admin/pages/{page}/preview/{token}", Some("pages.edit")),
     write("PUT", "/admin/pages/{page}", Some("pages.edit")),
@@ -75,6 +76,10 @@ const ROUTES: &[AdminRoute] = &[
     write("POST", "/admin/records/{record_type}/bulk", Some("records.news.edit")),
     get("/admin/records/{record_type}/export", Some("records.news.view")),
     get("/admin/records/{record_type}/{record}/edit", Some("records.news.edit")),
+    get(
+        "/admin/records/{record_type}/{record}/revisions",
+        Some("records.news.edit"),
+    ),
     write(
         "PUT",
         "/admin/records/{record_type}/{record}",

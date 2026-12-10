@@ -100,13 +100,8 @@ pub fn media_roles(record_type: &RecordType, locales: &[String], published_local
     roles
 }
 
-pub fn editor_data(record_type: &RecordType, record: &Record, locales: &[String]) -> Value {
-    let stored = record
-        .data
-        .as_ref()
-        .and_then(Value::as_object)
-        .cloned()
-        .unwrap_or_default();
+pub fn editor_data(record_type: &RecordType, data: Option<&Value>, locales: &[String]) -> Value {
+    let stored = data.and_then(Value::as_object).cloned().unwrap_or_default();
     let mut data = Map::new();
 
     for field in record_type.field_list() {

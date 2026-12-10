@@ -136,6 +136,7 @@ pub fn routes(route: &mut Router) {
             route.post("/admin/pages/{page}/preview", pages::preview);
             route.get("/admin/pages/{page}/preview/{token}", pages::show_preview);
             route.post("/admin/pages/{page}/duplicate", pages::duplicate);
+            route.get("/admin/pages/{page}/revisions", pages::revisions);
             route.put("/admin/pages/{page}", pages::update);
             route.delete("/admin/pages/{page}", pages::destroy);
             route.get("/admin/settings", admin_placeholders::settings_home);
@@ -144,6 +145,7 @@ pub fn routes(route: &mut Router) {
             route.post("/admin/records/{record_type}/bulk", records::bulk);
             route.get("/admin/records/{record_type}/export", records::export);
             route.get("/admin/records/{record_type}/{record}/edit", records::edit);
+            route.get("/admin/records/{record_type}/{record}/revisions", records::revisions);
             route.put("/admin/records/{record_type}/{record}", records::update);
             route.post("/admin/records/{record_type}/{record}/preview", records::preview);
             route.get(

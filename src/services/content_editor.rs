@@ -7,8 +7,8 @@ use sha2::{Digest, Sha256};
 
 use crate::localization;
 use crate::models::behaviours::{
-    BlockInput, Content, HasBlocks, HasCategories, HasMedia, HasPublishing, HasSlugs, HasTranslations,
-    PublishingStatus, RESERVED_PAGE_SLUGS, TranslatedTexts,
+    BlockInput, Content, HasBlocks, HasCategories, HasMedia, HasPublishing, HasSlugs, HasTranslations, PageLayout,
+    PublishingStatus, RESERVED_PAGE_SLUGS, TranslatedTexts, normalize_layout,
 };
 use crate::models::{Category, Slug};
 use crate::services::site_settings::SiteSettings;
@@ -535,21 +535,12 @@ pub async fn form_json<C: HasTranslations + HasSlugs + HasCategories + HasPublis
             .map(|locale| (locale.clone(), json!(values.get(locale).cloned().unwrap_or_default())))
             .collect()
     };
-    let metadata = content.metadata();
-    let flag = |key: &str| {
-        metadata
-            .and_then(|metadata| metadata.get(key))
-            .and_then(Value::as_bool)
-            .unwrap_or(false)
-    };
-    let raw_layout = metadata.and_then(|metadata| metadata.get("layout"));
-    let layout = content.resolved_layout();
     let status = content.computed_status();
     let published_at = (status == PublishingStatus::Scheduled)
         .then(|| content.published_at().map(schedule_day))
         .flatten();
 
-    Ok(json!({
+    let mut form = json!({
         "version": version(content).await?,
         "title": per_locale(content.translations_for("title").await?),
         "description": per_locale(content.translations_for("description").await?),
@@ -561,32 +552,65 @@ pub async fn form_json<C: HasTranslations + HasSlugs + HasCategories + HasPublis
             .into_iter()
             .filter(|locale| locales.contains(locale))
             .collect::<Vec<_>>(),
-        "noindex": flag("noindex"),
-        "members_only": flag("members_only"),
         "categories": content.category_ids().await?,
-        "layout": {
-            "hideHeader": layout.hide_header,
-            "hideFooter": layout.hide_footer,
-            "backgroundColor": raw_layout
-                .and_then(|layout| layout.get("backgroundColor"))
-                .and_then(Value::as_str)
-                .filter(|color| !color.trim().is_empty()),
-            "backgroundImage": editor_media::editor_background(raw_layout.and_then(|layout| layout.get("backgroundImage"))).await?,
-            "backgroundFixed": layout.background_fixed,
-            "customCss": raw_layout
-                .and_then(|layout| layout.get("customCss"))
-                .and_then(Value::as_str)
-                .unwrap_or_default(),
-            "structuredData": layout.structured_data,
-            "sidebar": {
-                "menus": layout
-                    .sidebar_menus
-                    .into_iter()
-                    .filter(|key| menu_keys.contains(key))
-                    .collect::<Vec<_>>(),
-            },
+    });
+    apply_metadata(&mut form, content.metadata(), menu_keys).await?;
+
+    Ok(form)
+}
+
+pub async fn apply_metadata(form: &mut Value, metadata: Option<&Value>, menu_keys: &[String]) -> laravel::Result<()> {
+    let flag = |key: &str| {
+        metadata
+            .and_then(|metadata| metadata.get(key))
+            .and_then(Value::as_bool)
+            .unwrap_or(false)
+    };
+    let raw_layout = metadata.and_then(|metadata| metadata.get("layout"));
+    let layout = raw_layout.map_or_else(PageLayout::default, normalize_layout);
+
+    form["noindex"] = json!(flag("noindex"));
+    form["members_only"] = json!(flag("members_only"));
+    form["layout"] = json!({
+        "hideHeader": layout.hide_header,
+        "hideFooter": layout.hide_footer,
+        "backgroundColor": raw_layout
+            .and_then(|layout| layout.get("backgroundColor"))
+            .and_then(Value::as_str)
+            .filter(|color| !color.trim().is_empty()),
+        "backgroundImage": editor_media::editor_background(raw_layout.and_then(|layout| layout.get("backgroundImage"))).await?,
+        "backgroundFixed": layout.background_fixed,
+        "customCss": raw_layout
+            .and_then(|layout| layout.get("customCss"))
+            .and_then(Value::as_str)
+            .unwrap_or_default(),
+        "structuredData": layout.structured_data,
+        "sidebar": {
+            "menus": layout
+                .sidebar_menus
+                .into_iter()
+                .filter(|key| menu_keys.contains(key))
+                .collect::<Vec<_>>(),
         },
-    }))
+    });
+
+    Ok(())
+}
+
+pub async fn edit_redirect(path: &str, locale: Option<&str>) -> laravel::Result<laravel::http::Redirect> {
+    let locale = locale.unwrap_or_default();
+    let target = if locale != localization::default_locale()
+        && localization::active_locale_codes()
+            .await?
+            .iter()
+            .any(|code| code == locale)
+    {
+        format!("{path}?locale={locale}")
+    } else {
+        path.to_owned()
+    };
+
+    Ok(laravel::http::Redirect::to(target))
 }
 
 pub fn requested_locale(requested: &str, locales: &[Value]) -> String {

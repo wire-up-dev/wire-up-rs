@@ -31,7 +31,7 @@ use crate::services::previews::{self, RecordDraft};
 use crate::services::role_presets::DEVELOPER;
 use crate::services::site_search_query::matching_search;
 use crate::services::site_settings::SiteSettings;
-use crate::services::{block_editor, editor_media, record_editor, redirects};
+use crate::services::{block_editor, editor_media, record_editor, redirects, revision_history};
 use crate::services::{csv_export, record_field_text};
 
 #[laravel::query]
@@ -273,6 +273,15 @@ fn edit_path(record_type: &RecordType, id: i64) -> String {
 pub struct EditorQuery {
     #[default]
     locale: String,
+    restore: Option<i64>,
+}
+
+pub async fn revisions(auth: Auth<User>, Params((key, id)): Params<(String, i64)>) -> laravel::Result<Json<Value>> {
+    let record_type = record_type(&key).await?;
+    let editor = authorize(&auth, &ability(&record_type, "edit")).await?;
+    let record = record_of(&record_type, id).await?;
+
+    Ok(Json(json!(revision_history::history(&record, &editor).await?)))
 }
 
 pub async fn edit(
@@ -291,13 +300,17 @@ pub async fn edit(
         .collect();
     let locales = content_editor::editor_locales().await?;
     let codes = localization::active_locale_codes().await?;
+    let roles = record_editor::media_roles(&record_type, &codes, &record.published_locales());
     let mut form = content_editor::form_json(&record, &menu_keys).await?;
-    form["values"] = record_editor::editor_data(&record_type, &record, &codes);
-    form["media"] = editor_media::editor_media(
-        &record,
-        &record_editor::media_roles(&record_type, &codes, &record.published_locales()),
-    )
-    .await?;
+    form["values"] = record_editor::editor_data(&record_type, record.data.as_ref(), &codes);
+    form["media"] = editor_media::editor_media(&record, &roles).await?;
+    let mut blocks = block_editor::editor_blocks(&record).await?;
+    let restoring = revision_history::requested(&record, query.restore).await?;
+    if let Some(revision) = &restoring {
+        revision_history::restore_form(revision, &mut form, &roles, &menu_keys).await?;
+        form["values"] = record_editor::editor_data(&record_type, revision.content.get("data"), &codes);
+        blocks = revision_history::restored_blocks(&record, revision).await?;
+    }
     form["stock"] = json!(record.stock.map(|stock| stock.to_string()).unwrap_or_default());
     form["loaded_stock"] = json!(record.stock);
     let mut draft_links = serde_json::Map::new();
@@ -327,7 +340,8 @@ pub async fn edit(
             }),
             fields => record_editor::editor_fields(&record_type).await?,
             form => form,
-            blocks => block_editor::editor_blocks(&record).await?,
+            blocks => blocks,
+            restored_from => restoring.and_then(|revision| revision.created_at.map(|created_at| created_at.to_string())),
             block_types => block_editor::block_types(),
             block_options => block_editor::block_options().await?,
             draft_links => draft_links,
@@ -435,7 +449,11 @@ pub async fn update(
         editor_media::make_documents_private(&record).await?;
     }
 
-    Ok(Redirect::back().with("toast", toast(localization::t(RECORD_UPDATED).await, "success", None)))
+    Ok(
+        content_editor::edit_redirect(&edit_path(&record_type, record.id), form.locale.as_deref())
+            .await?
+            .with("toast", toast(localization::t(RECORD_UPDATED).await, "success", None)),
+    )
 }
 
 pub async fn preview(

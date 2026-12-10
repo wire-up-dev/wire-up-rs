@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { useForm } from '@inertiajs/vue3';
+import { router, useForm } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import BlockBuilder from '@/components/admin/BlockBuilder.vue';
 import type { BlockOptions } from '@/components/admin/blocks/fields';
 import LayoutFields, { type LayoutForm } from '@/components/admin/LayoutFields.vue';
 import MediaSelector from '@/components/admin/MediaSelector.vue';
 import PreviewFrame from '@/components/admin/PreviewFrame.vue';
+import RevisionHistory from '@/components/admin/RevisionHistory.vue';
 import SlugInput from '@/components/admin/SlugInput.vue';
 import TranslatedField from '@/components/admin/TranslatedField.vue';
 import {
@@ -17,6 +18,7 @@ import {
     Breadcrumbs,
     BreadcrumbsItem,
     Button,
+    Callout,
     Card,
     Checkbox,
     DatePicker,
@@ -64,6 +66,7 @@ const props = defineProps<{
     page: { id: number; title: string; is_home: boolean; updated_at: string };
     form: EditorForm;
     blocks: EditorBlock[];
+    restored_from: string | null;
     block_types: BlockTypeOption[];
     block_options: BlockOptions;
     draft_links: Record<string, string>;
@@ -215,6 +218,30 @@ function reload(): void {
 }
 
 const lastEdited = computed(() => relativeTime(props.page.updated_at));
+
+const showHistory = ref(false);
+const basePath = computed(() => `/admin/pages/${props.page.id}`);
+
+function editUrl(restore?: number): string {
+    const params = new URLSearchParams();
+
+    if (locale.value !== props.default_locale) {
+        params.set('locale', locale.value);
+    }
+
+    if (restore) {
+        params.set('restore', String(restore));
+    }
+
+    const query = params.toString();
+
+    return `${basePath.value}/edit${query ? `?${query}` : ''}`;
+}
+
+function restoreRevision(id: number): void {
+    showHistory.value = false;
+    router.visit(editUrl(id));
+}
 </script>
 
 <template>
@@ -228,6 +255,18 @@ const lastEdited = computed(() => relativeTime(props.page.updated_at));
 
         <form class="grid grid-cols-1 items-stretch gap-10 md:grid-cols-5" @submit.prevent="update">
             <div class="grid min-w-0 content-start gap-6 md:col-span-3">
+                <Callout
+                    v-if="restored_from"
+                    variant="warning"
+                    icon="clock"
+                    :heading="`Showing the version from ${relativeTime(restored_from)}`"
+                    text="Click Update to keep it, or discard it to go back to what is saved."
+                >
+                    <template #actions>
+                        <Button size="sm" :href="editUrl()">Discard</Button>
+                    </template>
+                </Callout>
+
                 <fieldset class="grid gap-2 pb-6">
                     <div class="flex items-center justify-between">
                         <Heading :level="2">Content</Heading>
@@ -439,10 +478,15 @@ const lastEdited = computed(() => relativeTime(props.page.updated_at));
                         <Button href="/admin/pages" icon="arrow-left">Back</Button>
                     </div>
 
-                    <Text size="sm">Last edited {{ lastEdited }}</Text>
+                    <div class="flex items-center justify-between gap-2">
+                        <Text size="sm">Last edited {{ lastEdited }}</Text>
+                        <Button size="xs" variant="ghost" icon="clock" @click="showHistory = true">History</Button>
+                    </div>
                 </Card>
             </div>
         </form>
+
+        <RevisionHistory v-model:open="showHistory" :url="`${basePath}/revisions`" @restore="restoreRevision" />
 
         <PreviewFrame
             v-if="previewUrl"

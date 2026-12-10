@@ -4,6 +4,7 @@ use laravel::model::update;
 use laravel::prelude::*;
 
 use crate::models::User;
+use crate::models::behaviours::userstamps;
 use crate::services::activity_log::{ActivityEvent, entry};
 use crate::services::{activity_log, impersonation};
 
@@ -34,9 +35,11 @@ pub async fn remember_activity_context(
     request: Request,
     next: Next,
 ) -> laravel::Result<Response> {
+    let user_id = auth.user().await?.map(|user| user.id);
+    userstamps::act_as(user_id);
     activity_log::remember_request(
         Some(request.ip().to_string()),
-        auth.user().await?.map(|user| user.id),
+        user_id,
         impersonation::impersonator_id(&session),
     );
 
