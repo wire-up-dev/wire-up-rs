@@ -378,6 +378,8 @@ Gate: rebuild one of the six live sites from scratch through the Rust admin only
 
 Gate: the Phase 1 bundle import, now with media, renders every image through the transform route with crops applied, and the PHP app's `srcset` widths match.
 
+- Run locally 2026-12-10 (the s3 `MEDIA_DISK` option and temporary URLs from the Disks item are still open): `wireup:export` of the local Every Child Connected install (one published page, 9 blocks, 15 images including two SVG logos and a cropped OG image) imported into wire-up-rs.test with `wireup:import --force --skip-version-check`, all 15 files copied. That install runs v0.5.0, before WebP and `srcset`, so the reference was the current PHP app (v0.9.6) importing the same bundle in a one-off Pest probe (in-memory database, faked disks) and rendering `/`. Every image URL in the body (option strings, crops, formats, `srcset` widths of 480, 800 and 1200, and `sizes`) and the head's `og:image`, `twitter:image` and icon URLs are identical apart from signatures. All 16 signed URLs on the Rust page answer 200: the variants have the expected sizes and never enlarge (a 1057 px portrait stays 1057 px wide at `w=1200`), the SVG logos pass through, and the OG crop comes back as JPEG. Not covered: no live site was used, and the page has no gallery or record images.
+
 ### Phase 5: forms, inbox, mail and outbound integrations
 
 - Mail: SMTP transport on `lettre` registered as a custom `Transport`, the mail integration card with its presets, test send; Resend over the built-in transport when chosen.
