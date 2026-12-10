@@ -398,10 +398,6 @@ pub fn cache_megabytes() -> u64 {
         .unwrap_or(PRUNE_MEGABYTES)
 }
 
-pub fn prune(max_megabytes: u64) -> std::io::Result<usize> {
-    prune_in(&cache_root(), max_megabytes)
-}
-
 pub fn prune_in(root: &Path, max_megabytes: u64) -> std::io::Result<usize> {
     if !root.is_dir() {
         return Ok(0);

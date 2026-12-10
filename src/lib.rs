@@ -1,7 +1,7 @@
 mod app;
 pub mod blocks;
 pub mod config;
-mod console;
+pub mod console;
 pub mod events;
 pub mod http;
 pub mod icons;

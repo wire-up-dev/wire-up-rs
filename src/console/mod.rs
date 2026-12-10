@@ -2,44 +2,95 @@ mod export_site;
 mod generate_share_images;
 mod import_media;
 mod import_site;
-mod inspire;
 mod prune_abandoned_orders;
 mod prune_image_cache;
 mod reconcile_orders;
 mod send_booking_reminders;
 
+use std::path::Path;
+
+use laravel::config::Config;
+use laravel::db::{self, col};
 use laravel::schedule::{self, Schedule};
+use laravel::time::{Timestamp, ToSpan};
 
 use crate::models::Booking;
 use crate::services::{activity_log, error_reports, redirects};
 
+const FAILED_JOB_DAYS: i64 = 30;
+
+pub fn stagger_minute(base_path: &Path) -> u32 {
+    crc32(base_path.to_string_lossy().as_bytes()) % 60
+}
+
+fn crc32(bytes: &[u8]) -> u32 {
+    !bytes.iter().fold(u32::MAX, |crc, byte| {
+        (0..8).fold(crc ^ u32::from(*byte), |crc, _| {
+            if crc & 1 == 1 {
+                (crc >> 1) ^ 0xEDB8_8320
+            } else {
+                crc >> 1
+            }
+        })
+    })
+}
+
+async fn system_jobs_waiting() -> laravel::Result<bool> {
+    match laravel::config().queue.default.as_str() {
+        "sync" => return Ok(false),
+        "database" => {}
+        _ => return Ok(true),
+    }
+
+    db::table("jobs").filter(col("queue").eq("system")).exists().await
+}
+
+async fn prune_failed_jobs() -> laravel::Result<()> {
+    let cutoff = Timestamp::now() - (FAILED_JOB_DAYS * 24).hours();
+    db::table("failed_jobs")
+        .filter(col("failed_at").lt(cutoff))
+        .delete()
+        .await?;
+
+    Ok(())
+}
+
 #[schedule::tasks]
-fn schedule(schedule: &mut Schedule) {
-    schedule.command("inspire").hourly();
+fn schedule(schedule: &mut Schedule, config: &Config) {
+    let nightly = format!("00:{:02}", stagger_minute(&config.app.base_path));
+
     schedule
-        .call(|| async { redirects::prune_not_found().await.map(|_| ()) })
-        .daily();
-    schedule
-        .call(|| async { activity_log::prune().await.map(|_| ()) })
-        .daily();
-    schedule
-        .call(|| async { error_reports::prune().await.map(|_| ()) })
-        .daily();
-    schedule
-        .command("wireup:prune-image-cache")
-        .daily()
-        .without_overlapping();
+        .command("queue:work --queue=system --stop-when-empty")
+        .every_minute()
+        .when(system_jobs_waiting)
+        .without_overlapping_for(70.minutes());
     schedule
         .command("wireup:send-booking-reminders")
         .every_five_minutes()
-        .without_overlapping();
-    schedule.call(|| async { Booking::prune().await.map(|_| ()) }).daily();
+        .without_overlapping_for(10.minutes());
     schedule
         .command("wireup:reconcile-orders")
         .every_five_minutes()
-        .without_overlapping();
+        .without_overlapping_for(10.minutes());
+    schedule
+        .command("wireup:prune-image-cache")
+        .daily_at(&nightly)
+        .without_overlapping_for(120.minutes());
     schedule
         .command("wireup:prune-abandoned-orders")
-        .daily()
-        .without_overlapping();
+        .daily_at(&nightly)
+        .without_overlapping_for(120.minutes());
+    schedule
+        .call(|| async { redirects::prune_not_found().await.map(|_| ()) })
+        .daily_at(&nightly);
+    schedule
+        .call(|| async { activity_log::prune().await.map(|_| ()) })
+        .daily_at(&nightly);
+    schedule
+        .call(|| async { error_reports::prune().await.map(|_| ()) })
+        .daily_at(&nightly);
+    schedule
+        .call(|| async { Booking::prune().await.map(|_| ()) })
+        .daily_at(&nightly);
+    schedule.call(prune_failed_jobs).daily_at(&nightly);
 }

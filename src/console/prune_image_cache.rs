@@ -18,8 +18,11 @@ async fn prune_image_cache(console: &mut Console) -> laravel::Result<()> {
 
 async fn prune() -> laravel::Result<usize> {
     let megabytes = image_service::cache_megabytes();
+    let root = image_service::cache_root();
 
-    Ok(tokio::task::spawn_blocking(move || image_service::prune(megabytes))
-        .await
-        .map_err(|_| laravel::abort(500))??)
+    Ok(
+        tokio::task::spawn_blocking(move || image_service::prune_in(&root, megabytes))
+            .await
+            .map_err(|_| laravel::abort(500))??,
+    )
 }
