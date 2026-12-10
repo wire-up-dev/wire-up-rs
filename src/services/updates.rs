@@ -248,6 +248,18 @@ pub async fn write_state(
     Ok(())
 }
 
+pub async fn queue_update(tag: &str) -> laravel::Result<()> {
+    write_state("pending", tag, None, None, false, None).await?;
+    crate::jobs::RunSystemUpdate { tag: tag.to_owned() }.dispatch().await?;
+
+    Ok(())
+}
+
+pub async fn may_start() -> bool {
+    matches!(state().await.status.as_str(), "idle" | "finished")
+        && crate::services::updater::ServerLock::try_acquire().is_some()
+}
+
 pub async fn clear_state() -> laravel::Result<()> {
     cache::forget(STATE_KEY).await?;
 

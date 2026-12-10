@@ -1,5 +1,6 @@
 use laravel::console::{Console, command};
 
+use crate::services::site_settings::SiteSettings;
 use crate::services::updates;
 
 /// Check GitHub for a newer Wire Up release
@@ -26,6 +27,16 @@ async fn check_for_updates(console: &mut Console) -> laravel::Result<()> {
         console.line(format!(
             "{held_back} is out and will be offered once its files are ready."
         ));
+    }
+
+    let auto_update = SiteSettings::current().await?.flag("auto_update", false);
+
+    if auto_update
+        && let Some(available) = updates::available().await
+        && updates::may_start().await
+    {
+        updates::queue_update(&available).await?;
+        console.info(format!("Auto-update to {available} queued."));
     }
 
     Ok(())

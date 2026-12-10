@@ -12,6 +12,7 @@ import {
     Callout,
     Heading,
     Modal,
+    ModalClose,
     Separator,
     Spacer,
     Subheading,
@@ -85,6 +86,18 @@ function checkNow(): void {
     );
 }
 
+function startUpdate(): void {
+    router.post(
+        `${base}/run`,
+        {},
+        {
+            preserveScroll: true,
+            only: ['state', 'flash'],
+            onFinish: () => modal('confirm-update').close(),
+        },
+    );
+}
+
 function dismiss(): void {
     router.delete(`${base}/state`, { preserveScroll: true, only: ['state'] });
 }
@@ -150,7 +163,7 @@ function cancelAutoUpdate(): void {
                 :heading="`Updating to ${state.tag}…`"
                 data-updating
             >
-                {{ state.step ?? 'Waiting for the scheduler to start the update. This takes up to a minute.' }}
+                {{ state.step ?? 'Waiting for the queue to start the update.' }}
             </Callout>
 
             <Callout
@@ -223,6 +236,15 @@ function cancelAutoUpdate(): void {
                     }}</Button>
                 </div>
                 <Text v-else>No release notes.</Text>
+
+                <Button
+                    v-if="can_edit"
+                    variant="primary"
+                    icon="arrow-down-tray"
+                    data-update-now
+                    @click="modal('confirm-update').show()"
+                    >Update now</Button
+                >
             </div>
 
             <template v-if="can_edit">
@@ -238,6 +260,17 @@ function cancelAutoUpdate(): void {
                 />
             </template>
         </div>
+
+        <Modal name="confirm-update" :heading="`Update to ${available}?`" class="w-full md:max-w-md">
+            <Text>The site stays online. Wire Up restarts on the new version when the update finishes.</Text>
+            <div class="mt-6 flex gap-3">
+                <Spacer />
+                <ModalClose>
+                    <Button variant="ghost">Cancel</Button>
+                </ModalClose>
+                <Button variant="primary" data-confirm-update @click="startUpdate">Update</Button>
+            </div>
+        </Modal>
 
         <Modal
             name="confirm-auto-update"

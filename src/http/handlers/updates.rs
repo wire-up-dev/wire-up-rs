@@ -55,6 +55,25 @@ pub async fn check(auth: Auth<User>) -> laravel::Result<Redirect> {
     Ok(Redirect::back().with("toast", message))
 }
 
+pub async fn start(auth: Auth<User>) -> laravel::Result<Redirect> {
+    authorize(&auth, "settings.edit").await?;
+
+    let Some(available) = updates::available().await else {
+        return Ok(Redirect::back());
+    };
+
+    if !updates::may_start().await {
+        return Ok(Redirect::back().with(
+            "toast",
+            toast(t("An update is already running.").await, "warning", None),
+        ));
+    }
+
+    updates::queue_update(&available).await?;
+
+    Ok(Redirect::back())
+}
+
 pub async fn dismiss(auth: Auth<User>) -> laravel::Result<Redirect> {
     authorize(&auth, "settings.edit").await?;
     updates::clear_state().await?;

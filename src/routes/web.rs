@@ -203,6 +203,7 @@ pub fn routes(route: &mut Router) {
             route.post("/admin/inbox/{submission}/newsletter", inbox::retry_newsletter);
             route.get("/admin/settings/updates", updates::show);
             route.post("/admin/settings/updates/check", updates::check);
+            route.post("/admin/settings/updates/run", updates::start);
             route.delete("/admin/settings/updates/state", updates::dismiss);
             route.put("/admin/settings/updates/auto", updates::auto_update);
             route.get("/admin/settings/backups", backups::show);

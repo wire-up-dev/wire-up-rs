@@ -17,7 +17,18 @@ pub fn configure() -> ApplicationBuilder {
         .with_migrations(migrations())
         .with_schema(laravel::db::schema!("database/schema"))
         .with_config(|config, _| crate::services::mailer::configure(&mut config.mail))
-        .with_services(|app| crate::services::mailer::register(app.mail()))
+        .with_services(|app| {
+            crate::services::mailer::register(app.mail());
+
+            let arguments = std::env::args().collect::<Vec<_>>();
+            let watches = !matches!(
+                app.config().app.env,
+                laravel::config::app::Environment::Testing | laravel::config::app::Environment::Local
+            );
+            if watches && crate::services::updater::restarts_on_update(&arguments) {
+                crate::services::updater::watch_binary();
+            }
+        })
         .with_auth(|auth, _| {
             auth.session::<model::Users<User>>();
         })

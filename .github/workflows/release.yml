@@ -1,0 +1,86 @@
+name: Release
+
+on:
+    push:
+        tags:
+            - 'v*.*.*'
+
+permissions:
+    contents: write
+
+concurrency:
+    group: release-${{ github.ref }}
+
+jobs:
+    build:
+        name: Build ${{ matrix.platform }}
+        runs-on: ${{ matrix.runner }}
+        strategy:
+            matrix:
+                include:
+                    - platform: x86_64-linux
+                      runner: ubuntu-latest
+                    - platform: aarch64-linux
+                      runner: ubuntu-24.04-arm
+        env:
+            CARGO_TERM_COLOR: always
+            CARGO_BUILD_BUILD_DIR: '{workspace-root}/target'
+        steps:
+            - uses: actions/checkout@v7
+
+            - name: Check the version
+              env:
+                  TAG: ${{ github.ref_name }}
+              run: |
+                  version="v$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
+                  [ "$version" = "$TAG" ] || { echo "Cargo.toml says $version, but the tag is $TAG." >&2; exit 1; }
+
+            - uses: dtolnay/rust-toolchain@stable
+
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: 24
+                  cache: npm
+
+            - name: Build assets
+              run: |
+                  npm ci
+                  npm run build
+
+            - name: Build the binary
+              run: cargo build --release --locked
+
+            - name: Package
+              run: |
+                  mkdir -p package/public package/resources
+                  cp "$(find target -path '*/release/wireup' -type f | head -n 1)" package/wireup
+                  cp -R public/build package/public/build
+                  cp -R resources/views package/resources/views
+                  tar -czf "wireup-${{ matrix.platform }}.tar.gz" -C package .
+
+            - uses: actions/upload-artifact@v5
+              with:
+                  name: wireup-${{ matrix.platform }}
+                  path: wireup-${{ matrix.platform }}.tar.gz
+
+    draft:
+        name: Draft the release
+        needs: build
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
+
+            - uses: actions/download-artifact@v5
+              with:
+                  path: archives
+                  merge-multiple: true
+
+            - name: Checksums
+              working-directory: archives
+              run: sha256sum wireup-*.tar.gz > SHA256SUMS
+
+            - name: Create the draft
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  TAG: ${{ github.ref_name }}
+              run: gh release create "$TAG" archives/* --draft --verify-tag --title "$TAG" --generate-notes

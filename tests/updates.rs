@@ -1,9 +1,11 @@
+use app::jobs::RunSystemUpdate;
 use app::models::{Role, User};
 use app::services::settings;
 use app::services::site_settings::SiteSettings;
 use app::services::updates::{self, CHECKSUMS, SIGNATURE};
 use laravel::http::client::{self, HttpFake, Request};
 use laravel::model::create;
+use laravel::queue;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
@@ -162,4 +164,42 @@ async fn automatic_updates_and_finished_states_are_saved_from_the_tab(app: Appli
         props(&app, &owner, "/admin/settings/updates").await["auto_update"],
         false
     );
+}
+
+#[laravel::test]
+async fn update_now_queues_the_offered_release_once(app: Application) {
+    let _http = releases_fake(200);
+    let queue = queue::fake();
+    let owner = owner().await;
+    updates::check().await;
+
+    app.post("/admin/settings/updates/run")
+        .acting_as(&owner)
+        .await
+        .assert_redirect();
+
+    assert_eq!(updates::state().await.status, "pending");
+    assert_eq!(updates::state().await.tag.as_deref(), Some("v98.1.0"));
+    queue.assert_pushed_where::<RunSystemUpdate>(|job| job.tag == "v98.1.0");
+
+    app.post("/admin/settings/updates/run")
+        .acting_as(&owner)
+        .await
+        .assert_redirect();
+    queue.assert_pushed_times::<RunSystemUpdate>(1);
+}
+
+#[laravel::test]
+async fn the_nightly_check_queues_an_update_only_when_automatic_updates_are_on(app: Application) {
+    let _http = releases_fake(200);
+    let queue = queue::fake();
+
+    app.command("wireup:check").await.assert_successful();
+    queue.assert_pushed_times::<RunSystemUpdate>(0);
+
+    settings::update([("auto_update".to_owned(), json!(true))])
+        .await
+        .unwrap();
+    app.command("wireup:check").await.assert_successful();
+    queue.assert_pushed_where::<RunSystemUpdate>(|job| job.tag == "v98.1.0");
 }

@@ -197,6 +197,7 @@ const ROUTES: &[AdminRoute] = &[
     ),
     get("/admin/settings/updates", SETTINGS),
     write("POST", "/admin/settings/updates/check", SETTINGS_EDIT),
+    write("POST", "/admin/settings/updates/run", SETTINGS_EDIT),
     write("DELETE", "/admin/settings/updates/state", SETTINGS_EDIT),
     write("PUT", "/admin/settings/updates/auto", SETTINGS_EDIT),
     get("/admin/settings/backups", SETTINGS),

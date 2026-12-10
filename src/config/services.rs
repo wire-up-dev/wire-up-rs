@@ -54,6 +54,18 @@ pub struct Backups {
 pub struct Updates {
     #[env("WIREUP_RELEASES_REPO")]
     pub repository: Option<String>,
+    #[env("WIREUP_BINARY_PATH")]
+    pub binary: Option<String>,
+    #[env("WIREUP_BUILD_PATH")]
+    pub build: Option<String>,
+    #[env("WIREUP_VIEWS_PATH")]
+    pub views: Option<String>,
+    #[env("WIREUP_UPDATES_PATH")]
+    pub work: Option<String>,
+    #[env("WIREUP_SERVER_UPDATE_LOCK")]
+    pub lock: Option<String>,
+    #[env("WIREUP_RELEASE_SIGNERS")]
+    pub signers: Option<String>,
 }
 
 #[derive(Debug, Clone, Section)]

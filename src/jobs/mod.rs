@@ -6,6 +6,7 @@ mod post_order_to_slack;
 mod post_submission_to_slack;
 mod run_backup;
 mod run_site_import;
+mod run_system_update;
 mod subscribe_to_newsletter;
 
 pub use copy_backup_offsite::CopyBackupOffsite;
@@ -16,4 +17,5 @@ pub use post_order_to_slack::PostOrderToSlack;
 pub use post_submission_to_slack::PostSubmissionToSlack;
 pub use run_backup::RunBackup;
 pub use run_site_import::RunSiteImport;
+pub use run_system_update::RunSystemUpdate;
 pub use subscribe_to_newsletter::SubscribeToNewsletter;

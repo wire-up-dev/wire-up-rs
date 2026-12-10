@@ -1,0 +1,16 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <p>{{ greeting }}</p>
+    <p>{{ summary }}</p>
+    {% if output %}
+        <p>{{ output_label }}</p>
+        <p>{{ output }}</p>
+    {% endif %}
+    {% if closing %}
+        <p>{{ closing }}</p>
+    {% endif %}
+
+    {{ mail.button(action, url, "error" if failed else "primary") }}
+{% endblock %}
