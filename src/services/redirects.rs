@@ -781,7 +781,7 @@ pub fn raw_encode(text: &str) -> String {
     encoded
 }
 
-fn raw_decode(text: &str) -> String {
+pub fn raw_decode(text: &str) -> String {
     percent_decode(text, false)
 }
 

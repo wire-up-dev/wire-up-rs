@@ -33,3 +33,13 @@ pub struct Slack {
     #[env("SLACK_WEBHOOK_URL")]
     pub webhook_url: Option<String>,
 }
+
+#[derive(Debug, Clone, Section)]
+pub struct BotBlock {
+    #[env("LARAVEL_BOT_BLOCK_ENABLE")]
+    pub enabled: Option<bool>,
+    #[env("LARAVEL_BOT_BLOCK_RESPONSE_CODE", default = 403)]
+    pub response_code: u16,
+    #[env("LARAVEL_BOT_BLOCK_MONITOR_KEY")]
+    pub monitor_key: Option<String>,
+}
