@@ -11,7 +11,6 @@ use crate::http::handlers::users::{authorize, toast};
 use crate::localization;
 use crate::models::behaviours::HasPublishing;
 use crate::models::{Page, User};
-use crate::services::activity_log::{ActivityEvent, entry};
 use crate::services::content_editor::editor_locales;
 use crate::services::menu_resolver::{BADGE_COLORS, MENU_ICONS};
 use crate::services::site_settings::{BUILTIN_MENUS, SiteSettings, normalize_menu_display};
@@ -407,14 +406,7 @@ pub async fn update(auth: Auth<User>, form: ValidRequest<MenusForm>) -> laravel:
         }));
     }
 
-    let changed = settings::set([("menus".to_owned(), Value::Array(payload))]).await?;
-
-    if !changed.is_empty() {
-        entry(ActivityEvent::SettingsUpdated)
-            .properties(json!({ "keys": changed }))
-            .record()
-            .await;
-    }
+    settings::update([("menus".to_owned(), Value::Array(payload))]).await?;
 
     Ok(Redirect::back().with(
         "toast",

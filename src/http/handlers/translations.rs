@@ -9,7 +9,6 @@ use serde_json::{Map, Value, json};
 use crate::http::handlers::users::{authorize, toast};
 use crate::localization;
 use crate::models::User;
-use crate::services::activity_log::{ActivityEvent, entry};
 use crate::services::site_settings::SiteSettings;
 use crate::services::{settings, ui_strings};
 
@@ -110,14 +109,7 @@ pub async fn update(auth: Auth<User>, form: ValidRequest<TranslationString>) -> 
         }
     }
 
-    let changed = settings::set([("ui_translations".to_owned(), Value::Object(clean))]).await?;
-
-    if !changed.is_empty() {
-        entry(ActivityEvent::SettingsUpdated)
-            .properties(json!({ "keys": changed }))
-            .record()
-            .await;
-    }
+    settings::update([("ui_translations".to_owned(), Value::Object(clean))]).await?;
 
     Ok(Redirect::back().with(
         "toast",

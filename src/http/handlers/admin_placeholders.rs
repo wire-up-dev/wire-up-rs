@@ -25,10 +25,6 @@ const fn settings(path: &'static str, title: &'static str, ability: &'static str
 }
 
 pub const PLACEHOLDERS: &[Placeholder] = &[
-    settings(SETTINGS_HOME, "General", "settings.view"),
-    settings("/admin/settings/identity", "Identity", "settings.view"),
-    settings("/admin/settings/social", "Social", "settings.view"),
-    settings("/admin/settings/cookie-consent", "Cookie consent", "settings.view"),
     settings("/admin/settings/design", "Design", "settings.view"),
     settings("/admin/settings/integrations", "App Integrations", "settings.view"),
     settings("/admin/settings/webhooks", "Webhooks", "settings.view"),

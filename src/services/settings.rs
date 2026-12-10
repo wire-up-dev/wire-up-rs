@@ -4,10 +4,11 @@ use std::sync::Arc;
 use laravel::model::create;
 use laravel::time::ToSpan;
 use laravel::{cache, context, crypt, db};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::integrations;
 use crate::models::Setting;
+use crate::services::activity_log::{ActivityEvent, entry};
 use crate::services::page_cache;
 
 pub const CACHE_KEY: &str = "site-config";
@@ -95,6 +96,19 @@ pub async fn set(values: impl IntoIterator<Item = (String, Value)>) -> laravel::
     .await?;
 
     flush().await?;
+
+    Ok(changed)
+}
+
+pub async fn update(values: impl IntoIterator<Item = (String, Value)>) -> laravel::Result<Vec<String>> {
+    let changed = set(values).await?;
+
+    if !changed.is_empty() {
+        entry(ActivityEvent::SettingsUpdated)
+            .properties(json!({ "keys": changed }))
+            .record()
+            .await;
+    }
 
     Ok(changed)
 }

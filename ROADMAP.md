@@ -303,6 +303,15 @@ The largest frontend phase. Everything here is Vue on the component library abov
     - The side card shows how many strings are left and done, and "Hide translated" filters the list. Both work on the page without a request.
     - Anyone with `settings.view` can see the page, read-only; saving needs `settings.edit`.
     - Tested in `tests/translations_admin.rs`.
+  - Done 2026-12-09 (general, identity, social, cookie consent): the four tabs replace their placeholders. Each is a `Settings/*.vue` page over its own handler (`general_settings.rs`, `identity.rs`, `social.rs`, `cookie_consent.rs`), saved with PUT on the tab's own URL.
+    - General: homepage, communication email, languages (the default is always kept; a change flushes the page cache and records `settings.languages_updated`), currency, sign-ups, staff two-factor and the page cache switch. `DELETE /admin/settings/page-cache` clears saved copies.
+    - Identity: per-language title (3–120 characters) and tagline (up to 255), favicon and default share image through the media selector, and noindex. The sidebar previews the search result and the social card, and errors switch to the language that has them.
+    - Social: the seven platform URLs (only filled `http(s)` links are kept) and the icon style.
+    - Cookie consent: the on/off switch, a rich-text message (sanitised like block HTML) and the three button labels per language, prefilled with the visitor-facing defaults for each language, with a live preview.
+    - `settings::update` saves values and records `settings.updated` when anything changed; menus and translations use it too.
+    - Validation messages match PHP's friendly ones.
+    - Tested in `tests/site_settings_admin.rs`.
+    - CI now removes the runner's unused .NET, Android, GHC and CodeQL toolchains before the Rust job: linking the 46 test binaries ran the runner out of disk ("ld terminated with signal 7").
 
 Gate: rebuild one of the six live sites from scratch through the Rust admin only, with no MCP, and export a bundle that imports cleanly into the PHP app.
 

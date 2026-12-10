@@ -4,8 +4,8 @@ use laravel::prelude::*;
 
 use crate::http::handlers::{
     access_tokens, account, admin, admin_account, admin_placeholders, admin_search, auth, block_sources, categories,
-    content_types, media, menus, pages, passkeys, record_library, records, redirects, roles, site, translations, ui,
-    users,
+    content_types, cookie_consent, general_settings, identity, media, menus, pages, passkeys, record_library, records,
+    redirects, roles, site, social, translations, ui, users,
 };
 use crate::http::middleware::{SECURITY_PATH, cache_public_pages, only_admins, require_two_factor};
 
@@ -92,6 +92,15 @@ pub fn routes(route: &mut Router) {
             route.delete("/admin/settings/content-types/{content_type}", content_types::destroy);
             route.get("/admin/settings/translations", translations::edit);
             route.put("/admin/settings/translations", translations::update);
+            route.get("/admin/settings/general", general_settings::edit);
+            route.put("/admin/settings/general", general_settings::update);
+            route.delete("/admin/settings/page-cache", general_settings::clear_page_cache);
+            route.get("/admin/settings/identity", identity::edit);
+            route.put("/admin/settings/identity", identity::update);
+            route.get("/admin/settings/social", social::edit);
+            route.put("/admin/settings/social", social::update);
+            route.get("/admin/settings/cookie-consent", cookie_consent::edit);
+            route.put("/admin/settings/cookie-consent", cookie_consent::update);
             route.get("/admin/settings/menus", menus::edit);
             route.put("/admin/settings/menus", menus::update);
             route.get("/admin/redirects", redirects::index);
