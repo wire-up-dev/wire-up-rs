@@ -109,6 +109,73 @@ impl FieldType {
         )
     }
 
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Text => "Text",
+            Self::Textarea => "Text area",
+            Self::RichText => "Rich text",
+            Self::Number => "Number",
+            Self::Money => "Money",
+            Self::Date => "Date",
+            Self::Datetime => "Date & time",
+            Self::Boolean => "Toggle",
+            Self::Select => "Dropdown",
+            Self::Photo => "Photo",
+            Self::Video => "Video",
+            Self::Audio => "Audio",
+            Self::Document => "Document",
+            Self::MediaGallery => "Media gallery",
+            Self::Url => "Link",
+            Self::Email => "Email",
+            Self::Color => "Color",
+            Self::Tags => "Tags",
+            Self::MultiSelect => "Multiple choice",
+            Self::Relationship => "Linked records",
+        }
+    }
+
+    pub const fn icon(self) -> &'static str {
+        match self {
+            Self::Text => "bars-3-bottom-left",
+            Self::Textarea => "bars-4",
+            Self::RichText => "document-text",
+            Self::Number => "hashtag",
+            Self::Money => "banknotes",
+            Self::Date => "calendar",
+            Self::Datetime => "clock",
+            Self::Boolean => "check-circle",
+            Self::Select => "chevron-up-down",
+            Self::Photo => "photo",
+            Self::Video => "video-camera",
+            Self::Audio => "speaker-wave",
+            Self::Document => "document",
+            Self::MediaGallery => "squares-2x2",
+            Self::Url => "link",
+            Self::Email => "envelope",
+            Self::Color => "swatch",
+            Self::Tags => "tag",
+            Self::MultiSelect => "list-bullet",
+            Self::Relationship => "arrows-right-left",
+        }
+    }
+
+    pub const fn is_translatable_by_default(self) -> bool {
+        matches!(self, Self::Text | Self::Textarea | Self::RichText | Self::Select)
+    }
+
+    pub const fn default_placement(self) -> FieldPlacement {
+        match self {
+            Self::Textarea | Self::RichText | Self::Video | Self::Audio | Self::MediaGallery | Self::Relationship => {
+                FieldPlacement::Main
+            }
+            _ => FieldPlacement::Sidebar,
+        }
+    }
+
+    pub const fn supports_options(self) -> bool {
+        matches!(self, Self::Select | Self::MultiSelect)
+    }
+
     pub const fn is_compact(self) -> bool {
         matches!(
             self,
@@ -133,6 +200,24 @@ pub enum FieldPlacement {
 }
 
 impl FieldPlacement {
+    pub const ALL: [Self; 3] = [Self::Main, Self::Sidebar, Self::Hidden];
+
+    pub const fn value(self) -> &'static str {
+        match self {
+            Self::Main => "main",
+            Self::Sidebar => "sidebar",
+            Self::Hidden => "hidden",
+        }
+    }
+
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Main => "Main",
+            Self::Sidebar => "Sidebar",
+            Self::Hidden => "Hidden",
+        }
+    }
+
     pub fn from_value(value: &str) -> Option<Self> {
         match value {
             "main" => Some(Self::Main),

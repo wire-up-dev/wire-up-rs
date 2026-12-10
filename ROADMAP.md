@@ -289,6 +289,14 @@ The largest frontend phase. Everything here is Vue on the component library abov
     - `src/services/lucide.rs` fetches the Lucide icon from unpkg, sanitises it, and caches it for ten years, as PHP's `LucideIconService` does. Saving stores the SVG on the item, drops the page from link items and the URL from page items, and records `settings.updated`.
     - Anyone with `settings.view` can see the page; saving needs `settings.edit`.
     - Tested in `tests/menus_admin.rs`.
+  - Done 2026-12-09 (content types): `/admin/settings/content-types` is `Settings/ContentTypes.vue` over `src/http/handlers/content_types.rs`, replacing the placeholder.
+    - The Add menu offers the seven presets from `src/services/record_type_presets.rs` (a port of `RecordTypePresets`), hiding any whose key or URL prefix is taken, plus a custom type. Types and fields reorder by drag and drop.
+    - Each type has its name, a name per extra language, URL prefix, admin only, breadcrumbs, own page, listing, sell and book switches. Turning on selling or booking adds the missing price, billing, shipping or booking fields straight away, as PHP did.
+    - Each field has its placement, label, key, type, help text, the linked type and "allow several" for linked records, options for dropdowns, and the required, translatable, show in list, sortable, searchable and filterable switches where the type allows them. `FieldType` gained the PHP labels, icons and defaults; the two missing icons (`banknotes`, `bars-4`) were added to the admin icon set.
+    - Validation and messages match PHP, including reserved prefixes and field keys, duplicate keys and prefixes, and links to unsaved types. Errors open the failing type and field.
+    - `src/services/record_types.rs` ports the create, update and delete actions: new types get a unique key, abilities for the preset roles, and a released prefix. A new prefix moves the records' addresses and adds the redirects. Becoming admin only makes the records' documents private. Delete refuses a type with records or one other types link to, shows that in the "Type in use" dialog, and removes the type's names and abilities. Activity entries match PHP, and record type changes clear the guest page cache.
+    - Anyone with `settings.view` can see the page; saving and deleting need `settings.edit`.
+    - Tested in `tests/content_types_admin.rs`.
 
 Gate: rebuild one of the six live sites from scratch through the Rust admin only, with no MCP, and export a bundle that imports cleanly into the PHP app.
 

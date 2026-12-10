@@ -30,6 +30,8 @@ pub mod record_editor;
 pub mod record_field_text;
 pub mod record_neighbour_query;
 pub mod record_schema;
+pub mod record_type_presets;
+pub mod record_types;
 pub mod record_view;
 pub mod redirects;
 pub mod role_presets;

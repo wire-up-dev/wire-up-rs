@@ -1,0 +1,316 @@
+use app::models::{Activity, Record, RecordType, Redirect, Role, Slug, User};
+use app::services::record_types;
+use laravel::db::Json;
+use laravel::model::{MorphType, create};
+use laravel::testing::prelude::*;
+use serde_json::{Value, json};
+
+async fn user_with_abilities(abilities: &[&str]) -> User {
+    let abilities: Vec<String> = abilities.iter().map(|ability| (*ability).to_owned()).collect();
+    let role = Role::factory()
+        .state(move |role, _| role.abilities(Json(abilities.clone())))
+        .create()
+        .await
+        .unwrap();
+
+    create!(User::factory().role(&role) {}).await.unwrap()
+}
+
+fn field(key: &str, kind: &str, label: &str) -> Value {
+    json!({
+        "key": key,
+        "type": kind,
+        "label": label,
+        "required": false,
+        "translatable": true,
+        "column": false,
+        "sortable": false,
+        "searchable": false,
+        "filterable": false,
+        "help": "",
+        "options": "",
+        "prefills": null,
+        "record_type": "",
+        "multiple": false,
+        "placement": "sidebar",
+    })
+}
+
+fn kind(id: Option<i64>, key: &str, name: &str, prefix: &str, fields: Vec<Value>) -> Value {
+    json!({
+        "id": id,
+        "key": key,
+        "name": name,
+        "translations": {},
+        "slug_prefix": prefix,
+        "icon": "rectangle-stack",
+        "breadcrumbs": false,
+        "has_detail_page": true,
+        "has_index_page": false,
+        "sellable": false,
+        "bookable": false,
+        "admin_only": false,
+        "fields": fields,
+    })
+}
+
+async fn types() -> Vec<RecordType> {
+    RecordType::query()
+        .order_by(RecordType::position.asc())
+        .get()
+        .await
+        .unwrap()
+}
+
+#[laravel::test]
+async fn the_content_types_page_lists_types_usage_and_presets(app: Application) {
+    let viewer = user_with_abilities(&["settings.view"]).await;
+    let outsider = user_with_abilities(&["pages.view"]).await;
+    let services = RecordType::factory()
+        .state(|record_type, _| record_type.key("service").name("Services"))
+        .create()
+        .await
+        .unwrap();
+    RecordType::factory()
+        .state(|record_type, _| {
+            record_type.name("Staff").fields(Some(json!([
+                { "key": "offers", "type": "relationship", "label": { "en": "Offers" }, "record_type": "service" }
+            ])))
+        })
+        .create()
+        .await
+        .unwrap();
+    create!(Record::factory() { record_type_id: services.id })
+        .await
+        .unwrap();
+
+    app.get("/admin/settings/content-types")
+        .acting_as(&outsider)
+        .await
+        .assert_forbidden();
+
+    app.get("/admin/settings/content-types")
+        .acting_as(&viewer)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Settings/ContentTypes")
+        .has_count("types", 2)
+        .equals("types.0.name", "Services")
+        .equals("types.0.record_count", 1)
+        .equals("types.0.linked_from", json!(["Staff → Offers"]))
+        .equals("types.1.fields.0.label", "Offers")
+        .equals("types.1.fields.0.placement", "main")
+        .has_count("presets", 7)
+        .equals("presets.0.key", "product")
+        .equals("can_edit", false);
+
+    app.put("/admin/settings/content-types")
+        .acting_as(&viewer)
+        .json(json!({ "types": [] }))
+        .await
+        .assert_forbidden();
+    app.delete(format!("/admin/settings/content-types/{}", services.id))
+        .acting_as(&viewer)
+        .await
+        .assert_forbidden();
+}
+
+#[laravel::test]
+async fn editors_save_content_types_with_friendly_errors(app: Application) {
+    let editor = user_with_abilities(&["settings.view", "settings.edit"]).await;
+    let manager = Role::query().filter(Role::key.eq("editor")).first().await.unwrap();
+
+    app.put("/admin/settings/content-types")
+        .acting_as(&editor)
+        .from("/admin/settings/content-types")
+        .json(json!({ "types": [
+            kind(None, "", "", "admin", vec![field("title", "text", "Title")]),
+            kind(None, "", "Things", "Bad Prefix", vec![
+                field("a", "text", ""),
+                field("a", "nope", "Second"),
+                field("link", "relationship", "Link"),
+            ]),
+        ] }))
+        .await
+        .assert_invalid_messages(&[
+            ("types.0.name", "The name field is required."),
+            ("types.0.slug_prefix", "That URL prefix is reserved. Choose another."),
+            ("types.0.fields.0.key", "That field key is reserved. Choose another."),
+            (
+                "types.1.slug_prefix",
+                "Use lowercase letters, numbers and hyphens only.",
+            ),
+            ("types.1.fields.0.key", "Each field needs a unique key."),
+            ("types.1.fields.0.label", "The field 1 label field is required."),
+            ("types.1.fields.1.type", "The selected Second type is invalid."),
+            (
+                "types.1.fields.2.record_type",
+                "Choose which content type this field links to.",
+            ),
+        ]);
+
+    app.put("/admin/settings/content-types")
+        .acting_as(&editor)
+        .from("/admin/settings/content-types")
+        .json(json!({ "types": [
+            kind(None, "", "Case studies", "work", vec![]),
+            kind(None, "", "Case studies", "work", vec![]),
+        ] }))
+        .await
+        .assert_invalid_messages(&[
+            ("types.0.slug_prefix", "Each content type needs a unique URL prefix."),
+            ("types.1.slug_prefix", "Each content type needs a unique URL prefix."),
+        ]);
+    assert!(types().await.is_empty());
+
+    let mut product = kind(
+        None,
+        "product",
+        "Products",
+        "products",
+        vec![field("sku", "text", "SKU")],
+    );
+    product["sellable"] = json!(true);
+    product["translations"] = json!({ "fr": "Produits" });
+    let mut studies = kind(
+        None,
+        "",
+        "Case studies",
+        "work",
+        vec![field("client", "text", "Client")],
+    );
+    studies["admin_only"] = json!(true);
+    studies["breadcrumbs"] = json!(true);
+
+    app.put("/admin/settings/content-types")
+        .acting_as(&editor)
+        .from("/admin/settings/content-types")
+        .json(json!({ "types": [studies, product] }))
+        .await
+        .assert_redirect_to("/admin/settings/content-types")
+        .assert_session_present("toast");
+
+    let saved = types().await;
+    assert_eq!(saved.len(), 2);
+    assert_eq!(saved[0].key, "case_studies");
+    assert!(saved[0].admin_only);
+    assert!(!saved[0].breadcrumbs);
+    assert!(!saved[0].has_detail_page);
+    assert_eq!(saved[1].key, "product");
+    assert!(saved[1].sellable);
+    let keys: Vec<String> = saved[1]
+        .field_list()
+        .iter()
+        .map(|field| field["key"].as_str().unwrap().to_owned())
+        .collect();
+    assert_eq!(keys, ["sku", "current_price", "billing", "shippable"]);
+    assert_eq!(saved[1].field_list()[0]["label"], json!({ "en": "SKU" }));
+    assert_eq!(
+        record_types::name_translations(saved[1].id).await.unwrap().get("fr"),
+        Some(&"Produits".to_owned())
+    );
+    let manager = Role::find(manager.unwrap().id).await.unwrap().unwrap();
+    assert!(
+        manager
+            .abilities
+            .0
+            .iter()
+            .any(|ability| ability == "records.product.view")
+    );
+    assert_eq!(
+        Activity::query()
+            .filter(Activity::event.eq("record_type.created"))
+            .count()
+            .await
+            .unwrap(),
+        2
+    );
+}
+
+#[laravel::test]
+async fn renaming_a_prefix_moves_record_addresses(app: Application) {
+    let editor = user_with_abilities(&["settings.view", "settings.edit"]).await;
+    let projects = RecordType::factory()
+        .state(|record_type, _| record_type.key("project").name("Projects").slug_prefix("projects"))
+        .create()
+        .await
+        .unwrap();
+    let record = create!(Record::factory() { record_type_id: projects.id })
+        .await
+        .unwrap();
+    let slug = create!(Slug {
+        slug: "alpha",
+        base_path: "projects",
+        locale: "en",
+        sluggable_type: MorphType::of::<Record>(),
+        sluggable_id: record.id,
+    })
+    .await
+    .unwrap();
+
+    app.put("/admin/settings/content-types")
+        .acting_as(&editor)
+        .json(json!({ "types": [kind(Some(projects.id), "project", "Work", "work", vec![])] }))
+        .await
+        .assert_redirect();
+
+    let moved = Slug::find(slug.id).await.unwrap().unwrap();
+    assert_eq!(moved.base_path, "work");
+    assert!(
+        Redirect::query()
+            .filter(Redirect::from.eq("/projects/*"))
+            .exists()
+            .await
+            .unwrap()
+    );
+    let updated = RecordType::find(projects.id).await.unwrap().unwrap();
+    assert_eq!(updated.name, "Work");
+    assert_eq!(updated.key, "project");
+}
+
+#[laravel::test]
+async fn types_in_use_cannot_be_deleted(app: Application) {
+    let editor = user_with_abilities(&["settings.view", "settings.edit"]).await;
+    let used = RecordType::factory()
+        .state(|record_type, _| record_type.key("event"))
+        .create()
+        .await
+        .unwrap();
+    let unused = RecordType::factory()
+        .state(|record_type, _| record_type.key("job"))
+        .create()
+        .await
+        .unwrap();
+    create!(Record::factory() { record_type_id: used.id }).await.unwrap();
+    record_types::sync_name_translations(unused.id, &[("fr".to_owned(), "Emplois".to_owned())].into())
+        .await
+        .unwrap();
+    let role = Role::factory()
+        .state(|role, _| {
+            role.abilities(Json(vec![
+                "records.job.view".to_owned(),
+                "records.event.view".to_owned(),
+            ]))
+        })
+        .create()
+        .await
+        .unwrap();
+
+    app.delete(format!("/admin/settings/content-types/{}", used.id))
+        .acting_as(&editor)
+        .await
+        .assert_redirect();
+    assert!(RecordType::find(used.id).await.unwrap().is_some());
+
+    app.delete(format!("/admin/settings/content-types/{}", unused.id))
+        .acting_as(&editor)
+        .await
+        .assert_redirect();
+    assert!(RecordType::find(unused.id).await.unwrap().is_none());
+    assert!(record_types::name_translations(unused.id).await.unwrap().is_empty());
+    assert_eq!(
+        Role::find(role.id).await.unwrap().unwrap().abilities.0,
+        ["records.event.view"]
+    );
+}

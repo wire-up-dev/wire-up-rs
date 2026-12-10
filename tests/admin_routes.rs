@@ -119,6 +119,8 @@ const ROUTES: &[AdminRoute] = &[
     get("/admin/settings/menus", SETTINGS),
     write("PUT", "/admin/settings/menus", SETTINGS_EDIT),
     get("/admin/settings/content-types", SETTINGS),
+    write("PUT", "/admin/settings/content-types", SETTINGS_EDIT),
+    write("DELETE", "/admin/settings/content-types/{content_type}", SETTINGS_EDIT),
     get("/admin/settings/translations", SETTINGS),
     get("/admin/settings/integrations", SETTINGS),
     get("/admin/settings/webhooks", SETTINGS),
@@ -223,6 +225,7 @@ impl Fixtures {
             .replace("{media}", "1")
             .replace("{redirect}", "1")
             .replace("{category}", &self.category.id.to_string())
+            .replace("{content_type}", &self.record.record_type_id.to_string())
             .replace("{path}", "1")
             .replace("{record_type}", "news")
             .replace("{record}", &self.record.id.to_string())

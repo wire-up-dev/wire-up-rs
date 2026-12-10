@@ -1,7 +1,7 @@
 use laravel::event::{Event, listener};
 use laravel::model::{Created, Deleted, Updated};
 
-use crate::models::{Category, Page, Record};
+use crate::models::{Category, Page, Record, RecordType};
 use crate::services::page_cache;
 
 #[listener]
@@ -46,5 +46,20 @@ pub async fn category_updated(_: Event<Updated<Category>>) -> laravel::Result<()
 
 #[listener]
 pub async fn category_deleted(_: Event<Deleted<Category>>) -> laravel::Result<()> {
+    page_cache::flush().await
+}
+
+#[listener]
+pub async fn record_type_created(_: Event<Created<RecordType>>) -> laravel::Result<()> {
+    page_cache::flush().await
+}
+
+#[listener]
+pub async fn record_type_updated(_: Event<Updated<RecordType>>) -> laravel::Result<()> {
+    page_cache::flush().await
+}
+
+#[listener]
+pub async fn record_type_deleted(_: Event<Deleted<RecordType>>) -> laravel::Result<()> {
     page_cache::flush().await
 }
