@@ -2,7 +2,8 @@ use laravel::queue::{Queueable, job};
 use serde_json::json;
 
 use crate::services::activity_log::{ActivityEvent, entry};
-use crate::services::backups;
+use crate::services::site_settings::SiteSettings;
+use crate::services::{backups, offsite_backups};
 
 #[derive(Queueable)]
 pub struct RunBackup {
@@ -29,6 +30,7 @@ impl RunBackup {
             .by(self.user_id)
             .record()
             .await;
+        offsite_backups::copy_new_backup(&SiteSettings::current().await?, &archive).await;
         backups::mark_finished(&file).await?;
 
         Ok(())

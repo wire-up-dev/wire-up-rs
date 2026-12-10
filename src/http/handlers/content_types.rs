@@ -476,7 +476,7 @@ pub async fn update(auth: Auth<User>, form: ValidRequest<ContentTypesForm>) -> l
                 None => None,
             };
             let record_type = match existing {
-                Some(record_type) => record_types::update(record_type, attributes).await?,
+                Some(record_type) => Box::pin(record_types::update(record_type, attributes)).await?,
                 None => {
                     let base = record_types::key_base(text(kind, "key"), &attributes.name);
                     let key = record_types::unique_key(&base).await?;

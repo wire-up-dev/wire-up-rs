@@ -200,6 +200,11 @@ const ROUTES: &[AdminRoute] = &[
     write("PUT", "/admin/settings/backups", SETTINGS_EDIT),
     write("POST", "/admin/settings/backups/run", SETTINGS_EDIT),
     write("DELETE", "/admin/settings/backups/state", SETTINGS_EDIT),
+    write("PUT", "/admin/settings/backups/offsite", SETTINGS_EDIT),
+    write("POST", "/admin/settings/backups/offsite/test", SETTINGS_EDIT),
+    write("POST", "/admin/settings/backups/offsite/retry", SETTINGS_EDIT),
+    write("DELETE", "/admin/settings/backups/offsite/state", SETTINGS_EDIT),
+    get("/admin/settings/backups/offsite/{file}/download", SETTINGS_EDIT),
     get("/admin/settings/backups/{file}/download", SETTINGS_EDIT),
     write("DELETE", "/admin/settings/backups/{file}", SETTINGS_EDIT),
     get("/admin/settings/export-import", SETTINGS),
@@ -428,7 +433,8 @@ async fn staff_with_the_ability_open_each_page(app: Application) {
             | "/admin/media/{media}/file"
             | "/admin/img/{options}/{*path}"
             | "/admin/media/download"
-            | "/admin/settings/backups/{file}/download" => 404,
+            | "/admin/settings/backups/{file}/download"
+            | "/admin/settings/backups/offsite/{file}/download" => 404,
             _ => 200,
         };
 

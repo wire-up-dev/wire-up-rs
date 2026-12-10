@@ -205,6 +205,14 @@ pub fn routes(route: &mut Router) {
             route.put("/admin/settings/backups", backups::update);
             route.post("/admin/settings/backups/run", backups::start);
             route.delete("/admin/settings/backups/state", backups::dismiss);
+            route.put("/admin/settings/backups/offsite", backups::update_offsite);
+            route.post("/admin/settings/backups/offsite/test", backups::test_offsite);
+            route.post("/admin/settings/backups/offsite/retry", backups::retry_offsite);
+            route.delete("/admin/settings/backups/offsite/state", backups::dismiss_offsite);
+            route.get(
+                "/admin/settings/backups/offsite/{file}/download",
+                backups::download_offsite,
+            );
             route.get("/admin/settings/backups/{file}/download", backups::download);
             route.delete("/admin/settings/backups/{file}", backups::destroy);
             route.get("/admin/settings/export-import", export_import::show);

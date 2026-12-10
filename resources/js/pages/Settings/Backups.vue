@@ -15,6 +15,7 @@ import {
     Callout,
     Dropdown,
     Heading,
+    Icon,
     Input,
     Menu,
     MenuItem,
@@ -32,6 +33,7 @@ import {
     TableColumns,
     TableRow,
     Text,
+    Tooltip,
 } from '@/components/ui';
 
 interface BackupRow {
@@ -39,6 +41,20 @@ interface BackupRow {
     kind: 'automatic' | 'manual' | 'update';
     bytes: number;
     created_at: string;
+}
+
+interface OffsiteState {
+    status: 'copying' | 'failed' | 'stalled';
+    file: string | null;
+    output: string | null;
+}
+
+interface OffsiteSettings {
+    connected: boolean;
+    location: string;
+    hint: string;
+    keep: number;
+    form: { endpoint: string; region: string; bucket: string; folder: string; access_key: string };
 }
 
 interface BackupState {
@@ -53,11 +69,30 @@ const props = defineProps<{
     state: BackupState;
     backups?: BackupRow[];
     disk?: { used: number; free: number | null };
+    offsite: OffsiteSettings;
+    offsite_state: OffsiteState | null;
+    offsite_files?: BackupRow[] | null;
 }>();
 
 const base = '/admin/settings/backups';
+const endpointExample = 'https://…r2.cloudflarestorage.com';
 const form = useForm({ ...props.settings });
-const busy = computed(() => props.state.status === 'pending' || props.state.status === 'running');
+const offsiteForm = useForm({
+    enabled: props.offsite.connected,
+    ...props.offsite.form,
+    secret_key: '',
+    keep: props.offsite.keep,
+});
+const copying = computed(() => props.offsite_state?.status === 'copying');
+const busy = computed(() => props.state.status === 'pending' || props.state.status === 'running' || copying.value);
+const rows = computed(() => {
+    const remote = new Map((props.offsite_files ?? []).map((row) => [row.file, row]));
+    const merged = (props.backups ?? []).map((row) => ({ ...row, local: true, offsite: remote.delete(row.file) }));
+
+    return [...merged, ...[...remote.values()].map((row) => ({ ...row, local: false, offsite: true }))].sort((a, b) =>
+        `${b.created_at}${b.file}`.localeCompare(`${a.created_at}${a.file}`),
+    );
+});
 const deleting = ref<BackupRow | null>(null);
 
 const kinds: Record<BackupRow['kind'], { label: string; color: string }> = {
@@ -68,9 +103,13 @@ const kinds: Record<BackupRow['kind'], { label: string; color: string }> = {
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
-warnWhenDirty(() => form.isDirty && !form.processing);
+warnWhenDirty(() => (form.isDirty && !form.processing) || (offsiteForm.isDirty && !offsiteForm.processing));
 
-const poll = usePoll(3000, { only: ['state', 'backups', 'disk'] }, { autoStart: false });
+const poll = usePoll(
+    3000,
+    { only: ['state', 'backups', 'disk', 'offsite_state', 'offsite_files'] },
+    { autoStart: false },
+);
 
 watch(
     busy,
@@ -86,6 +125,32 @@ watch(
 
 function update(): void {
     form.put(base, { preserveScroll: true, onSuccess: () => form.defaults() });
+}
+
+function saveOffsite(): void {
+    offsiteForm.put(`${base}/offsite`, {
+        preserveScroll: true,
+        onSuccess: () => {
+            offsiteForm.secret_key = '';
+            offsiteForm.defaults();
+        },
+    });
+}
+
+function testOffsite(): void {
+    offsiteForm.post(`${base}/offsite/test`, { preserveScroll: true });
+}
+
+function retryOffsite(): void {
+    router.post(`${base}/offsite/retry`, {}, { preserveScroll: true, only: ['offsite_state'] });
+}
+
+function dismissOffsite(): void {
+    router.delete(`${base}/offsite/state`, { preserveScroll: true, only: ['offsite_state'] });
+}
+
+function downloadUrl(row: { file: string; local: boolean }): string {
+    return row.local ? `${base}/${row.file}/download` : `${base}/offsite/${row.file}/download`;
 }
 
 function backUpNow(): void {
@@ -181,6 +246,101 @@ function destroy(): void {
 
             <Separator variant="subtle" />
 
+            <form class="space-y-6" data-offsite-settings @submit.prevent="saveOffsite">
+                <Switch
+                    v-model="offsiteForm.enabled"
+                    align="left"
+                    label="Off-site copies"
+                    description="Copy every backup to Cloudflare R2, Backblaze B2, Amazon S3 or other S3-compatible storage, so losing the server doesn’t lose the backups."
+                    :disabled="!can_edit"
+                />
+
+                <template v-if="offsiteForm.enabled">
+                    <Text v-if="offsite.connected" data-offsite-location>
+                        Every backup is also copied to {{ offsite.location }}.
+                    </Text>
+
+                    <Input
+                        v-model="offsiteForm.endpoint"
+                        label="Endpoint"
+                        :placeholder="endpointExample"
+                        description="Leave blank for Amazon S3."
+                        :error="offsiteForm.errors.endpoint"
+                        :disabled="!can_edit"
+                    />
+
+                    <div class="grid gap-6 sm:grid-cols-2">
+                        <Input
+                            v-model="offsiteForm.bucket"
+                            label="Bucket"
+                            :error="offsiteForm.errors.bucket"
+                            :disabled="!can_edit"
+                        />
+                        <Input
+                            v-model="offsiteForm.region"
+                            label="Region"
+                            :error="offsiteForm.errors.region"
+                            :disabled="!can_edit"
+                        />
+                    </div>
+
+                    <Input
+                        v-model="offsiteForm.folder"
+                        label="Folder"
+                        badge="Optional"
+                        description="Lets several sites share one bucket."
+                        :error="offsiteForm.errors.folder"
+                        :disabled="!can_edit"
+                    />
+
+                    <div class="grid gap-6 sm:grid-cols-2">
+                        <Input
+                            v-model="offsiteForm.access_key"
+                            label="Access key ID"
+                            autocomplete="off"
+                            :error="offsiteForm.errors.access_key"
+                            :disabled="!can_edit"
+                        />
+                        <Input
+                            v-model="offsiteForm.secret_key"
+                            type="password"
+                            viewable
+                            autocomplete="new-password"
+                            label="Secret access key"
+                            :placeholder="offsite.connected ? offsite.hint : undefined"
+                            :error="offsiteForm.errors.secret_key"
+                            :disabled="!can_edit"
+                        />
+                    </div>
+
+                    <Input
+                        v-model="offsiteForm.keep"
+                        type="number"
+                        min="1"
+                        max="100"
+                        label="Copies to keep"
+                        description="Counted separately from the backups kept on this server."
+                        class="sm:max-w-xs"
+                        :error="offsiteForm.errors.keep"
+                        :disabled="!can_edit"
+                    />
+                </template>
+
+                <Text v-else-if="offsite.connected">
+                    Saving turns off off-site copies and forgets the storage keys. Copies already in the bucket stay
+                    there.
+                </Text>
+
+                <div v-if="can_edit && (offsiteForm.enabled || offsite.connected)" class="flex flex-wrap gap-2">
+                    <Button type="submit" variant="primary" :loading="offsiteForm.processing">Save</Button>
+                    <Tooltip v-if="offsiteForm.enabled" content="Writes, lists and deletes a small test file">
+                        <Button :disabled="offsiteForm.processing" data-offsite-test @click="testOffsite">Test</Button>
+                    </Tooltip>
+                </div>
+            </form>
+
+            <Separator variant="subtle" />
+
             <section class="space-y-6">
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <Heading size="lg">Backups</Heading>
@@ -230,6 +390,38 @@ function destroy(): void {
                     </template>
                 </Callout>
 
+                <Callout
+                    v-if="offsite_state && offsite_state.status === 'copying'"
+                    icon="cloud-arrow-up"
+                    variant="secondary"
+                    :heading="`Copying ${offsite_state.file} off-site…`"
+                    data-offsite-copying
+                />
+
+                <Callout
+                    v-else-if="offsite_state"
+                    icon="exclamation-triangle"
+                    variant="danger"
+                    :heading="`Copying ${offsite_state.file} off-site failed`"
+                    data-offsite-failed
+                >
+                    <pre
+                        v-if="offsite_state.output"
+                        class="mt-2 max-h-64 overflow-auto rounded-lg bg-zinc-900 p-3 text-xs whitespace-pre-wrap text-zinc-100"
+                        >{{ offsite_state.output }}</pre>
+                    <template v-if="can_edit" #actions>
+                        <Button size="sm" variant="filled" @click="retryOffsite">Try again</Button>
+                        <Button size="sm" variant="ghost" @click="dismissOffsite">Dismiss</Button>
+                    </template>
+                </Callout>
+
+                <Deferred v-if="offsite.connected" data="offsite_files">
+                    <template #fallback />
+                    <Text v-if="offsite_files === null" variant="subtle" data-offsite-unreachable>
+                        Off-site storage could not be reached, so off-site copies are not shown.
+                    </Text>
+                </Deferred>
+
                 <Deferred data="backups">
                     <template #fallback>
                         <div class="grid gap-3">
@@ -237,7 +429,7 @@ function destroy(): void {
                         </div>
                     </template>
 
-                    <Text v-if="backups && backups.length === 0" variant="subtle">No backups yet.</Text>
+                    <Text v-if="backups && rows.length === 0" variant="subtle">No backups yet.</Text>
 
                     <Table v-else-if="backups" data-backups>
                         <TableColumns>
@@ -251,7 +443,7 @@ function destroy(): void {
                             name="backup-row"
                             class="divide-y divide-zinc-800/10 dark:divide-white/10"
                         >
-                            <TableRow v-for="row in backups" :key="row.file">
+                            <TableRow v-for="row in rows" :key="row.file" :data-backup-row="row.file">
                                 <TableCell class="whitespace-nowrap">{{
                                     dateFormat.format(new Date(row.created_at))
                                 }}</TableCell>
@@ -259,6 +451,18 @@ function destroy(): void {
                                     <StatusBadge :color="kinds[row.kind].color">{{
                                         kinds[row.kind].label
                                     }}</StatusBadge>
+                                    <Text v-if="!row.local" size="sm" class="ms-2 inline" data-offsite-only
+                                        >Off-site only</Text
+                                    >
+                                    <Tooltip v-else-if="row.offsite" content="Also copied off-site">
+                                        <Icon
+                                            name="cloud"
+                                            variant="micro"
+                                            class="ms-2 inline text-zinc-400"
+                                            aria-label="Also copied off-site"
+                                            data-offsite-copy
+                                        />
+                                    </Tooltip>
                                 </TableCell>
                                 <TableCell align="end" class="whitespace-nowrap tabular-nums">{{
                                     readableSize(row.bytes)
@@ -269,13 +473,10 @@ function destroy(): void {
                                             <Button variant="ghost" size="sm" icon="ellipsis-horizontal" square />
                                         </template>
                                         <Menu>
-                                            <MenuItem
-                                                icon="arrow-down-tray"
-                                                :href="`${base}/${row.file}/download`"
-                                                external
+                                            <MenuItem icon="arrow-down-tray" :href="downloadUrl(row)" external
                                                 >Download</MenuItem
                                             >
-                                            <template v-if="row.kind !== 'update'">
+                                            <template v-if="row.local && row.kind !== 'update'">
                                                 <MenuSeparator />
                                                 <MenuItem icon="trash" variant="danger" @select="confirmDelete(row)"
                                                     >Delete</MenuItem
@@ -292,6 +493,10 @@ function destroy(): void {
                 <Text variant="subtle" data-restore-hint>
                     To restore a backup, run on the server:
                     <code class="text-xs">wireup wireup:backup:restore &lt;file&gt;</code>
+                    <template v-if="offsite.connected">
+                        For a copy that is only off-site, run this first:
+                        <code class="text-xs">wireup wireup:backup:fetch &lt;file&gt;</code>
+                    </template>
                 </Text>
             </section>
         </div>

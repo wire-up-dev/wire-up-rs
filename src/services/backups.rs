@@ -10,7 +10,7 @@ use laravel::storage;
 use laravel::stream::TryStreamExt as _;
 use laravel::time::{Timestamp, ToSpan, civil};
 use laravel::view::view;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipWriter};
@@ -40,7 +40,7 @@ pub struct BackupState {
     pub at: Option<Timestamp>,
 }
 
-#[derive(Clone, Debug, Serialize, PartialEq)]
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct Backup {
     pub file: String,
     pub kind: String,
@@ -575,13 +575,30 @@ pub fn settings_url() -> String {
     )
 }
 
-pub async fn notify_failure(settings: &SiteSettings, reason: &str) {
+pub async fn notify_failure(settings: &SiteSettings, reason: &str, saved_locally: bool) {
     let brand = settings.brand_name();
     let email = settings.contact_email().trim().to_owned();
     let slack = submissions::slack_webhook_url(settings);
     let count = reason.chars().count();
     let reason = reason.chars().skip(count.saturating_sub(600)).collect::<String>();
-    let subject = t_with("The automatic backup of :app failed", &[("app", &brand)]).await;
+    let subject = if saved_locally {
+        t_with("The off-site copy of the :app backup failed", &[("app", &brand)]).await
+    } else {
+        t_with("The automatic backup of :app failed", &[("app", &brand)]).await
+    };
+    let summary = if saved_locally {
+        t_with(
+            "The automatic backup of :app was saved on the server, but copying it off-site failed.",
+            &[("app", &brand)],
+        )
+        .await
+    } else {
+        t_with(
+            "The automatic backup of :app did not finish, so no new backup was made.",
+            &[("app", &brand)],
+        )
+        .await
+    };
     let url = settings_url();
 
     if !email.is_empty() {
@@ -591,7 +608,7 @@ pub async fn notify_failure(settings: &SiteSettings, reason: &str) {
             subject: subject.clone(),
             data: json!({
                 "greeting": t("Hello,").await,
-                "summary": t_with("The automatic backup of :app did not finish, so no new backup was made.", &[("app", &brand)]).await,
+                "summary": summary,
                 "reason": t_with("Reason: :reason", &[("reason", &reason)]).await,
                 "action": t("Open Settings → Backups").await,
                 "url": url,

@@ -4,6 +4,7 @@ use serde_json::json;
 
 use crate::services::activity_log::{ActivityEvent, entry};
 use crate::services::backups;
+use crate::services::offsite_backups::{self, Connection};
 use crate::services::site_settings::SiteSettings;
 
 /// Back up the database and uploaded files to the backups folder
@@ -39,6 +40,23 @@ async fn create_backup(
             entry(ActivityEvent::BackupCreated).label(&file).record().await;
             console.info(format!("Backed up to {}", archive.display()));
 
+            let connection = Connection::saved(&settings);
+
+            if !connection.connected() {
+                return Ok(());
+            }
+
+            match offsite_backups::copy_new_backup(&settings, &archive).await {
+                None => console.info(format!("Copied off-site to {}", connection.location())),
+                Some(reason) => {
+                    console.warn(format!("The off-site copy failed: {reason}"));
+
+                    if scheduled {
+                        backups::notify_failure(&settings, &reason, true).await;
+                    }
+                }
+            }
+
             Ok(())
         }
         Err(error) => {
@@ -50,7 +68,7 @@ async fn create_backup(
                 .await;
 
             if scheduled {
-                backups::notify_failure(&settings, &reason).await;
+                backups::notify_failure(&settings, &reason, false).await;
             }
 
             Err(error)

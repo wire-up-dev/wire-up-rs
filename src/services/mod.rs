@@ -33,6 +33,7 @@ pub mod media_urls;
 pub mod media_usage;
 pub mod menu_resolver;
 pub mod newsletter;
+pub mod offsite_backups;
 pub mod orders;
 pub mod page_cache;
 pub mod passkeys;

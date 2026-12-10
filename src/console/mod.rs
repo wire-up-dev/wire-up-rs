@@ -1,6 +1,7 @@
 pub mod create_admin;
 mod create_backup;
 mod export_site;
+mod fetch_backup;
 mod generate_share_images;
 mod import_media;
 mod import_site;
