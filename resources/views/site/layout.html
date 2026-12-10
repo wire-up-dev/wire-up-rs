@@ -67,6 +67,7 @@
         </div>
     </div>
     {% endif %}
+    {% if site.consent_banner %}{% include "site.cookie-consent" %}{% endif %}
     {% if site.body_scripts %}{% if site.consent %}<template data-consent="body">{{ site.body_scripts|safe }}</template>{% else %}{{ site.body_scripts|safe }}{% endif %}{% endif %}
 </body>
 </html>

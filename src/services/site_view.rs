@@ -48,6 +48,14 @@ pub struct SocialLink {
 }
 
 #[derive(Clone, Debug, Serialize)]
+pub struct ConsentBanner {
+    pub message: String,
+    pub fallback: String,
+    pub accept: String,
+    pub decline: String,
+}
+
+#[derive(Clone, Debug, Serialize)]
 pub struct FooterView {
     pub layout: String,
     pub transparent: bool,
@@ -85,6 +93,7 @@ pub struct SiteView {
     pub head_scripts: String,
     pub body_scripts: String,
     pub consent: bool,
+    pub consent_banner: Option<ConsentBanner>,
     pub layout: PageLayout,
     pub body_style: String,
     pub header: Option<HeaderView>,
@@ -340,6 +349,7 @@ pub async fn build(
         head_scripts: settings.head_scripts(),
         body_scripts: settings.body_scripts(),
         consent: settings.cookie_consent_enabled(),
+        consent_banner: consent_banner(&settings).await,
         layout: PageLayout {
             custom_css: theme_css::for_style_tag(&layout.custom_css),
             ..layout
@@ -350,5 +360,23 @@ pub async fn build(
         left_sidebars,
         right_sidebars,
         impersonating: request.impersonating.clone(),
+    })
+}
+
+async fn consent_banner(settings: &SiteSettings) -> Option<ConsentBanner> {
+    if !settings.cookie_consent_enabled() {
+        return None;
+    }
+    let message = settings.cookie_consent_text("message");
+    let label = |field: &str, fallback: String| {
+        let text = settings.cookie_consent_text(field);
+        if text.is_empty() { fallback } else { text }
+    };
+
+    Some(ConsentBanner {
+        message,
+        fallback: localization::t("We use cookies to understand how visitors use this site.").await,
+        accept: label("accept", localization::t("Accept").await),
+        decline: label("decline", localization::t("Decline").await),
     })
 }

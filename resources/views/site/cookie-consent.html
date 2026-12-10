@@ -1,0 +1,13 @@
+{% with banner = site.consent_banner %}
+<div hidden role="region" aria-label="{{ t("Cookie consent") }}" data-cookie-consent class="fixed inset-x-0 bottom-0 z-50 p-4 sm:right-auto sm:max-w-md">
+    <div class="wire-card space-y-4 rounded-(--wire-radius) bg-(--wire-card-bg) p-5 text-(--wire-card-text) shadow-xl">
+        <div class="[&_a]:text-(--wire-accent) [&_a]:underline [&>p]:m-0 text-sm leading-(--wire-body-leading)">
+            {% if banner.message %}{{ banner.message|safe }}{% else %}<p>{{ banner.fallback }}</p>{% endif %}
+        </div>
+        <div class="flex gap-3">
+            <button type="button" data-consent-choice="decline" class="wire-btn inline-flex cursor-pointer flex-1 items-center justify-center rounded-(--wire-btn-radius) px-4 py-2 text-sm font-medium transition hover:opacity-90 sm:flex-none bg-(--wire-secondary-bg) text-(--wire-secondary-text) [--wire-btn-border:var(--wire-secondary-border)]">{{ banner.decline }}</button>
+            <button type="button" data-consent-choice="accept" class="wire-btn inline-flex cursor-pointer flex-1 items-center justify-center rounded-(--wire-btn-radius) px-4 py-2 text-sm font-medium transition hover:opacity-90 sm:flex-none bg-(--wire-primary-bg) text-(--wire-primary-text) [--wire-btn-border:var(--wire-primary-border)]">{{ banner.accept }}</button>
+        </div>
+    </div>
+</div>
+{% endwith %}

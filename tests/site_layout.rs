@@ -280,3 +280,47 @@ async fn layouts_normalize_background_images_and_custom_css(_: Application) {
     assert_eq!(layout.sidebar_menus, vec!["docs"]);
     assert_eq!(normalize_layout(&json!("nope")), Default::default());
 }
+
+#[laravel::test]
+async fn cookie_consent_shows_the_banner_and_holds_back_custom_code(app: Application) {
+    page("Home", json!({})).await;
+    configure(json!({
+        "head_scripts": "<script>trackHead()</script>",
+        "body_scripts": "<script>chatWidget()</script>",
+    }))
+    .await;
+
+    app.get("/")
+        .await
+        .assert_see_html("<script>trackHead()</script>")
+        .assert_dont_see_html(r#"<template data-consent="head">"#)
+        .assert_dont_see_html("data-cookie-consent")
+        .assert_dont_see_html("data-cookie-settings");
+
+    configure(json!({
+        "cookie_consent_enabled": true,
+        "cookie_consent_accept": { "en": "Sure" },
+        "footer_layout": "columns",
+    }))
+    .await;
+
+    app.get("/")
+        .await
+        .assert_see_in_order(&[
+            r#"<template data-consent="head">"#,
+            "<script>trackHead()</script>",
+            "</template>",
+        ])
+        .assert_see_html(r#"<template data-consent="body"><script>chatWidget()</script></template>"#)
+        .assert_see_html("data-cookie-consent")
+        .assert_see("We use cookies to understand how visitors use this site.")
+        .assert_see_in_order(&["Decline", "Sure"])
+        .assert_see_html("data-cookie-settings");
+
+    configure(json!({ "cookie_consent_message": { "en": "<p>Read our <a href=\"/privacy\">policy</a>.</p>" } })).await;
+
+    app.get("/")
+        .await
+        .assert_see_html(r#"<p>Read our <a href="/privacy">policy</a>.</p>"#)
+        .assert_dont_see("We use cookies to understand");
+}
