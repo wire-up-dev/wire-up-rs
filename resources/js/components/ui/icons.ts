@@ -122,6 +122,7 @@ import {
     NumberedListIcon as outline_NumberedListIcon,
     PaintBrushIcon as outline_PaintBrushIcon,
     PauseIcon as outline_PauseIcon,
+    PaperAirplaneIcon as outline_PaperAirplaneIcon,
     PencilIcon as outline_PencilIcon,
     PencilSquareIcon as outline_PencilSquareIcon,
     PhoneIcon as outline_PhoneIcon,
@@ -292,6 +293,7 @@ import {
     NumberedListIcon as solid_NumberedListIcon,
     PaintBrushIcon as solid_PaintBrushIcon,
     PauseIcon as solid_PauseIcon,
+    PaperAirplaneIcon as solid_PaperAirplaneIcon,
     PencilIcon as solid_PencilIcon,
     PencilSquareIcon as solid_PencilSquareIcon,
     PhoneIcon as solid_PhoneIcon,
@@ -462,6 +464,7 @@ import {
     NumberedListIcon as mini_NumberedListIcon,
     PaintBrushIcon as mini_PaintBrushIcon,
     PauseIcon as mini_PauseIcon,
+    PaperAirplaneIcon as mini_PaperAirplaneIcon,
     PencilIcon as mini_PencilIcon,
     PencilSquareIcon as mini_PencilSquareIcon,
     PhoneIcon as mini_PhoneIcon,
@@ -632,6 +635,7 @@ import {
     NumberedListIcon as micro_NumberedListIcon,
     PaintBrushIcon as micro_PaintBrushIcon,
     PauseIcon as micro_PauseIcon,
+    PaperAirplaneIcon as micro_PaperAirplaneIcon,
     PencilIcon as micro_PencilIcon,
     PencilSquareIcon as micro_PencilSquareIcon,
     PhoneIcon as micro_PhoneIcon,
@@ -804,6 +808,7 @@ export type IconName =
     | 'numbered-list'
     | 'paint-brush'
     | 'pause'
+    | 'paper-airplane'
     | 'pencil'
     | 'pencil-square'
     | 'phone'
@@ -974,6 +979,7 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         'numbered-list': outline_NumberedListIcon,
         'paint-brush': outline_PaintBrushIcon,
         pause: outline_PauseIcon,
+        'paper-airplane': outline_PaperAirplaneIcon,
         pencil: outline_PencilIcon,
         'pencil-square': outline_PencilSquareIcon,
         phone: outline_PhoneIcon,
@@ -1143,6 +1149,7 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         'numbered-list': solid_NumberedListIcon,
         'paint-brush': solid_PaintBrushIcon,
         pause: solid_PauseIcon,
+        'paper-airplane': solid_PaperAirplaneIcon,
         pencil: solid_PencilIcon,
         'pencil-square': solid_PencilSquareIcon,
         phone: solid_PhoneIcon,
@@ -1312,6 +1319,7 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         'numbered-list': mini_NumberedListIcon,
         'paint-brush': mini_PaintBrushIcon,
         pause: mini_PauseIcon,
+        'paper-airplane': mini_PaperAirplaneIcon,
         pencil: mini_PencilIcon,
         'pencil-square': mini_PencilSquareIcon,
         phone: mini_PhoneIcon,
@@ -1481,6 +1489,7 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         'numbered-list': micro_NumberedListIcon,
         'paint-brush': micro_PaintBrushIcon,
         pause: micro_PauseIcon,
+        'paper-airplane': micro_PaperAirplaneIcon,
         pencil: micro_PencilIcon,
         'pencil-square': micro_PencilSquareIcon,
         phone: micro_PhoneIcon,

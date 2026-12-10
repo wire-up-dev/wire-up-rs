@@ -121,6 +121,7 @@ const names = [
     'numbered-list',
     'paint-brush',
     'pause',
+    'paper-airplane',
     'pencil',
     'pencil-square',
     'phone',

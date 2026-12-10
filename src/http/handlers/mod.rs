@@ -32,3 +32,4 @@ pub mod social;
 pub mod translations;
 pub mod ui;
 pub mod users;
+pub mod webhooks;

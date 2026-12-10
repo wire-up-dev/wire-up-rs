@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use app::models::{Category, Page, Record, RecordType, Role, Submission, User};
+use app::models::{Category, Page, Record, RecordType, Role, Submission, User, Webhook};
 use laravel::db::Json;
 use laravel::http::Method;
 use laravel::model::create;
@@ -149,6 +149,18 @@ const ROUTES: &[AdminRoute] = &[
     write("POST", "/admin/settings/integrations/mail/test", SETTINGS_EDIT),
     write("DELETE", "/admin/settings/integrations/mail", SETTINGS_EDIT),
     get("/admin/settings/webhooks", SETTINGS),
+    write("POST", "/admin/settings/webhooks", SETTINGS_EDIT),
+    write("PUT", "/admin/settings/webhooks/{webhook}", SETTINGS_EDIT),
+    write("DELETE", "/admin/settings/webhooks/{webhook}", SETTINGS_EDIT),
+    write("POST", "/admin/settings/webhooks/{webhook}/toggle", SETTINGS_EDIT),
+    write("POST", "/admin/settings/webhooks/{webhook}/secret", SETTINGS_EDIT),
+    write("POST", "/admin/settings/webhooks/{webhook}/test", SETTINGS_EDIT),
+    get("/admin/settings/webhooks/{webhook}/deliveries", SETTINGS),
+    write(
+        "POST",
+        "/admin/settings/webhook-deliveries/{delivery}/redeliver",
+        SETTINGS_EDIT,
+    ),
     get("/admin/settings/updates", SETTINGS),
     get("/admin/settings/backups", SETTINGS),
     get("/admin/settings/export-import", SETTINGS),
@@ -218,6 +230,7 @@ struct Fixtures {
     record: Record,
     category: Category,
     submission: Submission,
+    webhook: Webhook,
 }
 
 impl Fixtures {
@@ -233,6 +246,7 @@ impl Fixtures {
         let page = Page::factory().create().await.unwrap();
         let category = Category::factory().create().await.unwrap();
         let submission = Submission::factory().create().await.unwrap();
+        let webhook = Webhook::factory().create().await.unwrap();
 
         Self {
             member,
@@ -241,6 +255,7 @@ impl Fixtures {
             record,
             category,
             submission,
+            webhook,
         }
     }
 
@@ -261,6 +276,8 @@ impl Fixtures {
             .replace("{record_type}", "news")
             .replace("{record}", &self.record.id.to_string())
             .replace("{submission}", &self.submission.id.to_string())
+            .replace("{webhook}", &self.webhook.id.to_string())
+            .replace("{delivery}", "1")
     }
 }
 
@@ -358,12 +375,12 @@ async fn placeholder_pages_show_their_title_and_settings_tabs(app: Application) 
         .acting_as(&owner)
         .await
         .assert_redirect_to("/admin/settings/general");
-    app.get("/admin/settings/webhooks")
+    app.get("/admin/settings/updates")
         .acting_as(&owner)
         .await
         .assert_inertia()
         .component("Placeholder")
-        .equals("title", "Webhooks")
+        .equals("title", "Updates")
         .equals("settings", true);
     app.get("/admin/records/missing")
         .acting_as(&owner)

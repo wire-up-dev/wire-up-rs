@@ -13,6 +13,7 @@ use crate::models::behaviours::truthy;
 use crate::models::{Block, Submission};
 use crate::services::site_forms::localized;
 use crate::services::site_settings::SiteSettings;
+use crate::services::webhooks::{self, WebhookEvent};
 
 pub const AUTO_REPLIES_PER_HOUR: u32 = 3;
 
@@ -54,6 +55,13 @@ pub async fn create(attributes: NewSubmission, recipients: &[String]) -> laravel
         country: attributes.country,
     })
     .await?;
+
+    let event = if submission.r#type == Submission::NEWSLETTER {
+        WebhookEvent::NewsletterSubscribed
+    } else {
+        WebhookEvent::SubmissionCreated
+    };
+    webhooks::dispatch(event, webhooks::submission_data(&submission).await?).await?;
 
     let settings = SiteSettings::current().await?;
 

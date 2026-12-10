@@ -5,7 +5,7 @@ use laravel::prelude::*;
 use crate::http::handlers::{
     access_tokens, account, admin, admin_account, admin_placeholders, admin_search, auth, block_sources, categories,
     content_types, cookie_consent, design, forms, general_settings, identity, images, inbox, integrations, media,
-    menus, pages, passkeys, record_library, records, redirects, roles, site, social, translations, ui, users,
+    menus, pages, passkeys, record_library, records, redirects, roles, site, social, translations, ui, users, webhooks,
 };
 use crate::http::middleware::{SECURITY_PATH, cache_public_pages, only_admins, require_two_factor};
 
@@ -120,6 +120,18 @@ pub fn routes(route: &mut Router) {
             route.delete("/admin/inbox/{submission}", inbox::destroy);
             route.post("/admin/inbox/{submission}/read", inbox::toggle_read);
             route.post("/admin/inbox/{submission}/newsletter", inbox::retry_newsletter);
+            route.get("/admin/settings/webhooks", webhooks::index);
+            route.post("/admin/settings/webhooks", webhooks::store);
+            route.put("/admin/settings/webhooks/{webhook}", webhooks::update);
+            route.delete("/admin/settings/webhooks/{webhook}", webhooks::destroy);
+            route.post("/admin/settings/webhooks/{webhook}/toggle", webhooks::toggle);
+            route.post("/admin/settings/webhooks/{webhook}/secret", webhooks::regenerate_secret);
+            route.post("/admin/settings/webhooks/{webhook}/test", webhooks::test);
+            route.get("/admin/settings/webhooks/{webhook}/deliveries", webhooks::deliveries);
+            route.post(
+                "/admin/settings/webhook-deliveries/{delivery}/redeliver",
+                webhooks::redeliver,
+            );
             route.get("/admin/redirects", redirects::index);
             route.post("/admin/redirects", redirects::store);
             route.post("/admin/redirects/import", redirects::import);

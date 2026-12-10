@@ -25,7 +25,6 @@ const fn settings(path: &'static str, title: &'static str, ability: &'static str
 }
 
 pub const PLACEHOLDERS: &[Placeholder] = &[
-    settings("/admin/settings/webhooks", "Webhooks", "settings.view"),
     settings("/admin/settings/updates", "Updates", "settings.view"),
     settings("/admin/settings/backups", "Backups", "settings.view"),
     settings("/admin/settings/export-import", "Export / Import", "settings.view"),

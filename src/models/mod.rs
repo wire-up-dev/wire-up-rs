@@ -22,6 +22,7 @@ mod slug;
 mod submission;
 mod translation;
 mod user;
+mod webhook;
 
 pub use access_token::AccessToken;
 pub use activity::Activity;
@@ -50,3 +51,4 @@ pub use slug::{Slug, SlugFactory, Sluggable};
 pub use submission::{Submission, SubmissionFactory};
 pub use translation::{Translatable, Translation, TranslationFactory};
 pub use user::{APPEARANCES, User, UserFactory};
+pub use webhook::{Webhook, WebhookDelivery, WebhookFactory};

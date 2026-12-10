@@ -181,23 +181,28 @@ pub async fn get(url: &str, timeout_seconds: i64, max_bytes: u64) -> Result<Fetc
     Err(UrlError::TooManyRedirects)
 }
 
-pub async fn post_json(url: &str, body: &serde_json::Value, timeout_seconds: i64) -> Result<(), UrlError> {
+pub async fn pinned_post(url: &str) -> Result<client::PendingRequest, UrlError> {
     let url = parse(url)?;
     let addresses = public_addresses(&url).await?;
     let domain = literal_ip(&url)
         .is_none()
         .then(|| url.host_str().map(str::to_owned))
         .flatten();
-    let response = client::post(url.as_str())
+
+    Ok(client::post(url.as_str()).configure_transport(move |transport| {
+        let transport = transport.redirect(reqwest::redirect::Policy::none());
+        match &domain {
+            Some(domain) => transport.resolve_to_addrs(domain, &addresses),
+            None => transport,
+        }
+    }))
+}
+
+pub async fn post_json(url: &str, body: &serde_json::Value, timeout_seconds: i64) -> Result<(), UrlError> {
+    let response = pinned_post(url)
+        .await?
         .json(body)
         .timeout(timeout_seconds.seconds())
-        .configure_transport(move |transport| {
-            let transport = transport.redirect(reqwest::redirect::Policy::none());
-            match &domain {
-                Some(domain) => transport.resolve_to_addrs(domain, &addresses),
-                None => transport,
-            }
-        })
         .send()
         .await
         .map_err(|_| UrlError::Unreachable)?;
