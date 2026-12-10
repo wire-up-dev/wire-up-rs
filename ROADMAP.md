@@ -312,6 +312,22 @@ The largest frontend phase. Everything here is Vue on the component library abov
     - Validation messages match PHP's friendly ones.
     - Tested in `tests/site_settings_admin.rs`.
     - CI now removes the runner's unused .NET, Android, GHC and CodeQL toolchains before the Rust job: linking the 46 test binaries ran the runner out of disk ("ld terminated with signal 7").
+  - Done 2026-12-09 (design): `/admin/settings/design` is `Settings/Design.vue` over `src/http/handlers/design.rs`, replacing the last content-settings placeholder. Every option comes from `src/theme`, so the page and the site CSS share one source.
+    - The form covers:
+      - Theme presets with swatches, plus a custom palette for all 24 slots in light and dark.
+      - The dark mode switch (stored as `on`/`none`).
+      - Heading and body fonts, including a custom Google font.
+      - Sizes, radii, border width, line height, list indent, content width (with a custom pixel width), side gutter and block spacing.
+      - Header options: layout, transparent, sticky, theme toggle, logo size and height, header height, nav size and hover.
+      - Footer options: layout, transparent, credit text and link.
+      - Four logos, the auth layout with its side image and position, and custom CSS in a modal.
+    - The header, footer and auth layout pickers reuse PHP's SVG thumbnails, which are kept in `resources/js/lib/layout-thumbnails.ts`.
+    - The sidebar preview follows every choice live: header and footer variants, hero, cards, buttons and inputs, fonts (loaded from Google Fonts), and a light/dark switch when dark mode is on.
+    - The page sends its fields under `design`; `update` validates each choice against its table and stores the values through `settings::update`.
+      - Unknown choices get "Select one of the options.".
+      - Numbers get "between :min and :max pixels".
+      - The rest use PHP's messages.
+    - Tested in `tests/site_settings_admin.rs`.
 
 Gate: rebuild one of the six live sites from scratch through the Rust admin only, with no MCP, and export a bundle that imports cleanly into the PHP app.
 

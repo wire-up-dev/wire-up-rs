@@ -1,6 +1,7 @@
 use app::localization;
 use app::models::{Activity, Locale, Media, Page, Role, User};
 use app::services::{page_cache, settings};
+use app::theme;
 use laravel::db::Json;
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -52,6 +53,7 @@ async fn viewers_open_the_settings_tabs_read_only(app: Application) {
         ("/admin/settings/identity", "Settings/Identity"),
         ("/admin/settings/social", "Settings/Social"),
         ("/admin/settings/cookie-consent", "Settings/CookieConsent"),
+        ("/admin/settings/design", "Settings/Design"),
     ] {
         app.get(uri)
             .acting_as(&viewer)
@@ -271,4 +273,163 @@ async fn cookie_consent_shows_defaults_and_cleans_what_it_saves(app: Application
     assert_eq!(stored("cookie_consent_accept").await, json!({ "en": "Sure" }));
     assert_eq!(stored("cookie_consent_decline").await, json!({}));
     assert_eq!(stored("cookie_consent_link").await, json!({}));
+}
+
+fn design(overrides: Value) -> Value {
+    let mut design = json!({
+        "theme": "default",
+        "theme_dark": true,
+        "heading_font": "inter",
+        "body_font": "inter",
+        "heading_size": "default",
+        "body_size": "default",
+        "body_leading": "relaxed",
+        "list_indent": "default",
+        "radius": "default",
+        "button_radius": "inherit",
+        "border_width": "thin",
+        "container": "medium",
+        "block_spacing": "default",
+        "block_space_top": true,
+        "header_layout": "simple",
+        "header_logo_size": "md",
+        "header_nav_size": "md",
+        "header_nav_hover": "opacity",
+        "footer_layout": "simple",
+        "auth_layout": "simple",
+        "auth_image_side": "left",
+    });
+
+    for (key, value) in overrides.as_object().unwrap() {
+        design[key] = value.clone();
+    }
+
+    json!({ "design": design })
+}
+
+fn default_palette() -> Value {
+    let preset = theme::preset("default").unwrap();
+
+    Value::Object(
+        preset
+            .colors
+            .iter()
+            .map(|(slot, hex)| ((*slot).to_owned(), json!(hex)))
+            .collect(),
+    )
+}
+
+#[laravel::test]
+async fn design_shows_the_current_theme_with_every_option(app: Application) {
+    let editor = editor().await;
+
+    app.get("/admin/settings/design")
+        .acting_as(&editor)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Settings/Design")
+        .equals("form.theme", "default")
+        .equals("form.theme_dark", true)
+        .equals("form.colors.background", "#ffffff")
+        .equals("form.header_layout", "simple")
+        .equals("options.presets.0.key", "default")
+        .equals("options.slots.0.key", "background")
+        .equals("options.limits.gutter.max", 96)
+        .equals("can_edit", true);
+}
+
+#[laravel::test]
+async fn design_rejects_values_outside_the_choices(app: Application) {
+    let editor = editor().await;
+    let mut colors = default_palette();
+    colors["background"] = json!("white");
+    colors.as_object_mut().unwrap().remove("text");
+
+    app.put("/admin/settings/design")
+        .acting_as(&editor)
+        .json(design(json!({
+            "theme": "custom",
+            "colors": colors,
+            "colors_dark": default_palette(),
+            "radius": "huge",
+            "heading_font": "custom",
+            "body_font": "custom",
+            "body_font_custom": "Comic<Sans>",
+            "container": "custom",
+            "gutter": 500,
+            "footer_credit_url": "example.com",
+            "logo_header": { "id": 999_999 },
+        })))
+        .await
+        .assert_invalid_messages(&[
+            ("radius", "Select one of the options."),
+            ("colors.background", "Enter a colour like #1a2b3c."),
+            ("colors.text", "Pick a colour for text."),
+            ("heading_font_custom", "Enter the Google font name for the heading."),
+            (
+                "body_font_custom",
+                "Use only letters, numbers and spaces for the font name.",
+            ),
+            ("container_width", "Enter a content width between 480 and 2400 pixels."),
+            ("gutter", "Enter a side gutter between 0 and 96 pixels."),
+            ("footer_credit", "Add the credit text to go with the link."),
+            (
+                "footer_credit_url",
+                "Enter a full web address that starts with https://.",
+            ),
+            ("logo_header", "The selected logo is no longer available."),
+        ]);
+}
+
+#[laravel::test]
+async fn design_saves_a_custom_theme_layout_and_logos(app: Application) {
+    let editor = editor().await;
+    let logo = Media::factory().create().await.unwrap();
+    let mut colors = default_palette();
+    colors["primary_bg"] = json!("#ff6600");
+
+    app.put("/admin/settings/design")
+        .acting_as(&editor)
+        .from("/admin/settings/design")
+        .json(design(json!({
+            "theme": "custom",
+            "colors": colors,
+            "colors_dark": default_palette(),
+            "theme_dark": false,
+            "heading_font": "custom",
+            "heading_font_custom": " Playfair Display ",
+            "container": "custom",
+            "container_width": "1440",
+            "gutter": "",
+            "header_layout": "split",
+            "header_sticky": true,
+            "footer_credit": "Website by Acme",
+            "footer_credit_url": "https://acme.test",
+            "custom_css": " .hero { color: red; } ",
+            "logo_header": { "id": logo.id, "crop": {} },
+        })))
+        .await
+        .assert_redirect_to("/admin/settings/design")
+        .assert_session_present("toast");
+
+    assert_eq!(stored("theme").await, json!("custom"));
+    assert_eq!(stored("colors").await["primary_bg"], json!("#ff6600"));
+    assert_eq!(stored("theme_dark").await, json!("none"));
+    assert_eq!(stored("heading_font_custom").await, json!("Playfair Display"));
+    assert_eq!(stored("container_width").await, json!(1440));
+    assert_eq!(stored("gutter").await, Value::Null);
+    assert_eq!(stored("header_layout").await, json!("split"));
+    assert_eq!(stored("header_sticky").await, json!(true));
+    assert_eq!(stored("footer_credit_url").await, json!("https://acme.test"));
+    assert_eq!(stored("custom_css").await, json!(".hero { color: red; }"));
+    assert_eq!(stored("logo_header").await["source"], json!(logo.source));
+
+    app.get("/admin/settings/design")
+        .acting_as(&editor)
+        .await
+        .assert_inertia()
+        .equals("form.theme_dark", false)
+        .equals("form.colors.primary_bg", "#ff6600")
+        .equals("form.logo_header.id", logo.id);
 }

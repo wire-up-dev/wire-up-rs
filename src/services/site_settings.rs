@@ -393,11 +393,11 @@ impl SiteSettings {
         settings::path(&self.values, key)
     }
 
-    fn flag(&self, key: &str, default: bool) -> bool {
+    pub fn flag(&self, key: &str, default: bool) -> bool {
         self.get(key).map_or(default, truthy)
     }
 
-    fn string(&self, key: &str) -> String {
+    pub fn string(&self, key: &str) -> String {
         text(self.get(key)).unwrap_or_default().to_owned()
     }
 
@@ -625,7 +625,7 @@ impl SiteSettings {
         }
     }
 
-    fn stored_palette(&self, key: &str) -> Palette {
+    pub fn stored_palette(&self, key: &str) -> Palette {
         match self.get(key) {
             Some(Value::Object(colors)) => colors
                 .iter()

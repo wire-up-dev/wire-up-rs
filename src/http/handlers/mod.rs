@@ -10,6 +10,7 @@ pub mod categories;
 pub mod content_list;
 pub mod content_types;
 pub mod cookie_consent;
+pub mod design;
 pub mod general_settings;
 pub mod identity;
 pub mod mcp;

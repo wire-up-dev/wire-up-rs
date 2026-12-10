@@ -121,6 +121,7 @@ const ROUTES: &[AdminRoute] = &[
     get("/admin/settings/cookie-consent", SETTINGS),
     write("PUT", "/admin/settings/cookie-consent", SETTINGS_EDIT),
     get("/admin/settings/design", SETTINGS),
+    write("PUT", "/admin/settings/design", SETTINGS_EDIT),
     get("/admin/settings/menus", SETTINGS),
     write("PUT", "/admin/settings/menus", SETTINGS_EDIT),
     get("/admin/settings/content-types", SETTINGS),
@@ -331,12 +332,12 @@ async fn placeholder_pages_show_their_title_and_settings_tabs(app: Application) 
         .acting_as(&owner)
         .await
         .assert_redirect_to("/admin/settings/general");
-    app.get("/admin/settings/design")
+    app.get("/admin/settings/integrations")
         .acting_as(&owner)
         .await
         .assert_inertia()
         .component("Placeholder")
-        .equals("title", "Design")
+        .equals("title", "App Integrations")
         .equals("settings", true);
     app.get("/admin/records/missing")
         .acting_as(&owner)
