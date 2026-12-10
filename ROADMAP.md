@@ -297,6 +297,12 @@ The largest frontend phase. Everything here is Vue on the component library abov
     - `src/services/record_types.rs` ports the create, update and delete actions: new types get a unique key, abilities for the preset roles, and a released prefix. A new prefix moves the records' addresses and adds the redirects. Becoming admin only makes the records' documents private. Delete refuses a type with records or one other types link to, shows that in the "Type in use" dialog, and removes the type's names and abilities. Activity entries match PHP, and record type changes clear the guest page cache.
     - Anyone with `settings.view` can see the page; saving and deleting need `settings.edit`.
     - Tested in `tests/content_types_admin.rs`.
+  - Done 2026-12-09 (translations): `/admin/settings/translations` is `Settings/Translations.vue` over `src/http/handlers/translations.rs`, replacing the placeholder.
+    - Every string from `ui_strings::catalog()` gets a growing text box, grouped as in PHP, with the non-default languages first and a "Translating into" picker when there is more than one.
+    - Leaving a changed box saves that one string (`PUT /admin/settings/translations` with the language, string and value) and toasts "Translation saved.". Saving trims the value, drops empty ones and strings no longer in the catalog, and records `settings.updated`.
+    - The side card shows how many strings are left and done, and "Hide translated" filters the list. Both work on the page without a request.
+    - Anyone with `settings.view` can see the page, read-only; saving needs `settings.edit`.
+    - Tested in `tests/translations_admin.rs`.
 
 Gate: rebuild one of the six live sites from scratch through the Rust admin only, with no MCP, and export a bundle that imports cleanly into the PHP app.
 

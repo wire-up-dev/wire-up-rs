@@ -4,7 +4,8 @@ use laravel::prelude::*;
 
 use crate::http::handlers::{
     access_tokens, account, admin, admin_account, admin_placeholders, admin_search, auth, block_sources, categories,
-    content_types, media, menus, pages, passkeys, record_library, records, redirects, roles, site, ui, users,
+    content_types, media, menus, pages, passkeys, record_library, records, redirects, roles, site, translations, ui,
+    users,
 };
 use crate::http::middleware::{SECURITY_PATH, cache_public_pages, only_admins, require_two_factor};
 
@@ -89,6 +90,8 @@ pub fn routes(route: &mut Router) {
             route.get("/admin/settings/content-types", content_types::edit);
             route.put("/admin/settings/content-types", content_types::update);
             route.delete("/admin/settings/content-types/{content_type}", content_types::destroy);
+            route.get("/admin/settings/translations", translations::edit);
+            route.put("/admin/settings/translations", translations::update);
             route.get("/admin/settings/menus", menus::edit);
             route.put("/admin/settings/menus", menus::update);
             route.get("/admin/redirects", redirects::index);

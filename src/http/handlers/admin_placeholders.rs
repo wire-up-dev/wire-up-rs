@@ -30,7 +30,6 @@ pub const PLACEHOLDERS: &[Placeholder] = &[
     settings("/admin/settings/social", "Social", "settings.view"),
     settings("/admin/settings/cookie-consent", "Cookie consent", "settings.view"),
     settings("/admin/settings/design", "Design", "settings.view"),
-    settings("/admin/settings/translations", "Translations", "settings.view"),
     settings("/admin/settings/integrations", "App Integrations", "settings.view"),
     settings("/admin/settings/webhooks", "Webhooks", "settings.view"),
     settings("/admin/settings/updates", "Updates", "settings.view"),

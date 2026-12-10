@@ -122,6 +122,7 @@ const ROUTES: &[AdminRoute] = &[
     write("PUT", "/admin/settings/content-types", SETTINGS_EDIT),
     write("DELETE", "/admin/settings/content-types/{content_type}", SETTINGS_EDIT),
     get("/admin/settings/translations", SETTINGS),
+    write("PUT", "/admin/settings/translations", SETTINGS_EDIT),
     get("/admin/settings/integrations", SETTINGS),
     get("/admin/settings/webhooks", SETTINGS),
     get("/admin/settings/updates", SETTINGS),

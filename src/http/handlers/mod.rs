@@ -19,5 +19,6 @@ pub mod records;
 pub mod redirects;
 pub mod roles;
 pub mod site;
+pub mod translations;
 pub mod ui;
 pub mod users;

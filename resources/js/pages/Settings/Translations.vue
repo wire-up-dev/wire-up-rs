@@ -1,0 +1,159 @@
+<script setup lang="ts">
+import { router } from '@inertiajs/vue3';
+import { computed, reactive, ref } from 'vue';
+import SettingsTabs from '@/components/admin/SettingsTabs.vue';
+import AdminLayout from '@/layouts/AdminLayout.vue';
+import {
+    Breadcrumbs,
+    BreadcrumbsItem,
+    Callout,
+    Card,
+    Heading,
+    Select,
+    SelectOption,
+    Separator,
+    Switch,
+    Text,
+    Textarea,
+} from '@/components/ui';
+
+const props = defineProps<{
+    catalog: { group: string; strings: string[] }[];
+    locales: { code: string; name: string }[];
+    translations: Record<string, Record<string, string>>;
+    can_edit: boolean;
+}>();
+
+const locale = ref(props.locales[0]?.code ?? '');
+const hideTranslated = ref(false);
+const drafts = reactive<Record<string, Record<string, string>>>(
+    Object.fromEntries(props.locales.map(({ code }) => [code, { ...props.translations[code] }])),
+);
+
+const localeName = computed(() => props.locales.find((option) => option.code === locale.value)?.name ?? locale.value);
+const current = computed(() => drafts[locale.value] ?? {});
+const isUntranslated = (string: string): boolean => (current.value[string] ?? '').trim() === '';
+
+const allStrings = computed(() => props.catalog.flatMap((group) => group.strings));
+const untranslated = computed(() => allStrings.value.filter(isUntranslated).length);
+
+const rows = computed(() =>
+    props.catalog
+        .map((group) => ({
+            group: group.group,
+            strings: group.strings.filter((string) => !hideTranslated.value || isUntranslated(string)),
+        }))
+        .filter((group) => group.strings.length > 0),
+);
+
+const original = ref('');
+
+function grow(event: Event): void {
+    const element = event.target as HTMLTextAreaElement;
+    element.style.height = 'auto';
+    element.style.height = `${element.scrollHeight}px`;
+}
+
+function remember(event: Event): void {
+    original.value = (event.target as HTMLTextAreaElement).value;
+    grow(event);
+}
+
+function save(string: string): void {
+    const value = (current.value[string] ?? '').trim();
+
+    if (!props.can_edit || value === original.value.trim()) {
+        return;
+    }
+
+    (drafts[locale.value] ??= {})[string] = value;
+
+    router.put(
+        '/admin/settings/translations',
+        { locale: locale.value, string, value },
+        { preserveScroll: true, preserveState: true },
+    );
+}
+
+const vGrow = {
+    mounted: (element: HTMLElement) => {
+        const textarea = element.querySelector('textarea');
+
+        if (textarea) {
+            textarea.style.height = 'auto';
+            textarea.style.height = `${textarea.scrollHeight}px`;
+        }
+    },
+};
+</script>
+
+<template>
+    <AdminLayout title="Translations">
+        <template #header>
+            <Breadcrumbs>
+                <BreadcrumbsItem href="/admin/settings/general">Settings</BreadcrumbsItem>
+                <BreadcrumbsItem>Translations</BreadcrumbsItem>
+            </Breadcrumbs>
+        </template>
+
+        <SettingsTabs />
+
+        <div class="grid grid-cols-1 gap-10 md:grid-cols-5">
+            <div class="grid min-w-0 content-start gap-10 md:col-span-3">
+                <div v-for="group in rows" :key="`${locale}-${group.group}`">
+                    <Heading size="lg" class="mb-4">{{ group.group }}</Heading>
+                    <div class="grid gap-6">
+                        <Textarea
+                            v-for="string in group.strings"
+                            :key="`${locale}-${string}`"
+                            v-model="current[string]"
+                            v-grow
+                            :label="string"
+                            :rows="1"
+                            resize="none"
+                            :readonly="!can_edit"
+                            :placeholder="`Write the ${localeName} translation here`"
+                            style="overflow: hidden"
+                            @input="grow"
+                            @focus="remember"
+                            @blur="save(string)"
+                        />
+                    </div>
+                </div>
+
+                <Callout
+                    v-if="rows.length === 0"
+                    icon="check-circle"
+                    variant="success"
+                    heading="All done"
+                    text="Everything is translated for this language."
+                />
+            </div>
+
+            <div class="order-first md:order-none md:col-span-2">
+                <Card class="flex flex-col gap-6 md:sticky md:top-24">
+                    <Select v-if="locales.length > 1" v-model="locale" variant="listbox" label="Translating into">
+                        <SelectOption
+                            v-for="option in locales"
+                            :key="option.code"
+                            :value="option.code"
+                            :label="option.name"
+                        />
+                    </Select>
+
+                    <Switch v-model="hideTranslated" label="Hide translated" align="left" />
+
+                    <Separator />
+
+                    <div>
+                        <Heading size="xl">{{ untranslated }}</Heading>
+                        <Text>left to translate</Text>
+                        <Text variant="subtle" class="mt-1"
+                            >{{ allStrings.length - untranslated }} of {{ allStrings.length }} done</Text
+                        >
+                    </div>
+                </Card>
+            </div>
+        </div>
+    </AdminLayout>
+</template>
