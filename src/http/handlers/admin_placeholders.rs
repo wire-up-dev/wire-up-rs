@@ -35,7 +35,6 @@ const fn settings(path: &'static str, title: &'static str, ability: &'static str
 
 pub const PLACEHOLDERS: &[Placeholder] = &[
     page("/admin/categories", "Categories", "categories.view"),
-    page("/admin/redirects", "Redirects", "settings.view"),
     settings(SETTINGS_HOME, "General", "settings.view"),
     settings("/admin/settings/identity", "Identity", "settings.view"),
     settings("/admin/settings/social", "Social", "settings.view"),

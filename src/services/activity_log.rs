@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 
 use crate::localization;
 use crate::models::{Activity, Role, User};
+use crate::services::redirects;
 use crate::services::user_guard::UserGuard;
 
 pub const DAYS_KEPT: i64 = 180;
@@ -482,6 +483,10 @@ fn subject_url(activity: &Activity, users: &[i64]) -> Option<String> {
     match activity.subject_type.as_deref() {
         Some("user") if users.contains(&id) => Some(format!("/admin/users/{id}/edit")),
         Some("role") => Some("/admin/settings/roles".to_owned()),
+        Some("redirect") => activity
+            .subject_label
+            .as_deref()
+            .map(|from| format!("/admin/redirects?q={}", redirects::raw_encode(from))),
         _ => None,
     }
 }

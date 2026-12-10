@@ -13,6 +13,7 @@ pub mod pages;
 pub mod passkeys;
 pub mod record_library;
 pub mod records;
+pub mod redirects;
 pub mod roles;
 pub mod site;
 pub mod ui;

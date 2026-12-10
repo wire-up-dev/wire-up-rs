@@ -28,6 +28,7 @@ const fn write(method: &'static str, uri: &'static str, ability: Option<&'static
 }
 
 const SETTINGS: Option<&str> = Some("settings.view");
+const SETTINGS_EDIT: Option<&str> = Some("settings.edit");
 const DEVELOPER: Option<&str> = Some("developer");
 
 const ROUTES: &[AdminRoute] = &[
@@ -100,6 +101,11 @@ const ROUTES: &[AdminRoute] = &[
     ),
     get("/admin/categories", Some("categories.view")),
     get("/admin/redirects", SETTINGS),
+    write("POST", "/admin/redirects", SETTINGS_EDIT),
+    write("POST", "/admin/redirects/import", SETTINGS_EDIT),
+    write("PUT", "/admin/redirects/{redirect}", SETTINGS_EDIT),
+    write("DELETE", "/admin/redirects/{redirect}", SETTINGS_EDIT),
+    write("DELETE", "/admin/redirects/not-found/{path}", SETTINGS_EDIT),
     get("/admin/settings", SETTINGS),
     get("/admin/settings/general", SETTINGS),
     get("/admin/settings/identity", SETTINGS),
@@ -159,6 +165,9 @@ fn body(route: &AdminRoute, role_id: i64) -> Value {
         "/admin/account/tokens" => json!({ "name": "Laptop", "access": "read", "days": 30, "password": "password" }),
         "/admin/account" => json!({ "name": "Nia", "email": "nia@example.com" }),
         "/admin/account/appearance" => json!({ "appearance": "dark" }),
+        "/admin/redirects" | "/admin/redirects/{redirect}" => {
+            json!({ "from": "/old", "to": "/new", "status_code": 301 })
+        }
         "/admin/pages" | "/admin/pages/{page}/duplicate" => json!({ "title": "Copy" }),
         "/admin/pages/bulk" | "/admin/records/{record_type}/bulk" => json!({ "action": "publish", "ids": [] }),
         "/admin/records/{record_type}" | "/admin/records/{record_type}/{record}/duplicate" => {
@@ -203,6 +212,8 @@ impl Fixtures {
             .replace("{id}", &self.page.id.to_string())
             .replace("{block}", "1")
             .replace("{media}", "1")
+            .replace("{redirect}", "1")
+            .replace("{path}", "1")
             .replace("{record_type}", "news")
             .replace("{record}", &self.record.id.to_string())
     }

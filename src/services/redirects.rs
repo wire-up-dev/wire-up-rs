@@ -407,6 +407,136 @@ pub async fn problems(
     Ok(problem)
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CsvRow {
+    pub line: usize,
+    pub from: String,
+    pub to: String,
+    pub status: Option<u16>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ImportSummary {
+    pub added: usize,
+    pub updated: usize,
+    pub skipped: Vec<SkippedRow>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SkippedRow {
+    pub row: usize,
+    pub from: String,
+    pub reason: String,
+}
+
+const CSV_HEADINGS: [&str; 4] = ["from", "source", "old url", "old address"];
+
+pub fn csv_rows(contents: &str) -> Vec<CsvRow> {
+    let contents = contents.strip_prefix('\u{feff}').unwrap_or(contents);
+    let first_line = contents.split('\n').next().unwrap_or_default();
+    let delimiter = if first_line.matches(';').count() > first_line.matches(',').count() {
+        ';'
+    } else {
+        ','
+    };
+
+    contents
+        .split("\r\n")
+        .flat_map(|chunk| chunk.split(['\r', '\n']))
+        .enumerate()
+        .filter(|(_, line)| !line.trim().is_empty())
+        .filter_map(|(index, line)| {
+            let cells = csv_cells(line, delimiter);
+            let first = cells.first().cloned().unwrap_or_default();
+
+            if index == 0 && CSV_HEADINGS.contains(&first.to_lowercase().as_str()) {
+                return None;
+            }
+
+            Some(CsvRow {
+                line: index + 1,
+                from: first,
+                to: cells.get(1).cloned().unwrap_or_default(),
+                status: cells.get(2).and_then(|status| status.parse().ok()),
+            })
+        })
+        .collect()
+}
+
+fn csv_cells(line: &str, delimiter: char) -> Vec<String> {
+    let mut cells = Vec::new();
+    let mut cell = String::new();
+    let mut quoted = false;
+    let mut was_quoted = false;
+    let mut characters = line.chars().peekable();
+
+    while let Some(character) = characters.next() {
+        if quoted {
+            if character != '"' {
+                cell.push(character);
+            } else if characters.peek() == Some(&'"') {
+                characters.next();
+                cell.push('"');
+            } else {
+                quoted = false;
+            }
+        } else if character == delimiter {
+            cells.push(cell.trim().to_owned());
+            cell.clear();
+            was_quoted = false;
+        } else if character == '"' && !was_quoted && cell.trim().is_empty() {
+            cell.clear();
+            quoted = true;
+            was_quoted = true;
+        } else {
+            cell.push(character);
+        }
+    }
+
+    cells.push(cell.trim().to_owned());
+    cells
+}
+
+pub async fn import(rows: Vec<CsvRow>, origin: RedirectOrigin) -> laravel::Result<ImportSummary> {
+    db::transaction(async |_| {
+        let mut summary = ImportSummary::default();
+
+        for row in rows {
+            let problem = if row.from.is_empty() || row.to.is_empty() {
+                Some(("from", "Both the old and the new address are needed."))
+            } else {
+                problems(&row.from, &row.to, None).await?
+            };
+
+            if let Some((_, reason)) = problem {
+                summary.skipped.push(SkippedRow {
+                    row: row.line,
+                    from: row.from,
+                    reason: localization::t(reason).await,
+                });
+                continue;
+            }
+
+            let exists = Redirect::query()
+                .filter(Redirect::from.eq(normalize_from(&row.from)))
+                .exists()
+                .await?;
+            let status = row.status.filter(|status| matches!(status, 301 | 302)).unwrap_or(301);
+
+            save(&row.from, &row.to, status, origin, None).await?;
+
+            if exists {
+                summary.updated += 1;
+            } else {
+                summary.added += 1;
+            }
+        }
+
+        Ok(summary)
+    })
+    .await
+}
+
 pub trait Movable: HasSlugs + HasPublishing {
     fn has_own_address(&self) -> impl Future<Output = laravel::Result<bool>> + Send;
 }
@@ -638,7 +768,7 @@ fn encode_path(path: &str) -> String {
     path.split('/').map(raw_encode).collect::<Vec<_>>().join("/")
 }
 
-fn raw_encode(text: &str) -> String {
+pub fn raw_encode(text: &str) -> String {
     let mut encoded = String::with_capacity(text.len());
 
     for byte in text.bytes() {
