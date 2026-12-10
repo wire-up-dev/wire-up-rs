@@ -875,20 +875,11 @@ pub async fn restore_files(archive: &Path) -> laravel::Result<u64> {
 }
 
 pub async fn run_pending_migrations() -> laravel::Result<()> {
-    let binary = std::env::current_exe()?;
-    let output = tokio::process::Command::new(binary)
-        .arg("migrate")
-        .arg("--force")
-        .current_dir(&laravel::config().app.base_path)
-        .output()
-        .await?;
-
-    if output.status.success() {
-        Ok(())
-    } else {
-        Err(laravel::Error::msg(format!(
-            "The backup was restored, but bringing its database up to date failed: {}",
-            String::from_utf8_lossy(&output.stderr).trim()
-        )))
-    }
+    crate::console::run_self(&["migrate", "--force"])
+        .await
+        .map_err(|output| {
+            laravel::Error::msg(format!(
+                "The backup was restored, but bringing its database up to date failed: {output}"
+            ))
+        })
 }

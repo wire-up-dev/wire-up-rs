@@ -1,8 +1,10 @@
+pub mod create_admin;
 mod create_backup;
 mod export_site;
 mod generate_share_images;
 mod import_media;
 mod import_site;
+pub mod install;
 mod prune_abandoned_orders;
 mod prune_image_cache;
 mod reconcile_orders;
@@ -100,4 +102,26 @@ fn schedule(schedule: &mut Schedule, config: &Config) {
         .command("wireup:backup:create --scheduled")
         .daily_at(format!("03:{minute:02}"))
         .without_overlapping_for(120.minutes());
+}
+
+pub async fn run_self(args: &[&str]) -> Result<(), String> {
+    let binary = std::env::current_exe().map_err(|error| error.to_string())?;
+    let output = tokio::process::Command::new(binary)
+        .args(args)
+        .current_dir(&laravel::config().app.base_path)
+        .output()
+        .await
+        .map_err(|error| error.to_string())?;
+
+    if output.status.success() {
+        Ok(())
+    } else {
+        Err(format!(
+            "{}\n{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        )
+        .trim()
+        .to_owned())
+    }
 }

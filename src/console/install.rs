@@ -1,0 +1,201 @@
+use std::path::Path;
+
+use laravel::console::{Console, command};
+
+use crate::console::create_admin::create_admin_user;
+use crate::console::run_self;
+use crate::models::{Role, User};
+use crate::services::role_presets;
+
+/// Prepare a server install of Wire Up
+#[command("wireup:install")]
+async fn install(console: &mut Console) -> laravel::Result<()> {
+    console.info("Install Wire Up");
+
+    let config = laravel::config();
+    let base = config.app.base_path.clone();
+
+    if !config.app.env.is_production()
+        && !console
+            .confirm("The application environment is not production. Continue anyway?")
+            .default(false)
+            .await?
+    {
+        return Err(laravel::Error::msg("Nothing was installed."));
+    }
+
+    if std::env::var("APP_KEY").unwrap_or_default().trim().is_empty() {
+        step(
+            console,
+            "Generate application key",
+            run_self(&["key:generate", "--force"]).await,
+        )?;
+    }
+
+    configure_default_locale(console, &base.join(".env")).await?;
+    ensure_sqlite_folder(console);
+
+    step(
+        console,
+        "Run database migrations",
+        run_self(&["migrate", "--force"]).await,
+    )?;
+
+    for preset in role_presets::all().await? {
+        Role::sync_preset(&preset).await?;
+    }
+    console.success("Set up the roles");
+
+    if base.join("public/build/manifest.json").is_file() {
+        console.success("Frontend assets are already built");
+    } else {
+        step(
+            console,
+            "Install frontend dependencies",
+            run(&base, "npm", &["ci"]).await,
+        )?;
+        step(
+            console,
+            "Build frontend assets",
+            run(&base, "npm", &["run", "build"]).await,
+        )?;
+    }
+
+    if User::query().exists().await? {
+        console.info("An admin user already exists, skipping.");
+    } else {
+        create_admin_user(None, None, None, console).await?;
+    }
+
+    console.success("Wire Up is installed.");
+
+    Ok(())
+}
+
+fn step(console: &mut Console, label: &str, result: Result<(), String>) -> laravel::Result<()> {
+    match result {
+        Ok(()) => {
+            console.success(label);
+
+            Ok(())
+        }
+        Err(output) => {
+            let count = output.chars().count();
+            let tail = output.chars().skip(count.saturating_sub(2000)).collect::<String>();
+            console.error(format!("{label} failed"));
+
+            Err(laravel::Error::msg(tail))
+        }
+    }
+}
+
+async fn run(base: &Path, program: &str, args: &[&str]) -> Result<(), String> {
+    let output = tokio::process::Command::new(program)
+        .args(args)
+        .current_dir(base)
+        .output()
+        .await
+        .map_err(|error| format!("{program} could not start: {error}"))?;
+
+    if output.status.success() {
+        Ok(())
+    } else {
+        Err(format!(
+            "{}\n{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        )
+        .trim()
+        .to_owned())
+    }
+}
+
+pub fn is_locale_code(code: &str) -> bool {
+    let (language, region) = code
+        .split_once('-')
+        .map_or((code, None), |(language, region)| (language, Some(region)));
+
+    (2..=3).contains(&language.len())
+        && language.chars().all(|character| character.is_ascii_lowercase())
+        && region.is_none_or(|region| {
+            (2..=8).contains(&region.len())
+                && region
+                    .chars()
+                    .all(|character| character.is_ascii_lowercase() || character.is_ascii_digit())
+        })
+}
+
+pub fn with_env_value(contents: &str, key: &str, value: &str) -> String {
+    let prefix = format!("{key}=");
+    let mut replaced = false;
+    let mut lines = contents
+        .lines()
+        .map(|line| {
+            if line.starts_with(&prefix) {
+                replaced = true;
+                format!("{key}={value}")
+            } else {
+                line.to_owned()
+            }
+        })
+        .collect::<Vec<_>>();
+
+    if !replaced {
+        while lines.last().is_some_and(|line| line.trim().is_empty()) {
+            lines.pop();
+        }
+        lines.push(format!("{key}={value}"));
+    }
+
+    format!("{}\n", lines.join("\n"))
+}
+
+async fn configure_default_locale(console: &mut Console, env_file: &Path) -> laravel::Result<()> {
+    let current = crate::localization::default_locale();
+    let answer = console
+        .ask("Default site language (BCP 47 code, e.g. en, de, fr)")
+        .default(current.clone())
+        .await?;
+    let locale = answer.trim().to_lowercase();
+
+    if locale.is_empty() || locale == current {
+        return Ok(());
+    }
+
+    if !is_locale_code(&locale) {
+        console.warn(format!(
+            "\"{locale}\" is not a valid language code, keeping \"{current}\"."
+        ));
+
+        return Ok(());
+    }
+
+    let contents = std::fs::read_to_string(env_file).unwrap_or_default();
+    std::fs::write(env_file, with_env_value(&contents, "APP_LOCALE", &locale))?;
+    console.success(format!("Default language set to \"{locale}\"."));
+
+    Ok(())
+}
+
+fn ensure_sqlite_folder(console: &mut Console) {
+    let Ok(url) = std::env::var("DATABASE_URL") else {
+        return;
+    };
+    let Some(path) = url.strip_prefix("sqlite://").or_else(|| url.strip_prefix("sqlite:")) else {
+        return;
+    };
+    let path = path.split('?').next().unwrap_or_default();
+
+    if path.is_empty() || path == ":memory:" {
+        return;
+    }
+
+    let file = laravel::config().app.base_path.join(path);
+
+    if let Some(folder) = file.parent()
+        && !folder.is_dir()
+        && std::fs::create_dir_all(folder).is_ok()
+    {
+        console.success("Create the SQLite database folder");
+    }
+}
