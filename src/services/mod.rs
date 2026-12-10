@@ -76,6 +76,7 @@ pub mod transfers;
 pub mod turnstile;
 pub mod two_factor;
 pub mod ui_strings;
+pub mod updates;
 pub mod user_guard;
 pub mod visitor_counter;
 pub mod webhooks;

@@ -192,16 +192,29 @@ pub async fn navigation(user: &User, photo_url: Option<String>) -> laravel::Resu
     if access.can("settings.view") {
         items.push(item("Redirects", "arrow-uturn-right", "/admin/redirects").await);
 
+        let update = if access.can("settings.edit") {
+            crate::services::updates::available().await
+        } else {
+            None
+        };
+        let badge = |href: &str| {
+            if href == "/admin/settings/updates" && update.is_some() {
+                json!(1)
+            } else {
+                Value::Null
+            }
+        };
+
         for section in settings_sections(&access).await? {
             settings.push(json!({
                 "key": section.key,
                 "label": section.label,
                 "href": section.tabs[0].1,
-                "badge": null,
+                "badge": section.tabs.iter().find_map(|(_, href)| badge(href).as_i64()),
                 "tabs": section
                     .tabs
                     .iter()
-                    .map(|(label, href)| json!({ "label": label, "href": href, "badge": null }))
+                    .map(|(label, href)| json!({ "label": label, "href": href, "badge": badge(href) }))
                     .collect::<Vec<_>>(),
             }));
         }

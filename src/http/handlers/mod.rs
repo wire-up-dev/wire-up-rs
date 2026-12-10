@@ -45,5 +45,6 @@ pub mod stripe_integration;
 pub mod stripe_webhook;
 pub mod translations;
 pub mod ui;
+pub mod updates;
 pub mod users;
 pub mod webhooks;

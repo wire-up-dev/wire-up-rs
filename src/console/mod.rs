@@ -1,3 +1,4 @@
+mod check_for_updates;
 pub mod create_admin;
 mod create_backup;
 mod export_site;
@@ -99,6 +100,10 @@ fn schedule(schedule: &mut Schedule, config: &Config) {
         .call(|| async { Booking::prune().await.map(|_| ()) })
         .daily_at(&nightly);
     schedule.call(prune_failed_jobs).daily_at(&nightly);
+    schedule
+        .command("wireup:check")
+        .daily_at(&nightly)
+        .without_overlapping_for(10.minutes());
     schedule
         .command("wireup:backup:create --scheduled")
         .daily_at(format!("03:{minute:02}"))

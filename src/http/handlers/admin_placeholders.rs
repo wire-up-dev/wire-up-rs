@@ -24,10 +24,7 @@ const fn settings(path: &'static str, title: &'static str, ability: &'static str
     }
 }
 
-pub const PLACEHOLDERS: &[Placeholder] = &[
-    settings("/admin/settings/updates", "Updates", "settings.view"),
-    settings("/admin/settings/remote-mcp", "Remote MCP", DEVELOPER),
-];
+pub const PLACEHOLDERS: &[Placeholder] = &[settings("/admin/settings/remote-mcp", "Remote MCP", DEVELOPER)];
 
 async fn authorize(auth: &Auth<User>, ability: &str) -> laravel::Result<()> {
     let user = auth.user().await?.ok_or_else(|| laravel::abort(403))?;

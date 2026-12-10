@@ -368,7 +368,13 @@ pub async fn show(auth: Auth<User>, Query(filters): Query<DashboardFilters>) -> 
     let shows_bookings =
         viewer.may("bookings.view").await? && (bookings::is_open().await? || Booking::has_any().await?);
     let shows_orders = viewer.may("orders.view").await? && (stripe::configured(&settings) || Order::has_any().await?);
-    let mail_missing = viewer.may("settings.edit").await? && !settings.mail_configured();
+    let can_edit_settings = viewer.may("settings.edit").await?;
+    let mail_missing = can_edit_settings && !settings.mail_configured();
+    let update_available = if can_edit_settings {
+        crate::services::updates::available().await
+    } else {
+        None
+    };
 
     let (stats_viewer, content_viewer, activity_viewer, online_viewer) =
         (viewer.clone(), viewer.clone(), viewer.clone(), viewer.clone());
@@ -379,6 +385,7 @@ pub async fn show(auth: Auth<User>, Query(filters): Query<DashboardFilters>) -> 
         props! {
             name => viewer.name.clone(),
             mail_missing => mail_missing,
+            update_available => update_available,
             can_dismiss => is_developer,
             shows => json!({
                 "health": is_developer,

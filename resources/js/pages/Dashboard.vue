@@ -50,6 +50,7 @@ interface Edit {
 const props = defineProps<{
     name: string;
     mail_missing: boolean;
+    update_available: string | null;
     can_dismiss: boolean;
     shows: {
         health: boolean;
@@ -153,6 +154,18 @@ function plural(count: number, one: string, many: string): string {
                 are written to a log file instead.
                 <template #actions>
                     <Button size="sm" href="/admin/settings/integrations">Set up email</Button>
+                </template>
+            </Callout>
+
+            <Callout
+                v-if="update_available"
+                icon="arrow-down-tray"
+                inline
+                :heading="`Update available: ${update_available}`"
+                data-update-available
+            >
+                <template #actions>
+                    <Button size="sm" href="/admin/settings/updates">Review and update</Button>
                 </template>
             </Callout>
 

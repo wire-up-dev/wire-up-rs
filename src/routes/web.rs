@@ -7,7 +7,7 @@ use crate::http::handlers::{
     block_sources, booking_settings, booking_site, bookings_admin, categories, content_types, cookie_consent,
     dashboard, design, error_reports, export_import, forms, general_settings, identity, images, inbox, integrations,
     media, menus, monitoring, orders_admin, pages, passkeys, record_library, records, redirects, roles, shop_settings,
-    shop_site, site, social, stripe_integration, translations, ui, users, webhooks,
+    shop_site, site, social, stripe_integration, translations, ui, updates, users, webhooks,
 };
 use crate::http::middleware::{SECURITY_PATH, cache_public_pages, only_admins, require_two_factor};
 
@@ -201,6 +201,10 @@ pub fn routes(route: &mut Router) {
             route.delete("/admin/inbox/{submission}", inbox::destroy);
             route.post("/admin/inbox/{submission}/read", inbox::toggle_read);
             route.post("/admin/inbox/{submission}/newsletter", inbox::retry_newsletter);
+            route.get("/admin/settings/updates", updates::show);
+            route.post("/admin/settings/updates/check", updates::check);
+            route.delete("/admin/settings/updates/state", updates::dismiss);
+            route.put("/admin/settings/updates/auto", updates::auto_update);
             route.get("/admin/settings/backups", backups::show);
             route.put("/admin/settings/backups", backups::update);
             route.post("/admin/settings/backups/run", backups::start);

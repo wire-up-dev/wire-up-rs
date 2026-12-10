@@ -51,6 +51,12 @@ pub struct Backups {
 }
 
 #[derive(Debug, Clone, Section)]
+pub struct Updates {
+    #[env("WIREUP_RELEASES_REPO")]
+    pub repository: Option<String>,
+}
+
+#[derive(Debug, Clone, Section)]
 pub struct Transfers {
     #[env("WIREUP_TRANSFER_PATH")]
     pub path: Option<String>,

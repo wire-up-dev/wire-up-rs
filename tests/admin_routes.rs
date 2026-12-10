@@ -196,6 +196,9 @@ const ROUTES: &[AdminRoute] = &[
         SETTINGS_EDIT,
     ),
     get("/admin/settings/updates", SETTINGS),
+    write("POST", "/admin/settings/updates/check", SETTINGS_EDIT),
+    write("DELETE", "/admin/settings/updates/state", SETTINGS_EDIT),
+    write("PUT", "/admin/settings/updates/auto", SETTINGS_EDIT),
     get("/admin/settings/backups", SETTINGS),
     write("PUT", "/admin/settings/backups", SETTINGS_EDIT),
     write("POST", "/admin/settings/backups/run", SETTINGS_EDIT),
@@ -450,12 +453,13 @@ async fn placeholder_pages_show_their_title_and_settings_tabs(app: Application) 
         .acting_as(&owner)
         .await
         .assert_redirect_to("/admin/settings/general");
-    app.get("/admin/settings/updates")
-        .acting_as(&owner)
+    let developer = user_with(&Role::preset("developer").await.unwrap()).await;
+    app.get("/admin/settings/remote-mcp")
+        .acting_as(&developer)
         .await
         .assert_inertia()
         .component("Placeholder")
-        .equals("title", "Updates")
+        .equals("title", "Remote MCP")
         .equals("settings", true);
     app.get("/admin/records/missing")
         .acting_as(&owner)
