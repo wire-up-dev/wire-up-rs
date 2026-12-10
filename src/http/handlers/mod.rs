@@ -21,6 +21,7 @@ pub mod error_reports;
 pub mod export_import;
 pub mod forms;
 pub mod general_settings;
+pub mod help;
 pub mod identity;
 pub mod images;
 pub mod inbox;

@@ -5,9 +5,9 @@ use laravel::prelude::*;
 use crate::http::handlers::{
     access_tokens, account, admin, admin_account, admin_placeholders, admin_search, app_integrations, auth, backups,
     block_sources, booking_settings, booking_site, bookings_admin, categories, content_types, cookie_consent,
-    dashboard, design, error_reports, export_import, forms, general_settings, identity, images, inbox, integrations,
-    media, menus, monitoring, orders_admin, pages, passkeys, record_library, records, redirects, roles, shop_settings,
-    shop_site, site, social, stripe_integration, translations, ui, updates, users, webhooks,
+    dashboard, design, error_reports, export_import, forms, general_settings, help, identity, images, inbox,
+    integrations, media, menus, monitoring, orders_admin, pages, passkeys, record_library, records, redirects, roles,
+    shop_settings, shop_site, site, social, stripe_integration, translations, ui, updates, users, webhooks,
 };
 use crate::http::middleware::{SECURITY_PATH, cache_public_pages, only_admins, require_two_factor};
 
@@ -254,6 +254,7 @@ pub fn routes(route: &mut Router) {
                 "/admin/settings/webhook-deliveries/{delivery}/redeliver",
                 webhooks::redeliver,
             );
+            route.get("/admin/help", help::show);
             route.get("/admin/redirects", redirects::index);
             route.post("/admin/redirects", redirects::store);
             route.post("/admin/redirects/import", redirects::import);

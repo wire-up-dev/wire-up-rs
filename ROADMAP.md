@@ -583,13 +583,14 @@ The deployment model changes here, and that is deliberate.
     - Developers see the health warnings from `services/system_health.rs`: the scheduler is not running, jobs waiting over 15 minutes, and failed jobs this week (which they can dismiss). A listener on `ScheduledTaskStarting` records the scheduler heartbeat, the same way PHP does.
     - `services/visitor_counter.rs` counts guest sessions active in the last 15 minutes, skipping automated agents. `reqwest` was added to PHP's list of bot user agents.
     - Adapted rather than copied. The first paint carries only cheap permission flags, the period and the mail warning. Every card is an Inertia deferred prop in one of three groups (`summary`, `panels`, `period`), so its queries run concurrently on the server while `<Deferred>` shows skeletons. Changing the date range reloads only `new_in_period`. `usePoll` refreshes the online counts and health every 30 seconds (it pauses in background tabs). Links prefetch on hover. The online list animates as people come and go.
-    - Not yet: the "Update available" callout waits for self-update.
+    - The "Update available" callout came with the Updates tab on 2026-12-10.
 
 Gate: install on a clean Ubuntu VM with systemd and nginx, update from one tagged release to the next with a deliberate migration failure that triggers rollback, restore a backup, and confirm the six-site cron pattern works with the server lock.
 
 ### Phase 9: parity audit and release
 
 - Analytics tab on the GA4 Data API, help page, remaining settings.
+  - Done 2026-12-10 (help page): `/admin/help` (`handlers/help.rs`, `Help.vue`) is open to all staff, as in PHP, and is linked from the account menu and admin search. It has the same five topics and sixteen questions, all through `t()`. Search and the topic filter run in the browser, because the whole list arrives with the page, so filtering needs no round trip the way the Livewire version did.
 - Walk the PHP test suite file by file (361 files) and confirm each behaviour has a Rust test or a written reason it does not apply.
 - Coverage gate at 100% line coverage, matching the PHP project's rule.
 - Release pipeline: tag, build binaries for Linux x86_64 and aarch64 and the assets tarball, draft release, local `release:sign` step, publish.

@@ -341,6 +341,14 @@ async fn places(access: &Access, record_types: &[RecordType]) -> laravel::Result
             true,
         ),
         place(
+            t("Help").await,
+            "",
+            "question-mark-circle",
+            "docs documentation guide support faq",
+            "/admin/help",
+            true,
+        ),
+        place(
             t("Appearance").await,
             &account,
             "swatch",
