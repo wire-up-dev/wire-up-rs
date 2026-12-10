@@ -10,4 +10,6 @@ pub struct Sentry {
 pub struct MediaUploads {
     #[env("MEDIA_MAX_UPLOAD_KILOBYTES")]
     pub max_upload_kilobytes: Option<u64>,
+    #[env("MEDIA_TRANSFORM_CACHE_MAX_MEGABYTES")]
+    pub transform_cache_max_megabytes: Option<u64>,
 }

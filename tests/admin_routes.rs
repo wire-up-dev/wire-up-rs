@@ -45,6 +45,7 @@ const ROUTES: &[AdminRoute] = &[
     write("POST", "/admin/media/delete", STAFF),
     write("PUT", "/admin/media/{media}", STAFF),
     get("/admin/media/{media}/file", STAFF),
+    get("/admin/img/{options}/{*path}", STAFF),
     get("/admin/record-library", STAFF),
     get("/admin/account", STAFF),
     write("POST", "/admin/account", STAFF),
@@ -239,6 +240,8 @@ impl Fixtures {
             .replace("{category}", &self.category.id.to_string())
             .replace("{content_type}", &self.record.record_type_id.to_string())
             .replace("{path}", "1")
+            .replace("{options}", "w=50")
+            .replace("{*path}", "media/missing.jpg")
             .replace("{record_type}", "news")
             .replace("{record}", &self.record.id.to_string())
     }
@@ -321,6 +324,7 @@ async fn staff_with_the_ability_open_each_page(app: Application) {
             "/admin/pages/{page}/preview/{token}"
             | "/admin/records/{record_type}/{record}/preview/{token}"
             | "/admin/media/{media}/file"
+            | "/admin/img/{options}/{*path}"
             | "/admin/media/download" => 404,
             _ => 200,
         };

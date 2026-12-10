@@ -9,7 +9,7 @@ use crate::config::services::MediaUploads;
 use crate::models::Media;
 use crate::services::activity_log::{ActivityEvent, entry};
 use crate::services::site_bundle::media_disk;
-use crate::services::{media_usage, svg_sanitizer};
+use crate::services::{image_service, media_usage, svg_sanitizer};
 
 pub const IMAGE_MAX_KILOBYTES: u64 = 10_240;
 pub const VIDEO_MAX_KILOBYTES: u64 = 307_200;
@@ -383,6 +383,7 @@ pub async fn set_privacy(mut media: Media, private: bool) -> laravel::Result<()>
         if from.exists(path).await? {
             from.move_to_disk(&to, path).await?;
         }
+        image_service::purge(path).await;
     }
 
     update!(media { is_private: private }).await?;
@@ -412,6 +413,8 @@ pub fn readable_size(bytes: u64) -> String {
 
     format!("{size:.0} {}", units[unit])
 }
+
+const PREVIEW_OPTIONS: &str = "w=350,h=200";
 
 pub fn file_url(media: &Media) -> String {
     if media.is_private {
@@ -451,10 +454,13 @@ fn preview_url(media: &Media) -> Option<String> {
     }
 
     if media.r#type == MediaKind::Image.value() {
-        return Some(crate::blocks::template::media_url(&media.source));
+        return Some(image_service::url(PREVIEW_OPTIONS, &media.source));
     }
 
-    media.thumbnail.as_deref().map(crate::blocks::template::media_url)
+    media
+        .thumbnail
+        .as_deref()
+        .map(|thumbnail| image_service::url(PREVIEW_OPTIONS, thumbnail))
 }
 
 pub async fn delete(media: Media) -> laravel::Result<bool> {
@@ -463,6 +469,9 @@ pub async fn delete(media: Media) -> laravel::Result<bool> {
     }
 
     Media::query().filter(Media::id.eq(media.id)).delete().await?;
+    for source in std::iter::once(&media.source).chain(media.thumbnail.as_ref()) {
+        image_service::purge(source).await;
+    }
 
     entry(ActivityEvent::MediaDeleted)
         .subject("media", media.id, media.filename.as_deref().unwrap_or_default())

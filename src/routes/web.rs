@@ -4,8 +4,8 @@ use laravel::prelude::*;
 
 use crate::http::handlers::{
     access_tokens, account, admin, admin_account, admin_placeholders, admin_search, auth, block_sources, categories,
-    content_types, cookie_consent, design, general_settings, identity, media, menus, pages, passkeys, record_library,
-    records, redirects, roles, site, social, translations, ui, users,
+    content_types, cookie_consent, design, general_settings, identity, images, media, menus, pages, passkeys,
+    record_library, records, redirects, roles, site, social, translations, ui, users,
 };
 use crate::http::middleware::{SECURITY_PATH, cache_public_pages, only_admins, require_two_factor};
 
@@ -81,6 +81,7 @@ pub fn routes(route: &mut Router) {
             route.post("/admin/media/delete", media::destroy);
             route.put("/admin/media/{media}", media::update);
             route.get("/admin/media/{media}/file", media::file);
+            route.get("/admin/img/{options}/{*path}", images::preview);
             route.get("/admin/record-library", record_library::index);
             route.get("/admin/categories", categories::index);
             route.post("/admin/categories", categories::store);

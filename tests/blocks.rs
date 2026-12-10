@@ -387,7 +387,10 @@ async fn media_blocks_build_image_and_file_urls(app: Application) {
 
     assert!(html.contains(r##"href="#contact""##));
     assert!(html.contains("/img/w=1600,q=80,fm=webp,crop=900-600-5-0/media/hero.jpg"));
-    assert!(html.contains("/img/w=800,q=80,fm=webp,crop=900-600-5-0/media/hero.jpg 800w"));
+    assert!(html.contains(&format!(
+        "{} 800w",
+        app::services::image_service::url("w=800,q=80,fm=webp,crop=900-600-5-0", "media/hero.jpg")
+    )));
     assert!(html.contains("900w"));
     assert!(!html.contains("1200w"));
     assert!(html.contains(r#"alt="From the library""#));

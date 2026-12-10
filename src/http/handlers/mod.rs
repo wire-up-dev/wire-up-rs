@@ -13,6 +13,7 @@ pub mod cookie_consent;
 pub mod design;
 pub mod general_settings;
 pub mod identity;
+pub mod images;
 pub mod mcp;
 pub mod media;
 pub mod menus;

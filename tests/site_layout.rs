@@ -254,7 +254,7 @@ async fn unknown_and_unpublished_pages_are_not_found(app: Application) {
 }
 
 #[laravel::test]
-fn layouts_normalize_background_images_and_custom_css() {
+async fn layouts_normalize_background_images_and_custom_css(_: Application) {
     let layout = normalize_layout(&json!({
         "backgroundImage": { "source": "hero shot.png", "crop": { "default": { "crop_w": 800, "crop_h": "600", "crop_x": 10, "crop_y": 0 } } },
         "backgroundFixed": true,
@@ -265,7 +265,14 @@ fn layouts_normalize_background_images_and_custom_css() {
 
     assert_eq!(
         layout.background_image.as_deref(),
-        Some("/img/w=1920,q=80,fm=webp,crop=800-600-10-0/hero%20shot.png")
+        Some(app::services::image_service::url("w=1920,q=80,fm=webp,crop=800-600-10-0", "hero shot.png").as_str())
+    );
+    assert!(
+        layout
+            .background_image
+            .as_deref()
+            .unwrap()
+            .starts_with("/img/w=1920,q=80,fm=webp,crop=800-600-10-0/hero%20shot.png?signature=")
     );
     assert!(layout.background_fixed && !layout.hide_header);
     assert_eq!(layout.custom_css, "a{}>");

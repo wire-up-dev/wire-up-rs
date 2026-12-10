@@ -24,7 +24,7 @@ pub struct ImageRequest {
 
 impl ImageRequest {
     pub fn url(&self) -> String {
-        format!("/img/{}/{}", self.options, self.source.replace(' ', "%20"))
+        crate::services::image_service::url(&self.options, &self.source)
     }
 }
 

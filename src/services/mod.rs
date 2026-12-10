@@ -13,6 +13,7 @@ pub mod content_markdown;
 pub mod csv_export;
 pub mod editor_media;
 pub mod html_markdown;
+pub mod image_service;
 pub mod impersonation;
 pub mod invitations;
 pub mod lucide;

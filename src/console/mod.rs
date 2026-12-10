@@ -1,6 +1,7 @@
 mod export_site;
 mod import_site;
 mod inspire;
+mod prune_image_cache;
 
 use laravel::schedule::{self, Schedule};
 
@@ -15,4 +16,8 @@ fn schedule(schedule: &mut Schedule) {
     schedule
         .call(|| async { activity_log::prune().await.map(|_| ()) })
         .daily();
+    schedule
+        .command("wireup:prune-image-cache")
+        .daily()
+        .without_overlapping();
 }
