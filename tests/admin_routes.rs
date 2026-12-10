@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use app::models::{Category, Page, Record, RecordType, Role, Submission, User, Webhook};
+use app::models::{Category, ErrorLog, Page, Record, RecordType, Role, Submission, User, Webhook};
 use laravel::db::Json;
 use laravel::http::Method;
 use laravel::model::create;
@@ -168,9 +168,16 @@ const ROUTES: &[AdminRoute] = &[
     write("PUT", "/admin/settings/roles", Some("roles.edit")),
     get("/admin/settings/activity", Some("activity.view")),
     get("/admin/settings/developer", DEVELOPER),
+    write("PUT", "/admin/settings/developer", DEVELOPER),
+    write("DELETE", "/admin/settings/developer/slack", DEVELOPER),
+    write("POST", "/admin/settings/developer/test", DEVELOPER),
     get("/admin/settings/monitoring", DEVELOPER),
     get("/admin/settings/remote-mcp", DEVELOPER),
     get("/admin/settings/errors", DEVELOPER),
+    write("POST", "/admin/settings/errors/bulk", DEVELOPER),
+    write("POST", "/admin/settings/errors/{error}/resolve", DEVELOPER),
+    write("POST", "/admin/settings/errors/{error}/reopen", DEVELOPER),
+    write("DELETE", "/admin/settings/errors/{error}", DEVELOPER),
 ];
 
 async fn role(key: &str, abilities: &[&str]) -> Role {
@@ -216,6 +223,7 @@ fn body(route: &AdminRoute, role_id: i64) -> Value {
         "/admin/pages" | "/admin/pages/{page}/duplicate" => json!({ "title": "Copy" }),
         "/admin/pages/bulk" | "/admin/records/{record_type}/bulk" => json!({ "action": "publish", "ids": [] }),
         "/admin/inbox/bulk" => json!({ "action": "read", "ids": [] }),
+        "/admin/settings/errors/bulk" => json!({ "action": "resolve", "ids": [] }),
         "/admin/records/{record_type}" | "/admin/records/{record_type}/{record}/duplicate" => {
             json!({ "title": "Copy" })
         }
@@ -231,6 +239,7 @@ struct Fixtures {
     category: Category,
     submission: Submission,
     webhook: Webhook,
+    error: ErrorLog,
 }
 
 impl Fixtures {
@@ -247,6 +256,7 @@ impl Fixtures {
         let category = Category::factory().create().await.unwrap();
         let submission = Submission::factory().create().await.unwrap();
         let webhook = Webhook::factory().create().await.unwrap();
+        let error = ErrorLog::factory().create().await.unwrap();
 
         Self {
             member,
@@ -256,6 +266,7 @@ impl Fixtures {
             category,
             submission,
             webhook,
+            error,
         }
     }
 
@@ -278,6 +289,7 @@ impl Fixtures {
             .replace("{submission}", &self.submission.id.to_string())
             .replace("{webhook}", &self.webhook.id.to_string())
             .replace("{delivery}", "1")
+            .replace("{error}", &self.error.id.to_string())
     }
 }
 

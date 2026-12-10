@@ -6,7 +6,7 @@ use laravel::prelude::*;
 use crate::models::User;
 use crate::models::behaviours::userstamps;
 use crate::services::activity_log::{ActivityEvent, entry};
-use crate::services::{activity_log, impersonation};
+use crate::services::{activity_log, error_reports, impersonation};
 
 const STALE_AFTER_SECONDS: i64 = 60;
 
@@ -24,6 +24,13 @@ pub async fn log_out_inactive_users(auth: Auth<User>, request: Request, next: Ne
 
         return Ok(Redirect::to("/login").into_response());
     }
+
+    Ok(next.run(request).await)
+}
+
+#[middleware]
+pub async fn remember_error_address(request: Request, next: Next) -> laravel::Result<Response> {
+    error_reports::remember_address(request.method().as_str(), request.url().as_str());
 
     Ok(next.run(request).await)
 }

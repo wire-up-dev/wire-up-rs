@@ -421,6 +421,32 @@ Gate: the Phase 1 bundle import, now with media, renders every image through the
     - Added the `paper-airplane` icon to the admin icon set. The admin routes placeholder test now uses Updates.
     - Checked in Chrome: the https:// error, adding a webhook and its secret modal, Send test to `127.0.0.1` showing the private-network failure and the Failed badge, Recent deliveries with Send again, the edit form's secret, the Active switch, and delete with its toast. Tested in `tests/webhooks.rs`.
 - Error reports: `error_logs` upsert by fingerprint, reopen on recurrence, email and Slack with per-fingerprint and global hourly throttles, the developer-only error log UI with "copy for AI".
+  - Done 2026-12-10: a new additive migration adds `error_logs` with PHP's columns, and the `ErrorLog` model.
+    - Recording: `services/error_reports.rs` installs a framework reporter (`with_errors` → `report_all`). The framework passes it only 5xx failures, including handler panics. The reporter reads the error synchronously, then writes it in a background task.
+      - It records the type, message, file and line. A panic is recorded as type `panic` at the place it happened.
+      - It also records the causes (as "Caused by: …" lines), the app's own backtrace frames when `RUST_BACKTRACE` is on, and the signed-in user.
+      - The request address ("METHOD url", without the query) comes from a new global `remember_error_address` middleware. The framework's own request accessors on the context aren't public.
+      - Errors are grouped by the SHA-256 of type, file and line. A repeat adds to the count, updates the details and reopens a resolved error.
+    - Reports: email and Slack go out for the first occurrence of each error in an hour, with at most 20 reports an hour in total. A reopened error is always reported, as in PHP.
+      - The email (`mail/error-report.html`) and the Slack blocks carry PHP's subject, details, first 10 trace lines and an "Open the error log" link.
+      - Slack goes through the URL guard. Mail is sent at once rather than queued, so a failing queue can still be reported.
+      - Errors not seen for 90 days are pruned daily.
+    - Settings → Developer → Error reports (`Settings/ErrorReports.vue`):
+      - The email and the Slack webhook URL. The URL is encrypted at rest, never sent back to the page and shown only as a "…abcd" hint. A blank field keeps the saved URL, and Remove clears it.
+      - "Send a test report", limited to 5 a minute per person.
+      - Validation messages: "Enter a valid email address." and "Enter a valid Slack incoming webhook URL, like https://hooks.slack.com/services/…".
+    - Settings → Developer → Error log (`Settings/Errors.vue`):
+      - The Unresolved (default), Resolved and All filter, search, and pagination.
+      - Row and bulk Resolve, Reopen and Delete, with PHP's counted toasts.
+      - A details modal opened through `?error=id`, with "Copy for AI". The copied text says the site is written in Rust with Laravel for Rust, Inertia and Vue.
+      - Both pages are developer-only, as in PHP. They replace the two placeholders.
+    - Version lines read "Wire Up 0.1.0 · Rust · local", since there is no PHP version to show. PHP's "skip while updating" check waits for the updater port.
+    - Checked in Chrome, with the local test user switched to a Developer role for the check:
+      - the list with the unresolved filter, and the details modal;
+      - Resolve, then the empty state and the All filter;
+      - the warning on "Send a test report" before anything is saved;
+      - the Slack URL error, saving with the hint and Remove.
+    - No real email or Slack message was sent. Tested in `tests/error_reports.rs`, including a `laravel::report` call that ends up in the log.
 - Slack webhook channel, Turnstile, Google Maps key, Sentry via a tracing layer, the integrations page with cards and modals, `IntegrationTester` for each.
 - Cookie consent banner with the `wireup-consent` storage key and consent-gated head and body scripts.
 

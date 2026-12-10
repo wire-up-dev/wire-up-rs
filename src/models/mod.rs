@@ -4,6 +4,7 @@ pub mod behaviours;
 mod block;
 mod category;
 mod content_status;
+mod error_log;
 mod field_type;
 mod locale;
 mod media;
@@ -33,6 +34,7 @@ pub use behaviours::{
 pub use block::{Block, BlockFactory, Blockable};
 pub use category::{Categorizable, Categorizing, Category, CategoryFactory};
 pub use content_status::ContentStatus;
+pub use error_log::{ErrorLog, ErrorLogFactory, short_type};
 pub use field_type::{Field, FieldPlacement, FieldType, field_key, field_type, is_translatable};
 pub use locale::{Locale, LocaleFactory};
 pub use media::{Media, MediaFactory};

@@ -1,0 +1,16 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as components %}
+
+{% block content %}
+    <p><strong>{{ report.type }}:</strong> {{ report.message }}</p>
+    {% for row in report.details %}
+        <p>{{ row.label }}: {{ row.value }}</p>
+    {% endfor %}
+    {% if report.link %}{{ components.button(report.link_label, report.link) }}{% endif %}
+    {% if report.trace %}
+        <p>{{ report.trace_label }}</p>
+        {% for frame in report.trace %}
+            <p><small>{{ frame }}</small></p>
+        {% endfor %}
+    {% endif %}
+{% endblock %}

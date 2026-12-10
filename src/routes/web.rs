@@ -4,8 +4,9 @@ use laravel::prelude::*;
 
 use crate::http::handlers::{
     access_tokens, account, admin, admin_account, admin_placeholders, admin_search, auth, block_sources, categories,
-    content_types, cookie_consent, design, forms, general_settings, identity, images, inbox, integrations, media,
-    menus, pages, passkeys, record_library, records, redirects, roles, site, social, translations, ui, users, webhooks,
+    content_types, cookie_consent, design, error_reports, forms, general_settings, identity, images, inbox,
+    integrations, media, menus, pages, passkeys, record_library, records, redirects, roles, site, social, translations,
+    ui, users, webhooks,
 };
 use crate::http::middleware::{SECURITY_PATH, cache_public_pages, only_admins, require_two_factor};
 
@@ -120,6 +121,15 @@ pub fn routes(route: &mut Router) {
             route.delete("/admin/inbox/{submission}", inbox::destroy);
             route.post("/admin/inbox/{submission}/read", inbox::toggle_read);
             route.post("/admin/inbox/{submission}/newsletter", inbox::retry_newsletter);
+            route.get("/admin/settings/developer", error_reports::edit);
+            route.put("/admin/settings/developer", error_reports::update);
+            route.delete("/admin/settings/developer/slack", error_reports::remove_slack);
+            route.post("/admin/settings/developer/test", error_reports::send_test);
+            route.get("/admin/settings/errors", error_reports::index);
+            route.post("/admin/settings/errors/bulk", error_reports::bulk);
+            route.post("/admin/settings/errors/{error}/resolve", error_reports::resolve);
+            route.post("/admin/settings/errors/{error}/reopen", error_reports::reopen);
+            route.delete("/admin/settings/errors/{error}", error_reports::destroy);
             route.get("/admin/settings/webhooks", webhooks::index);
             route.post("/admin/settings/webhooks", webhooks::store);
             route.put("/admin/settings/webhooks/{webhook}", webhooks::update);
