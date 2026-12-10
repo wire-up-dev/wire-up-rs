@@ -328,6 +328,8 @@ The largest frontend phase. Everything here is Vue on the component library abov
       - Numbers get "between :min and :max pixels".
       - The rest use PHP's messages.
     - Tested in `tests/site_settings_admin.rs`.
+  - Done 2026-12-09 (structured data guard): there was nothing new to build. The page step had already ported the guard into `content_editor::layout_metadata`: someone without the developer ability keeps the stored structured data whatever they send, and the editor only shows the field to developers. Pages and records share that code.
+    - Pages were tested in `tests/page_editor.rs`. `tests/records_admin.rs` now covers records the same way, like PHP's `RecordsEditTest`.
 
 Gate: rebuild one of the six live sites from scratch through the Rust admin only, with no MCP, and export a bundle that imports cleanly into the PHP app.
 

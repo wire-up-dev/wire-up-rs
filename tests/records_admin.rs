@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use app::models::behaviours::Content;
 use app::models::{
     Activity, Category, ContentStatus, HasCategories, HasSlugs, HasTranslations, Record, RecordType, Role, Translation,
     User,
@@ -616,4 +617,40 @@ async fn record_previews_belong_to_the_editor_who_opened_them(app: Application) 
         .acting_as(&editor)
         .await
         .assert_status(404);
+}
+
+#[laravel::test]
+async fn only_developers_change_a_records_structured_data(app: Application) {
+    let products = record_type("products", false, product_fields()).await;
+    let lamp = record(&products, "Lamp", json!({})).await;
+    let save = async |user: &User, structured_data: &str| {
+        let record = Record::find(lamp.id).await.unwrap().unwrap();
+        let mut form = editor_form(&record, json!({})).await;
+        form["layout"] = json!({ "structuredData": structured_data, "sidebar": { "menus": [] } });
+
+        app.put(format!("/admin/records/products/{}", lamp.id))
+            .json(form)
+            .from(&format!("/admin/records/products/{}/edit", lamp.id))
+            .acting_as(user)
+            .await
+            .assert_redirect_back_without_errors();
+
+        Record::find(lamp.id)
+            .await
+            .unwrap()
+            .unwrap()
+            .resolved_layout()
+            .structured_data
+    };
+
+    let editor = user_with("editor").await;
+    assert_eq!(save(&editor, "{\"@type\": \"Thing\"}").await, "");
+
+    let developer = user_with("developer").await;
+    assert_eq!(
+        save(&developer, "{\"@type\": \"SoftwareApplication\"}").await,
+        "{\"@type\": \"SoftwareApplication\"}"
+    );
+
+    assert_eq!(save(&editor, "").await, "{\"@type\": \"SoftwareApplication\"}");
 }
