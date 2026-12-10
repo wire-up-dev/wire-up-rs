@@ -13,16 +13,18 @@ use crate::blocks::BlockType;
 use crate::http::handlers::site;
 use crate::localization::{self, t, t_with};
 use crate::models::behaviours::normalize_layout;
-use crate::models::{Block, Booking, BookingActor, BookingStatus, User};
+use crate::models::{Block, Booking, BookingActor, BookingStatus, Order, User};
 use crate::services::booking_actions::{self, BookingDetails};
 use crate::services::booking_block;
 use crate::services::booking_calendar;
 use crate::services::booking_picker::{self, MonthRequest};
 use crate::services::bookings;
 use crate::services::impersonation;
+use crate::services::orders;
 use crate::services::site_forms;
 use crate::services::site_settings::SiteSettings;
 use crate::services::site_view;
+use crate::services::stripe;
 use crate::services::turnstile;
 
 pub const NOTICE: &str = "booking_notice";
@@ -84,6 +86,7 @@ pub async fn slots(Params(block_id): Params<i64>, Query(query): Query<MonthQuery
         .into_iter()
         .find(|record| Some(record.id) == query.service)
         .ok_or_else(|| laravel::abort(404))?;
+    let charges = bookings::charges_on_booking(&service, &SiteSettings::current().await?);
 
     Ok(Json(
         booking_picker::month(MonthRequest {
@@ -91,7 +94,7 @@ pub async fn slots(Params(block_id): Params<i64>, Query(query): Query<MonthQuery
             month: query.month.as_deref(),
             timezone: query.timezone.as_deref(),
             ignore_booking_id: None,
-            minimum_notice: 0,
+            minimum_notice: if charges { bookings::HOLD_MINUTES } else { 0 },
         })
         .await?,
     ))
@@ -194,10 +197,11 @@ pub async fn book(Params(block_id): Params<i64>, auth: Auth<User>, request: Requ
         return Err(refuse("time", "That time is no longer available.").await);
     };
 
+    let charges = bookings::charges_on_booking(&service, &settings);
     let email = trimmed(form.email.as_ref()).to_lowercase();
     let per_email = Limit::per_hour(MAX_BOOKINGS_PER_EMAIL);
     let email_key = format!("booking-email:{}", hashed(&email));
-    if rate_limit::check(&email_key, per_email).await?.is_err() {
+    if !charges && rate_limit::check(&email_key, per_email).await?.is_err() {
         return Err(refuse(
             "form",
             "This email address has made several bookings in the last hour. Please try again later.",
@@ -206,12 +210,17 @@ pub async fn book(Params(block_id): Params<i64>, auth: Auth<User>, request: Requ
     }
     let per_address = Limit::per_hour(MAX_FREE_BOOKINGS_PER_ADDRESS);
     let address_key = format!("booking-address:{ip}");
-    if rate_limit::check(&address_key, per_address).await?.is_err() {
+    if !charges && rate_limit::check(&address_key, per_address).await?.is_err() {
         return Err(refuse(
             "form",
             "Too many bookings were made from here in the last hour. Please try again later.",
         )
         .await);
+    }
+
+    let session = request.session().ok();
+    if charges && let Some(session) = &session {
+        booking_actions::release_previous_hold(session).await;
     }
 
     let timezone = booking_picker::visitor_timezone(form.timezone.as_deref(), &settings);
@@ -238,6 +247,17 @@ pub async fn book(Params(block_id): Params<i64>, auth: Auth<User>, request: Requ
     )
     .await?;
 
+    if booking.status == BookingStatus::PendingPayment {
+        return match booking_actions::start_checkout(&booking, session).await {
+            Ok(url) => Ok(Json(json!({ "redirect": url }))),
+            Err(error) if stripe::is_stripe_error(&error) => {
+                laravel::report(error);
+                Err(refuse("form", "Payment is not available right now. Please try again later.").await)
+            }
+            Err(error) => Err(error),
+        };
+    }
+
     rate_limit::hit(&email_key, per_email).await?;
     rate_limit::hit(&address_key, per_address).await?;
 
@@ -260,13 +280,43 @@ async fn managed(token: &str) -> laravel::Result<Booking> {
         .ok_or_else(|| laravel::abort(404))
 }
 
+#[laravel::query]
+pub struct ManageQuery {
+    session_id: Option<String>,
+    cancelled: Option<String>,
+}
+
+async fn returned_from_checkout(booking: Booking, query: &ManageQuery) -> laravel::Result<Booking> {
+    let order = match booking.order_id {
+        Some(order_id) => Order::find(order_id).await?,
+        None => None,
+    };
+    if let (Some(session_id), Some(order)) = (&query.session_id, &order)
+        && order.stripe_session_id.as_ref() == Some(session_id)
+        && let Err(error) = orders::fulfil(session_id).await
+        && !stripe::is_stripe_error(&error)
+    {
+        return Err(error);
+    }
+    if query.cancelled.as_deref() == Some("1")
+        && booking.status == BookingStatus::PendingPayment
+        && let Err(error) = booking_actions::cancel(&booking, BookingActor::Customer).await
+        && !stripe::is_stripe_error(&error)
+    {
+        return Err(error);
+    }
+
+    Booking::query().find_or_fail(booking.id).await
+}
+
 pub async fn manage(
     Params(token): Params<String>,
+    Query(query): Query<ManageQuery>,
     auth: Auth<User>,
     session: Session,
     request: Request,
 ) -> laravel::Result<Response> {
-    let booking = managed(&token).await?;
+    let booking = returned_from_checkout(managed(&token).await?, &query).await?;
     let settings = SiteSettings::current().await?;
     let current = site::current_request(&auth, &request).await?;
     let site = site_view::build(normalize_layout(&Value::Null), &BTreeMap::new(), &current).await?;
@@ -297,6 +347,7 @@ pub async fn manage(
                 ),
                 "reference": t_with("Booking reference: :reference", &[("reference", &booking.reference)]).await,
                 "status": t(status).await,
+                "awaiting_payment": booking.status == BookingStatus::PendingPayment,
                 "can_change": can_change,
                 "too_close": !can_change && booking.status == BookingStatus::Confirmed,
                 "cancel_url": localization::url(&format!("{base}/cancel")).await,

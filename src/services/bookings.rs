@@ -10,6 +10,7 @@ use crate::models::{
     Booking, BookingClaim, DURATION_FIELD, HasPublishing, PRICE_FIELD, Record, RecordType, is_numeric,
 };
 use crate::services::site_settings::SiteSettings;
+use crate::services::stripe;
 
 pub const CHARGE_FIELD: &str = "charge_when_booking";
 pub const LOCATION_FIELD: &str = "booking_location";
@@ -422,8 +423,15 @@ pub fn price(record: &Record) -> Option<String> {
     })
 }
 
-pub fn charges_on_booking(_: &Record) -> bool {
-    false
+pub fn charges_on_booking(record: &Record, settings: &SiteSettings) -> bool {
+    let charges = match record.data.as_ref().and_then(|data| data.get(CHARGE_FIELD)) {
+        Some(Value::Bool(flag)) => *flag,
+        Some(Value::Number(number)) => number.as_i64() == Some(1),
+        Some(Value::String(text)) => matches!(text.trim().to_lowercase().as_str(), "1" | "true" | "on" | "yes"),
+        _ => false,
+    };
+
+    charges && stripe::configured(settings) && price(record).is_some()
 }
 
 pub fn location(record: &Record, locale: Option<&str>) -> String {

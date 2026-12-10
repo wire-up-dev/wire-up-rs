@@ -433,7 +433,10 @@ async fn reads_a_service_length_price_and_place_from_the_record(_app: Applicatio
 
     assert_eq!(bookings::duration(&service), 60);
     assert_eq!(bookings::price(&service).as_deref(), Some("80"));
-    assert!(!bookings::charges_on_booking(&service));
+    assert!(!bookings::charges_on_booking(
+        &service,
+        &SiteSettings::current().await.unwrap()
+    ));
     assert_eq!(bookings::location(&service, None), "Zoom");
     assert_eq!(bookings::location(&service, Some("nl")), "Online");
     assert_eq!(bookings::location(&service, Some("fr")), "Zoom");

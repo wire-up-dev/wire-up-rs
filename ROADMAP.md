@@ -523,6 +523,13 @@ Gate: Claude Code connected over stdio runs the `replicate-site` playbook agains
     - PHP's order-abilities backfill migration isn't needed: the Administrator preset already gets every ability.
     - Tested in `tests/admin_orders.rs` (16 tests) and clicked through in Chrome without calling Stripe.
     - Not yet: the dashboard's "Latest orders" card waits for the dashboard (Phase 8).
+  - Done 2026-12-10 (paid bookings, step 4d): a service with "Charge when booking", a price and Stripe connected now takes payment when a visitor books it, ported from `CreateBookingAction`, `StartBookingCheckoutAction`, `ConfirmBookingPaymentAction` and `ReleaseBookingHoldAction`.
+    - Booking holds the time as "Awaiting payment" with a pending order for 35 minutes, and the widget's button reads "Continue to payment · price". Slots need 35 minutes' notice for these services, and the per-email and per-address limits don't apply, as in PHP. The visitor goes to Stripe Checkout; booking again in the same session lets go of their previous hold.
+    - Payment confirms the booking and sends the booking emails instead of the order emails. A late payment takes the time back if it is still free, or confirms the booking flagged as clashing and alerts the owner. An expired, cancelled or failed checkout frees the time, and the reminders command frees lapsed holds while Stripe is disconnected.
+    - The manage page confirms the booking when the visitor comes back from Stripe, cancels the hold when they back out, and reloads every 5 seconds while the payment is pending.
+    - PHP runs the booking confirmation inside the order's transaction. Here it runs right after the order is marked paid, guarded so it happens once.
+    - Tested in `tests/booking_payments.rs` (11 tests) and checked in Chrome without calling Stripe.
+    - Not yet: subscriptions (step 4e).
 
 Gate: a paid booking and a product order complete against Stripe test mode, webhooks reconcile them, refunds restock, and the PHP app's order and booking tests have Rust equivalents.
 

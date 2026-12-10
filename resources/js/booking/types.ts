@@ -25,6 +25,8 @@ export interface BookingService {
     title: string;
     duration: string;
     price: string;
+    charges: boolean;
+    charge_price: string;
     excerpt: string;
     location: string;
 }
@@ -35,6 +37,7 @@ export interface BookProps {
     services: BookingService[];
     phone: 'off' | 'optional' | 'required';
     submit: string;
+    pay: string;
     success: string;
     started: string;
     turnstile: string | null;

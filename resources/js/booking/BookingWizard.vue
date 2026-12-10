@@ -28,6 +28,9 @@ const turnstileBox = ref<HTMLElement | null>(null);
 const { view, loading, failed, load } = useMonth(props.slots_url, () => ({ service: String(serviceId.value ?? '') }));
 
 const service = computed(() => props.services.find((option) => option.id === serviceId.value) ?? null);
+const submitLabel = computed(() =>
+    service.value?.charges ? `${props.pay} · ${service.value.charge_price}` : props.submit,
+);
 
 const chosenLabel = computed(() => {
     for (const day of view.value?.days ?? []) {
@@ -134,20 +137,28 @@ async function book(): Promise<void> {
     clearErrors();
 
     try {
-        const result = await sendJson<{ when: string; manage_url: string }>('POST', props.book_url, {
-            service: serviceId.value,
-            start: slot.value,
-            name: details.name,
-            email: details.email,
-            phone: props.phone === 'off' ? '' : details.phone,
-            notes: details.notes,
-            timezone: timezone.value,
-            website: details.website,
-            started: props.started,
-            turnstile: turnstileToken.value,
-        });
-        booked.when = result.when;
-        booked.manage_url = result.manage_url;
+        const result = await sendJson<{ when?: string; manage_url?: string; redirect?: string }>(
+            'POST',
+            props.book_url,
+            {
+                service: serviceId.value,
+                start: slot.value,
+                name: details.name,
+                email: details.email,
+                phone: props.phone === 'off' ? '' : details.phone,
+                notes: details.notes,
+                timezone: timezone.value,
+                website: details.website,
+                started: props.started,
+                turnstile: turnstileToken.value,
+            },
+        );
+        if (result.redirect) {
+            window.location.href = result.redirect;
+            return;
+        }
+        booked.when = result.when ?? '';
+        booked.manage_url = result.manage_url ?? '';
         step.value = 'done';
     } catch (error) {
         if (!(error instanceof ValidationFailed)) {
@@ -362,7 +373,7 @@ const stepTitleClass = 'mb-4 text-lg font-medium';
                 <div v-if="turnstile" ref="turnstileBox"></div>
 
                 <button type="submit" :class="[primaryClass, 'w-full']" :disabled="busy">
-                    {{ busy ? labels.booking : submit }}
+                    {{ busy ? labels.booking : submitLabel }}
                 </button>
             </form>
         </section>

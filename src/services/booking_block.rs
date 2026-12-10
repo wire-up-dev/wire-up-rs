@@ -90,8 +90,16 @@ async fn service(record: &Record, settings: &SiteSettings, show_prices: bool) ->
         _ => String::new(),
     };
 
+    let charges = bookings::charges_on_booking(record, settings);
+    let charge_price = match bookings::price(record) {
+        Some(price) if charges => settings.format_money(&Value::String(price)).await?,
+        _ => String::new(),
+    };
+
     Ok(json!({
         "id": record.id,
+        "charges": charges,
+        "charge_price": charge_price,
         "title": record.display_heading().await?,
         "duration": localization::t_with(":count min", &[("count", &bookings::duration(record).to_string())]).await,
         "price": price,
@@ -120,6 +128,7 @@ pub async fn data(block_id: i64, content: &Value, member: Option<&(String, Strin
             "book_url": localization::url(&base).await,
             "services": services,
             "phone": phone_mode(content),
+            "pay": if has_text(&submit) { submit.clone() } else { localization::t("Continue to payment").await },
             "submit": if has_text(&submit) { submit } else { localization::t("Book now").await },
             "success": if has_text(&success) {
                 success

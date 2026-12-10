@@ -306,7 +306,9 @@ pub async fn fulfil(session_id: &str) -> laravel::Result<Option<Order>> {
     }
     if newly_paid {
         status_webhook(&order).await?;
-        notify(&order).await?;
+        if !booking_actions::confirm_payment(&order).await? {
+            notify(&order).await?;
+        }
     }
 
     Ok(Some(order))
@@ -384,6 +386,7 @@ pub async fn release(order: &Order) -> laravel::Result<()> {
         if !locked.status.holds_stock() {
             return Ok(None);
         }
+        booking_actions::release_hold(locked.id).await?;
         let items = OrderItem::query()
             .filter(OrderItem::order_id.eq(locked.id))
             .filter(OrderItem::reserved_stock.gt(0_u32))

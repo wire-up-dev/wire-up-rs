@@ -15,6 +15,7 @@
             <p class="text-sm opacity-70">{{ booking.reference }}</p>
             <p class="text-sm font-medium" data-booking-status>{{ booking.status }}</p>
         </div>
+        {% if booking.awaiting_payment %}<script>setTimeout(() => location.replace(location.pathname), 5000);</script>{% endif %}
 
         {% if booking.can_change %}
             <div data-booking-island="move" data-props='{{ props|tojson }}'>
