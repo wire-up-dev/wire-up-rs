@@ -1,4 +1,5 @@
 mod export_site;
+mod import_media;
 mod import_site;
 mod inspire;
 mod prune_image_cache;

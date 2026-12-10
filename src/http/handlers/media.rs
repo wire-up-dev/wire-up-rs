@@ -321,6 +321,7 @@ pub async fn store(auth: Auth<User>, form: ValidRequest<Upload>) -> laravel::Res
         duration: form.duration,
         alt_text: form.alt_text.clone(),
         thumbnail: form.thumbnail.as_ref(),
+        metadata: None,
     };
 
     match media_store::store_upload(&form.file, details, form.private).await {

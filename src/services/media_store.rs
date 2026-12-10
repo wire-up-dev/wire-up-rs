@@ -1,8 +1,10 @@
 use laravel::http::UploadedFile;
 use laravel::model::{create, update};
 use laravel::prelude::*;
-use laravel::storage;
+use laravel::storage::{self, Bytes};
 use md5::{Digest, Md5};
+use std::path::{Path, PathBuf};
+
 use tokio::io::AsyncReadExt;
 
 use crate::config::services::MediaUploads;
@@ -158,6 +160,72 @@ pub struct UploadDetails<'a> {
     pub duration: Option<u64>,
     pub alt_text: Option<String>,
     pub thumbnail: Option<&'a UploadedFile>,
+    pub metadata: Option<serde_json::Value>,
+}
+
+pub struct IncomingFile {
+    path: PathBuf,
+    name: String,
+    mime_type: Option<String>,
+    size: u64,
+}
+
+impl IncomingFile {
+    pub fn upload(file: &UploadedFile) -> Self {
+        Self {
+            path: file.path().to_owned(),
+            name: file.client_name().to_owned(),
+            mime_type: detected_mime(file),
+            size: file.size(),
+        }
+    }
+
+    pub async fn local(path: &Path) -> std::io::Result<Self> {
+        let size = tokio::fs::metadata(path).await?.len();
+        let name = path
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let mut header = Vec::new();
+        tokio::fs::File::open(path)
+            .await?
+            .take(HEADER_BYTES)
+            .read_to_end(&mut header)
+            .await?;
+
+        Ok(Self {
+            mime_type: local_mime(&name, &header),
+            path: path.to_owned(),
+            name,
+            size,
+        })
+    }
+}
+
+pub fn local_mime(name: &str, header: &[u8]) -> Option<String> {
+    let sniffed = match imagesize::image_type(header) {
+        Ok(imagesize::ImageType::Jpeg) => Some("image/jpeg"),
+        Ok(imagesize::ImageType::Png) => Some("image/png"),
+        Ok(imagesize::ImageType::Gif) => Some("image/gif"),
+        Ok(imagesize::ImageType::Webp) => Some("image/webp"),
+        Ok(imagesize::ImageType::Heif(imagesize::Compression::Hevc)) => Some("image/heic"),
+        Ok(imagesize::ImageType::Heif(_)) => Some("image/avif"),
+        _ => None,
+    };
+    if let Some(sniffed) = sniffed {
+        return Some(sniffed.to_owned());
+    }
+
+    let extension = client_extension(name);
+    if extension == "svg" {
+        return Some("image/svg+xml".to_owned());
+    }
+
+    mime_guess::from_ext(&extension)
+        .first_raw()
+        .map(normalized_mime)
+        .filter(|mime_type| !mime_type.starts_with("image/"))
+        .map(str::to_owned)
 }
 
 pub fn detected_mime(file: &UploadedFile) -> Option<String> {
@@ -266,7 +334,11 @@ pub async fn store_upload(
     details: UploadDetails<'_>,
     private: bool,
 ) -> Result<Media, UploadError> {
-    let etag = md5_of(file.path()).await?;
+    store(&IncomingFile::upload(file), details, private).await
+}
+
+pub async fn store(file: &IncomingFile, details: UploadDetails<'_>, private: bool) -> Result<Media, UploadError> {
+    let etag = md5_of(&file.path).await?;
 
     if let Some(existing) = Media::query().filter(Media::etag.eq(&etag)).first().await? {
         if private {
@@ -277,7 +349,7 @@ pub async fn store_upload(
         return Ok(existing);
     }
 
-    let mime_type = detected_mime(file).ok_or(UploadError::Unsupported)?;
+    let mime_type = file.mime_type.clone().ok_or(UploadError::Unsupported)?;
     if !allows_mime(&mime_type, &MediaKind::ALL) {
         return Err(UploadError::Unsupported);
     }
@@ -288,10 +360,10 @@ pub async fn store_upload(
     let kind = MediaKind::from_mime(&mime_type);
     let private = private && kind == MediaKind::Document;
     let disk = storage::disk(media_disk(private))?;
-    let basename = basename(file.client_name());
+    let basename = basename(&file.name);
     let slug = basename.slug();
     let slug = if slug.is_empty() { "file".to_owned() } else { slug };
-    let original_extension = client_extension(file.client_name());
+    let original_extension = client_extension(&file.name);
     let is_svg = mime_type == "image/svg+xml";
     let extension = if is_svg {
         "svg".to_owned()
@@ -304,7 +376,7 @@ pub async fn store_upload(
     let mut height = details.height;
 
     let size = if is_svg {
-        let bytes: Vec<u8> = file.bytes().await?;
+        let bytes = tokio::fs::read(&file.path).await?;
         let text = std::str::from_utf8(&bytes).map_err(|_| UploadError::InvalidSvg)?;
         let clean = svg_sanitizer::sanitize(text).map_err(|_| UploadError::InvalidSvg)?;
         let size = clean.len() as u64;
@@ -313,13 +385,14 @@ pub async fn store_upload(
     } else {
         if width.is_none()
             && kind == MediaKind::Image
-            && let Some((detected_width, detected_height)) = image_size(file.path()).await
+            && let Some((detected_width, detected_height)) = image_size(&file.path).await
         {
             width = Some(detected_width);
             height = Some(detected_height);
         }
-        disk.put_file_as("media", file, &filename).await?;
-        file.size()
+        disk.write_stream(&source, chunks(tokio::fs::File::open(&file.path).await?))
+            .await?;
+        file.size
     };
 
     let thumbnail = match details.thumbnail {
@@ -345,6 +418,7 @@ pub async fn store_upload(
         width: width,
         height: height,
         is_private: private,
+        metadata: details.metadata,
     })
     .await?;
 
@@ -354,6 +428,19 @@ pub async fn store_upload(
         .await;
 
     Ok(media)
+}
+
+fn chunks(mut file: tokio::fs::File) -> impl laravel::stream::Stream<Item = std::io::Result<Bytes>> + Send + 'static {
+    laravel::stream::try_stream! {
+        let mut buffer = vec![0; 64 * 1024];
+        loop {
+            let read = file.read(&mut buffer).await?;
+            if read == 0 {
+                break;
+            }
+            yield Bytes::copy_from_slice(&buffer[..read]);
+        }
+    }
 }
 
 async fn store_thumbnail(thumbnail: &UploadedFile, slug: &str, private: bool) -> laravel::Result<Option<String>> {

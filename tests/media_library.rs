@@ -1,5 +1,7 @@
-use app::models::{Activity, Block, Media, Mediable, Page, Role, Setting, User};
-use app::services::media_usage;
+use std::collections::BTreeMap;
+
+use app::models::{Activity, Block, HasTranslations, Media, Mediable, Page, Record, Role, Setting, User};
+use app::services::{image_service, media_usage};
 use laravel::model::create;
 use laravel::storage;
 use laravel::testing::prelude::*;
@@ -231,4 +233,99 @@ async fn files_download_alone_or_zipped(app: Application) {
         .acting_as(&editor)
         .await
         .assert_not_found();
+}
+
+#[laravel::test]
+async fn galleries_backgrounds_and_titles_count_as_usage(_: Application) {
+    let fresh = media("image", "fresh.jpg").await;
+    let gallery_item = media("image", "gallery-item.jpg").await;
+    let backdrop = media("image", "backdrop-photo.jpg").await;
+    let record_backdrop = media("image", "record-backdrop.jpg").await;
+    let cover = media("image", "cover.jpg").await;
+    assert!(!media_usage::is_in_use(&fresh).await.unwrap());
+    assert!(media_usage::labels(&fresh).await.unwrap().is_empty());
+
+    let page = Page::factory()
+        .state(|page, _| {
+            page.metadata(Some(
+                json!({ "layout": { "backgroundImage": { "source": "media/backdrop-photo.jpg" } } }),
+            ))
+        })
+        .create()
+        .await
+        .unwrap();
+    page.store_translations(&BTreeMap::from([(
+        "title".to_owned(),
+        BTreeMap::from([("en".to_owned(), "Landing".to_owned())]),
+    )]))
+    .await
+    .unwrap();
+    Record::factory()
+        .state(|record, _| {
+            record.metadata(Some(
+                json!({ "layout": { "backgroundImage": { "source": "media/record-backdrop.jpg" } } }),
+            ))
+        })
+        .create()
+        .await
+        .unwrap();
+    Block::factory()
+        .for_(Block::blockable, &page)
+        .state(move |block, _| {
+            block
+                .r#type("gallery")
+                .content(json!({ "media": [{ "id": 1, "source": "media/gallery-item.jpg" }] }))
+        })
+        .create()
+        .await
+        .unwrap();
+    Mediable::factory()
+        .for_(Mediable::mediable, &page)
+        .for_(Mediable::media, &cover)
+        .create()
+        .await
+        .unwrap();
+
+    assert!(media_usage::is_in_use(&gallery_item).await.unwrap());
+    assert!(!media_usage::is_in_use(&fresh).await.unwrap());
+    assert!(media_usage::is_in_use(&record_backdrop).await.unwrap());
+    assert_eq!(
+        media_usage::labels(&backdrop).await.unwrap(),
+        vec!["Page: Landing — Background"]
+    );
+    assert_eq!(media_usage::labels(&cover).await.unwrap(), vec!["Page: Landing"]);
+    assert_eq!(
+        media_usage::labels(&gallery_item).await.unwrap(),
+        vec!["Page: Landing — Gallery"]
+    );
+    assert_eq!(media_usage::unused_ids().await.unwrap(), vec![fresh.id]);
+}
+
+#[laravel::test]
+async fn deleting_a_file_clears_its_cached_variants(app: Application) {
+    let disk = storage::fake("public").unwrap();
+    let source = format!("media/{}.svg", laravel::str::uuid());
+    disk.put(&source, r#"<svg xmlns="http://www.w3.org/2000/svg"/>"#)
+        .await
+        .unwrap();
+    let file = Media::factory()
+        .state({
+            let source = source.clone();
+            move |media, _| media.r#type("image").source(source.clone())
+        })
+        .create()
+        .await
+        .unwrap();
+    let cache = image_service::source_cache_dir(&source);
+    std::fs::create_dir_all(&cache).unwrap();
+    std::fs::write(cache.join("variant.webp"), b"cached").unwrap();
+
+    app.post("/admin/media/delete")
+        .json(json!({ "ids": [file.id] }))
+        .acting_as(&staff().await)
+        .await
+        .assert_ok();
+
+    assert!(!cache.exists());
+    disk.assert_missing(&source).await;
 }
