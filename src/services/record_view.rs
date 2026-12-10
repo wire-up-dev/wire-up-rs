@@ -177,12 +177,20 @@ pub async fn detail(record: &Record, record_type: &RecordType) -> laravel::Resul
 }
 
 async fn buy_box(record: &Record, record_type: &RecordType) -> laravel::Result<Option<Value>> {
-    if !shop::accepts(record, record_type, &SiteSettings::current().await?).await? {
+    if !shop::is_purchasable(record, record_type, &SiteSettings::current().await?).await? {
         return Ok(None);
     }
+    let billing = shop::billing(record);
 
     Ok(Some(json!({
         "id": record.id,
+        "subscription": shop::is_subscription(record),
+        "billing_note": match billing {
+            shop::MONTHLY => localization::t("Billed every month until you cancel.").await,
+            shop::YEARLY => localization::t("Billed every year until you cancel.").await,
+            _ => String::new(),
+        },
+        "subscribe_action": localization::url(&format!("/subscribe/{}", record.id)).await,
         "action": localization::url(&format!("/cart/add/{}", record.id)).await,
         "cart_url": localization::url("/cart").await,
         "max": shop::max_quantity(record),

@@ -17,6 +17,7 @@ use crate::services::shop;
 use crate::services::site_settings::SiteSettings;
 use crate::services::site_view;
 use crate::services::stripe;
+use crate::services::subscriptions;
 
 pub const MAX_CHECKOUTS: u32 = 10;
 
@@ -70,6 +71,35 @@ pub async fn add(
     shop::add(&session, &record, &record_type, u32::try_from(quantity).unwrap_or(max)).await?;
 
     Ok(Redirect::back().with("cart_status", t("Added to your cart.").await))
+}
+
+pub async fn subscribe(
+    Params(record_id): Params<i64>,
+    auth: Auth<User>,
+    session: Session,
+) -> laravel::Result<Response> {
+    let (record, record_type) = sellable(record_id).await?;
+    let Some(user) = auth.user().await? else {
+        session.put("url.intended", record.url(&record_type).await?);
+        return Ok(Redirect::to(localization::url("/login").await).into_response());
+    };
+    if impersonation::active(&session) {
+        return Ok(Redirect::back()
+            .with(
+                "warning",
+                t("This is not available while you view the site as someone else.").await,
+            )
+            .into_response());
+    }
+
+    match subscriptions::start_checkout(&user, &record, &record_type).await {
+        Ok(url) => Ok(Redirect::to(url).into_response()),
+        Err(error) if stripe::is_stripe_error(&error) => {
+            laravel::report(error);
+            invalid!("subscribe" => t("Subscribing is not available right now. Please try again later.").await);
+        }
+        Err(error) => Err(error),
+    }
 }
 
 pub async fn update(

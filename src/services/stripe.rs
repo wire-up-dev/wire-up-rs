@@ -8,6 +8,7 @@ use crate::models::Order;
 use crate::services::image_service;
 use crate::services::orders;
 use crate::services::site_settings::SiteSettings;
+use crate::services::subscriptions;
 
 pub const API: &str = "https://api.stripe.com";
 pub const API_VERSION: &str = "2026-08-26.dahlia";
@@ -318,6 +319,10 @@ pub async fn handle_event(event: &Value) -> laravel::Result<()> {
                 .await?;
             }
         }
+        "customer.subscription.created" => subscriptions::record_created(object).await?,
+        "customer.subscription.updated" => subscriptions::record_updated(object).await?,
+        "customer.subscription.deleted" => subscriptions::record_deleted(object).await?,
+        "customer.deleted" => subscriptions::customer_deleted(object).await?,
         _ => {}
     }
 

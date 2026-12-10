@@ -65,6 +65,7 @@ pub mod site_view;
 pub mod stripe;
 pub mod structured_data;
 pub mod submissions;
+pub mod subscriptions;
 pub mod svg_sanitizer;
 pub mod theme_css;
 pub mod transfers;

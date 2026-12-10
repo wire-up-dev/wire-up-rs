@@ -196,6 +196,47 @@
 
     <hr class="border-zinc-800/10 dark:border-white/10">
 
+    {% if bookings %}
+    <section class="flex flex-col gap-4" data-account-bookings>
+        <h2 class="text-lg font-medium">{{ t("Upcoming bookings") }}</h2>
+        {% for booking in bookings %}
+        <div class="flex items-center justify-between gap-4">
+            <div>
+                <p class="font-medium">{{ booking.service }}</p>
+                <p class="text-sm opacity-80">{{ booking.when }}</p>
+            </div>
+            <a href="{{ booking.url }}" class="text-sm text-(--wire-accent) underline">{{ t("Change or cancel") }}</a>
+        </div>
+        {% endfor %}
+    </section>
+
+    <hr class="border-zinc-800/10 dark:border-white/10">
+    {% endif %}
+
+    {% if just_subscribed or subscriptions %}
+    <section class="flex flex-col gap-4" data-account-subscriptions>
+        <h2 class="text-lg font-medium">{{ t("Subscriptions") }}</h2>
+        {% if just_subscribed and not subscriptions %}
+        <p class="text-sm opacity-80">{{ t("Thank you for subscribing. Your subscription will appear here in a moment.") }}</p>
+        {% endif %}
+        {% for subscription in subscriptions %}
+        <div class="flex items-center justify-between gap-4">
+            <p class="font-medium">{{ subscription.name }}</p>
+            <p class="text-sm opacity-80">{{ subscription.status }}</p>
+        </div>
+        {% endfor %}
+        {% if subscriptions %}
+        <form method="POST" action="/account/billing">
+            {{ csrf_field() }}
+            {{ button(t("Manage billing"), variant="secondary") }}
+        </form>
+        {% endif %}
+        {% if error("billing") %}<p role="alert" class="text-sm font-medium text-red-500">{{ error("billing") }}</p>{% endif %}
+    </section>
+
+    <hr class="border-zinc-800/10 dark:border-white/10">
+    {% endif %}
+
     <section class="flex flex-col gap-4">
         <div>
             <h2 class="text-lg font-medium">{{ t("Delete account") }}</h2>

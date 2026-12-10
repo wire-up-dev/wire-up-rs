@@ -35,6 +35,7 @@ pub fn routes(route: &mut Router) {
     route.post("/booking/manage/{token}/cancel", booking_site::cancel);
     route.get("/cart", shop_site::show);
     route.post("/cart/add/{record}", shop_site::add);
+    route.post("/subscribe/{record}", shop_site::subscribe);
     route.post("/cart/{record}", shop_site::update);
     route.post("/cart/{record}/remove", shop_site::remove);
     route.post("/checkout", shop_site::checkout);
@@ -71,6 +72,7 @@ pub fn routes(route: &mut Router) {
             "/account/two-factor/recovery-codes/regenerate",
             account::regenerate_recovery_codes,
         );
+        route.post("/account/billing", account::manage_billing);
         route.post("/account/delete", account::destroy);
         route.post("/impersonation/stop", auth::stop_impersonating);
         route.post("/user/passkeys/options", passkeys::registration_options);

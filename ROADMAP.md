@@ -530,6 +530,12 @@ Gate: Claude Code connected over stdio runs the `replicate-site` playbook agains
     - PHP runs the booking confirmation inside the order's transaction. Here it runs right after the order is marked paid, guarded so it happens once.
     - Tested in `tests/booking_payments.rs` (11 tests) and checked in Chrome without calling Stripe.
     - Not yet: subscriptions (step 4e).
+  - Done 2026-12-10 (subscriptions, step 4e): `services/subscriptions.rs` replaces what Cashier did in PHP, using the framework HTTP client like the rest of the Stripe code.
+    - A product billed monthly or yearly shows "Subscribe" with its billing note instead of "Add to cart". Guests go to sign in and come back to the product. Members get a Stripe customer if they have none and go to Stripe Checkout for a recurring price, with Stripe Tax when the shop uses it. Unverified email (while mail is set up), an existing subscription and one-off products are refused with PHP's messages.
+    - The `subscriptions` and `subscription_items` tables match Cashier's. Coming back from Stripe records the subscription. `customer.subscription.created`, `.updated` and `.deleted` and `customer.deleted` keep it in step the way Cashier's webhook handler does.
+    - The account page lists each subscription with its status and a "Manage billing" button for the Stripe billing portal. It also gains PHP's "Upcoming bookings" section, which step 3 had missed. Deleting an account cancels running subscriptions first and keeps the account if Stripe refuses.
+    - Not ported, since nothing reads them in PHP: `customer.updated` (Cashier copies the card brand and last four), and Cashier's invoice handlers (its payment-action email is off in Wire Up).
+    - Tested in `tests/subscriptions.rs` (16 tests) and checked in Chrome without calling Stripe.
 
 Gate: a paid booking and a product order complete against Stripe test mode, webhooks reconcile them, refunds restock, and the PHP app's order and booking tests have Rust equivalents.
 

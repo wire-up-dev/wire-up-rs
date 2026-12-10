@@ -1,4 +1,16 @@
 {% set box = record.buy_box %}
+{% if box.subscription %}
+<form method="POST" action="{{ box.subscribe_action }}" class="mt-2 flex flex-col gap-2" data-buy-box>
+    {{ csrf_field() }}
+    <div>
+        <button type="submit" class="wire-btn inline-flex cursor-pointer items-center justify-center gap-2 rounded-(--wire-btn-radius) bg-(--wire-primary-bg) px-6 py-3 text-base font-medium text-(--wire-primary-text) transition [--wire-btn-border:var(--wire-primary-border)] hover:opacity-90 disabled:opacity-50">{{ icon("arrow-path", variant="mini", class="size-5") }}{{ t("Subscribe") }}</button>
+    </div>
+    <p class="text-sm opacity-70">{{ box.billing_note }}</p>
+    {% if error("subscribe") %}
+        <p role="alert" class="text-sm font-medium text-red-600">{{ error("subscribe") }}</p>
+    {% endif %}
+</form>
+{% else %}
 <form method="POST" action="{{ box.action }}" class="mt-2 flex flex-col gap-3" data-buy-box>
     {{ csrf_field() }}
     <div class="flex flex-wrap items-stretch gap-3">
@@ -34,3 +46,4 @@
         <p id="buy-quantity-{{ box.id }}-error" role="alert" class="text-sm font-medium text-red-600">{{ error("quantity") }}</p>
     {% endif %}
 </form>
+{% endif %}

@@ -10,11 +10,12 @@ use serde_json::{Value, json};
 
 use crate::http::handlers::site;
 use crate::localization;
-use crate::models::User;
 use crate::models::behaviours::normalize_layout;
+use crate::models::{Booking, BookingStatus, User};
 use crate::services::activity_log::{ActivityEvent, entry};
+use crate::services::bookings::{self, site_url};
 use crate::services::site_view;
-use crate::services::{impersonation, passkeys, two_factor};
+use crate::services::{impersonation, passkeys, stripe, subscriptions, two_factor};
 
 pub const PATH: &str = "/account";
 pub const NOT_WHILE_IMPERSONATING: &str = "This is not available while you view the site as someone else.";
@@ -52,8 +53,46 @@ pub async fn check_password(user: &User, field: &str, password: &str) -> laravel
     Ok(())
 }
 
-pub async fn show(auth: Auth<User>, session: Session, request: Request) -> laravel::Result<Response> {
+#[laravel::query]
+pub struct AccountQuery {
+    subscription_session: Option<String>,
+}
+
+async fn upcoming_bookings(user: &User) -> laravel::Result<Vec<Value>> {
+    let locale = localization::current_locale();
+    let mut rows = Vec::new();
+    for booking in Booking::query()
+        .filter(Booking::user_id.eq(Some(user.id)))
+        .filter(Booking::status.eq(BookingStatus::Confirmed))
+        .filter(Booking::ends_at.ge(laravel::now().timestamp()))
+        .order_by(Booking::starts_at.asc())
+        .get()
+        .await?
+    {
+        rows.push(json!({
+            "service": booking.service_name,
+            "when": bookings::format_time(booking.starts_at, &booking.timezone, &locale).await,
+            "url": bookings::manage_url(&booking, &[]).await,
+        }));
+    }
+
+    Ok(rows)
+}
+
+pub async fn show(
+    auth: Auth<User>,
+    session: Session,
+    Query(query): Query<AccountQuery>,
+    request: Request,
+) -> laravel::Result<Response> {
     let user = signed_in(&auth).await?;
+    let just_subscribed = query.subscription_session.as_deref().is_some_and(|id| !id.is_empty());
+    if let Some(session_id) = query.subscription_session.as_deref().filter(|id| !id.is_empty())
+        && let Err(error) = subscriptions::sync_from_checkout(&user, session_id).await
+        && !stripe::is_stripe_error(&error)
+    {
+        return Err(error);
+    }
     let current = site::current_request(&auth, &request).await?;
     let site = site_view::build(normalize_layout(&Value::Null), &BTreeMap::new(), &current).await?;
     let awaiting = user.two_factor_secret.is_some() && !user.has_enabled_two_factor();
@@ -88,6 +127,9 @@ pub async fn show(auth: Auth<User>, session: Session, request: Request) -> larav
                 "recovery_codes": if show_codes { two_factor::recovery_codes(&user)? } else { Vec::new() },
             }),
             passkeys => keys,
+            bookings => upcoming_bookings(&user).await?,
+            subscriptions => subscriptions::account_rows(&user).await?,
+            just_subscribed => just_subscribed,
         },
     )
     .into_response())
@@ -275,6 +317,22 @@ pub async fn regenerate_recovery_codes(auth: Auth<User>, session: Session) -> la
     Ok(saved(CODES_REGENERATED).await.with(SHOW_CODES, true))
 }
 
+pub async fn manage_billing(auth: Auth<User>, session: Session) -> laravel::Result<Response> {
+    let user = signed_in(&auth).await?;
+    if let Some(refusal) = refused(&session).await {
+        return Ok(refusal.into_response());
+    }
+
+    match subscriptions::billing_portal_url(&user, &format!("{}{PATH}", site_url())).await {
+        Ok(url) => Ok(Redirect::to(url).into_response()),
+        Err(error) if stripe::is_stripe_error(&error) => {
+            laravel::report(error);
+            invalid!("billing" => localization::t("Billing cannot be managed right now. Please try again later.").await);
+        }
+        Err(error) => Err(error),
+    }
+}
+
 pub async fn destroy(
     auth: Auth<User>,
     session: Session,
@@ -286,6 +344,13 @@ pub async fn destroy(
     }
 
     check_password(&user, "password", &form.password).await?;
+    if let Err(error) = subscriptions::cancel_running(&user).await {
+        if !stripe::is_stripe_error(&error) {
+            return Err(error);
+        }
+        laravel::report(error);
+        invalid!("password" => localization::t("Your subscription could not be cancelled, so your account was kept. Please try again later.").await);
+    }
 
     entry(ActivityEvent::UserDeleted).user_subject(&user).record().await;
     auth.logout().await?;
