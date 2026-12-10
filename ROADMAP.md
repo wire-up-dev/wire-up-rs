@@ -281,6 +281,14 @@ The largest frontend phase. Everything here is Vue on the component library abov
     - `src/services/categories.rs` holds the category name helpers, because `Category` can't take `HasTranslations` (it has no status or slugs). It also holds create, update and delete with the PHP activity entries. A rename records `category.updated` only when a name changed. The page and record editors now create new categories through it, so they get a name row in every active language as PHP does.
     - Category changes clear the guest page cache, like PHP's `ClearsPageCache`. Category activity entries link to the edit page while the category exists.
     - Tested in `tests/categories_admin.rs`.
+  - Done 2026-12-09 (menus): `/admin/settings/menus` is `Settings/Menus.vue` over `src/http/handlers/menus.rs`, replacing the placeholder.
+    - The header, footer and custom menus each have items per language, with the language switch badge, drag-and-drop reordering (`vue-draggable-plus`), and confirmation before removing an item or a custom menu.
+    - Item types are page, custom link, account and group heading (group headings in the footer and custom menus only). Items have link or button appearance, plus Lucide icon appearance in the header. Custom menu items can also have an icon from the menu icon list. Every item except headings and account items can have a badge with a colour.
+    - Custom menus have a name and display options: position, mobile behaviour, background panel and sticky.
+    - Validation and messages match PHP. Errors open the failing item and switch to its language. The page picker offers published pages plus the login and (when registration is open) register links.
+    - `src/services/lucide.rs` fetches the Lucide icon from unpkg, sanitises it, and caches it for ten years, as PHP's `LucideIconService` does. Saving stores the SVG on the item, drops the page from link items and the URL from page items, and records `settings.updated`.
+    - Anyone with `settings.view` can see the page; saving needs `settings.edit`.
+    - Tested in `tests/menus_admin.rs`.
 
 Gate: rebuild one of the six live sites from scratch through the Rust admin only, with no MCP, and export a bundle that imports cleanly into the PHP app.
 

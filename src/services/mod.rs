@@ -15,6 +15,7 @@ pub mod editor_media;
 pub mod html_markdown;
 pub mod impersonation;
 pub mod invitations;
+pub mod lucide;
 pub mod media_store;
 pub mod media_urls;
 pub mod media_usage;

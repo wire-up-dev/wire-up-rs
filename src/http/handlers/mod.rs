@@ -10,6 +10,7 @@ pub mod categories;
 pub mod content_list;
 pub mod mcp;
 pub mod media;
+pub mod menus;
 pub mod pages;
 pub mod passkeys;
 pub mod record_library;

@@ -117,6 +117,7 @@ const ROUTES: &[AdminRoute] = &[
     get("/admin/settings/cookie-consent", SETTINGS),
     get("/admin/settings/design", SETTINGS),
     get("/admin/settings/menus", SETTINGS),
+    write("PUT", "/admin/settings/menus", SETTINGS_EDIT),
     get("/admin/settings/content-types", SETTINGS),
     get("/admin/settings/translations", SETTINGS),
     get("/admin/settings/integrations", SETTINGS),
