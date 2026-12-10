@@ -32,6 +32,9 @@ pub async fn resolve(
             let settings = crate::services::site_settings::SiteSettings::current().await?;
             Ok(crate::services::site_forms::newsletter_data(block_id, content, &settings).await)
         }
+        Some(BlockType::Booking) => {
+            crate::services::booking_block::data(block_id, content, request.member.as_ref()).await
+        }
         _ => Ok(Value::Null),
     }
 }

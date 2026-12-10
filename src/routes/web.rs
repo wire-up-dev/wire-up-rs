@@ -4,9 +4,9 @@ use laravel::prelude::*;
 
 use crate::http::handlers::{
     access_tokens, account, admin, admin_account, admin_placeholders, admin_search, app_integrations, auth,
-    block_sources, categories, content_types, cookie_consent, design, error_reports, forms, general_settings, identity,
-    images, inbox, integrations, media, menus, pages, passkeys, record_library, records, redirects, roles, site,
-    social, translations, ui, users, webhooks,
+    block_sources, booking_site, categories, content_types, cookie_consent, design, error_reports, forms,
+    general_settings, identity, images, inbox, integrations, media, menus, pages, passkeys, record_library, records,
+    redirects, roles, site, social, translations, ui, users, webhooks,
 };
 use crate::http::middleware::{SECURITY_PATH, cache_public_pages, only_admins, require_two_factor};
 
@@ -22,6 +22,16 @@ pub fn routes(route: &mut Router) {
     route.get("/", site::home).middleware(cache_public_pages);
     route.get("/ui", ui::show);
     route.post("/forms/{block}", forms::submit);
+    route
+        .get("/booking/{block}/slots", booking_site::slots)
+        .middleware(Throttle::per_minute(60));
+    route.post("/booking/{block}", booking_site::book);
+    route.get("/booking/manage/{token}", booking_site::manage);
+    route
+        .get("/booking/manage/{token}/slots", booking_site::manage_slots)
+        .middleware(Throttle::per_minute(60));
+    route.post("/booking/manage/{token}/move", booking_site::move_booking);
+    route.post("/booking/manage/{token}/cancel", booking_site::cancel);
 
     route.middleware(RedirectIfAuthenticated).group(|route| {
         route.get("/register", auth::show_register);

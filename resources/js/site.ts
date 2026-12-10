@@ -323,6 +323,12 @@ const passkeySignIn = document.querySelector<HTMLElement>('[data-passkey-sign-in
 
 const passkeyRegister = document.querySelector<HTMLElement>('[data-passkey-register]');
 
+const bookingIslands = document.querySelectorAll<HTMLElement>('[data-booking-island]');
+
+if (bookingIslands.length > 0) {
+    import('./booking').then(({ mountBookings }) => mountBookings(bookingIslands)).catch(() => undefined);
+}
+
 if (passkeyRegister) {
     import('./passkeys')
         .then(({ startPasskeyRegistration }) => startPasskeyRegistration(passkeyRegister))

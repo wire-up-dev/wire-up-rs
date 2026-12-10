@@ -35,6 +35,7 @@ pub(crate) async fn current_request(auth: &Auth<User>, request: &Request) -> lar
         full_url: request.full_url(),
         signed_in: user.is_some(),
         impersonating,
+        member: user.map(|user| (user.name, user.email)),
     })
 }
 
@@ -42,6 +43,7 @@ fn site_request(request: &Request, current: &CurrentRequest) -> SiteRequest {
     SiteRequest {
         query: parse_query(request.uri().query().unwrap_or_default()),
         is_guest: !current.signed_in,
+        member: current.member.clone(),
     }
 }
 

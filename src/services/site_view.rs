@@ -109,6 +109,7 @@ pub struct CurrentRequest {
     pub full_url: String,
     pub signed_in: bool,
     pub impersonating: Option<String>,
+    pub member: Option<(String, String)>,
 }
 
 fn setting_string(settings: &SiteSettings, key: &str, default: &str) -> String {

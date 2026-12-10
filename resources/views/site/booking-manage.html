@@ -1,0 +1,40 @@
+{% extends "site.layout" %}
+{% block content %}
+{% set button_class = "wire-btn inline-flex cursor-pointer items-center justify-center rounded-(--wire-btn-radius) px-5 py-2.5 font-medium transition hover:opacity-90" %}
+<section class="w-full">
+    <div class="mx-auto max-w-3xl space-y-8 px-(--wire-gutter) py-16" data-booking-manage>
+        <h1 class="text-(length:--wire-heading-size) tracking-tight">{{ title }}</h1>
+
+        {% if booking_notice %}
+            <p class="wire-field rounded-(--wire-radius) bg-(--wire-input-bg) p-4 text-(--wire-input-text)" data-booking-notice>{{ booking_notice }}</p>
+        {% endif %}
+
+        <div class="wire-card space-y-2 rounded-(--wire-radius) bg-(--wire-card-bg) p-6 text-(--wire-card-text)">
+            <p class="text-lg font-medium">{{ booking.service }}</p>
+            <p>{{ booking.when }}</p>
+            <p class="text-sm opacity-70">{{ booking.reference }}</p>
+            <p class="text-sm font-medium" data-booking-status>{{ booking.status }}</p>
+        </div>
+
+        {% if booking.can_change %}
+            <div data-booking-island="move" data-props='{{ props|tojson }}'>
+                <div class="flex flex-wrap gap-3">
+                    <button type="button" data-dialog-open="cancel-booking" class="{{ button_class }} bg-(--wire-secondary-bg) text-(--wire-secondary-text) [--wire-btn-border:var(--wire-secondary-border)]">{{ props.labels.cancel }}</button>
+                </div>
+            </div>
+            <dialog id="cancel-booking" class="m-auto w-full max-w-md rounded-(--wire-radius) bg-(--wire-card-bg) p-6 text-(--wire-card-text) shadow-xl backdrop:bg-black/40">
+                <form method="POST" action="{{ booking.cancel_url }}" class="flex flex-col gap-6">
+                    {{ csrf_field() }}
+                    <h2 class="text-lg font-medium">{{ t("Cancel this booking?") }}</h2>
+                    <div class="flex justify-end gap-3">
+                        <button type="button" data-dialog-close class="{{ button_class }} bg-(--wire-secondary-bg) text-(--wire-secondary-text) [--wire-btn-border:var(--wire-secondary-border)]">{{ props.labels.keep }}</button>
+                        <button type="submit" class="{{ button_class }} bg-(--wire-primary-bg) text-(--wire-primary-text) [--wire-btn-border:var(--wire-primary-border)]">{{ props.labels.cancel }}</button>
+                    </div>
+                </form>
+            </dialog>
+        {% elif booking.too_close %}
+            <p class="opacity-70">{{ t("This booking is too close to change online. Please get in touch if you need to.") }}</p>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}

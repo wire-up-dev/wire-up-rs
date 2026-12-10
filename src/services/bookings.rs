@@ -16,6 +16,7 @@ pub const LOCATION_FIELD: &str = "booking_location";
 pub const HOLD_MINUTES: i64 = 35;
 
 const DEFAULT_RANGE: (&str, &str) = ("09:00", "17:00");
+const SHORT_WEEKDAYS: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const WEEKDAYS: [&str; 7] = [
     "Monday",
     "Tuesday",
@@ -512,6 +513,28 @@ pub async fn format_day(instant: Timestamp, timezone: &str, _locale: &str) -> St
         month_name(local.month()).await,
         local.year()
     )
+}
+
+pub async fn format_short_day(day: civil::Date) -> String {
+    format!(
+        "{}, {} {}",
+        localization::t(SHORT_WEEKDAYS[(day.weekday().to_monday_one_offset() - 1) as usize]).await,
+        month_name(day.month()).await,
+        day.day()
+    )
+}
+
+pub async fn format_month(day: civil::Date) -> String {
+    format!("{} {}", month_name(day.month()).await, day.year())
+}
+
+pub fn can_change(booking: &Booking, settings: &SiteSettings) -> bool {
+    booking.status == crate::models::BookingStatus::Confirmed
+        && booking.starts_at > laravel::now().timestamp() + BookingSettings(settings).cancel_cutoff_hours().hours()
+}
+
+pub fn valid_timezone(name: &str) -> bool {
+    !name.is_empty() && TimeZone::get(name).is_ok()
 }
 
 pub fn format_clock(instant: Timestamp, timezone: &str, locale: &str) -> String {

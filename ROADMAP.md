@@ -489,6 +489,12 @@ Gate: Claude Code connected over stdio runs the `replicate-site` playbook agains
     - `tests/bookings.rs` (24 tests) ports the PHP availability, service, concurrency, calendar, reminder, message and notification tests.
     - Differences from PHP: weekday and month names go through `t()` and the clock is 24-hour outside English, so Dutch reads "Friday 20 November 2026, 16:00" until those words are translated, where Carbon gave "vrijdag 20 november 2026, 16:00". `charges_on_booking` is false and the refund button is left out until Stripe lands. Activity rows for bookings get their admin link in step 3, with the admin pages.
     - Left for the next steps: the public booking block and the manage page (step 2), the admin bookings pages and settings tab (step 3), and paid bookings with Stripe (step 4).
+  - Done 2026-12-10 (public booking block and manage page, step 2 of 4): `site/blocks/booking.html` mounts a Vue island (`resources/js/booking`, lazy-loaded from `site.ts` when a page has one) with its props as JSON: the block's services, the phone mode, the labels and localized endpoint URLs. The wizard follows PHP's steps (service, time, details, confirm, done), skips the service step when there is only one, and fills in a signed-in member's name and email.
+    - `GET /booking/{block}/slots` returns a month of free times in the visitor's time zone (`services/booking_picker.rs`, ported from `PicksBookingSlot`), clamped to the booking horizon and moving ahead to the first month with free times.
+    - `POST /booking/{block}` runs PHP's checks in order: honeypot and fill time, 5 tries per 10 minutes per IP, Turnstile, the details, the time still on offer, then 3 bookings an hour per email address and 10 per IP. It answers with the booked time and the manage link.
+    - `/booking/manage/{token}` shows the booking, moves it with the same calendar (its own time is still offered) and cancels it through a confirm dialog, until the cancellation cutoff. After that it says the booking is too close to change online.
+    - Tested in `tests/booking_site.rs` (10 tests) and clicked through in Chrome: book, move and cancel.
+    - Differences from PHP: client-side checks on the details step use the server's messages, and the server checks again when booking. The time zone list comes from `Intl.supportedValuesOf`. After a move the page reloads to show the notice.
 
 Gate: a paid booking and a product order complete against Stripe test mode, webhooks reconcile them, refunds restock, and the PHP app's order and booking tests have Rust equivalents.
 

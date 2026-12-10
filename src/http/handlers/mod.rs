@@ -7,6 +7,7 @@ pub mod admin_search;
 pub mod app_integrations;
 pub mod auth;
 pub mod block_sources;
+pub mod booking_site;
 pub mod categories;
 pub mod content_list;
 pub mod content_types;

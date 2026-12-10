@@ -39,7 +39,7 @@ pub fn localized(content: &Value, path: &str) -> String {
         .unwrap_or_default()
 }
 
-fn has_text(html: &str) -> bool {
+pub fn has_text(html: &str) -> bool {
     !crate::blocks::template::plain_text(html).trim().is_empty()
 }
 
@@ -345,7 +345,7 @@ pub fn custom_metadata(fields: &[FormField], custom: &BTreeMap<String, Value>) -
     Value::Object(metadata)
 }
 
-fn escape(text: &str) -> String {
+pub fn escape(text: &str) -> String {
     text.replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")

@@ -1,0 +1,25 @@
+{% from "site.blocks.partials" import section_class, heading_html %}
+{% set data = block.data %}
+{% set level = heading_level(block.content.headingLevel) %}
+{% set has_bg = flag(block.content.hasBackground) %}
+
+<section class="{{ section_class(has_bg, block.pad) }}">
+    <div class="mx-auto max-w-(--wire-container) space-y-12 px-(--wire-gutter)">
+        {% if data.heading|strip_tags != "" or data.intro|strip_tags != "" %}
+            <div class="space-y-4{% if data.centered %} text-center{% endif %}">
+                {% if data.heading|strip_tags != "" %}{{ heading_html(data.heading, level) }}{% endif %}
+                {% if data.intro|strip_tags != "" %}
+                    <div class="[&>p]:m-0 [&_a]:text-(--wire-accent) [&_a]:underline leading-(--wire-body-leading)">{{ data.intro|safe }}</div>
+                {% endif %}
+            </div>
+        {% endif %}
+
+        <div class="mx-auto max-w-2xl" data-booking-island="book" data-props='{{ data.props|tojson }}'>
+            {% if data.props.services|length == 0 %}
+                <p class="opacity-70">{{ data.props.labels.nothing }}</p>
+            {% else %}
+                <p class="opacity-70">{{ data.props.labels.loading }}</p>
+            {% endif %}
+        </div>
+    </div>
+</section>

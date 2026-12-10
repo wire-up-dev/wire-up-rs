@@ -34,6 +34,7 @@ pub async fn themed_errors(request: Request, next: Next) -> Response {
         full_url,
         signed_in,
         impersonating: None,
+        member: None,
     };
 
     match site::error_page(code, &current).await {

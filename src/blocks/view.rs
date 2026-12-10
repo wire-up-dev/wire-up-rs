@@ -77,6 +77,7 @@ impl From<Block> for BlockRow {
 pub struct SiteRequest {
     pub query: Vec<(String, String)>,
     pub is_guest: bool,
+    pub member: Option<(String, String)>,
 }
 
 impl SiteRequest {
