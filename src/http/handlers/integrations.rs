@@ -238,6 +238,7 @@ pub async fn edit(auth: Auth<User>) -> laravel::Result<InertiaPage> {
                     "from_name": settings.string("mail_from_name"),
                 },
             }),
+            cards => crate::http::handlers::app_integrations::props(&settings).await,
             can_edit => viewer.may("settings.edit").await?,
         },
     ))

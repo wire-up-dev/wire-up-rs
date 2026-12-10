@@ -23,7 +23,10 @@ defineEmits<{ open: [] }>();
         </div>
 
         <div class="space-y-1">
-            <Heading size="lg">{{ name }}</Heading>
+            <div class="flex items-center gap-2">
+                <Heading size="lg">{{ name }}</Heading>
+                <slot name="badge" />
+            </div>
             <Text>{{ description }}</Text>
         </div>
     </Card>

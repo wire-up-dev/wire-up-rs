@@ -3,10 +3,10 @@ use laravel::http::middleware::{LimitUploads, Throttle};
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    access_tokens, account, admin, admin_account, admin_placeholders, admin_search, auth, block_sources, categories,
-    content_types, cookie_consent, design, error_reports, forms, general_settings, identity, images, inbox,
-    integrations, media, menus, pages, passkeys, record_library, records, redirects, roles, site, social, translations,
-    ui, users, webhooks,
+    access_tokens, account, admin, admin_account, admin_placeholders, admin_search, app_integrations, auth,
+    block_sources, categories, content_types, cookie_consent, design, error_reports, forms, general_settings, identity,
+    images, inbox, integrations, media, menus, pages, passkeys, record_library, records, redirects, roles, site,
+    social, translations, ui, users, webhooks,
 };
 use crate::http::middleware::{SECURITY_PATH, cache_public_pages, only_admins, require_two_factor};
 
@@ -106,6 +106,47 @@ pub fn routes(route: &mut Router) {
             route.put("/admin/settings/integrations/mail", integrations::update_mail);
             route.post("/admin/settings/integrations/mail/test", integrations::test_mail);
             route.delete("/admin/settings/integrations/mail", integrations::disconnect_mail);
+            route.put("/admin/settings/integrations/pexels", app_integrations::connect_pexels);
+            route.put(
+                "/admin/settings/integrations/google-maps",
+                app_integrations::connect_google_maps,
+            );
+            route.put("/admin/settings/integrations/slack", app_integrations::connect_slack);
+            route.post("/admin/settings/integrations/slack/test", app_integrations::test_slack);
+            route.put(
+                "/admin/settings/integrations/turnstile",
+                app_integrations::connect_turnstile,
+            );
+            route.post(
+                "/admin/settings/integrations/turnstile/test",
+                app_integrations::test_turnstile,
+            );
+            route.put(
+                "/admin/settings/integrations/newsletter",
+                app_integrations::connect_newsletter,
+            );
+            route.post(
+                "/admin/settings/integrations/newsletter/test",
+                app_integrations::test_newsletter,
+            );
+            route.delete(
+                "/admin/settings/integrations/pexels",
+                app_integrations::disconnect_pexels,
+            );
+            route.delete(
+                "/admin/settings/integrations/google-maps",
+                app_integrations::disconnect_google_maps,
+            );
+            route.delete("/admin/settings/integrations/slack", app_integrations::disconnect_slack);
+            route.delete(
+                "/admin/settings/integrations/turnstile",
+                app_integrations::disconnect_turnstile,
+            );
+            route.delete(
+                "/admin/settings/integrations/newsletter",
+                app_integrations::disconnect_newsletter,
+            );
+            route.put("/admin/settings/custom-code", app_integrations::update_custom_code);
             route.get("/admin/settings/social", social::edit);
             route.put("/admin/settings/social", social::update);
             route.get("/admin/settings/cookie-consent", cookie_consent::edit);
