@@ -6,6 +6,7 @@ pub mod block_html_sanitizer;
 pub mod block_media;
 pub mod block_sources;
 pub mod breadcrumbs;
+pub mod categories;
 pub mod content_actions;
 pub mod content_editor;
 pub mod content_markdown;

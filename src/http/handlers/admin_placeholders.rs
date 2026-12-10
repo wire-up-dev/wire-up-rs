@@ -15,15 +15,6 @@ pub struct Placeholder {
     pub settings: bool,
 }
 
-const fn page(path: &'static str, title: &'static str, ability: &'static str) -> Placeholder {
-    Placeholder {
-        path,
-        title,
-        ability,
-        settings: false,
-    }
-}
-
 const fn settings(path: &'static str, title: &'static str, ability: &'static str) -> Placeholder {
     Placeholder {
         path,
@@ -34,7 +25,6 @@ const fn settings(path: &'static str, title: &'static str, ability: &'static str
 }
 
 pub const PLACEHOLDERS: &[Placeholder] = &[
-    page("/admin/categories", "Categories", "categories.view"),
     settings(SETTINGS_HOME, "General", "settings.view"),
     settings("/admin/settings/identity", "Identity", "settings.view"),
     settings("/admin/settings/social", "Social", "settings.view"),

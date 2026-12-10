@@ -1,0 +1,181 @@
+use std::collections::BTreeMap;
+
+use app::localization;
+use app::models::{Activity, Category, HasCategories, Locale, Page, Role, Translation, User};
+use app::services::categories;
+use laravel::db::{self, Json, col};
+use laravel::model::{create, update};
+use laravel::testing::prelude::*;
+use serde_json::json;
+
+async fn user_with_abilities(abilities: &[&str]) -> User {
+    let abilities: Vec<String> = abilities.iter().map(|ability| (*ability).to_owned()).collect();
+    let role = Role::factory()
+        .state(move |role, _| role.abilities(Json(abilities.clone())))
+        .create()
+        .await
+        .unwrap();
+
+    create!(User::factory().role(&role) {}).await.unwrap()
+}
+
+async fn category(name: &str) -> Category {
+    categories::create(&BTreeMap::from([("en".to_owned(), name.to_owned())]))
+        .await
+        .unwrap()
+}
+
+async fn events() -> Vec<String> {
+    Activity::query()
+        .order_by(Activity::id.asc())
+        .get()
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|activity| activity.event)
+        .collect()
+}
+
+#[laravel::test]
+async fn the_category_list_searches_sorts_and_counts_usage(app: Application) {
+    let viewer = user_with_abilities(&["categories.view"]).await;
+    let outsider = user_with_abilities(&["pages.view"]).await;
+    let news = category("News").await;
+    category("Events").await;
+    category("Archive").await;
+    let page = Page::factory().create().await.unwrap();
+    let other = Page::factory().create().await.unwrap();
+    page.attach_categories(&[news.id]).await.unwrap();
+    other.attach_categories(&[news.id]).await.unwrap();
+
+    app.get("/admin/categories")
+        .acting_as(&outsider)
+        .await
+        .assert_forbidden();
+
+    app.get("/admin/categories?sort=name&direction=asc")
+        .acting_as(&viewer)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Categories/Index")
+        .has_count("categories.data", 3)
+        .equals("categories.data.0.name", "Archive")
+        .equals("categories.data.2.name", "News")
+        .equals("categories.data.2.used", 2)
+        .equals("can", json!({ "create": false, "edit": false, "delete": false }));
+
+    app.get("/admin/categories?q=ven")
+        .acting_as(&viewer)
+        .await
+        .assert_inertia()
+        .has_count("categories.data", 1)
+        .equals("categories.data.0.name", "Events");
+}
+
+#[laravel::test]
+async fn editors_create_rename_and_delete_categories(app: Application) {
+    let editor = user_with_abilities(&[
+        "categories.view",
+        "categories.create",
+        "categories.edit",
+        "categories.delete",
+    ])
+    .await;
+    let viewer = user_with_abilities(&["categories.view"]).await;
+    update!(Locale::query().filter(Locale::code.eq("fr")) { active: true })
+        .await
+        .unwrap();
+    localization::flush_locales().await;
+
+    app.post("/admin/categories")
+        .acting_as(&viewer)
+        .form([("name", "News")])
+        .await
+        .assert_forbidden();
+    app.post("/admin/categories")
+        .acting_as(&editor)
+        .from("/admin/categories")
+        .form([("name", "")])
+        .await
+        .assert_invalid_messages(&[("name", "The name field is required.")]);
+
+    let created = app
+        .post("/admin/categories")
+        .acting_as(&editor)
+        .form([("name", " News ")])
+        .await;
+    let news = Category::query().first().await.unwrap().unwrap();
+    created.assert_redirect_to(format!("/admin/categories/{}/edit", news.id));
+
+    app.get(format!("/admin/categories/{}/edit", news.id))
+        .acting_as(&editor)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Categories/Edit")
+        .equals("category.name", "News")
+        .equals("names", json!({ "en": "News", "fr": "" }));
+    app.get(format!("/admin/categories/{}/edit", news.id))
+        .acting_as(&viewer)
+        .await
+        .assert_forbidden();
+
+    app.put(format!("/admin/categories/{}", news.id))
+        .acting_as(&editor)
+        .from(&format!("/admin/categories/{}/edit", news.id))
+        .json(json!({ "name": { "en": "", "fr": "Actualités" } }))
+        .await
+        .assert_invalid_messages(&[("name.en", "The name field is required.")]);
+
+    let saved = app
+        .put(format!("/admin/categories/{}", news.id))
+        .acting_as(&editor)
+        .from(&format!("/admin/categories/{}/edit", news.id))
+        .json(json!({ "name": { "en": "News", "fr": "Actualités" } }))
+        .await;
+    saved.assert_redirect_to(format!("/admin/categories/{}/edit", news.id));
+    assert_eq!(saved.session("toast").unwrap()["text"], "Changes saved.");
+    assert_eq!(
+        categories::names(news.id).await.unwrap(),
+        BTreeMap::from([
+            ("en".to_owned(), "News".to_owned()),
+            ("fr".to_owned(), "Actualités".to_owned())
+        ])
+    );
+
+    app.put(format!("/admin/categories/{}", news.id))
+        .acting_as(&editor)
+        .from(&format!("/admin/categories/{}/edit", news.id))
+        .json(json!({ "name": { "en": "News", "fr": "Actualités" } }))
+        .await
+        .assert_redirect_to(format!("/admin/categories/{}/edit", news.id));
+
+    let page = Page::factory().create().await.unwrap();
+    page.attach_categories(&[news.id]).await.unwrap();
+
+    app.delete(format!("/admin/categories/{}", news.id))
+        .acting_as(&viewer)
+        .await
+        .assert_forbidden();
+    app.delete(format!("/admin/categories/{}", news.id))
+        .acting_as(&editor)
+        .from("/admin/categories")
+        .await
+        .assert_redirect_to("/admin/categories");
+
+    assert_eq!(Category::query().count().await.unwrap(), 0);
+    assert_eq!(Translation::query().count().await.unwrap(), 0);
+    assert_eq!(
+        db::table("categorizables")
+            .filter(col("category_id").eq(news.id))
+            .count()
+            .await
+            .unwrap(),
+        0
+    );
+    assert_eq!(
+        events().await,
+        vec!["category.created", "category.updated", "category.deleted"]
+    );
+}

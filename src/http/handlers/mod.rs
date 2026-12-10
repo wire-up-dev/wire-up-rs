@@ -6,6 +6,7 @@ pub mod admin_placeholders;
 pub mod admin_search;
 pub mod auth;
 pub mod block_sources;
+pub mod categories;
 pub mod content_list;
 pub mod mcp;
 pub mod media;

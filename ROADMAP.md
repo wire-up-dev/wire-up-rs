@@ -273,6 +273,14 @@ The largest frontend phase. Everything here is Vue on the component library abov
     - Saving records `redirect.saved`. Deleting records `redirect.deleted`, which PHP only did from the MCP tool. Redirect activity entries link to the list filtered by the old address.
     - Tested in `tests/redirects_admin.rs`.
 - Categories, menus builder (per locale, drag-and-drop, four item types, appearance and badge options, custom-menu display options), content types builder (presets, reorderable types and fields, every field flag, "type in use" guard), translations tab with autosave on blur and progress, settings tabs: general, identity (with search and social previews), social, cookie consent (with preview), design (presets, 24 colour slots, fonts, sizes, header and footer options, logos, auth layout, custom CSS), developer-only structured data guard.
+  - Done 2026-12-09 (categories): `/admin/categories` is `Categories/Index.vue` over `src/http/handlers/categories.rs`.
+    - The list has a name search in the current language, sorting by name or last updated (newest first by default), 20 per page, and the Used count across pages and records.
+    - Add takes a name for the default language and opens the edit page. Edit (`Categories/Edit.vue`) has the name per language with the language switch badge, a required default-language name, and the unsaved-changes warning.
+    - Delete removes the names and the category's links to pages and records.
+    - Abilities are `categories.view`, `.create`, `.edit` and `.delete`, as in PHP.
+    - `src/services/categories.rs` holds the category name helpers, because `Category` can't take `HasTranslations` (it has no status or slugs). It also holds create, update and delete with the PHP activity entries. A rename records `category.updated` only when a name changed. The page and record editors now create new categories through it, so they get a name row in every active language as PHP does.
+    - Category changes clear the guest page cache, like PHP's `ClearsPageCache`. Category activity entries link to the edit page while the category exists.
+    - Tested in `tests/categories_admin.rs`.
 
 Gate: rebuild one of the six live sites from scratch through the Rust admin only, with no MCP, and export a bundle that imports cleanly into the PHP app.
 

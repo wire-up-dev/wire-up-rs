@@ -8,7 +8,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::localization;
-use crate::models::{Activity, Role, User};
+use crate::models::{Activity, Category, Role, User};
 use crate::services::redirects;
 use crate::services::user_guard::UserGuard;
 
@@ -437,6 +437,22 @@ pub async fn rows(viewer: &User, activities: &[Activity]) -> laravel::Result<Vec
             .map(|user| user.id)
             .collect()
     };
+    let category_subjects: Vec<i64> = activities
+        .iter()
+        .filter(|activity| activity.subject_type.as_deref() == Some("category"))
+        .filter_map(|activity| activity.subject_id)
+        .collect();
+    let subject_categories: Vec<i64> = if category_subjects.is_empty() {
+        Vec::new()
+    } else {
+        Category::query()
+            .filter(Category::id.is_in(category_subjects))
+            .get()
+            .await?
+            .into_iter()
+            .map(|category| category.id)
+            .collect()
+    };
     let mut rows = Vec::with_capacity(activities.len());
 
     for activity in activities {
@@ -466,7 +482,7 @@ pub async fn rows(viewer: &User, activities: &[Activity]) -> laravel::Result<Vec
             subject: activity.subject_label.clone(),
             subject_type: activity.subject_type.clone(),
             subject_id: activity.subject_id,
-            subject_url: subject_url(activity, &subject_users),
+            subject_url: subject_url(activity, &subject_users, &subject_categories),
             details: details(event, activity.properties.as_ref()).await,
             ip: activity.ip.clone(),
             created_at: activity.created_at.to_string(),
@@ -477,11 +493,12 @@ pub async fn rows(viewer: &User, activities: &[Activity]) -> laravel::Result<Vec
     Ok(rows)
 }
 
-fn subject_url(activity: &Activity, users: &[i64]) -> Option<String> {
+fn subject_url(activity: &Activity, users: &[i64], categories: &[i64]) -> Option<String> {
     let id = activity.subject_id?;
 
     match activity.subject_type.as_deref() {
         Some("user") if users.contains(&id) => Some(format!("/admin/users/{id}/edit")),
+        Some("category") if categories.contains(&id) => Some(format!("/admin/categories/{id}/edit")),
         Some("role") => Some("/admin/settings/roles".to_owned()),
         Some("redirect") => activity
             .subject_label

@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use app::models::{Page, Record, RecordType, Role, User};
+use app::models::{Category, Page, Record, RecordType, Role, User};
 use laravel::db::Json;
 use laravel::http::Method;
 use laravel::model::create;
@@ -100,6 +100,10 @@ const ROUTES: &[AdminRoute] = &[
         Some("records.news.delete"),
     ),
     get("/admin/categories", Some("categories.view")),
+    write("POST", "/admin/categories", Some("categories.create")),
+    get("/admin/categories/{category}/edit", Some("categories.edit")),
+    write("PUT", "/admin/categories/{category}", Some("categories.edit")),
+    write("DELETE", "/admin/categories/{category}", Some("categories.delete")),
     get("/admin/redirects", SETTINGS),
     write("POST", "/admin/redirects", SETTINGS_EDIT),
     write("POST", "/admin/redirects/import", SETTINGS_EDIT),
@@ -165,6 +169,7 @@ fn body(route: &AdminRoute, role_id: i64) -> Value {
         "/admin/account/tokens" => json!({ "name": "Laptop", "access": "read", "days": 30, "password": "password" }),
         "/admin/account" => json!({ "name": "Nia", "email": "nia@example.com" }),
         "/admin/account/appearance" => json!({ "appearance": "dark" }),
+        "/admin/categories" => json!({ "name": "News" }),
         "/admin/redirects" | "/admin/redirects/{redirect}" => {
             json!({ "from": "/old", "to": "/new", "status_code": 301 })
         }
@@ -182,6 +187,7 @@ struct Fixtures {
     member_role: Role,
     page: Page,
     record: Record,
+    category: Category,
 }
 
 impl Fixtures {
@@ -195,12 +201,14 @@ impl Fixtures {
         let member_role = Role::preset("member").await.unwrap();
         let member = user_with(&member_role).await;
         let page = Page::factory().create().await.unwrap();
+        let category = Category::factory().create().await.unwrap();
 
         Self {
             member,
             member_role,
             page,
             record,
+            category,
         }
     }
 
@@ -213,6 +221,7 @@ impl Fixtures {
             .replace("{block}", "1")
             .replace("{media}", "1")
             .replace("{redirect}", "1")
+            .replace("{category}", &self.category.id.to_string())
             .replace("{path}", "1")
             .replace("{record_type}", "news")
             .replace("{record}", &self.record.id.to_string())
@@ -319,12 +328,6 @@ async fn placeholder_pages_show_their_title_and_settings_tabs(app: Application) 
         .component("Placeholder")
         .equals("title", "Design")
         .equals("settings", true);
-    app.get("/admin/categories")
-        .acting_as(&owner)
-        .await
-        .assert_inertia()
-        .equals("title", "Categories")
-        .equals("settings", false);
     app.get("/admin/records/missing")
         .acting_as(&owner)
         .await

@@ -1,6 +1,5 @@
 use std::collections::BTreeMap;
 
-use laravel::model::{MorphType, create};
 use laravel::time::{Timestamp, civil, tz};
 use laravel::validation::InvalidInput;
 use serde_json::{Map, Value, json};
@@ -11,11 +10,10 @@ use crate::models::behaviours::{
     BlockInput, Content, HasBlocks, HasCategories, HasMedia, HasPublishing, HasSlugs, HasTranslations,
     PublishingStatus, RESERVED_PAGE_SLUGS, TranslatedTexts,
 };
-use crate::models::{Category, Slug, Translation};
-use crate::services::activity_log::{ActivityEvent, entry};
+use crate::models::{Category, Slug};
 use crate::services::site_settings::SiteSettings;
 use crate::services::structured_data;
-use crate::services::{block_editor, editor_media};
+use crate::services::{block_editor, categories, editor_media};
 
 pub const CHANGED_ELSEWHERE: &str = "This was changed after you opened it. Reload to see the latest version.";
 const CUSTOM_CSS_MAX: usize = 50_000;
@@ -500,19 +498,7 @@ pub async fn sync_categories<C: HasCategories>(content: &C, checked: &CheckedCon
     let mut ids = checked.categories.clone();
 
     for name in &checked.new_categories {
-        let category = Category::factory().create().await?;
-        create!(Translation {
-            translatable_type: MorphType::of::<Category>(),
-            translatable_id: category.id,
-            locale: checked.locale.as_str(),
-            key: "name",
-            body: name.as_str(),
-        })
-        .await?;
-        entry(ActivityEvent::CategoryCreated)
-            .subject("category", category.id, name)
-            .record()
-            .await;
+        let category = categories::create(&BTreeMap::from([(checked.locale.clone(), name.clone())])).await?;
         ids.push(category.id);
     }
 
