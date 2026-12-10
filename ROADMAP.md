@@ -539,6 +539,12 @@ Gate: Claude Code connected over stdio runs the `replicate-site` playbook agains
 
 Gate: a paid booking and a product order complete against Stripe test mode, webhooks reconcile them, refunds restock, and the PHP app's order and booking tests have Rust equivalents.
 
+- Gate passed 2026-12-10 on the dev site, using Stripe test mode with `stripe listen` forwarding events. Every webhook returned 200.
+  - Product order: the cart went through Stripe Checkout and the order turned Paid, with stock going from 5 to 4. A full refund with restock set it to Refunded and returned the stock to 5, and `charge.refunded` arrived.
+  - Paid booking: the slot was held as pending payment with its order, then confirmed after payment. A full refund of its order cancelled the booking and released its claims.
+  - Subscription (beyond the written gate): it was recorded on return from Checkout and the billing portal opened. Cancelling it in Stripe marked it cancelled through `customer.subscription.deleted`.
+  - Not covered: the Stripe Checkout "confirm your payment" page that Cashier offers is not ported, since Checkout itself handles card authentication and Wire Up never sends members there. Creating the webhook endpoint through the API still needs a public URL, so it was not exercised locally.
+
 ### Phase 8: operations
 
 The deployment model changes here, and that is deliberate.
