@@ -14,9 +14,10 @@ use tokio::io::AsyncWriteExt as _;
 
 use crate::config::services::Updates;
 use crate::localization::{t, t_with};
+use crate::services::media_store::readable_size;
 use crate::services::site_settings::SiteSettings;
 use crate::services::updates::{self, CHECKSUMS, SIGNATURE};
-use crate::services::{backups, mailer};
+use crate::services::{backups, mailer, site_bundle};
 
 pub const PRINCIPAL: &str = "release@wire-up.dev";
 
@@ -25,6 +26,8 @@ pub const NAMESPACE: &str = "wireup-release";
 const TRUSTED_SIGNERS: &str = include_str!("../../config/allowed_signers");
 
 const OUTPUT_LIMIT: usize = 2000;
+
+pub const MINIMUM_FREE_BYTES: u64 = 500 * 1024 * 1024;
 
 const LOCK_WAIT: Duration = Duration::from_secs(2 * 60 * 60);
 
@@ -250,8 +253,8 @@ async fn download(url: &str, target: &Path) -> Result<String, String> {
     Ok(hex::encode(hasher.finalize()))
 }
 
-async fn applied_migrations() -> Option<u64> {
-    laravel::db::table("migrations").count().await.ok()
+async fn applied_migrations() -> Option<i64> {
+    site_bundle::applied_migrations().await.ok()
 }
 
 async fn run_quiet(program: &Path, args: &[&str]) -> Result<(), String> {
@@ -357,6 +360,23 @@ pub async fn run(tag: &str) -> laravel::Result<()> {
         }
     };
 
+    install_holding(tag, lock).await;
+
+    Ok(())
+}
+
+pub async fn run_if_server_free(tag: &str) -> bool {
+    let Some(lock) = ServerLock::try_acquire() else {
+        return false;
+    };
+
+    let _ = updates::write_state("running", tag, None, None, false, None).await;
+    install_holding(tag, lock).await;
+
+    true
+}
+
+async fn install_holding(tag: &str, lock: Option<ServerLock>) {
     let outcome = install(tag).await;
     drop(lock);
 
@@ -364,8 +384,6 @@ pub async fn run(tag: &str) -> laravel::Result<()> {
         Ok(()) => finish_succeeded(tag).await,
         Err((failed, rolled_back_to)) => finish_failed(tag, failed, rolled_back_to).await,
     }
-
-    Ok(())
 }
 
 async fn step(tag: &str, label: &str) -> String {
@@ -377,6 +395,24 @@ async fn step(tag: &str, label: &str) -> String {
 
 async fn install(tag: &str) -> Result<(), (Failure, Option<String>)> {
     let current = updates::current_version();
+
+    let label = step(tag, "Checking free disk space").await;
+    if let Some(free) = backups::free_bytes()
+        && free < MINIMUM_FREE_BYTES
+    {
+        return Err((
+            failure(
+                &label,
+                format!(
+                    "Only {} is free on the server. An update needs at least {}, so it did not start.",
+                    readable_size(free),
+                    readable_size(MINIMUM_FREE_BYTES)
+                ),
+            ),
+            None,
+        ));
+    }
+
     let folder = work_path().join(tag);
     let _ = tokio::fs::remove_dir_all(&folder).await;
     tokio::fs::create_dir_all(&folder)
@@ -528,7 +564,7 @@ async fn roll_back(
     build: &Path,
     views: &Path,
     dump: Option<&Path>,
-    migrations_before: Option<u64>,
+    migrations_before: Option<i64>,
 ) -> bool {
     let files_restored = replace_file(&previous.join("wireup"), binary).is_ok()
         && (!previous.join("build").is_dir() || replace_dir(&previous.join("build"), build).is_ok())

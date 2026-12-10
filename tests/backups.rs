@@ -436,3 +436,45 @@ async fn a_restore_refuses_backups_it_cannot_use(app: Application) {
         "This backup has no database in it."
     );
 }
+
+fn database_restore_app() -> Application {
+    app_with_folder("database-restore")
+}
+
+#[laravel::test(app = database_restore_app)]
+async fn a_database_backup_from_before_an_update_can_be_restored_on_its_own(app: Application) {
+    let folder = fresh_folder();
+    settings::update([("brand_name".to_owned(), json!("Before"))])
+        .await
+        .unwrap();
+    let extension = backups::dump_extension().unwrap();
+    let name = format!("db-backup-2026-12-10-120000-before-v0.1.0.{extension}");
+    backups::dump_database(&folder.join(&name)).await.unwrap();
+    settings::update([("brand_name".to_owned(), json!("After"))])
+        .await
+        .unwrap();
+
+    app.command("wireup:backup:restore-database backup-2026-12-10-120000-manual.zip --force")
+        .await
+        .assert_exit_code(1)
+        .assert_error_output_contains("There is no sqlite database backup called backup-2026-12-10-120000-manual.zip");
+
+    app.command(&format!("wireup:backup:restore-database {name}"))
+        .expects_confirmation(format!("Replace this site's database with {name}?"), false)
+        .await
+        .assert_successful()
+        .assert_error_output_contains("Nothing was restored.");
+    assert_eq!(
+        settings::uncached(&["brand_name"]).await.unwrap()["brand_name"],
+        "After"
+    );
+
+    app.command(&format!("wireup:backup:restore-database ../{name} --force"))
+        .await
+        .assert_successful()
+        .assert_error_output_contains(&format!("Restored the database from {name}."));
+    assert_eq!(
+        settings::uncached(&["brand_name"]).await.unwrap()["brand_name"],
+        "Before"
+    );
+}

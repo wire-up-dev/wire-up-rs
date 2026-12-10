@@ -11,7 +11,9 @@ mod prune_abandoned_orders;
 mod prune_image_cache;
 mod reconcile_orders;
 mod restore_backup;
+mod restore_database;
 mod send_booking_reminders;
+mod update;
 
 use std::path::Path;
 

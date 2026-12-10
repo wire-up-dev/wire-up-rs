@@ -264,3 +264,61 @@ fn checksums_are_read_per_file_and_only_long_running_processes_restart() {
     )));
     assert!(!updater::restarts_on_update(&arguments("wireup migrate --force")));
 }
+
+fn command_app() -> Application {
+    app_in("command")
+}
+
+fn busy_app() -> Application {
+    app_in("busy")
+}
+
+#[laravel::test(app = command_app)]
+async fn the_update_command_installs_a_tag_and_says_when_it_is_already_current(app: Application) {
+    let _mail = prepare().await;
+    updates::clear_state().await.unwrap();
+    let _http = github(release(0, true));
+
+    app.command(&format!("wireup:update --tag {}", updates::current_version()))
+        .await
+        .assert_successful()
+        .assert_error_output_contains("Already up to date.");
+    app.command("wireup:update --tag latest")
+        .await
+        .assert_exit_code(1)
+        .assert_error_output_contains("latest is not a release tag like v1.2.3.");
+
+    app.command(&format!("wireup:update --tag {TAG}"))
+        .await
+        .assert_successful()
+        .assert_error_output_contains("Wire Up is now on v99.0.0.");
+    assert!(
+        std::fs::read_to_string(updater::binary_path())
+            .unwrap()
+            .contains("migrations ran")
+    );
+}
+
+#[laravel::test(app = busy_app)]
+async fn the_update_command_waits_its_turn_when_another_site_is_updating(app: Application) {
+    let _mail = prepare().await;
+    updates::clear_state().await.unwrap();
+    let _http = client::fake().prevent_stray_requests();
+    let held = updater::ServerLock::try_acquire().unwrap();
+    assert!(held.is_some());
+
+    app.command(&format!("wireup:update --tag {TAG}"))
+        .await
+        .assert_exit_code(75)
+        .assert_error_output_contains("Another site on this server is updating");
+    assert_eq!(std::fs::read_to_string(updater::binary_path()).unwrap(), "old binary");
+
+    drop(held);
+    updates::write_state("running", TAG, None, None, false, None)
+        .await
+        .unwrap();
+    app.command(&format!("wireup:update --tag {TAG}"))
+        .await
+        .assert_exit_code(1)
+        .assert_error_output_contains("Another update is already running.");
+}

@@ -599,6 +599,15 @@ Gate: install on a clean Ubuntu VM with systemd and nginx, update from one tagge
     - `/admin/analytics` (`Analytics.vue`) is open to staff once a property and key are saved, and 404s until then, as in PHP. The sidebar item under Dashboard and the search entry follow the same check.
     - Adapted: the four reports are deferred props in one group, so the page paints immediately with skeletons, and the date range reloads only those props. Any report that fails comes back `null` and the page shows PHP's "Analytics unavailable" callout with a link to the integrations.
     - Tested in `tests/analytics.rs`: an `openssl`-generated key verifies the RS256 signature, a faked Google covers reports and caching, a refused token shows as unavailable, and the integration form is checked end to end.
+  - Done 2026-12-10 (commands): every PHP admin page now has a Rust page except Settings → Assistant and Remote MCP, which wait for Phase 6. Of the commands, these were ported:
+    - `wireup:update [--tag] [--force]` runs the same updater as Update now, in the foreground. It installs the newest offered release, or the tag given. It refuses a tag that isn't `vX.Y.Z` and refuses while another update runs. If another site holds the server lock it exits with 75, as PHP did, so the nightly `wireup-update-all.sh` loop keeps working with `./wireup wireup:update`. The updater also gained PHP's 500 MB free-space check as its first step.
+    - `wireup:backup:restore-database {file} [--force]` restores a `db-backup-…` dump on its own, such as one taken before an update.
+
+    Not ported, with reasons:
+    - `wireup:backup --name` was only the PHP updater's dump step; the Rust updater dumps the database itself.
+    - `wireup:update:complete` brought the PHP site out of maintenance mode, which Rust never enters.
+    - `wireup:clean-temp` cleaned Livewire's temporary uploads, which don't exist here.
+    - `wireup:prune-stale-data` deleted expired cache rows, which the framework's database store already prunes, and old assistant conversations, which come with Phase 6.
 - Walk the PHP test suite file by file (361 files) and confirm each behaviour has a Rust test or a written reason it does not apply.
 - Coverage gate at 100% line coverage, matching the PHP project's rule.
 - Release pipeline: tag, build binaries for Linux x86_64 and aarch64 and the assets tarball, draft release, local `release:sign` step, publish.
