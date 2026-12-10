@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Callout, Checkbox, Description, Field, Label, Radio, RadioGroup, Switch } from '@/components/ui';
+import { Callout, Checkbox, Description, Field, Label, Link, Radio, RadioGroup, Switch } from '@/components/ui';
 import BlockRichText from './BlockRichText.vue';
 import BlockText from './BlockText.vue';
 import type { BlockFormProps, Translated } from './fields';
@@ -32,12 +32,10 @@ defineEmits<{ switchLocale: [] }>();
             variant="secondary"
             text="Turn on “Take bookings for these records” for a content type in Settings → Content Types, then add your services there."
         />
-        <Callout
-            v-else-if="!options.bookings_ready"
-            icon="clock"
-            variant="warning"
-            text="Visitors can book once you set your hours and time zone."
-        />
+        <Callout v-else-if="!options.bookings_ready" icon="clock" variant="warning" data-availability-missing>
+            Visitors can book once you set your hours and time zone.
+            <Link href="/admin/settings/bookings">Set availability</Link>
+        </Callout>
 
         <BlockRichText
             :target="content"

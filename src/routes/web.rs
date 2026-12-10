@@ -4,9 +4,9 @@ use laravel::prelude::*;
 
 use crate::http::handlers::{
     access_tokens, account, admin, admin_account, admin_placeholders, admin_search, app_integrations, auth,
-    block_sources, booking_site, categories, content_types, cookie_consent, design, error_reports, forms,
-    general_settings, identity, images, inbox, integrations, media, menus, pages, passkeys, record_library, records,
-    redirects, roles, site, social, translations, ui, users, webhooks,
+    block_sources, booking_settings, booking_site, bookings_admin, categories, content_types, cookie_consent, design,
+    error_reports, forms, general_settings, identity, images, inbox, integrations, media, menus, pages, passkeys,
+    record_library, records, redirects, roles, site, social, translations, ui, users, webhooks,
 };
 use crate::http::middleware::{SECURITY_PATH, cache_public_pages, only_admins, require_two_factor};
 
@@ -165,6 +165,15 @@ pub fn routes(route: &mut Router) {
             route.put("/admin/settings/design", design::update);
             route.get("/admin/settings/menus", menus::edit);
             route.put("/admin/settings/menus", menus::update);
+            route.get("/admin/bookings", bookings_admin::index);
+            route.post("/admin/bookings", bookings_admin::store);
+            route.get("/admin/bookings/{booking}", bookings_admin::show);
+            route.delete("/admin/bookings/{booking}", bookings_admin::destroy);
+            route.post("/admin/bookings/{booking}/cancel", bookings_admin::cancel);
+            route.post("/admin/bookings/{booking}/move", bookings_admin::reschedule);
+            route.get("/admin/settings/bookings", booking_settings::edit);
+            route.put("/admin/settings/bookings", booking_settings::update);
+            route.post("/admin/settings/bookings/feed", booking_settings::new_feed_link);
             route.get("/admin/inbox", inbox::index);
             route.get("/admin/inbox/export", inbox::export);
             route.post("/admin/inbox/bulk", inbox::bulk);

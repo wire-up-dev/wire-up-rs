@@ -1,0 +1,365 @@
+<script setup lang="ts">
+import { router, useForm } from '@inertiajs/vue3';
+import { ref, watch } from 'vue';
+import StatusBadge from '@/components/admin/StatusBadge.vue';
+import AdminLayout from '@/layouts/AdminLayout.vue';
+import { modal } from '@/lib/modals';
+import {
+    Badge,
+    Breadcrumbs,
+    BreadcrumbsItem,
+    Button,
+    Callout,
+    DatePicker,
+    Dropdown,
+    Input,
+    Link,
+    Menu,
+    MenuItem,
+    MenuRadio,
+    MenuRadioGroup,
+    MenuSeparator,
+    Modal,
+    ModalClose,
+    Select,
+    SelectOption,
+    Spacer,
+    Table,
+    TableCell,
+    TableColumn,
+    TableColumns,
+    TableRow,
+    TableRows,
+    Text,
+    Textarea,
+} from '@/components/ui';
+import type { Paginator } from '@/components/ui/pagination';
+
+interface BookingRow {
+    id: number;
+    when: string;
+    name: string | null;
+    email: string | null;
+    service: string;
+    status: { value: string; label: string; color: string };
+    clashed: boolean;
+    confirmed: boolean;
+    upcoming: boolean;
+    can_delete: boolean;
+}
+
+interface Filters {
+    q: string;
+    status: string;
+    when: 'upcoming' | 'past';
+}
+
+const props = defineProps<{
+    bookings: Paginator<BookingRow>;
+    filters: Filters;
+    statuses: { value: string; label: string }[];
+    services: { id: number; title: string }[];
+    timezone: string;
+    availability_set: boolean;
+    can: { edit: boolean; delete: boolean; settings: boolean };
+}>();
+
+const base = '/admin/bookings';
+const search = ref(props.filters.q);
+const status = ref(props.filters.status);
+const when = ref(props.filters.when);
+
+function visit(): void {
+    const query: Record<string, string> = { q: search.value, status: status.value };
+    if (when.value === 'past') {
+        query.when = 'past';
+    }
+
+    router.get(base, Object.fromEntries(Object.entries(query).filter(([, value]) => value !== '')), {
+        preserveState: true,
+        preserveScroll: true,
+        replace: true,
+    });
+}
+
+let timer: ReturnType<typeof setTimeout> | undefined;
+watch(search, () => {
+    clearTimeout(timer);
+    timer = setTimeout(visit, 300);
+});
+watch([status, when], visit);
+
+function clearFilters(): void {
+    status.value = '';
+    when.value = 'upcoming';
+}
+
+function statusLabel(value: string): string {
+    return props.statuses.find((option) => option.value === value)?.label ?? value;
+}
+
+const adding = useForm({
+    service: '' as string | number,
+    day: '' as string | null,
+    time: '',
+    duration: 60,
+    name: '',
+    email: '',
+    phone: '',
+    notes: '',
+});
+
+function openAdd(): void {
+    adding.reset();
+    adding.clearErrors();
+    modal('add-booking').show();
+}
+
+function add(): void {
+    adding.post(base, {
+        preserveScroll: true,
+        onSuccess: () => modal('add-booking').close(),
+    });
+}
+
+const pending = ref<{ action: 'cancel' | 'delete'; row: BookingRow } | null>(null);
+
+function confirm(action: 'cancel' | 'delete', row: BookingRow): void {
+    pending.value = { action, row };
+    modal('confirm-booking').show();
+}
+
+function run(): void {
+    if (!pending.value) {
+        return;
+    }
+    const { action, row } = pending.value;
+    const done = { preserveScroll: true, onFinish: () => modal('confirm-booking').close() };
+
+    if (action === 'cancel') {
+        router.post(`${base}/${row.id}/cancel`, {}, done);
+    } else {
+        router.delete(`${base}/${row.id}`, done);
+    }
+}
+</script>
+
+<template>
+    <AdminLayout title="Bookings">
+        <template #header>
+            <Breadcrumbs>
+                <BreadcrumbsItem>Bookings</BreadcrumbsItem>
+            </Breadcrumbs>
+        </template>
+
+        <div class="grid gap-6">
+            <Callout v-if="!availability_set" icon="clock" variant="warning" data-availability-missing>
+                Visitors can book once you set your hours and time zone.
+                <Link v-if="can.settings" href="/admin/settings/bookings">Set availability</Link>
+            </Callout>
+
+            <div class="flex flex-wrap items-center gap-3">
+                <Button
+                    v-if="can.edit"
+                    variant="primary"
+                    size="sm"
+                    icon="plus"
+                    icon-variant="outline"
+                    class="shrink-0"
+                    @click="openAdd"
+                    >Add</Button
+                >
+                <Dropdown>
+                    <template #trigger>
+                        <Button size="sm" icon="funnel" icon-variant="outline" class="shrink-0">Filter</Button>
+                    </template>
+                    <Menu>
+                        <MenuRadioGroup v-model="when" heading="When">
+                            <MenuRadio value="upcoming">Upcoming</MenuRadio>
+                            <MenuRadio value="past">Past</MenuRadio>
+                        </MenuRadioGroup>
+                        <MenuSeparator />
+                        <MenuRadioGroup v-model="status" heading="Status">
+                            <MenuRadio value="">All</MenuRadio>
+                            <MenuRadio v-for="option in statuses" :key="option.value" :value="option.value">{{
+                                option.label
+                            }}</MenuRadio>
+                        </MenuRadioGroup>
+                        <template v-if="status !== '' || when === 'past'">
+                            <MenuSeparator />
+                            <MenuItem icon="x-mark" @select="clearFilters">Clear filters</MenuItem>
+                        </template>
+                    </Menu>
+                </Dropdown>
+                <Badge v-if="when === 'past'" as="button" size="sm" icon="x-mark" @click="when = 'upcoming'"
+                    >Past</Badge
+                >
+                <Badge v-if="status !== ''" as="button" size="sm" icon="x-mark" @click="status = ''">{{
+                    statusLabel(status)
+                }}</Badge>
+
+                <Input
+                    v-model="search"
+                    icon="magnifying-glass"
+                    size="sm"
+                    placeholder="Search..."
+                    clearable
+                    class="ms-auto min-w-40 flex-1 sm:w-52 sm:flex-none"
+                />
+                <Button
+                    v-if="can.settings"
+                    size="sm"
+                    icon="clock"
+                    icon-variant="outline"
+                    class="shrink-0"
+                    href="/admin/settings/bookings"
+                    >Availability</Button
+                >
+            </div>
+
+            <Table :paginate="bookings" class="md:[&_table]:table-fixed">
+                <TableColumns>
+                    <TableColumn class="w-60">When</TableColumn>
+                    <TableColumn>Who</TableColumn>
+                    <TableColumn>Service</TableColumn>
+                    <TableColumn class="w-40">Status</TableColumn>
+                    <TableColumn class="w-12" />
+                </TableColumns>
+                <TableRows>
+                    <TableRow v-for="row in bookings.data" :key="row.id" :data-booking="row.id">
+                        <TableCell class="whitespace-nowrap">
+                            <a :href="`${base}/${row.id}`" class="font-medium hover:underline">{{ row.when }}</a>
+                        </TableCell>
+                        <TableCell>
+                            <div class="min-w-0">
+                                <Text variant="strong" class="truncate">{{ row.name ?? 'Blocked time' }}</Text>
+                                <Text v-if="row.email" class="truncate">{{ row.email }}</Text>
+                            </div>
+                        </TableCell>
+                        <TableCell class="truncate">{{ row.service }}</TableCell>
+                        <TableCell>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <StatusBadge :color="row.status.color">{{ row.status.label }}</StatusBadge>
+                                <Badge v-if="row.clashed" size="sm" color="red" icon="exclamation-triangle"
+                                    >Clash</Badge
+                                >
+                            </div>
+                        </TableCell>
+                        <TableCell align="end">
+                            <Dropdown align="end">
+                                <template #trigger>
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        icon="ellipsis-horizontal"
+                                        square
+                                        aria-label="Actions"
+                                    />
+                                </template>
+                                <Menu>
+                                    <MenuItem icon="eye" :href="`${base}/${row.id}`">View</MenuItem>
+                                    <template v-if="can.edit && row.confirmed">
+                                        <MenuItem icon="arrows-right-left" :href="`${base}/${row.id}?move=1`"
+                                            >Move…</MenuItem
+                                        >
+                                        <template v-if="row.upcoming">
+                                            <MenuSeparator />
+                                            <MenuItem icon="x-circle" variant="danger" @select="confirm('cancel', row)"
+                                                >Cancel</MenuItem
+                                            >
+                                        </template>
+                                    </template>
+                                    <template v-if="can.delete && row.can_delete">
+                                        <MenuSeparator />
+                                        <MenuItem icon="trash" variant="danger" @select="confirm('delete', row)"
+                                            >Delete</MenuItem
+                                        >
+                                    </template>
+                                </Menu>
+                            </Dropdown>
+                        </TableCell>
+                    </TableRow>
+                    <TableRow v-if="bookings.data.length === 0">
+                        <TableCell colspan="5" class="py-10 text-center">
+                            <Text>{{
+                                filters.when === 'past' ? 'No past bookings yet.' : 'No upcoming bookings.'
+                            }}</Text>
+                        </TableCell>
+                    </TableRow>
+                </TableRows>
+            </Table>
+        </div>
+
+        <Modal
+            name="confirm-booking"
+            :heading="pending?.action === 'delete' ? 'Delete booking' : 'Cancel this booking?'"
+            class="min-w-88"
+        >
+            <Text>{{
+                pending?.action === 'delete'
+                    ? 'Delete this booking? This cannot be undone.'
+                    : 'The time becomes free again.'
+            }}</Text>
+            <div class="mt-6 flex gap-3">
+                <Spacer />
+                <ModalClose>
+                    <Button variant="ghost">{{ pending?.action === 'delete' ? 'Cancel' : 'Keep it' }}</Button>
+                </ModalClose>
+                <Button variant="danger" @click="run">{{
+                    pending?.action === 'delete' ? 'Delete' : 'Cancel booking'
+                }}</Button>
+            </div>
+        </Modal>
+
+        <Modal v-if="can.edit" name="add-booking" heading="Add booking" class="w-full md:max-w-lg">
+            <form class="space-y-6" data-add-booking @submit.prevent="add">
+                <Select v-model="adding.service" label="Service" :error="adding.errors.service">
+                    <SelectOption value="">Blocked time (no service)</SelectOption>
+                    <SelectOption v-for="service in services" :key="service.id" :value="service.id">{{
+                        service.title
+                    }}</SelectOption>
+                </Select>
+
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <DatePicker v-model="adding.day" label="Day" :error="adding.errors.day" />
+                    <Input v-model="adding.time" type="time" step="300" label="Time" :error="adding.errors.time" />
+                </div>
+
+                <Input
+                    v-if="adding.service === ''"
+                    v-model="adding.duration"
+                    type="number"
+                    step="5"
+                    min="5"
+                    label="Length in minutes"
+                    :error="adding.errors.duration"
+                />
+
+                <Text
+                    >Times are in {{ timezone.replaceAll('_', ' ') }}. Your weekly hours don’t apply here, but the time
+                    must be free.</Text
+                >
+
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <Input v-model="adding.name" label="Name" :error="adding.errors.name" />
+                    <Input
+                        v-model="adding.email"
+                        type="email"
+                        label="Email"
+                        description="They get a confirmation email."
+                        :error="adding.errors.email"
+                    />
+                </div>
+                <Input v-model="adding.phone" label="Phone" :error="adding.errors.phone" />
+                <Textarea v-model="adding.notes" :rows="3" label="Notes" :error="adding.errors.notes" />
+
+                <div class="flex justify-end gap-2">
+                    <ModalClose>
+                        <Button variant="ghost">Cancel</Button>
+                    </ModalClose>
+                    <Button type="submit" variant="primary" :loading="adding.processing">Add booking</Button>
+                </div>
+            </form>
+        </Modal>
+    </AdminLayout>
+</template>

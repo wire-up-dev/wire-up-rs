@@ -2,10 +2,12 @@ use laravel::auth::Auth;
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
-use crate::localization::t;
-use crate::models::{HasPublishing, HasTranslations, Page, Record, RecordType, Submission, User};
-use crate::services::admin_shell::{Access, settings_sections};
+use crate::localization::{self, t};
+use crate::models::{Booking, HasPublishing, HasTranslations, Page, Record, RecordType, Submission, User};
+use crate::services::admin_shell::{self, Access, settings_sections};
+use crate::services::bookings::{self, BookingSettings};
 use crate::services::site_search_query::matching_search;
+use crate::services::site_settings::SiteSettings;
 
 const PER_GROUP: u64 = 5;
 
@@ -106,6 +108,35 @@ async fn users(term: &str) -> laravel::Result<Vec<Value>> {
         .collect())
 }
 
+async fn bookings_matching(term: &str) -> laravel::Result<Vec<Value>> {
+    let pattern = format!("%{term}%");
+    let settings = SiteSettings::current().await?;
+    let zone = BookingSettings(&settings).timezone();
+    let locale = localization::current_locale();
+    let mut results = Vec::new();
+
+    for booking in Booking::query()
+        .filter(
+            Booking::name.like(pattern.clone())
+                | Booking::email.like(pattern.clone())
+                | Booking::reference.like(pattern),
+        )
+        .order_by(Booking::starts_at.desc())
+        .limit(PER_GROUP)
+        .get()
+        .await?
+    {
+        results.push(result(
+            booking.label(),
+            bookings::format_time(booking.starts_at, &zone, &locale).await,
+            "calendar-days",
+            format!("/admin/bookings/{}", booking.id),
+        ));
+    }
+
+    Ok(results)
+}
+
 async fn places(access: &Access, record_types: &[RecordType]) -> laravel::Result<Vec<Place>> {
     let content = t("Content").await;
     let settings = t("Settings").await;
@@ -157,6 +188,14 @@ async fn places(access: &Access, record_types: &[RecordType]) -> laravel::Result
             "taxonomy grouping tags",
             "/admin/categories",
             access.can("categories.view"),
+        ),
+        place(
+            t("Bookings").await,
+            "",
+            "calendar-days",
+            "appointments sessions calendar schedule clients",
+            "/admin/bookings",
+            access.can("bookings.view") && admin_shell::bookings_in_use().await?,
         ),
         place(
             t("Redirects").await,
@@ -218,6 +257,10 @@ async fn places(access: &Access, record_types: &[RecordType]) -> laravel::Result
             "/admin/settings/webhooks",
             "zapier make n8n crm automation integrations hooks",
         ),
+        (
+            "/admin/settings/bookings",
+            "bookings hours schedule calendar feed time zone notice",
+        ),
         ("/admin/settings/updates", "version upgrade release changelog"),
         (
             "/admin/settings/backups",
@@ -238,7 +281,7 @@ async fn places(access: &Access, record_types: &[RecordType]) -> laravel::Result
             "errors exceptions bugs crashes resolved unresolved",
         ),
     ];
-    for section in settings_sections(access).await {
+    for section in settings_sections(access).await? {
         for (label, href) in section.tabs {
             let Some((_, words)) = keywords.iter().find(|(path, _)| *path == href) else {
                 continue;
@@ -319,6 +362,9 @@ pub async fn search(auth: Auth<User>, Query(query): Query<SearchQuery>) -> larav
                     records(record_type, &term).await?,
                 ));
             }
+        }
+        if access.can("bookings.view") {
+            groups.extend(group(t("Bookings").await, bookings_matching(&term).await?));
         }
         if access.can("users.view") {
             groups.extend(group(t("Users").await, users(&term).await?));

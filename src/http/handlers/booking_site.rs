@@ -16,6 +16,7 @@ use crate::models::behaviours::normalize_layout;
 use crate::models::{Block, Booking, BookingActor, BookingStatus, User};
 use crate::services::booking_actions::{self, BookingDetails};
 use crate::services::booking_block;
+use crate::services::booking_calendar;
 use crate::services::booking_picker::{self, MonthRequest};
 use crate::services::bookings;
 use crate::services::impersonation;
@@ -367,4 +368,28 @@ pub async fn cancel(Params(token): Params<String>, session: Session) -> laravel:
     }
 
     Ok(Redirect::to(url))
+}
+
+pub async fn feed(Params(file): Params<String>) -> laravel::Result<Response> {
+    let token = file.strip_suffix(".ics").unwrap_or_default();
+    if !(40..=64).contains(&token.len()) || !token.chars().all(|character| character.is_ascii_alphanumeric()) {
+        return Err(laravel::abort(404));
+    }
+    let settings = SiteSettings::current().await?;
+    let expected = bookings::BookingSettings(&settings).feed_token();
+    if expected.is_empty() || Sha256::digest(expected.as_bytes()) != Sha256::digest(token.as_bytes()) {
+        return Err(laravel::abort(404));
+    }
+
+    let confirmed = Booking::query()
+        .filter(Booking::status.eq(BookingStatus::Confirmed))
+        .filter(Booking::starts_at.ge(laravel::now().timestamp() - 720.hours()))
+        .order_by(Booking::starts_at.asc())
+        .get()
+        .await?;
+
+    Ok(booking_calendar::feed(&confirmed, &settings.brand_name())
+        .into_response()
+        .with_header("content-type", "text/calendar; charset=utf-8")
+        .with_header("cache-control", "private, max-age=300"))
 }

@@ -495,6 +495,14 @@ Gate: Claude Code connected over stdio runs the `replicate-site` playbook agains
     - `/booking/manage/{token}` shows the booking, moves it with the same calendar (its own time is still offered) and cancels it through a confirm dialog, until the cancellation cutoff. After that it says the booking is too close to change online.
     - Tested in `tests/booking_site.rs` (10 tests) and clicked through in Chrome: book, move and cancel.
     - Differences from PHP: client-side checks on the details step use the server's messages, and the server checks again when booking. The time zone list comes from `Intl.supportedValuesOf`. After a move the page reloads to show the notice.
+  - Done 2026-12-10 (admin bookings and availability, step 3 of 4): `handlers/bookings_admin.rs` with `Bookings/Index.vue` and `Bookings/Show.vue`, ported from the two Livewire pages.
+    - The list shows upcoming bookings first, or past ones, with status filter and search, and a reminder when availability isn't set.
+    - Staff can add a booking or block time from the list. It must be free, but weekly hours don't apply.
+    - From the row menu or the booking's page, staff can move it (`?move=1` opens the form), cancel it or delete it. Only past, cancelled or expired bookings can be deleted.
+    - `handlers/booking_settings.rs` with `Settings/Bookings.vue` is the Availability tab: time zone, weekly hours, rules and closed days, with PHP's messages, and the private calendar link. The link is served at `/booking/feed/{token}.ics` next to the image routes, so it sets no cookies, limited to 30 requests a minute.
+    - The Bookings sidebar item and ⌘K entry show once a content type takes bookings or a booking exists. The Availability section shows once booking is open. ⌘K also searches bookings, and booking activity rows link to the booking while it exists. The booking block editor's callout links to the Availability tab.
+    - Tested in `tests/admin_bookings.rs` (12 tests) and clicked through in Chrome.
+    - Not yet: the dashboard's "Upcoming bookings" card waits for the dashboard (Phase 8), and the order link and refund note wait for Stripe (step 4).
 
 Gate: a paid booking and a product order complete against Stripe test mode, webhooks reconcile them, refunds restock, and the PHP app's order and booking tests have Rust equivalents.
 

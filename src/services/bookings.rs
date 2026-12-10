@@ -17,7 +17,7 @@ pub const HOLD_MINUTES: i64 = 35;
 
 const DEFAULT_RANGE: (&str, &str) = ("09:00", "17:00");
 const SHORT_WEEKDAYS: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const WEEKDAYS: [&str; 7] = [
+pub const WEEKDAYS: [&str; 7] = [
     "Monday",
     "Tuesday",
     "Wednesday",
@@ -253,7 +253,7 @@ pub fn zone(name: &str) -> TimeZone {
     TimeZone::get(name).unwrap_or(TimeZone::UTC)
 }
 
-fn instant(day: civil::Date, minute: i64, zone: &TimeZone) -> Option<Timestamp> {
+pub fn instant(day: civil::Date, minute: i64, zone: &TimeZone) -> Option<Timestamp> {
     if minute >= 1440 {
         return day
             .tomorrow()
@@ -521,6 +521,19 @@ pub async fn format_short_day(day: civil::Date) -> String {
         localization::t(SHORT_WEEKDAYS[(day.weekday().to_monday_one_offset() - 1) as usize]).await,
         month_name(day.month()).await,
         day.day()
+    )
+}
+
+pub async fn format_listing(instant: Timestamp, timezone: &str, locale: &str) -> String {
+    let local = instant.to_zoned_datetime(zone(timezone));
+    let month: String = month_name(local.month()).await.chars().take(3).collect();
+
+    format!(
+        "{} {} {month} {}, {}",
+        localization::t(SHORT_WEEKDAYS[(local.weekday().to_monday_one_offset() - 1) as usize]).await,
+        local.day(),
+        local.year(),
+        format_clock(instant, timezone, locale)
     )
 }
 

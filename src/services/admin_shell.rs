@@ -2,7 +2,8 @@ use serde_json::{Value, json};
 
 use crate::localization::t;
 use crate::models::RecordType;
-use crate::models::{Role, Submission, User};
+use crate::models::{Booking, Role, Submission, User};
+use crate::services::bookings;
 
 pub struct Access {
     role: Option<Role>,
@@ -32,7 +33,11 @@ pub struct Section {
     pub tabs: Vec<(String, &'static str)>,
 }
 
-pub async fn settings_sections(access: &Access) -> Vec<Section> {
+pub async fn bookings_in_use() -> laravel::Result<bool> {
+    Ok(bookings::is_open().await? || Booking::has_any().await?)
+}
+
+pub async fn settings_sections(access: &Access) -> laravel::Result<Vec<Section>> {
     let mut team = Vec::new();
     if access.can("roles.view") {
         team.push((t("User Roles").await, "/admin/settings/roles"));
@@ -48,6 +53,12 @@ pub async fn settings_sections(access: &Access) -> Vec<Section> {
             (t("Remote MCP").await, "/admin/settings/remote-mcp"),
             (t("Error log").await, "/admin/settings/errors"),
         ]
+    } else {
+        Vec::new()
+    };
+
+    let availability = if bookings::is_open().await? {
+        vec![(t("Availability").await, "/admin/settings/bookings")]
     } else {
         Vec::new()
     };
@@ -80,6 +91,11 @@ pub async fn settings_sections(access: &Access) -> Vec<Section> {
             ],
         },
         Section {
+            key: "bookings",
+            label: t("Availability").await,
+            tabs: availability,
+        },
+        Section {
             key: "integrations",
             label: t("Integrations").await,
             tabs: vec![
@@ -108,10 +124,10 @@ pub async fn settings_sections(access: &Access) -> Vec<Section> {
         },
     ];
 
-    sections
+    Ok(sections
         .into_iter()
         .filter(|section| !section.tabs.is_empty())
-        .collect()
+        .collect())
 }
 
 async fn item(label: &str, icon: &str, href: &str) -> Value {
@@ -127,6 +143,10 @@ pub async fn navigation(user: &User, photo_url: Option<String>) -> laravel::Resu
         let mut inbox_item = item("Inbox", "inbox", "/admin/inbox").await;
         inbox_item["badge"] = if unread > 0 { json!(unread) } else { Value::Null };
         items.push(inbox_item);
+    }
+
+    if access.can("bookings.view") && bookings_in_use().await? {
+        items.push(item("Bookings", "calendar-days", "/admin/bookings").await);
     }
 
     if access.can("users.view") {
@@ -154,7 +174,7 @@ pub async fn navigation(user: &User, photo_url: Option<String>) -> laravel::Resu
     if access.can("settings.view") {
         items.push(item("Redirects", "arrow-uturn-right", "/admin/redirects").await);
 
-        for section in settings_sections(&access).await {
+        for section in settings_sections(&access).await? {
             settings.push(json!({
                 "key": section.key,
                 "label": section.label,

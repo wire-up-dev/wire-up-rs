@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use app::models::{Category, ErrorLog, Page, Record, RecordType, Role, Submission, User, Webhook};
+use app::models::{Booking, Category, ErrorLog, Page, Record, RecordType, Role, Submission, User, Webhook};
 use laravel::db::Json;
 use laravel::http::Method;
 use laravel::model::create;
@@ -112,6 +112,12 @@ const ROUTES: &[AdminRoute] = &[
     get("/admin/categories/{category}/edit", Some("categories.edit")),
     write("PUT", "/admin/categories/{category}", Some("categories.edit")),
     write("DELETE", "/admin/categories/{category}", Some("categories.delete")),
+    get("/admin/bookings", Some("bookings.view")),
+    write("POST", "/admin/bookings", Some("bookings.edit")),
+    get("/admin/bookings/{booking}", Some("bookings.view")),
+    write("DELETE", "/admin/bookings/{booking}", Some("bookings.delete")),
+    write("POST", "/admin/bookings/{booking}/cancel", Some("bookings.edit")),
+    write("POST", "/admin/bookings/{booking}/move", Some("bookings.edit")),
     get("/admin/inbox", Some("inbox.view")),
     get("/admin/inbox/export", Some("inbox.view")),
     write("POST", "/admin/inbox/bulk", Some("inbox.view")),
@@ -129,6 +135,9 @@ const ROUTES: &[AdminRoute] = &[
     get("/admin/settings/general", SETTINGS),
     write("PUT", "/admin/settings/general", SETTINGS_EDIT),
     write("DELETE", "/admin/settings/page-cache", SETTINGS_EDIT),
+    get("/admin/settings/bookings", SETTINGS),
+    write("PUT", "/admin/settings/bookings", SETTINGS_EDIT),
+    write("POST", "/admin/settings/bookings/feed", SETTINGS_EDIT),
     get("/admin/settings/identity", SETTINGS),
     write("PUT", "/admin/settings/identity", SETTINGS_EDIT),
     get("/admin/settings/social", SETTINGS),
@@ -254,6 +263,7 @@ struct Fixtures {
     submission: Submission,
     webhook: Webhook,
     error: ErrorLog,
+    booking: Booking,
 }
 
 impl Fixtures {
@@ -271,6 +281,7 @@ impl Fixtures {
         let submission = Submission::factory().create().await.unwrap();
         let webhook = Webhook::factory().create().await.unwrap();
         let error = ErrorLog::factory().create().await.unwrap();
+        let booking = Booking::factory().create().await.unwrap();
 
         Self {
             member,
@@ -281,6 +292,7 @@ impl Fixtures {
             submission,
             webhook,
             error,
+            booking,
         }
     }
 
@@ -304,6 +316,7 @@ impl Fixtures {
             .replace("{webhook}", &self.webhook.id.to_string())
             .replace("{delivery}", "1")
             .replace("{error}", &self.error.id.to_string())
+            .replace("{booking}", &self.booking.id.to_string())
     }
 }
 

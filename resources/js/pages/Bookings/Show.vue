@@ -1,0 +1,236 @@
+<script setup lang="ts">
+import { router, useForm } from '@inertiajs/vue3';
+import { computed, onMounted } from 'vue';
+import StatusBadge from '@/components/admin/StatusBadge.vue';
+import AdminLayout from '@/layouts/AdminLayout.vue';
+import { modal } from '@/lib/modals';
+import { relativeTime } from '@/lib/time';
+import {
+    Breadcrumbs,
+    BreadcrumbsItem,
+    Button,
+    Callout,
+    Card,
+    DatePicker,
+    Description,
+    Heading,
+    Input,
+    Modal,
+    ModalClose,
+    ModalTrigger,
+    Separator,
+    Spacer,
+    Text,
+} from '@/components/ui';
+
+interface Booking {
+    id: number;
+    reference: string;
+    service: string;
+    status: { value: string; label: string; color: string };
+    clashed: boolean;
+    when: string;
+    length: string;
+    timezone: string;
+    their_time: string | null;
+    name: string | null;
+    email: string | null;
+    phone: string | null;
+    notes: string | null;
+    by_staff: boolean;
+    locale: string | null;
+    cancelled_at: string | null;
+    created_at: string;
+    confirmed: boolean;
+    upcoming: boolean;
+    can_delete: boolean;
+}
+
+const props = defineProps<{
+    booking: Booking;
+    move_to: { day: string; time: string };
+    open_move: boolean;
+    can: { edit: boolean; delete: boolean };
+}>();
+
+const base = `/admin/bookings/${props.booking.id}`;
+const canCancel = computed(() => props.booking.confirmed && props.booking.upcoming);
+
+const moving = useForm({ day: props.move_to.day as string | null, time: props.move_to.time });
+
+function openMove(): void {
+    moving.day = props.move_to.day;
+    moving.time = props.move_to.time;
+    moving.clearErrors();
+    modal('reschedule-booking').show();
+}
+
+function move(): void {
+    moving.post(`${base}/move`, {
+        preserveScroll: true,
+        onSuccess: () => modal('reschedule-booking').close(),
+    });
+}
+
+function cancel(): void {
+    router.post(`${base}/cancel`, {}, { preserveScroll: true, onFinish: () => modal('cancel-booking').close() });
+}
+
+function destroy(): void {
+    router.delete(`${base}?from=show`, { onFinish: () => modal('delete-booking').close() });
+}
+
+onMounted(() => {
+    if (props.open_move) {
+        openMove();
+    }
+});
+</script>
+
+<template>
+    <AdminLayout :title="`Booking ${booking.reference}`">
+        <template #header>
+            <Breadcrumbs>
+                <BreadcrumbsItem href="/admin/bookings">Bookings</BreadcrumbsItem>
+                <BreadcrumbsItem>{{ booking.name ?? booking.reference }}</BreadcrumbsItem>
+            </Breadcrumbs>
+        </template>
+
+        <div class="grid items-stretch gap-10 md:grid-cols-5">
+            <div class="grid max-w-5xl content-start gap-6 md:col-span-3">
+                <section class="grid gap-2 pb-6">
+                    <div class="flex items-center justify-between gap-3">
+                        <Heading :level="2">{{ booking.service }}</Heading>
+                        <StatusBadge :color="booking.status.color">{{ booking.status.label }}</StatusBadge>
+                    </div>
+                    <Description>{{ booking.when }}</Description>
+
+                    <Callout
+                        v-if="booking.clashed"
+                        icon="exclamation-triangle"
+                        variant="danger"
+                        class="mt-4"
+                        heading="This booking clashes with another one"
+                        text="The payment arrived after the checkout had expired and someone else had booked the time. Agree on a new time with them, or refund the order."
+                    />
+
+                    <dl class="mt-6 grid gap-x-6 gap-y-4 sm:grid-cols-[8rem_1fr]">
+                        <dt class="text-sm font-medium text-zinc-500 dark:text-zinc-400">Length</dt>
+                        <dd>{{ booking.length }}</dd>
+                        <dt class="text-sm font-medium text-zinc-500 dark:text-zinc-400">Time zone</dt>
+                        <dd>{{ booking.timezone }}</dd>
+                        <template v-if="booking.their_time">
+                            <dt class="text-sm font-medium text-zinc-500 dark:text-zinc-400">Their time</dt>
+                            <dd>{{ booking.their_time }}</dd>
+                        </template>
+                        <dt class="text-sm font-medium text-zinc-500 dark:text-zinc-400">Name</dt>
+                        <dd class="break-words">{{ booking.name ?? 'Blocked time' }}</dd>
+                        <template v-if="booking.email">
+                            <dt class="text-sm font-medium text-zinc-500 dark:text-zinc-400">Email</dt>
+                            <dd class="break-words">{{ booking.email }}</dd>
+                        </template>
+                        <template v-if="booking.phone">
+                            <dt class="text-sm font-medium text-zinc-500 dark:text-zinc-400">Phone</dt>
+                            <dd>{{ booking.phone }}</dd>
+                        </template>
+                    </dl>
+                </section>
+
+                <template v-if="booking.notes">
+                    <Separator />
+                    <section class="grid gap-2">
+                        <Heading :level="2">Notes</Heading>
+                        <Text class="mt-4 leading-relaxed whitespace-pre-line">{{ booking.notes }}</Text>
+                    </section>
+                </template>
+
+                <Text size="sm" variant="subtle">
+                    Reference {{ booking.reference }} · {{ booking.by_staff ? 'Added by staff' : 'Booked online' }}
+                    <template v-if="booking.locale"> · {{ booking.locale }}</template>
+                </Text>
+            </div>
+
+            <div class="mb-10 md:col-span-2 md:mb-0">
+                <Card class="flex flex-col gap-6 md:sticky md:top-24">
+                    <Button
+                        v-if="booking.confirmed && can.edit"
+                        variant="primary"
+                        icon="arrows-right-left"
+                        class="w-full"
+                        @click="openMove"
+                        >Move</Button
+                    >
+                    <Button
+                        v-else-if="!booking.confirmed && booking.email"
+                        :href="`mailto:${booking.email}`"
+                        external
+                        variant="primary"
+                        icon="envelope"
+                        class="w-full"
+                        >Email</Button
+                    >
+                    <div class="grid grid-cols-2 gap-4">
+                        <Button href="/admin/bookings" icon="arrow-left">Back</Button>
+                        <ModalTrigger v-if="canCancel && can.edit" name="cancel-booking">
+                            <Button variant="danger" icon="x-mark" class="w-full">Cancel</Button>
+                        </ModalTrigger>
+                        <ModalTrigger v-else-if="!canCancel && booking.can_delete && can.delete" name="delete-booking">
+                            <Button variant="danger" icon="trash" class="w-full">Delete</Button>
+                        </ModalTrigger>
+                    </div>
+                    <Text size="sm">{{
+                        booking.cancelled_at
+                            ? `Cancelled ${relativeTime(booking.cancelled_at)}`
+                            : `Booked ${relativeTime(booking.created_at)}`
+                    }}</Text>
+                </Card>
+            </div>
+        </div>
+
+        <Modal
+            v-if="!canCancel && booking.can_delete && can.delete"
+            name="delete-booking"
+            heading="Delete booking"
+            class="min-w-88"
+        >
+            <Text>Are you sure you want to delete this booking? This cannot be undone.</Text>
+            <div class="mt-6 flex gap-3">
+                <Spacer />
+                <ModalClose>
+                    <Button variant="ghost">Cancel</Button>
+                </ModalClose>
+                <Button variant="danger" @click="destroy">Delete</Button>
+            </div>
+        </Modal>
+
+        <Modal v-if="canCancel && can.edit" name="cancel-booking" heading="Cancel this booking?" class="min-w-88">
+            <Text>{{
+                booking.email ? 'They get an email saying it’s cancelled.' : 'The time becomes free again.'
+            }}</Text>
+            <div class="mt-6 flex gap-3">
+                <Spacer />
+                <ModalClose>
+                    <Button variant="ghost">Keep it</Button>
+                </ModalClose>
+                <Button variant="danger" @click="cancel">Cancel booking</Button>
+            </div>
+        </Modal>
+
+        <Modal v-if="can.edit" name="reschedule-booking" heading="Move booking" class="w-full md:max-w-md">
+            <form class="space-y-6" data-move-booking @submit.prevent="move">
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <DatePicker v-model="moving.day" label="Day" :error="moving.errors.day" />
+                    <Input v-model="moving.time" type="time" step="300" label="Time" :error="moving.errors.time" />
+                </div>
+                <Text>Times are in {{ booking.timezone }}.</Text>
+                <div class="flex gap-2">
+                    <Spacer />
+                    <ModalClose>
+                        <Button variant="ghost">Cancel</Button>
+                    </ModalClose>
+                    <Button type="submit" variant="primary" :loading="moving.processing">Move booking</Button>
+                </div>
+            </form>
+        </Modal>
+    </AdminLayout>
+</template>
