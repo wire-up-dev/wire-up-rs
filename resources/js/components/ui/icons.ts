@@ -74,6 +74,7 @@ import {
     DevicePhoneMobileIcon as outline_DevicePhoneMobileIcon,
     DeviceTabletIcon as outline_DeviceTabletIcon,
     DocumentIcon as outline_DocumentIcon,
+    DocumentCheckIcon as outline_DocumentCheckIcon,
     DocumentDuplicateIcon as outline_DocumentDuplicateIcon,
     DocumentTextIcon as outline_DocumentTextIcon,
     EllipsisHorizontalIcon as outline_EllipsisHorizontalIcon,
@@ -100,6 +101,7 @@ import {
     HomeIcon as outline_HomeIcon,
     IdentificationIcon as outline_IdentificationIcon,
     InboxIcon as outline_InboxIcon,
+    InboxStackIcon as outline_InboxStackIcon,
     InformationCircleIcon as outline_InformationCircleIcon,
     ItalicIcon as outline_ItalicIcon,
     KeyIcon as outline_KeyIcon,
@@ -246,6 +248,7 @@ import {
     DevicePhoneMobileIcon as solid_DevicePhoneMobileIcon,
     DeviceTabletIcon as solid_DeviceTabletIcon,
     DocumentIcon as solid_DocumentIcon,
+    DocumentCheckIcon as solid_DocumentCheckIcon,
     DocumentDuplicateIcon as solid_DocumentDuplicateIcon,
     DocumentTextIcon as solid_DocumentTextIcon,
     EllipsisHorizontalIcon as solid_EllipsisHorizontalIcon,
@@ -272,6 +275,7 @@ import {
     HomeIcon as solid_HomeIcon,
     IdentificationIcon as solid_IdentificationIcon,
     InboxIcon as solid_InboxIcon,
+    InboxStackIcon as solid_InboxStackIcon,
     InformationCircleIcon as solid_InformationCircleIcon,
     ItalicIcon as solid_ItalicIcon,
     KeyIcon as solid_KeyIcon,
@@ -418,6 +422,7 @@ import {
     DevicePhoneMobileIcon as mini_DevicePhoneMobileIcon,
     DeviceTabletIcon as mini_DeviceTabletIcon,
     DocumentIcon as mini_DocumentIcon,
+    DocumentCheckIcon as mini_DocumentCheckIcon,
     DocumentDuplicateIcon as mini_DocumentDuplicateIcon,
     DocumentTextIcon as mini_DocumentTextIcon,
     EllipsisHorizontalIcon as mini_EllipsisHorizontalIcon,
@@ -444,6 +449,7 @@ import {
     HomeIcon as mini_HomeIcon,
     IdentificationIcon as mini_IdentificationIcon,
     InboxIcon as mini_InboxIcon,
+    InboxStackIcon as mini_InboxStackIcon,
     InformationCircleIcon as mini_InformationCircleIcon,
     ItalicIcon as mini_ItalicIcon,
     KeyIcon as mini_KeyIcon,
@@ -590,6 +596,7 @@ import {
     DevicePhoneMobileIcon as micro_DevicePhoneMobileIcon,
     DeviceTabletIcon as micro_DeviceTabletIcon,
     DocumentIcon as micro_DocumentIcon,
+    DocumentCheckIcon as micro_DocumentCheckIcon,
     DocumentDuplicateIcon as micro_DocumentDuplicateIcon,
     DocumentTextIcon as micro_DocumentTextIcon,
     EllipsisHorizontalIcon as micro_EllipsisHorizontalIcon,
@@ -616,6 +623,7 @@ import {
     HomeIcon as micro_HomeIcon,
     IdentificationIcon as micro_IdentificationIcon,
     InboxIcon as micro_InboxIcon,
+    InboxStackIcon as micro_InboxStackIcon,
     InformationCircleIcon as micro_InformationCircleIcon,
     ItalicIcon as micro_ItalicIcon,
     KeyIcon as micro_KeyIcon,
@@ -764,6 +772,7 @@ export type IconName =
     | 'device-phone-mobile'
     | 'device-tablet'
     | 'document'
+    | 'document-check'
     | 'document-duplicate'
     | 'document-text'
     | 'ellipsis-horizontal'
@@ -790,6 +799,7 @@ export type IconName =
     | 'home'
     | 'identification'
     | 'inbox'
+    | 'inbox-stack'
     | 'information-circle'
     | 'italic'
     | 'key'
@@ -936,6 +946,7 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         'device-phone-mobile': outline_DevicePhoneMobileIcon,
         'device-tablet': outline_DeviceTabletIcon,
         document: outline_DocumentIcon,
+        'document-check': outline_DocumentCheckIcon,
         'document-duplicate': outline_DocumentDuplicateIcon,
         'document-text': outline_DocumentTextIcon,
         'ellipsis-horizontal': outline_EllipsisHorizontalIcon,
@@ -962,6 +973,7 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         home: outline_HomeIcon,
         identification: outline_IdentificationIcon,
         inbox: outline_InboxIcon,
+        'inbox-stack': outline_InboxStackIcon,
         'information-circle': outline_InformationCircleIcon,
         italic: outline_ItalicIcon,
         key: outline_KeyIcon,
@@ -1107,6 +1119,7 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         'device-phone-mobile': solid_DevicePhoneMobileIcon,
         'device-tablet': solid_DeviceTabletIcon,
         document: solid_DocumentIcon,
+        'document-check': solid_DocumentCheckIcon,
         'document-duplicate': solid_DocumentDuplicateIcon,
         'document-text': solid_DocumentTextIcon,
         'ellipsis-horizontal': solid_EllipsisHorizontalIcon,
@@ -1133,6 +1146,7 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         home: solid_HomeIcon,
         identification: solid_IdentificationIcon,
         inbox: solid_InboxIcon,
+        'inbox-stack': solid_InboxStackIcon,
         'information-circle': solid_InformationCircleIcon,
         italic: solid_ItalicIcon,
         key: solid_KeyIcon,
@@ -1278,6 +1292,7 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         'device-phone-mobile': mini_DevicePhoneMobileIcon,
         'device-tablet': mini_DeviceTabletIcon,
         document: mini_DocumentIcon,
+        'document-check': mini_DocumentCheckIcon,
         'document-duplicate': mini_DocumentDuplicateIcon,
         'document-text': mini_DocumentTextIcon,
         'ellipsis-horizontal': mini_EllipsisHorizontalIcon,
@@ -1304,6 +1319,7 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         home: mini_HomeIcon,
         identification: mini_IdentificationIcon,
         inbox: mini_InboxIcon,
+        'inbox-stack': mini_InboxStackIcon,
         'information-circle': mini_InformationCircleIcon,
         italic: mini_ItalicIcon,
         key: mini_KeyIcon,
@@ -1449,6 +1465,7 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         'device-phone-mobile': micro_DevicePhoneMobileIcon,
         'device-tablet': micro_DeviceTabletIcon,
         document: micro_DocumentIcon,
+        'document-check': micro_DocumentCheckIcon,
         'document-duplicate': micro_DocumentDuplicateIcon,
         'document-text': micro_DocumentTextIcon,
         'ellipsis-horizontal': micro_EllipsisHorizontalIcon,
@@ -1475,6 +1492,7 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         home: micro_HomeIcon,
         identification: micro_IdentificationIcon,
         inbox: micro_InboxIcon,
+        'inbox-stack': micro_InboxStackIcon,
         'information-circle': micro_InformationCircleIcon,
         italic: micro_ItalicIcon,
         key: micro_KeyIcon,

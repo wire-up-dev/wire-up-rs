@@ -556,6 +556,12 @@ The deployment model changes here, and that is deliberate.
 - Updates settings tab (check now, changelog, update now with progress polling, bring site back online, auto-update toggle), monitoring tab (Sentry, health: heartbeat, waiting jobs, failed jobs), developer tabs, export and import tab with queued import and polling.
 - Bot blocking middleware equivalent to `laravel-bot-block` (probe patterns, IP and URI allow-lists, monitor key header).
 - Visitor counter and the dashboard (health warnings, stat cards, panels).
+  - Done 2026-12-10 (dashboard, step 1): `/admin` now renders `Dashboard.vue` from `handlers/dashboard.rs`, ported from the Livewire dashboard. This replaces the Phase 0 sample page.
+    - The page shows the mail warning, stat cards, content per type, recent activity, latest messages, upcoming bookings, latest orders with this month's revenue, users online, and new items for a chosen date range. The Phase 7 "Upcoming bookings" and "Latest orders" cards are included.
+    - Developers see the health warnings from `services/system_health.rs`: the scheduler is not running, jobs waiting over 15 minutes, and failed jobs this week (which they can dismiss). A listener on `ScheduledTaskStarting` records the scheduler heartbeat, the same way PHP does.
+    - `services/visitor_counter.rs` counts guest sessions active in the last 15 minutes, skipping automated agents. `reqwest` was added to PHP's list of bot user agents.
+    - Adapted rather than copied. The first paint carries only cheap permission flags, the period and the mail warning. Every card is an Inertia deferred prop in one of three groups (`summary`, `panels`, `period`), so its queries run concurrently on the server while `<Deferred>` shows skeletons. Changing the date range reloads only `new_in_period`. `usePoll` refreshes the online counts and health every 30 seconds (it pauses in background tabs). Links prefetch on hover. The online list animates as people come and go.
+    - Not yet: the "Update available" callout waits for self-update.
 
 Gate: install on a clean Ubuntu VM with systemd and nginx, update from one tagged release to the next with a deliberate migration failure that triggers rollback, restore a backup, and confirm the six-site cron pattern works with the server lock.
 

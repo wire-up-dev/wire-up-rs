@@ -8,7 +8,7 @@ use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
 use laravel::validation::{ValidRequest, invalid};
 
-use crate::http::handlers::{admin, site};
+use crate::http::handlers::{dashboard, site};
 use crate::localization;
 use crate::models::behaviours::normalize_layout;
 use crate::models::{Role, User};
@@ -121,7 +121,7 @@ pub(crate) async fn ensure_field_not_limited(key: &str, limit: Limit, field: &st
 
 pub(crate) async fn signed_in_redirect(user: &User) -> laravel::Result<Redirect> {
     if user.can_access_admin().await? {
-        return Ok(Redirect::intended(admin::show, ()));
+        return Ok(Redirect::intended(dashboard::show, ()));
     }
 
     Ok(Redirect::intended(site::home, ()))

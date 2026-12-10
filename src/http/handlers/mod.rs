@@ -14,6 +14,7 @@ pub mod categories;
 pub mod content_list;
 pub mod content_types;
 pub mod cookie_consent;
+pub mod dashboard;
 pub mod design;
 pub mod error_reports;
 pub mod forms;

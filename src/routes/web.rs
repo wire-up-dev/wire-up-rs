@@ -4,10 +4,10 @@ use laravel::prelude::*;
 
 use crate::http::handlers::{
     access_tokens, account, admin, admin_account, admin_placeholders, admin_search, app_integrations, auth,
-    block_sources, booking_settings, booking_site, bookings_admin, categories, content_types, cookie_consent, design,
-    error_reports, forms, general_settings, identity, images, inbox, integrations, media, menus, orders_admin, pages,
-    passkeys, record_library, records, redirects, roles, shop_settings, shop_site, site, social, stripe_integration,
-    translations, ui, users, webhooks,
+    block_sources, booking_settings, booking_site, bookings_admin, categories, content_types, cookie_consent,
+    dashboard, design, error_reports, forms, general_settings, identity, images, inbox, integrations, media, menus,
+    orders_admin, pages, passkeys, record_library, records, redirects, roles, shop_settings, shop_site, site, social,
+    stripe_integration, translations, ui, users, webhooks,
 };
 use crate::http::middleware::{SECURITY_PATH, cache_public_pages, only_admins, require_two_factor};
 
@@ -87,7 +87,8 @@ pub fn routes(route: &mut Router) {
         .middleware(only_admins)
         .middleware(require_two_factor)
         .group(|route| {
-            route.get("/admin", admin::show);
+            route.get("/admin", dashboard::show);
+            route.post("/admin/dashboard/dismiss-failed-jobs", dashboard::dismiss_failed_jobs);
             route.get("/admin/search", admin_search::search);
             route.get("/admin/block-sources", block_sources::index);
             route.get("/admin/block-sources/{type}/{id}", block_sources::show);

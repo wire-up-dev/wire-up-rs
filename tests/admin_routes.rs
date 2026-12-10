@@ -33,6 +33,7 @@ const DEVELOPER: Option<&str> = Some("developer");
 
 const ROUTES: &[AdminRoute] = &[
     get("/admin", STAFF),
+    write("POST", "/admin/dashboard/dismiss-failed-jobs", DEVELOPER),
     get("/admin/search", STAFF),
     get("/admin/block-sources", STAFF),
     get("/admin/block-sources/{type}/{id}", STAFF),
