@@ -1,15 +1,18 @@
 use std::collections::BTreeMap;
 
-use app::jobs::{PostSubmissionToSlack, SubscribeToNewsletter};
+use app::jobs::{DeliverWebhook, PostSubmissionToSlack, SubscribeToNewsletter};
 use app::models::behaviours::{BlockInput, HasBlocks};
-use app::models::{Block, HasSlugs, HasTranslations, Page, Submission};
+use app::models::{Block, HasSlugs, HasTranslations, Page, Role, Submission, User, Webhook, WebhookDelivery};
 use app::services::newsletter::{self, Outcome};
 use app::services::site_forms;
 use app::services::site_settings::SiteSettings;
 use app::services::submissions::{self, SubmissionAutoReply, SubmissionReceived};
+use app::services::webhooks;
 use app::services::{settings, turnstile};
+use laravel::db::Json;
 use laravel::http::client;
 use laravel::mail;
+use laravel::model::create;
 use laravel::queue;
 use laravel::testing::prelude::*;
 use serde_json::{Map, Value, json};
@@ -164,6 +167,109 @@ async fn a_contact_submission_is_stored_mailed_and_confirmed(app: Application) {
             .text()
             .contains("Thanks, your message has been sent.")
     );
+}
+
+#[laravel::test]
+async fn one_contact_submission_reaches_the_inbox_email_auto_reply_webhook_and_slack(app: Application) {
+    let slack_url = "https://93.184.216.34/services/T/B/x";
+    let webhook_url = "https://93.184.216.34/hooks/crm";
+    let mail = mail::fake();
+    let queue = queue::fake();
+    let http = client::fake()
+        .with(slack_url, client::response().status(200).body("ok"))
+        .with(webhook_url, client::response().status(200).body("thanks"));
+    settings::update([
+        ("mail_host".to_owned(), json!("smtp.acme.test")),
+        ("mail_username".to_owned(), json!("postmaster")),
+        ("mail_password".to_owned(), json!("secret-12345678")),
+        ("mail_from_address".to_owned(), json!("owner@acme.test")),
+        ("slack_webhook_url".to_owned(), json!(slack_url)),
+    ])
+    .await
+    .unwrap();
+    let hook = create!(Webhook::factory() {
+        name: "CRM",
+        url: webhook_url,
+        secret: webhooks::encrypted_secret("whsec_gate").unwrap(),
+        events: Json(vec!["submission.created".to_owned()]),
+        active: true,
+    })
+    .await
+    .unwrap();
+    let (_, block) = page_with(
+        "contact-form",
+        contact_content(json!({
+            "formName": "Sales",
+            "autoReply": true,
+            "autoReplySubject": { "en": "We got it" },
+            "autoReplyMessage": { "en": "<p>Talk soon.</p>" },
+        })),
+    )
+    .await;
+    let started = site_forms::started_token();
+    app.travel(5.seconds());
+
+    let html = send(&app, &block, submission(&started, json!({}))).await;
+    assert!(html.contains("Thanks, your message has been sent."));
+
+    let stored = Submission::query().first().await.unwrap().unwrap();
+    let owner = create!(User::factory().role(&Role::preset("owner").await.unwrap()) {})
+        .await
+        .unwrap();
+    app.get("/admin/inbox")
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .component("Inbox/Index")
+        .equals("submissions.data.0.name", "Ada Lovelace");
+
+    mail.assert_queued_where::<SubmissionReceived>(|email| {
+        email.to().iter().any(|address| address.email() == "owner@acme.test")
+            && email.subject() == "New submission from Sales"
+    });
+    mail.assert_queued_where::<SubmissionAutoReply>(|email| {
+        email.to().first().map(|address| address.email()) == Some("ada@example.com") && email.subject() == "We got it"
+    });
+
+    let delivery = WebhookDelivery::query()
+        .filter(WebhookDelivery::webhook_id.eq(hook.id))
+        .first()
+        .await
+        .unwrap()
+        .unwrap();
+    queue.assert_pushed_where::<PostSubmissionToSlack>(|job| job.job().submission_id == stored.id);
+    queue.assert_pushed_where::<DeliverWebhook>(|job| job.job().delivery_id == delivery.id);
+    drop(queue);
+
+    PostSubmissionToSlack::dispatch_sync(PostSubmissionToSlack {
+        submission_id: stored.id,
+    })
+    .await
+    .unwrap();
+    http.assert_sent(|request| {
+        request.url() == slack_url
+            && serde_json::from_slice::<Value>(request.body()).unwrap()["text"] == "New submission from Sales"
+    });
+
+    DeliverWebhook::dispatch_sync(DeliverWebhook {
+        delivery_id: delivery.id,
+    })
+    .await
+    .unwrap();
+    http.assert_sent(|request| {
+        let timestamp = request.header("x-wire-up-timestamp").unwrap_or_default();
+        let body = String::from_utf8_lossy(request.body()).to_string();
+        let expected = format!(
+            "sha256={}",
+            webhooks::sign("whsec_gate", &format!("{timestamp}.{body}"))
+        );
+
+        request.url() == webhook_url
+            && request.header("x-wire-up-event") == Some("submission.created")
+            && request.header("x-wire-up-signature") == Some(expected.as_str())
+            && serde_json::from_str::<Value>(&body).unwrap()["data"]["email"] == "ada@example.com"
+    });
+    assert!(WebhookDelivery::find(delivery.id).await.unwrap().unwrap().succeeded());
 }
 
 #[laravel::test]
