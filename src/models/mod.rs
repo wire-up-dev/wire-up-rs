@@ -19,6 +19,7 @@ mod revision;
 mod role;
 mod setting;
 mod slug;
+mod submission;
 mod translation;
 mod user;
 
@@ -46,5 +47,6 @@ pub use revision::{Revision, RevisionFactory, Revisionable};
 pub use role::{Role, RoleFactory};
 pub use setting::{Setting, SettingFactory};
 pub use slug::{Slug, SlugFactory, Sluggable};
+pub use submission::{Submission, SubmissionFactory};
 pub use translation::{Translatable, Translation, TranslationFactory};
 pub use user::{APPEARANCES, User, UserFactory};

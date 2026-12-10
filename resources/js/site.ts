@@ -332,3 +332,34 @@ document.querySelectorAll<HTMLDialogElement>('dialog[data-dialog-autoopen]').for
 if (passkeySignIn) {
     import('./passkeys').then(({ startPasskeySignIn }) => startPasskeySignIn(passkeySignIn)).catch(() => undefined);
 }
+
+interface TurnstileApi {
+    render: (element: HTMLElement, options: { sitekey: string }) => string;
+}
+
+const turnstileWidgets = document.querySelectorAll<HTMLElement>('[data-turnstile]');
+
+if (turnstileWidgets.length > 0) {
+    const script = document.createElement('script');
+    script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+    script.async = true;
+    script.addEventListener('load', () => {
+        const turnstile = (window as unknown as { turnstile?: TurnstileApi }).turnstile;
+        turnstileWidgets.forEach((widget) => {
+            turnstile?.render(widget, { sitekey: widget.dataset.sitekey ?? '' });
+        });
+    });
+    document.head.append(script);
+}
+
+document.addEventListener('submit', (event) => {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement) || !form.hasAttribute('data-site-form')) {
+        return;
+    }
+
+    form.querySelectorAll<HTMLButtonElement>('button[data-sending]').forEach((button) => {
+        button.disabled = true;
+        button.textContent = button.dataset.sending ?? button.textContent;
+    });
+});

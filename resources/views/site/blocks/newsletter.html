@@ -1,0 +1,53 @@
+{% from "site.blocks.partials" import section_class, heading_html %}
+{% from "site.blocks.form-parts" import hidden_inputs, form_error %}
+{% set data = block.data %}
+{% set level = heading_level(block.content.headingLevel) %}
+{% set has_bg = flag(block.content.hasBackground) %}
+{% set input_class = "wire-field w-full min-w-0 rounded-(--wire-btn-radius) bg-(--wire-input-bg) px-4 py-3 text-base text-(--wire-input-text) focus:outline-none" %}
+{% set error_class = "inline-block rounded-(--wire-radius) bg-red-100 px-2 py-0.5 text-sm font-medium text-red-700" %}
+{% set mine = old("_form") == data.form %}
+{% set sent = session("form_sent") == data.form %}
+{% set name_error = error("name", form=data.form) %}
+{% set email_error = error("email", form=data.form) %}
+
+<section class="{{ section_class(has_bg, block.pad) }}">
+    <div class="mx-auto max-w-(--wire-container) px-(--wire-gutter)">
+        <div id="{{ data.form }}" class="scroll-mt-24 {{ "max-w-2xl" if data.inline else "max-w-md" }}{% if data.centered %} mx-auto text-center{% endif %}">
+            {% if data.heading != "" %}{{ heading_html(data.heading, level, "mb-4") }}{% endif %}
+
+            {% if data.intro != "" %}
+                <div class="[&>p]:m-0 [&_a]:text-(--wire-accent) [&_a]:underline mb-6 leading-(--wire-body-leading)">{{ data.intro|safe }}</div>
+            {% endif %}
+
+            {% if sent %}
+                <div class="wire-card [&>p]:m-0 [&_a]:text-(--wire-accent) [&_a]:underline rounded-(--wire-radius) bg-(--wire-card-bg) p-6 leading-(--wire-body-leading) text-(--wire-card-text)" data-newsletter-success>{{ data.success|safe }}</div>
+            {% else %}
+                <form method="POST" action="{{ data.hidden.action }}" novalidate data-site-form class="flex flex-col gap-3">
+                    <div class="flex gap-3 {{ "flex-col sm:flex-row" if data.inline else "flex-col" }}">
+                        {% if data.asks_name %}
+                            <label for="{{ data.form }}-name" class="sr-only">{{ t("First name") }}</label>
+                            <input id="{{ data.form }}-name" type="text" name="name" value="{{ old("name") if mine else "" }}" autocomplete="given-name" placeholder="{{ data.name_placeholder }}" class="{{ input_class }}{% if data.inline %} sm:w-2/5{% endif %}" />
+                        {% endif %}
+                        <label for="{{ data.form }}-email" class="sr-only">{{ t("Email") }}</label>
+                        <input id="{{ data.form }}-email" type="email" name="email" value="{{ old("email") if mine else "" }}" autocomplete="email" required placeholder="{{ data.email_placeholder }}" class="{{ input_class }}" />
+                        <button
+                            type="submit"
+                            class="wire-btn inline-flex shrink-0 items-center justify-center rounded-(--wire-btn-radius) bg-(--wire-primary-bg) px-6 py-3 text-base font-medium text-(--wire-primary-text) transition [--wire-btn-border:var(--wire-primary-border)] hover:opacity-90 disabled:opacity-50"
+                            data-sending="{{ t("Sending…") }}"
+                        >{{ data.button }}</button>
+                    </div>
+
+                    {% if name_error %}<div><span class="{{ error_class }}">{{ name_error }}</span></div>{% endif %}
+                    {% if email_error %}<div><span class="{{ error_class }}">{{ email_error }}</span></div>{% endif %}
+
+                    {{ hidden_inputs(data) }}
+                    {{ form_error(data) }}
+                </form>
+
+                {% if data.privacy != "" %}
+                    <div class="[&>p]:m-0 [&_a]:underline mt-3 text-sm leading-(--wire-body-leading) opacity-75">{{ data.privacy|safe }}</div>
+                {% endif %}
+            {% endif %}
+        </div>
+    </div>
+</section>

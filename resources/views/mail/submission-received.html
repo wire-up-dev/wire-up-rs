@@ -1,0 +1,25 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as components %}
+
+{% block content %}
+    <h1>{{ details.heading }}</h1>
+    <p>{{ details.intro }}</p>
+    {% call components.table() %}
+        <table>
+            <thead><tr><th align="left">{{ details.field }}</th><th align="left">{{ details.details }}</th></tr></thead>
+            <tbody>
+                {% for row in details.rows %}
+                    <tr><td><strong>{{ row.label }}</strong></td><td>{{ row.value }}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% endcall %}
+    {% if details.message %}
+        <p><strong>{{ details.message_label }}</strong></p>
+        {% call components.panel() %}{{ details.message|e|replace("\n", "<br>")|safe }}{% endcall %}
+    {% endif %}
+    {{ components.button(details.view_label, details.view_url) }}
+    {% if details.reply %}<p>{{ details.reply }}</p>{% endif %}
+    <p><small>{{ details.received }}</small></p>
+    <p>{{ details.regards }}<br>{{ details.brand }}</p>
+{% endblock %}

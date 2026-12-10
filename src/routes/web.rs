@@ -4,8 +4,8 @@ use laravel::prelude::*;
 
 use crate::http::handlers::{
     access_tokens, account, admin, admin_account, admin_placeholders, admin_search, auth, block_sources, categories,
-    content_types, cookie_consent, design, general_settings, identity, images, integrations, media, menus, pages,
-    passkeys, record_library, records, redirects, roles, site, social, translations, ui, users,
+    content_types, cookie_consent, design, forms, general_settings, identity, images, integrations, media, menus,
+    pages, passkeys, record_library, records, redirects, roles, site, social, translations, ui, users,
 };
 use crate::http::middleware::{SECURITY_PATH, cache_public_pages, only_admins, require_two_factor};
 
@@ -20,6 +20,7 @@ pub fn routes(route: &mut Router) {
         .middleware(Throttle::per_minute(30));
     route.get("/", site::home).middleware(cache_public_pages);
     route.get("/ui", ui::show);
+    route.post("/forms/{block}", forms::submit);
 
     route.middleware(RedirectIfAuthenticated).group(|route| {
         route.get("/register", auth::show_register);

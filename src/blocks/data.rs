@@ -24,6 +24,14 @@ pub async fn resolve(
         Some(BlockType::Search) => search(content, request).await,
         Some(BlockType::Breadcrumb) => breadcrumb(content, owner).await,
         Some(BlockType::RecordNav) => record_nav(content, owner).await,
+        Some(BlockType::ContactForm) => {
+            let settings = crate::services::site_settings::SiteSettings::current().await?;
+            Ok(crate::services::site_forms::contact_data(block_id, content, &settings).await)
+        }
+        Some(BlockType::Newsletter) => {
+            let settings = crate::services::site_settings::SiteSettings::current().await?;
+            Ok(crate::services::site_forms::newsletter_data(block_id, content, &settings).await)
+        }
         _ => Ok(Value::Null),
     }
 }

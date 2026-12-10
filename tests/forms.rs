@@ -1,0 +1,525 @@
+use std::collections::BTreeMap;
+
+use app::jobs::{PostSubmissionToSlack, SubscribeToNewsletter};
+use app::models::behaviours::{BlockInput, HasBlocks};
+use app::models::{Block, HasSlugs, HasTranslations, Page, Submission};
+use app::services::newsletter::{self, Outcome};
+use app::services::site_forms;
+use app::services::site_settings::SiteSettings;
+use app::services::submissions::{self, SubmissionAutoReply, SubmissionReceived};
+use app::services::{settings, turnstile};
+use laravel::http::client;
+use laravel::mail;
+use laravel::queue;
+use laravel::testing::prelude::*;
+use serde_json::{Map, Value, json};
+
+async fn page_with(block_type: &str, content: Value) -> (Page, Block) {
+    let page = Page::factory().published().create().await.unwrap();
+    page.store_translations(&BTreeMap::from([(
+        "title".to_owned(),
+        BTreeMap::from([("en".to_owned(), "Contact".to_owned())]),
+    )]))
+    .await
+    .unwrap();
+    page.set_slugs().await.unwrap();
+    page.update_blocks(&[BlockInput {
+        id: None,
+        r#type: block_type.to_owned(),
+        content: content.as_object().cloned().unwrap_or_default(),
+    }])
+    .await
+    .unwrap();
+    let block = Block::query().get().await.unwrap().into_iter().last().unwrap();
+
+    (page, block)
+}
+
+fn contact_content(overrides: Value) -> Value {
+    let mut content = app::blocks::BlockType::ContactForm.default_content();
+    content["recipient"] = json!("owner@acme.test, not-an-email");
+    content["fieldOrder"] = json!(["name", "email", "message", "topic"]);
+    content["customFields"] = json!([
+        { "id": "topic", "label": { "en": "Topic" }, "type": "select", "required": true, "options": "Sales\nSupport", "column": "left" },
+        { "id": "agree", "label": { "en": "I agree" }, "type": "checkbox", "required": false, "column": "left" },
+    ]);
+    for (key, value) in overrides.as_object().unwrap() {
+        content[key] = value.clone();
+    }
+
+    content
+}
+
+fn submission(started: &str, overrides: Value) -> Map<String, Value> {
+    let mut form = json!({
+        "_form": "",
+        "_started": started,
+        "_locale": "en",
+        "website": "",
+        "name": "Ada Lovelace",
+        "email": "ada@example.com",
+        "message": "Hello\nthere",
+        "custom[topic]": "Support",
+        "custom[agree]": "1",
+    });
+    for (key, value) in overrides.as_object().unwrap() {
+        form[key] = value.clone();
+    }
+
+    form.as_object().cloned().unwrap()
+}
+
+async fn send(app: &Application, block: &Block, mut form: Map<String, Value>) -> String {
+    form.insert("_form".to_owned(), json!(format!("form-{}", block.id)));
+
+    app.post(format!("/forms/{}", block.id))
+        .from("/contact")
+        .form(form)
+        .follow_redirects()
+        .await
+        .text()
+}
+
+async fn save(values: Value) {
+    settings::set(
+        values
+            .as_object()
+            .unwrap()
+            .iter()
+            .map(|(key, value)| (key.clone(), value.clone()))
+            .collect::<Vec<_>>(),
+    )
+    .await
+    .unwrap();
+}
+
+#[laravel::test]
+async fn the_contact_form_renders_its_fields_and_spam_checks(app: Application) {
+    let (_, block) = page_with("contact-form", contact_content(json!({ "layout": "split" }))).await;
+
+    let html = app.get("/contact").await.assert_ok().text();
+
+    assert!(html.contains(&format!(r#"action="/forms/{}""#, block.id)));
+    assert!(html.contains(&format!(r#"id="form-{}""#, block.id)));
+    assert!(html.contains(r#"name="custom[topic]""#));
+    assert!(html.contains(r#"<option value="Support">Support</option>"#));
+    assert!(html.contains(r#"name="website""#));
+    assert!(html.contains(r#"name="_started""#));
+    assert!(html.contains("Please choose…"));
+    assert!(!html.contains("owner@acme.test"));
+    assert!(!html.contains("data-turnstile"));
+}
+
+#[laravel::test]
+async fn a_contact_submission_is_stored_mailed_and_confirmed(app: Application) {
+    let mail = mail::fake();
+    let queue = queue::fake();
+    save(json!({ "slack_webhook_url": "https://hooks.slack.com/services/T/B/x" })).await;
+    let (page, block) = page_with("contact-form", contact_content(json!({ "formName": "Sales" }))).await;
+    let started = site_forms::started_token();
+    app.travel(5.seconds());
+
+    let response = app
+        .post(format!("/forms/{}", block.id))
+        .from("/contact")
+        .header("cf-ipcountry", "ca")
+        .form(submission(&started, json!({ "_form": format!("form-{}", block.id) })))
+        .await;
+    response.assert_redirect_to(format!("/contact#form-{}", block.id));
+
+    let stored = Submission::query().first().await.unwrap().unwrap();
+    assert_eq!(stored.r#type, "contact");
+    assert_eq!(stored.page_id, Some(page.id));
+    assert_eq!(stored.block_id, Some(block.id));
+    assert_eq!(stored.form_name.as_deref(), Some("Sales"));
+    assert_eq!(stored.message.as_deref(), Some("Hello\nthere"));
+    assert_eq!(stored.phone, None);
+    assert_eq!(stored.country.as_deref(), Some("CA"));
+    assert_eq!(stored.locale.as_deref(), Some("en"));
+    assert_eq!(
+        stored.metadata,
+        Some(json!({
+            "topic": { "label": "Topic", "value": "Support", "position": 0 },
+            "agree": { "label": "I agree", "value": true, "position": 1 },
+        }))
+    );
+
+    mail.assert_queued_where::<SubmissionReceived>(|email| {
+        email.to().iter().map(|address| address.email()).collect::<Vec<_>>() == ["owner@acme.test"]
+            && email.subject() == "New submission from Sales"
+            && email.reply_to().first().map(|address| address.email()) == Some("ada@example.com")
+            && email
+                .html()
+                .is_some_and(|html| html.contains("Support") && html.contains("I agree"))
+    });
+    mail.assert_not_sent::<SubmissionAutoReply>();
+    queue.assert_pushed_where::<PostSubmissionToSlack>(|job| job.job().submission_id == stored.id);
+
+    let html = send(&app, &block, submission(&started, json!({ "name": "Grace" }))).await;
+    assert!(html.contains("Thanks, your message has been sent."));
+    assert!(!html.contains(r#"name="custom[topic]""#));
+    assert!(
+        !app.get("/contact")
+            .await
+            .text()
+            .contains("Thanks, your message has been sent.")
+    );
+}
+
+#[laravel::test]
+async fn invalid_submissions_come_back_to_their_own_form(app: Application) {
+    let mail = mail::fake();
+    let (_, block) = page_with("contact-form", contact_content(json!({}))).await;
+    let started = site_forms::started_token();
+    app.travel(5.seconds());
+
+    let html = send(
+        &app,
+        &block,
+        submission(
+            &started,
+            json!({
+                "name": " ",
+                "email": "not-an-email",
+                "message": "x".repeat(5001),
+                "custom[topic]": "Gossip",
+            }),
+        ),
+    )
+    .await;
+    assert!(html.contains("The Name field is required."));
+    assert!(html.contains("The Email field must be a valid email address."));
+    assert!(html.contains("The Message field must not be greater than 5000 characters."));
+    assert!(html.contains("The selected Topic is invalid."));
+    assert!(html.contains(r#"value="not-an-email""#));
+    assert!(!html.contains("custom.topic"));
+    assert_eq!(Submission::query().count().await.unwrap(), 0);
+    mail.assert_nothing_sent();
+}
+
+#[laravel::test]
+async fn bots_and_floods_are_turned_away(app: Application) {
+    let (_, block) = page_with("contact-form", contact_content(json!({}))).await;
+    let action = format!("/forms/{}", block.id);
+
+    assert!(
+        send(&app, &block, submission(&site_forms::started_token(), json!({})))
+            .await
+            .contains("Sorry, your message could not be sent. Please try again.")
+    );
+
+    let started = site_forms::started_token();
+    app.travel(5.seconds());
+    app.post(&action)
+        .from("/contact")
+        .form(submission(&started, json!({ "website": "https://spam.example" })))
+        .await;
+    app.post(&action)
+        .from("/contact")
+        .form(submission(&started, json!({ "_started": "forged" })))
+        .await;
+    assert_eq!(Submission::query().count().await.unwrap(), 0);
+
+    for _ in 0..5 {
+        app.post(&action)
+            .from("/contact")
+            .form(submission(&started, json!({})))
+            .await;
+    }
+    assert!(
+        send(&app, &block, submission(&started, json!({})))
+            .await
+            .contains("Too many attempts. Please wait a moment and try again.")
+    );
+    assert_eq!(Submission::query().count().await.unwrap(), 5);
+
+    app.post("/forms/999999")
+        .form(submission(&started, json!({})))
+        .await
+        .assert_not_found();
+}
+
+#[laravel::test]
+async fn turnstile_blocks_failed_challenges_but_not_outages(app: Application) {
+    let _mail = mail::fake();
+    save(json!({ "turnstile_site_key": "site-key", "turnstile_secret_key": "secret-key" })).await;
+    let settings = SiteSettings::current().await.unwrap();
+    let (_, block) = page_with("contact-form", contact_content(json!({}))).await;
+
+    assert!(
+        app.get("/contact")
+            .await
+            .text()
+            .contains(r#"data-turnstile data-sitekey="site-key""#)
+    );
+
+    let _http = client::fake().with(
+        turnstile::VERIFY_URL,
+        client::sequence()
+            .push(client::response().json(json!({ "success": false })))
+            .push(client::response().status(503)),
+    );
+    assert!(!turnstile::verify(&settings, "token", "1.2.3.4").await);
+    assert!(!turnstile::verify(&settings, "", "1.2.3.4").await);
+    assert!(turnstile::verify(&settings, "token", "1.2.3.4").await);
+
+    let started = site_forms::started_token();
+    app.travel(5.seconds());
+    assert!(
+        send(
+            &app,
+            &block,
+            submission(&started, json!({ "cf-turnstile-response": "" }))
+        )
+        .await
+        .contains("Please confirm you’re human and try again.")
+    );
+    assert_eq!(Submission::query().count().await.unwrap(), 0);
+}
+
+#[laravel::test]
+async fn auto_replies_need_mail_and_are_throttled_per_address(app: Application) {
+    let mail = mail::fake();
+    save(json!({
+        "mail_host": "smtp.acme.test",
+        "mail_username": "postmaster",
+        "mail_password": "secret-12345678",
+        "mail_from_address": "owner@acme.test",
+        "contact_email": "hello@acme.test",
+    }))
+    .await;
+    let (_, block) = page_with(
+        "contact-form",
+        contact_content(json!({
+            "autoReply": true,
+            "autoReplySubject": { "en": "We got it" },
+            "autoReplyMessage": { "en": "<p>Talk soon.</p><script>alert(1)</script>" },
+        })),
+    )
+    .await;
+    let started = site_forms::started_token();
+    app.travel(5.seconds());
+
+    for _ in 0..4 {
+        app.post(format!("/forms/{}", block.id))
+            .from("/contact")
+            .form(submission(&started, json!({ "email": "ADA@example.com " })))
+            .await;
+    }
+
+    assert_eq!(Submission::query().count().await.unwrap(), 4);
+    mail.assert_queued_times::<SubmissionAutoReply>(3);
+    mail.assert_queued_where::<SubmissionAutoReply>(|email| {
+        email.to().first().map(|address| address.email()) == Some("ada@example.com")
+            && email.subject() == "We got it"
+            && email.reply_to().first().map(|address| address.email()) == Some("hello@acme.test")
+            && email
+                .html()
+                .is_some_and(|html| html.contains("Talk soon.") && !html.contains("<script"))
+    });
+    mail.assert_queued_where::<SubmissionReceived>(|email| {
+        email.to().iter().any(|address| address.email() == "owner@acme.test")
+    });
+}
+
+#[laravel::test]
+async fn recipients_fall_back_to_the_contact_email(_: Application) {
+    let content = json!({ "recipient": "nobody, ,also-bad" });
+    save(json!({ "contact_email": "hello@acme.test" })).await;
+
+    assert_eq!(
+        site_forms::recipients(&content, &SiteSettings::current().await.unwrap()),
+        ["hello@acme.test"]
+    );
+    assert_eq!(
+        site_forms::recipients(
+            &json!({ "recipient": "a@acme.test\nb@acme.test" }),
+            &SiteSettings::current().await.unwrap()
+        ),
+        ["a@acme.test", "b@acme.test"]
+    );
+}
+
+#[laravel::test]
+async fn slack_gets_the_rows_and_message_escaped(_: Application) {
+    let submission = Submission::factory()
+        .state(|submission, _| {
+            submission
+                .form_name(Some("Sales".to_owned()))
+                .name(Some("Ada <b>".to_owned()))
+                .phone(Some("555 | 1234".to_owned()))
+                .message(Some("Line one\nLine & two".to_owned()))
+        })
+        .create()
+        .await
+        .unwrap();
+
+    let payload = submissions::slack_payload(&submission).await;
+
+    assert_eq!(payload["text"], "New submission from Sales");
+    assert_eq!(payload["blocks"][0]["text"]["text"], "New submission from Sales");
+    assert!(
+        payload["blocks"][1]["text"]["text"]
+            .as_str()
+            .unwrap()
+            .contains("*Name:* Ada &lt;b&gt;\n")
+    );
+    assert!(
+        payload["blocks"][1]["text"]["text"]
+            .as_str()
+            .unwrap()
+            .contains("*Phone:* 555 / 1234")
+    );
+    assert_eq!(payload["blocks"][2]["text"]["text"], ">Line one\n>Line &amp; two");
+    assert!(
+        payload["blocks"][3]["elements"][0]["url"]
+            .as_str()
+            .unwrap()
+            .ends_with(&format!("/admin/inbox/{}", submission.id))
+    );
+}
+
+#[laravel::test]
+async fn newsletter_sign_ups_are_kept_and_pushed_to_the_provider(app: Application) {
+    let mail = mail::fake();
+    let queue = queue::fake();
+    let (_, block) = page_with("newsletter", json!({ "askName": true, "buttonText": { "en": "Join" } })).await;
+
+    let html = app.get("/contact").await.text();
+    assert!(html.contains(">Join</button>"));
+    assert!(html.contains(r#"name="name""#));
+
+    let started = site_forms::started_token();
+    app.travel(5.seconds());
+    assert!(
+        send(&app, &block, submission(&started, json!({ "email": "" })))
+            .await
+            .contains("The Email field is required.")
+    );
+
+    let html = send(
+        &app,
+        &block,
+        submission(&started, json!({ "name": " Ada ", "email": "ada@example.com" })),
+    )
+    .await;
+    assert!(html.contains("Thanks for signing up!"));
+    let stored = Submission::query().first().await.unwrap().unwrap();
+    assert_eq!(stored.r#type, "newsletter");
+    assert_eq!(stored.name.as_deref(), Some("Ada"));
+    assert_eq!(stored.metadata, None);
+    queue.assert_nothing_pushed();
+    mail.assert_nothing_sent();
+
+    save(json!({ "newsletter_provider": "buttondown", "newsletter_api_key": "key-1234" })).await;
+    app.post(format!("/forms/{}", block.id))
+        .from("/contact")
+        .form(submission(&started, json!({ "email": "grace@example.com" })))
+        .await;
+    let pending = Submission::query()
+        .filter(Submission::email.eq("grace@example.com"))
+        .first()
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(pending.newsletter_status(), Some("pending"));
+    queue.assert_pushed_where::<SubscribeToNewsletter>(|job| job.job().submission_id == pending.id);
+}
+
+#[laravel::test]
+async fn the_newsletter_job_syncs_retries_and_gives_up(_: Application) {
+    save(
+        json!({ "newsletter_provider": "mailchimp", "newsletter_api_key": "abc-us21", "newsletter_list_id": "list1" }),
+    )
+    .await;
+    let settings = SiteSettings::current().await.unwrap();
+    let submission = Submission::factory()
+        .state(|submission, _| {
+            submission
+                .r#type("newsletter")
+                .email(Some("ada@example.com".to_owned()))
+                .metadata(Some(
+                    json!({ "newsletter": { "provider": "mailchimp", "status": "pending" } }),
+                ))
+        })
+        .create()
+        .await
+        .unwrap();
+    let http = client::fake()
+        .with(
+            "https://us21.api.mailchimp.com/3.0/lists/list1/members/*",
+            client::sequence()
+                .push(client::response().status(503))
+                .push(
+                    client::response()
+                        .status(400)
+                        .json(json!({ "detail": "Invalid list." })),
+                )
+                .push(client::response().json(json!({ "id": "x" }))),
+        )
+        .with(
+            "https://api.buttondown.com/v1/subscribers",
+            client::response()
+                .status(400)
+                .json(json!({ "code": "email_already_exists" })),
+        );
+
+    SubscribeToNewsletter::dispatch_sync(SubscribeToNewsletter {
+        submission_id: submission.id,
+    })
+    .await
+    .unwrap();
+    let retrying = Submission::find(submission.id).await.unwrap().unwrap();
+    assert_eq!(retrying.newsletter_status(), Some("retrying"));
+    assert_eq!(
+        retrying.metadata.unwrap()["newsletter"]["error"],
+        "The service answered with HTTP 503."
+    );
+
+    assert!(
+        SubscribeToNewsletter::dispatch_sync(SubscribeToNewsletter {
+            submission_id: submission.id
+        })
+        .await
+        .is_err()
+    );
+    let failed = Submission::find(submission.id).await.unwrap().unwrap();
+    assert_eq!(failed.newsletter_status(), Some("failed"));
+    assert_eq!(failed.metadata.unwrap()["newsletter"]["error"], "Invalid list.");
+
+    SubscribeToNewsletter::dispatch_sync(SubscribeToNewsletter {
+        submission_id: submission.id,
+    })
+    .await
+    .unwrap();
+    assert_eq!(
+        Submission::find(submission.id)
+            .await
+            .unwrap()
+            .unwrap()
+            .newsletter_status(),
+        Some("synced")
+    );
+    http.assert_sent(|request| {
+        request
+            .url()
+            .ends_with(&format!("/members/{}", hex_md5("ada@example.com")))
+            && request
+                .json::<Value>()
+                .is_ok_and(|body| body["status_if_new"] == "pending")
+    });
+
+    save(json!({ "newsletter_provider": "buttondown" })).await;
+    let settings_now = SiteSettings::current().await.unwrap();
+    assert_eq!(
+        newsletter::subscribe(&settings_now, "ada@example.com", None, None).await,
+        Outcome::Synced
+    );
+    assert_eq!(newsletter::provider(&settings), Some("mailchimp"));
+}
+
+fn hex_md5(value: &str) -> String {
+    use md5::{Digest, Md5};
+
+    hex::encode(Md5::digest(value.as_bytes()))
+}

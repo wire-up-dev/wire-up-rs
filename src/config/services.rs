@@ -27,3 +27,9 @@ pub struct Pexels {
     #[env("PEXELS_API_KEY")]
     pub key: Option<String>,
 }
+
+#[derive(Debug, Clone, Section)]
+pub struct Slack {
+    #[env("SLACK_WEBHOOK_URL")]
+    pub webhook_url: Option<String>,
+}

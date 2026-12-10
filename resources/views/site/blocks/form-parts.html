@@ -1,0 +1,66 @@
+{% macro hidden_inputs(data) -%}
+{{ csrf_field() }}
+<input type="hidden" name="_form" value="{{ data.form }}" />
+<input type="hidden" name="_started" value="{{ data.hidden.started }}" />
+<input type="hidden" name="_locale" value="{{ data.hidden.locale }}" />
+<div class="hidden" aria-hidden="true">
+    <label>{{ t("Leave this field empty") }}
+        <input type="text" name="website" value="" tabindex="-1" autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other" />
+    </label>
+</div>
+{% if data.hidden.turnstile %}
+<div class="space-y-2"><div data-turnstile data-sitekey="{{ data.hidden.turnstile }}"></div></div>
+{% endif %}
+{%- endmacro %}
+
+{% macro form_error(data) -%}
+{% set message = error("form", form=data.form) %}
+{% if message %}
+<div class="rounded-(--wire-radius) bg-red-100 px-3 py-2 text-sm font-medium text-red-700">{{ message }}</div>
+{% endif %}
+{%- endmacro %}
+
+{% macro submit_button(label, align="left") -%}
+<div class="flex{% if align == "center" %} justify-center{% elif align == "right" %} justify-end{% endif %}">
+    <button
+        type="submit"
+        class="wire-btn inline-flex items-center justify-center rounded-(--wire-btn-radius) bg-(--wire-primary-bg) px-6 py-3 text-base font-medium text-(--wire-primary-text) transition [--wire-btn-border:var(--wire-primary-border)] hover:opacity-90 disabled:opacity-50"
+        data-sending="{{ t("Sending…") }}"
+    >{{ label }}</button>
+</div>
+{%- endmacro %}
+
+{% macro contact_field(field, data, input_class, textarea_class) -%}
+{% set mine = old("_form") == data.form %}
+{% set message = error(field.error_key, form=data.form) %}
+{% set value = old(field.error_key) if mine else none %}
+{% set has_label = field.label != "" %}
+{% set id = "cf-" ~ data.form ~ "-" ~ field.key %}
+{% set error_class = "mt-1 inline-block px-2 py-0.5 text-sm font-medium rounded-(--wire-radius) bg-red-100 text-red-700" %}
+{% set wide = data.layout == "full" and (field.type == "textarea" or (field.kind == "custom" and field.type == "checkbox")) %}
+<div class="flex flex-col gap-1.5{% if wide %} md:col-span-2{% endif %}">
+    {% if field.type == "checkbox" %}
+        <label class="flex items-center gap-2 text-sm font-medium">
+            <input type="checkbox" name="{{ field.input }}" value="1"{% if value %} checked{% endif %}{% if not has_label %} aria-label="{{ field.aria }}"{% endif %} />
+            {% if has_label %}<span>{{ field.label }}{% if field.required %}<span aria-hidden="true"> *</span>{% endif %}</span>{% endif %}
+        </label>
+    {% else %}
+        {% if has_label %}
+            <label for="{{ id }}" class="text-sm font-medium">{{ field.label }}{% if field.required %}<span aria-hidden="true"> *</span>{% endif %}</label>
+        {% endif %}
+        {% if field.type == "textarea" %}
+            <textarea id="{{ id }}" name="{{ field.input }}" rows="{{ data.rows }}" class="{{ textarea_class }}"{% if field.placeholder %} placeholder="{{ field.placeholder }}"{% endif %}{% if not has_label %} aria-label="{{ field.aria }}"{% endif %}>{{ value or "" }}</textarea>
+        {% elif field.type == "select" %}
+            <select id="{{ id }}" name="{{ field.input }}" class="{{ input_class }}"{% if not has_label %} aria-label="{{ field.aria }}"{% endif %}>
+                <option value="">{{ t("Please choose…") }}</option>
+                {% for option in field.options %}
+                    <option value="{{ option }}"{% if value == option %} selected{% endif %}>{{ option }}</option>
+                {% endfor %}
+            </select>
+        {% else %}
+            <input id="{{ id }}" type="{{ field.type }}" name="{{ field.input }}" value="{{ value or "" }}" class="{{ input_class }}"{% if field.placeholder %} placeholder="{{ field.placeholder }}"{% endif %}{% if not has_label %} aria-label="{{ field.aria }}"{% endif %} />
+        {% endif %}
+    {% endif %}
+    {% if message %}<span class="{{ error_class }}">{{ message }}</span>{% endif %}
+</div>
+{%- endmacro %}

@@ -1,0 +1,7 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as components %}
+
+{% block content %}
+    {{ details.body|safe }}
+    <p>{{ details.regards }}<br>{{ details.brand }}</p>
+{% endblock %}

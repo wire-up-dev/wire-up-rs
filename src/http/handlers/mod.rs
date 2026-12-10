@@ -11,6 +11,7 @@ pub mod content_list;
 pub mod content_types;
 pub mod cookie_consent;
 pub mod design;
+pub mod forms;
 pub mod general_settings;
 pub mod identity;
 pub mod images;
