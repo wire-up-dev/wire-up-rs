@@ -4,9 +4,11 @@ mod import_media;
 mod import_site;
 mod inspire;
 mod prune_image_cache;
+mod send_booking_reminders;
 
 use laravel::schedule::{self, Schedule};
 
+use crate::models::Booking;
 use crate::services::{activity_log, error_reports, redirects};
 
 #[schedule::tasks]
@@ -25,4 +27,9 @@ fn schedule(schedule: &mut Schedule) {
         .command("wireup:prune-image-cache")
         .daily()
         .without_overlapping();
+    schedule
+        .command("wireup:send-booking-reminders")
+        .every_five_minutes()
+        .without_overlapping();
+    schedule.call(|| async { Booking::prune().await.map(|_| ()) }).daily();
 }

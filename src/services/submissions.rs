@@ -209,7 +209,7 @@ pub fn inbox_url(submission: &Submission) -> String {
     )
 }
 
-fn sender(settings: &SiteSettings) -> Address {
+pub fn sender(settings: &SiteSettings) -> Address {
     Address::new(laravel::config().mail.from.email().to_owned()).with_name(settings.brand_name())
 }
 
@@ -334,7 +334,7 @@ impl Mailable for SubmissionAutoReply {
     }
 }
 
-fn slack_escape(value: &str) -> String {
+pub fn slack_escape(value: &str) -> String {
     value.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
 }
 

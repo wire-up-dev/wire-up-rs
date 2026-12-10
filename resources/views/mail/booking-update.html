@@ -1,0 +1,15 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as components %}
+
+{% block content %}
+    <h1>{{ details.heading }}</h1>
+    <p>{{ details.intro }}</p>
+    <p>
+        <strong>{{ details.service }}</strong><br>
+        {{ details.when }}<br>
+        {{ details.duration }}{% if details.location %}<br>{{ details.location }}{% endif %}
+    </p>
+    <p>{{ details.reference }}</p>
+    {% if details.manage_url %}{{ components.button(details.manage_label, details.manage_url) }}{% endif %}
+    <p>{{ details.regards }}<br>{{ details.brand }}</p>
+{% endblock %}

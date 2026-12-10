@@ -2,6 +2,7 @@ mod access_token;
 mod activity;
 pub mod behaviours;
 mod block;
+mod booking;
 mod category;
 mod content_status;
 mod error_log;
@@ -32,6 +33,7 @@ pub use behaviours::{
     HasTranslations, ImageRequest, MediaItemInput, PublishingStatus, RevisionSource, TranslatedTexts,
 };
 pub use block::{Block, BlockFactory, Blockable};
+pub use booking::{Booking, BookingActor, BookingClaim, BookingFactory, BookingStatus};
 pub use category::{Categorizable, Categorizing, Category, CategoryFactory};
 pub use content_status::ContentStatus;
 pub use error_log::{ErrorLog, ErrorLogFactory, short_type};

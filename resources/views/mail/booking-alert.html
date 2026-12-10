@@ -1,0 +1,16 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as components %}
+
+{% block content %}
+    <h1>{{ details.heading }}</h1>
+    {% if details.intro %}<p>{{ details.intro }}</p>{% endif %}
+    <p>
+        <strong>{{ details.service }}</strong><br>
+        {{ details.when }}<br>
+        {{ details.name }}{% if details.email %}<br>{{ details.email }}{% endif %}{% if details.phone %}<br>{{ details.phone }}{% endif %}
+    </p>
+    {% if details.notes %}
+        {% call components.panel() %}{{ details.notes|e|replace("\n", "<br>")|safe }}{% endcall %}
+    {% endif %}
+    {{ components.button(details.view_label, details.view_url) }}
+{% endblock %}

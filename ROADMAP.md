@@ -459,6 +459,8 @@ Gate: a contact form submission from the public site lands in the inbox, emails 
 
 This is the product's differentiator. Port it as thin adapters over the actions from Phases 1 to 5, exactly as the PHP tools are.
 
+On hold since 2026-12-10: this phase waits for Laravel for Rust's own MCP and AI SDK, which is coming soon, instead of adding `rmcp` and an AI client. Work continues with Phase 7 and later meanwhile. `/mcp` keeps answering 501 behind the token guard until then.
+
 - Server on `rmcp`: stdio transport for local agents (`wireup mcp:start`), streamable HTTP at `/mcp` behind the token guard (feature toggle `remote_mcp_enabled`, HTTPS required in production, 20 auth failures per minute per IP, 120 requests per minute per token).
 - The 48 tools, grouped: pages (9), content types (3), records (6), categories (2), media (6), Pexels (2), verification (`render-page`, `read-webpage`), redirects (3), settings (4), menus (3), translations (4), search and replace (2), orders (2, local only). Keep every tool name, argument name and error message; agents and the published docs depend on them.
 - The `block-types` resource and the `replicate-site` prompt, and the server instructions text.
@@ -478,6 +480,15 @@ Gate: Claude Code connected over stdio runs the `replicate-site` playbook agains
 - Admin: orders index with filters and CSV, order detail, fulfil, cancel, refund modal; shop settings tab.
 - Bookings: availability engine (weekly hours, step, buffer, notice, cutoff, closed ranges), 5-minute claim cells with a unique `starts_at` to prevent double booking, paid bookings holding the slot while payment is pending, manage page by token with cancel and move, ICS for customers and the owner feed, reminders command, clash detection, admin index with add booking and blocked time, detail with move, bookings settings tab, owner and customer notifications.
 - The booking Vue island on the public site, mounted by the `booking` block template.
+  - Done 2026-12-10 (bookings engine, step 1 of 4): a new additive migration adds `bookings` and `booking_claims`. `order_id` has no foreign key until orders exist. `src/models/booking.rs` holds `Booking` and `BookingClaim` (5-minute cells, unique `starts_at`), the `BookingStatus` and `BookingActor` enums, and a factory with `starting`, `pending_payment` and `cancelled` states. Expired holds are pruned daily after 7 days.
+    - `src/services/bookings.rs`: the settings reader (`BookingSettings`, with the same validation and defaults as PHP) and the availability engine on jiff. A local time in a DST gap is skipped, and a repeated time takes the later offset. Also slots, `is_offered`, service duration, price, location and listing, time formatting, and the manage and admin URLs.
+    - `src/services/booking_actions.rs`: create, cancel, reschedule, delete, claim and the reminder actions. PHP's row locks become conditional updates: cancel and reschedule only update rows still in the expected status and sequence.
+    - `src/services/booking_calendar.rs`: the ICS writer for the customer file and the owner feed (escaping, 75-octet folding, CRLF).
+    - `src/services/booking_messages.rs`: the `BookingUpdate` and `BookingAlert` mailables with `mail/booking-update.html` and `mail/booking-alert.html`, Slack alerts through the queued `PostBookingToSlack`, and the `booking.*` webhook payload.
+    - `wireup:send-booking-reminders` runs every 5 minutes.
+    - `tests/bookings.rs` (24 tests) ports the PHP availability, service, concurrency, calendar, reminder, message and notification tests.
+    - Differences from PHP: weekday and month names go through `t()` and the clock is 24-hour outside English, so Dutch reads "Friday 20 November 2026, 16:00" until those words are translated, where Carbon gave "vrijdag 20 november 2026, 16:00". `charges_on_booking` is false and the refund button is left out until Stripe lands. Activity rows for bookings get their admin link in step 3, with the admin pages.
+    - Left for the next steps: the public booking block and the manage page (step 2), the admin bookings pages and settings tab (step 3), and paid bookings with Stripe (step 4).
 
 Gate: a paid booking and a product order complete against Stripe test mode, webhooks reconcile them, refunds restock, and the PHP app's order and booking tests have Rust equivalents.
 
