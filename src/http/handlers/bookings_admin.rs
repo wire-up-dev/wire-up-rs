@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use crate::http::handlers::pages::PER_PAGE;
 use crate::http::handlers::users::{authorize, toast};
 use crate::localization::{self, t, t_with};
-use crate::models::{Booking, BookingActor, BookingStatus, Record, RecordType, User};
+use crate::models::{Booking, BookingActor, BookingStatus, Order, Record, RecordType, User};
 use crate::services::booking_actions::{self, BookingDetails};
 use crate::services::bookings::{self, BookingSettings};
 use crate::services::site_forms;
@@ -370,6 +370,18 @@ pub async fn show(
             booking.timezone.replace('_', " ")
         ))
     };
+    let order = match booking.order_id {
+        Some(order_id) => Order::find(order_id).await?,
+        None => None,
+    };
+    let order_link = match &order {
+        Some(order) => Some(json!({
+            "reference": order.reference,
+            "url": if viewer.may("orders.view").await? { Some(format!("/admin/orders/{}", order.id)) } else { None },
+            "refundable": order.status.can_be_refunded(),
+        })),
+        None => None,
+    };
     let language = if localization::is_multilingual().await? {
         Some(booking.locale.to_uppercase())
     } else {
@@ -400,6 +412,7 @@ pub async fn show(
                 "confirmed": confirmed,
                 "upcoming": upcoming(&booking),
                 "can_delete": booking.can_be_deleted(),
+                "order": order_link,
             }),
             move_to => json!({
                 "day": local.date().to_string(),

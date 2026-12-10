@@ -8,8 +8,10 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::localization;
-use crate::models::{Activity, Booking, Category, Role, User};
+use crate::models::{Activity, Booking, Category, Order, Role, User};
 use crate::services::redirects;
+use crate::services::shop;
+use crate::services::site_settings::SiteSettings;
 use crate::services::user_guard::UserGuard;
 
 pub const DAYS_KEPT: i64 = 180;
@@ -469,6 +471,22 @@ pub async fn rows(viewer: &User, activities: &[Activity]) -> laravel::Result<Vec
             .map(|booking| booking.id)
             .collect()
     };
+    let order_subjects: Vec<i64> = activities
+        .iter()
+        .filter(|activity| activity.subject_type.as_deref() == Some("order"))
+        .filter_map(|activity| activity.subject_id)
+        .collect();
+    let subject_orders: Vec<i64> = if order_subjects.is_empty() {
+        Vec::new()
+    } else {
+        Order::query()
+            .filter(Order::id.is_in(order_subjects))
+            .get()
+            .await?
+            .into_iter()
+            .map(|order| order.id)
+            .collect()
+    };
     let mut rows = Vec::with_capacity(activities.len());
 
     for activity in activities {
@@ -498,7 +516,13 @@ pub async fn rows(viewer: &User, activities: &[Activity]) -> laravel::Result<Vec
             subject: activity.subject_label.clone(),
             subject_type: activity.subject_type.clone(),
             subject_id: activity.subject_id,
-            subject_url: subject_url(activity, &subject_users, &subject_categories, &subject_bookings),
+            subject_url: subject_url(
+                activity,
+                &subject_users,
+                &subject_categories,
+                &subject_bookings,
+                &subject_orders,
+            ),
             details: details(event, activity.properties.as_ref()).await,
             ip: activity.ip.clone(),
             created_at: activity.created_at.to_string(),
@@ -509,13 +533,20 @@ pub async fn rows(viewer: &User, activities: &[Activity]) -> laravel::Result<Vec
     Ok(rows)
 }
 
-fn subject_url(activity: &Activity, users: &[i64], categories: &[i64], bookings: &[i64]) -> Option<String> {
+fn subject_url(
+    activity: &Activity,
+    users: &[i64],
+    categories: &[i64],
+    bookings: &[i64],
+    orders: &[i64],
+) -> Option<String> {
     let id = activity.subject_id?;
 
     match activity.subject_type.as_deref() {
         Some("user") if users.contains(&id) => Some(format!("/admin/users/{id}/edit")),
         Some("category") if categories.contains(&id) => Some(format!("/admin/categories/{id}/edit")),
         Some("booking") if bookings.contains(&id) => Some(format!("/admin/bookings/{id}")),
+        Some("order") if orders.contains(&id) => Some(format!("/admin/orders/{id}")),
         Some("role") => Some("/admin/settings/roles".to_owned()),
         Some("redirect") => activity
             .subject_label
@@ -579,6 +610,16 @@ async fn details(event: Option<ActivityEvent>, properties: Option<&Value>) -> Op
                 .replace(":updated", &number("updated")),
         ),
         ActivityEvent::BackupFailed => text("reason").map(|reason| reason.limit(120)),
+        ActivityEvent::OrderRefunded => {
+            let currency = match text("currency") {
+                Some(currency) => currency,
+                None => SiteSettings::current().await.ok()?.currency().await.ok()?,
+            };
+            Some(shop::format_minor(
+                properties.get("amount").and_then(Value::as_i64).unwrap_or_default(),
+                &currency,
+            ))
+        }
         _ => None,
     }
 }

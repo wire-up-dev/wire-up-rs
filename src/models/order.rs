@@ -4,6 +4,8 @@ use laravel::time::{Timestamp, ToSpan};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::models::Booking;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Enum)]
 #[serde(rename_all = "snake_case")]
 pub enum OrderStatus {
@@ -132,6 +134,48 @@ impl Order {
             .order_by(OrderItem::id.asc())
             .get()
             .await
+    }
+
+    pub async fn has_any() -> laravel::Result<bool> {
+        Self::query().exists().await
+    }
+
+    pub async fn booked_order_ids() -> laravel::Result<Vec<i64>> {
+        Ok(Booking::query()
+            .filter(Booking::order_id.is_not_null())
+            .get()
+            .await?
+            .into_iter()
+            .filter_map(|booking| booking.order_id)
+            .collect())
+    }
+
+    pub async fn awaiting_fulfilment_count() -> laravel::Result<u64> {
+        let booked = Self::booked_order_ids().await?;
+        let mut query = Self::query().filter(Self::status.eq(OrderStatus::Paid));
+        if !booked.is_empty() {
+            query = query.filter(Self::id.is_not_in(booked));
+        }
+
+        query.count().await
+    }
+
+    pub async fn booking(&self) -> laravel::Result<Option<Booking>> {
+        Booking::query()
+            .filter(Booking::order_id.eq(Some(self.id)))
+            .first()
+            .await
+    }
+
+    pub async fn can_be_fulfilled(&self) -> laravel::Result<bool> {
+        Ok(self.status == OrderStatus::Paid && self.booking().await?.is_none())
+    }
+
+    pub fn stripe_dashboard_url(&self, secret_key: &str) -> Option<String> {
+        let payment_intent = self.stripe_payment_intent.as_deref()?;
+        let mode = if secret_key.contains("_test_") { "test/" } else { "" };
+
+        Some(format!("https://dashboard.stripe.com/{mode}payments/{payment_intent}"))
     }
 
     pub fn customer_label(&self) -> Option<String> {

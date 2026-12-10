@@ -11,8 +11,9 @@ use serde_json::{Value, json};
 
 use crate::jobs::PostOrderToSlack;
 use crate::localization::{self, t, t_with};
-use crate::models::{Order, OrderItem, OrderStatus, Record, User};
+use crate::models::{BookingActor, BookingStatus, Order, OrderItem, OrderStatus, Record, User};
 use crate::services::activity_log::{self, ActivityEvent};
+use crate::services::booking_actions;
 use crate::services::bookings::site_url;
 use crate::services::page_cache;
 use crate::services::shop::{self, CartLine};
@@ -448,6 +449,156 @@ pub async fn cancel(order: &Order) -> laravel::Result<bool> {
         .await;
 
     Ok(true)
+}
+
+pub async fn mark_fulfilled(order: &Order) -> laravel::Result<bool> {
+    if !order.can_be_fulfilled().await? {
+        return Ok(false);
+    }
+    let mut fulfilled = order.clone();
+    update!(fulfilled {
+        status: OrderStatus::Fulfilled,
+        fulfilled_at: Some(laravel::now().timestamp()),
+    })
+    .await?;
+    activity_log::entry(ActivityEvent::OrderFulfilled)
+        .subject("order", fulfilled.id, &fulfilled.reference)
+        .record()
+        .await;
+    status_webhook(&fulfilled).await?;
+
+    Ok(true)
+}
+
+pub async fn issue_refund(order: &Order, amount: i64, restock: bool) -> laravel::Result<()> {
+    let refundable = order.total_amount - order.refunded_amount;
+    let Some(payment_intent) = order
+        .stripe_payment_intent
+        .as_deref()
+        .filter(|_| order.status.can_be_refunded())
+    else {
+        return Err(refuse("This order cannot be refunded.", &[]).await);
+    };
+    if amount < 1 || amount > refundable {
+        return Err(refuse("Enter an amount up to what is left to refund.", &[]).await);
+    }
+
+    stripe::refund(payment_intent, amount).await?;
+
+    let mut restocked = false;
+    let refunded = db::transaction(async |_| {
+        let mut locked = Order::query()
+            .filter(Order::id.eq(order.id))
+            .lock_for_update()
+            .first()
+            .await?
+            .ok_or_else(|| laravel::abort(404))?;
+        let restocking = restock && locked.restocked_at.is_none();
+        if restocking {
+            for item in locked.line_items().await? {
+                let Some(record_id) = item.record_id else {
+                    continue;
+                };
+                let changed = Record::query()
+                    .filter(Record::id.eq(record_id))
+                    .filter(Record::stock.is_not_null())
+                    .update_values(values! { stock: col("stock") + i64::from(item.quantity) })
+                    .await?;
+                restocked |= changed > 0;
+            }
+        }
+        let status = if amount == refundable {
+            OrderStatus::Refunded
+        } else {
+            locked.status
+        };
+        let restocked_at = if restocking {
+            Some(laravel::now().timestamp())
+        } else {
+            locked.restocked_at
+        };
+        update!(locked {
+            refunded_amount: locked.refunded_amount + amount,
+            status: status,
+            restocked_at: restocked_at,
+        })
+        .await?;
+
+        Ok(locked)
+    })
+    .await?;
+
+    if restocked {
+        page_cache::flush().await?;
+    }
+    activity_log::entry(ActivityEvent::OrderRefunded)
+        .subject("order", refunded.id, &refunded.reference)
+        .properties(json!({ "amount": amount, "currency": refunded.currency }))
+        .record()
+        .await;
+    if refunded.status != order.status {
+        status_webhook(&refunded).await?;
+    }
+    cancel_refunded_booking(&refunded).await?;
+
+    Ok(())
+}
+
+pub async fn record_refund(
+    payment_intent: &str,
+    amount_refunded: i64,
+    fully_refunded: bool,
+) -> laravel::Result<Option<Order>> {
+    let Some(mut order) = Order::query()
+        .filter(Order::stripe_payment_intent.eq(Some(payment_intent.to_owned())))
+        .first()
+        .await?
+    else {
+        return Ok(None);
+    };
+    if !order.status.can_be_refunded() {
+        return Ok(Some(order));
+    }
+
+    let previously_refunded = order.refunded_amount;
+    let previous_status = order.status;
+    let status = if fully_refunded {
+        OrderStatus::Refunded
+    } else {
+        order.status
+    };
+    update!(order {
+        refunded_amount: previously_refunded.max(amount_refunded),
+        status: status,
+    })
+    .await?;
+    if amount_refunded > previously_refunded {
+        activity_log::entry(ActivityEvent::OrderRefunded)
+            .subject("order", order.id, &order.reference)
+            .properties(json!({ "amount": amount_refunded - previously_refunded, "currency": order.currency }))
+            .record()
+            .await;
+    }
+    if order.status != previous_status {
+        status_webhook(&order).await?;
+    }
+    cancel_refunded_booking(&order).await?;
+
+    Ok(Some(order))
+}
+
+pub async fn cancel_refunded_booking(order: &Order) -> laravel::Result<bool> {
+    if order.status != OrderStatus::Refunded {
+        return Ok(false);
+    }
+    let Some(booking) = order.booking().await? else {
+        return Ok(false);
+    };
+    if booking.status != BookingStatus::Confirmed || booking.ends_at <= laravel::now().timestamp() {
+        return Ok(false);
+    }
+
+    booking_actions::cancel(&booking, BookingActor::Owner).await
 }
 
 pub async fn release_unpaid(session: &Session) -> laravel::Result<()> {

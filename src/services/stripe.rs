@@ -277,6 +277,16 @@ pub async fn expire_checkout_session(session_id: &str) -> laravel::Result<Value>
     .await?)
 }
 
+pub async fn refund(payment_intent: &str, amount: i64) -> laravel::Result<Value> {
+    Ok(call(
+        &secret_key().await?,
+        "POST",
+        "/v1/refunds",
+        &json!({ "payment_intent": payment_intent, "amount": amount }),
+    )
+    .await?)
+}
+
 pub fn is_stripe_error(error: &laravel::Error) -> bool {
     error.is::<StripeError>()
 }
@@ -296,6 +306,16 @@ pub async fn handle_event(event: &Value) -> laravel::Result<()> {
                 .await?
             {
                 orders::release(&order).await?;
+            }
+        }
+        "charge.refunded" => {
+            if let Some(payment_intent) = object["payment_intent"].as_str() {
+                orders::record_refund(
+                    payment_intent,
+                    object["amount_refunded"].as_i64().unwrap_or_default(),
+                    object["refunded"].as_bool().unwrap_or_default(),
+                )
+                .await?;
             }
         }
         _ => {}

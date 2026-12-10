@@ -190,6 +190,14 @@ async fn places(access: &Access, record_types: &[RecordType]) -> laravel::Result
             access.can("categories.view"),
         ),
         place(
+            t("Orders").await,
+            "",
+            "shopping-bag",
+            "shop sales purchases checkout stripe customers",
+            "/admin/orders",
+            access.can("orders.view") && admin_shell::orders_in_use().await?,
+        ),
+        place(
             t("Bookings").await,
             "",
             "calendar-days",
@@ -257,6 +265,7 @@ async fn places(access: &Access, record_types: &[RecordType]) -> laravel::Result
             "/admin/settings/webhooks",
             "zapier make n8n crm automation integrations hooks",
         ),
+        ("/admin/settings/shop", "shipping countries rates tax stripe checkout"),
         (
             "/admin/settings/bookings",
             "bookings hours schedule calendar feed time zone notice",

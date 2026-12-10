@@ -515,6 +515,14 @@ Gate: Claude Code connected over stdio runs the `replicate-site` playbook agains
     - Site pages: `/cart` (gives back the stock of an unpaid checkout on return; checkout is refused while viewing as someone else and slowed to 10 tries per 10 minutes), `/checkout/success` (shows the order only to whoever placed it), the buy box on record pages (in the price field, or on its own when the price is hidden) and the header cart icon once the shop is open.
     - Tested in `tests/shop.rs` (25 tests). Checked in Chrome with a fake checkout, without calling Stripe.
     - Not yet: the admin orders pages, refunds and shop settings (step 4c), and subscriptions and paid bookings (step 4d).
+  - Done 2026-12-10 (admin orders, refunds and shop settings, step 4c): `handlers/orders_admin.rs` with `Orders/Index.vue` and `Orders/Show.vue`, ported from the two Livewire pages.
+    - The list filters by status, searches reference, email and name, sorts by order, total or date, and exports the filtered orders as CSV with PHP's columns and plain amounts. Its row menu views, marks as fulfilled, opens the refund form (`?refund=1`) or cancels a pending order.
+    - The order page shows the items, totals, customer, address, any booking and the Stripe dashboard link (test or live from the key). Booking payments link to their booking and can't be marked as fulfilled.
+    - Refunds go through Stripe with PHP's checks and messages, can put tracked stock back once, and show what Stripe said when they fail. A full refund cancels an upcoming booking. `charge.refunded` records refunds made in the Stripe dashboard, never lowering the refunded amount. Status changes fire the `order.*` webhooks, and refund activity shows the amount and links to the order.
+    - The Orders sidebar item (with a count of paid orders to ship) and ⌘K entry show once Stripe is connected or an order exists. The Shop tab under Integrations shows once Stripe is connected: shipping countries, up to 5 rates, and the two tax switches. The booking page now shows its order and says a cancelled booking's payment must be refunded from the order.
+    - PHP's order-abilities backfill migration isn't needed: the Administrator preset already gets every ability.
+    - Tested in `tests/admin_orders.rs` (16 tests) and clicked through in Chrome without calling Stripe.
+    - Not yet: the dashboard's "Latest orders" card waits for the dashboard (Phase 8).
 
 Gate: a paid booking and a product order complete against Stripe test mode, webhooks reconcile them, refunds restock, and the PHP app's order and booking tests have Rust equivalents.
 

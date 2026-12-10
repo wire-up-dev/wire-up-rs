@@ -5,9 +5,9 @@ use laravel::prelude::*;
 use crate::http::handlers::{
     access_tokens, account, admin, admin_account, admin_placeholders, admin_search, app_integrations, auth,
     block_sources, booking_settings, booking_site, bookings_admin, categories, content_types, cookie_consent, design,
-    error_reports, forms, general_settings, identity, images, inbox, integrations, media, menus, pages, passkeys,
-    record_library, records, redirects, roles, shop_site, site, social, stripe_integration, translations, ui, users,
-    webhooks,
+    error_reports, forms, general_settings, identity, images, inbox, integrations, media, menus, orders_admin, pages,
+    passkeys, record_library, records, redirects, roles, shop_settings, shop_site, site, social, stripe_integration,
+    translations, ui, users, webhooks,
 };
 use crate::http::middleware::{SECURITY_PATH, cache_public_pages, only_admins, require_two_factor};
 
@@ -180,6 +180,14 @@ pub fn routes(route: &mut Router) {
             route.delete("/admin/bookings/{booking}", bookings_admin::destroy);
             route.post("/admin/bookings/{booking}/cancel", bookings_admin::cancel);
             route.post("/admin/bookings/{booking}/move", bookings_admin::reschedule);
+            route.get("/admin/orders", orders_admin::index);
+            route.get("/admin/orders/export", orders_admin::export);
+            route.get("/admin/orders/{order}", orders_admin::show);
+            route.post("/admin/orders/{order}/fulfil", orders_admin::fulfil);
+            route.post("/admin/orders/{order}/cancel", orders_admin::cancel);
+            route.post("/admin/orders/{order}/refund", orders_admin::refund);
+            route.get("/admin/settings/shop", shop_settings::edit);
+            route.put("/admin/settings/shop", shop_settings::update);
             route.get("/admin/settings/bookings", booking_settings::edit);
             route.put("/admin/settings/bookings", booking_settings::update);
             route.post("/admin/settings/bookings/feed", booking_settings::new_feed_link);

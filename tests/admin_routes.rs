@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use app::models::{Booking, Category, ErrorLog, Page, Record, RecordType, Role, Submission, User, Webhook};
+use app::models::{Booking, Category, ErrorLog, Order, Page, Record, RecordType, Role, Submission, User, Webhook};
 use laravel::db::Json;
 use laravel::http::Method;
 use laravel::model::create;
@@ -118,6 +118,12 @@ const ROUTES: &[AdminRoute] = &[
     write("DELETE", "/admin/bookings/{booking}", Some("bookings.delete")),
     write("POST", "/admin/bookings/{booking}/cancel", Some("bookings.edit")),
     write("POST", "/admin/bookings/{booking}/move", Some("bookings.edit")),
+    get("/admin/orders", Some("orders.view")),
+    get("/admin/orders/export", Some("orders.view")),
+    get("/admin/orders/{order}", Some("orders.view")),
+    write("POST", "/admin/orders/{order}/fulfil", Some("orders.edit")),
+    write("POST", "/admin/orders/{order}/cancel", Some("orders.edit")),
+    write("POST", "/admin/orders/{order}/refund", Some("orders.edit")),
     get("/admin/inbox", Some("inbox.view")),
     get("/admin/inbox/export", Some("inbox.view")),
     write("POST", "/admin/inbox/bulk", Some("inbox.view")),
@@ -138,6 +144,8 @@ const ROUTES: &[AdminRoute] = &[
     get("/admin/settings/bookings", SETTINGS),
     write("PUT", "/admin/settings/bookings", SETTINGS_EDIT),
     write("POST", "/admin/settings/bookings/feed", SETTINGS_EDIT),
+    get("/admin/settings/shop", SETTINGS),
+    write("PUT", "/admin/settings/shop", SETTINGS_EDIT),
     get("/admin/settings/identity", SETTINGS),
     write("PUT", "/admin/settings/identity", SETTINGS_EDIT),
     get("/admin/settings/social", SETTINGS),
@@ -266,6 +274,7 @@ struct Fixtures {
     webhook: Webhook,
     error: ErrorLog,
     booking: Booking,
+    order: Order,
 }
 
 impl Fixtures {
@@ -284,6 +293,7 @@ impl Fixtures {
         let webhook = Webhook::factory().create().await.unwrap();
         let error = ErrorLog::factory().create().await.unwrap();
         let booking = Booking::factory().create().await.unwrap();
+        let order = Order::factory().create().await.unwrap();
 
         Self {
             member,
@@ -295,6 +305,7 @@ impl Fixtures {
             webhook,
             error,
             booking,
+            order,
         }
     }
 
@@ -319,6 +330,7 @@ impl Fixtures {
             .replace("{delivery}", "1")
             .replace("{error}", &self.error.id.to_string())
             .replace("{booking}", &self.booking.id.to_string())
+            .replace("{order}", &self.order.id.to_string())
     }
 }
 

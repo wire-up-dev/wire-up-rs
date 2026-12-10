@@ -44,6 +44,7 @@ interface Booking {
     confirmed: boolean;
     upcoming: boolean;
     can_delete: boolean;
+    order: { reference: string; url: string | null; refundable: boolean } | null;
 }
 
 const props = defineProps<{
@@ -133,6 +134,15 @@ onMounted(() => {
                             <dt class="text-sm font-medium text-zinc-500 dark:text-zinc-400">Phone</dt>
                             <dd>{{ booking.phone }}</dd>
                         </template>
+                        <template v-if="booking.order">
+                            <dt class="text-sm font-medium text-zinc-500 dark:text-zinc-400">Order</dt>
+                            <dd>
+                                <a v-if="booking.order.url" :href="booking.order.url" class="underline">{{
+                                    booking.order.reference
+                                }}</a>
+                                <template v-else>{{ booking.order.reference }}</template>
+                            </dd>
+                        </template>
                     </dl>
                 </section>
 
@@ -207,6 +217,9 @@ onMounted(() => {
             <Text>{{
                 booking.email ? 'They get an email saying it’s cancelled.' : 'The time becomes free again.'
             }}</Text>
+            <Text v-if="booking.order?.refundable" class="mt-2"
+                >The payment isn’t refunded automatically. Refund it from the order.</Text
+            >
             <div class="mt-6 flex gap-3">
                 <Spacer />
                 <ModalClose>

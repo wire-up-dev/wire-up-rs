@@ -70,6 +70,12 @@ pub fn format_minor(amount: i64, currency: &str) -> String {
     )
 }
 
+pub fn decimal_amount(amount: i64, currency: &str) -> String {
+    let decimals = decimals_of(currency);
+
+    format!("{:.*}", decimals, amount as f64 / 10_f64.powi(decimals as i32))
+}
+
 pub fn country_options() -> Vec<(&'static str, &'static str)> {
     let mut options: Vec<_> = countries::COUNTRIES
         .iter()

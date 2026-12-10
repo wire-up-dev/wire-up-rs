@@ -2,8 +2,10 @@ use serde_json::{Value, json};
 
 use crate::localization::t;
 use crate::models::RecordType;
-use crate::models::{Booking, Role, Submission, User};
+use crate::models::{Booking, Order, Role, Submission, User};
 use crate::services::bookings;
+use crate::services::site_settings::SiteSettings;
+use crate::services::stripe;
 
 pub struct Access {
     role: Option<Role>,
@@ -37,6 +39,10 @@ pub async fn bookings_in_use() -> laravel::Result<bool> {
     Ok(bookings::is_open().await? || Booking::has_any().await?)
 }
 
+pub async fn orders_in_use() -> laravel::Result<bool> {
+    Ok(stripe::configured(&SiteSettings::current().await?) || Order::has_any().await?)
+}
+
 pub async fn settings_sections(access: &Access) -> laravel::Result<Vec<Section>> {
     let mut team = Vec::new();
     if access.can("roles.view") {
@@ -62,6 +68,14 @@ pub async fn settings_sections(access: &Access) -> laravel::Result<Vec<Section>>
     } else {
         Vec::new()
     };
+
+    let mut integrations = vec![
+        (t("App Integrations").await, "/admin/settings/integrations"),
+        (t("Webhooks").await, "/admin/settings/webhooks"),
+    ];
+    if stripe::configured(&SiteSettings::current().await?) {
+        integrations.push((t("Shop").await, "/admin/settings/shop"));
+    }
 
     let sections = vec![
         Section {
@@ -98,10 +112,7 @@ pub async fn settings_sections(access: &Access) -> laravel::Result<Vec<Section>>
         Section {
             key: "integrations",
             label: t("Integrations").await,
-            tabs: vec![
-                (t("App Integrations").await, "/admin/settings/integrations"),
-                (t("Webhooks").await, "/admin/settings/webhooks"),
-            ],
+            tabs: integrations,
         },
         Section {
             key: "team",
@@ -143,6 +154,13 @@ pub async fn navigation(user: &User, photo_url: Option<String>) -> laravel::Resu
         let mut inbox_item = item("Inbox", "inbox", "/admin/inbox").await;
         inbox_item["badge"] = if unread > 0 { json!(unread) } else { Value::Null };
         items.push(inbox_item);
+    }
+
+    if access.can("orders.view") && orders_in_use().await? {
+        let awaiting = Order::awaiting_fulfilment_count().await?;
+        let mut orders_item = item("Orders", "shopping-bag", "/admin/orders").await;
+        orders_item["badge"] = if awaiting > 0 { json!(awaiting) } else { Value::Null };
+        items.push(orders_item);
     }
 
     if access.can("bookings.view") && bookings_in_use().await? {

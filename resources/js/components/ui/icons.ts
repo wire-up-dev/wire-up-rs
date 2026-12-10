@@ -133,6 +133,7 @@ import {
     PuzzlePieceIcon as outline_PuzzlePieceIcon,
     QuestionMarkCircleIcon as outline_QuestionMarkCircleIcon,
     QueueListIcon as outline_QueueListIcon,
+    ReceiptRefundIcon as outline_ReceiptRefundIcon,
     RectangleGroupIcon as outline_RectangleGroupIcon,
     RectangleStackIcon as outline_RectangleStackIcon,
     RocketLaunchIcon as outline_RocketLaunchIcon,
@@ -304,6 +305,7 @@ import {
     PuzzlePieceIcon as solid_PuzzlePieceIcon,
     QuestionMarkCircleIcon as solid_QuestionMarkCircleIcon,
     QueueListIcon as solid_QueueListIcon,
+    ReceiptRefundIcon as solid_ReceiptRefundIcon,
     RectangleGroupIcon as solid_RectangleGroupIcon,
     RectangleStackIcon as solid_RectangleStackIcon,
     RocketLaunchIcon as solid_RocketLaunchIcon,
@@ -475,6 +477,7 @@ import {
     PuzzlePieceIcon as mini_PuzzlePieceIcon,
     QuestionMarkCircleIcon as mini_QuestionMarkCircleIcon,
     QueueListIcon as mini_QueueListIcon,
+    ReceiptRefundIcon as mini_ReceiptRefundIcon,
     RectangleGroupIcon as mini_RectangleGroupIcon,
     RectangleStackIcon as mini_RectangleStackIcon,
     RocketLaunchIcon as mini_RocketLaunchIcon,
@@ -646,6 +649,7 @@ import {
     PuzzlePieceIcon as micro_PuzzlePieceIcon,
     QuestionMarkCircleIcon as micro_QuestionMarkCircleIcon,
     QueueListIcon as micro_QueueListIcon,
+    ReceiptRefundIcon as micro_ReceiptRefundIcon,
     RectangleGroupIcon as micro_RectangleGroupIcon,
     RectangleStackIcon as micro_RectangleStackIcon,
     RocketLaunchIcon as micro_RocketLaunchIcon,
@@ -819,6 +823,7 @@ export type IconName =
     | 'puzzle-piece'
     | 'question-mark-circle'
     | 'queue-list'
+    | 'receipt-refund'
     | 'rectangle-group'
     | 'rectangle-stack'
     | 'rocket-launch'
@@ -990,6 +995,7 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         'puzzle-piece': outline_PuzzlePieceIcon,
         'question-mark-circle': outline_QuestionMarkCircleIcon,
         'queue-list': outline_QueueListIcon,
+        'receipt-refund': outline_ReceiptRefundIcon,
         'rectangle-group': outline_RectangleGroupIcon,
         'rectangle-stack': outline_RectangleStackIcon,
         'rocket-launch': outline_RocketLaunchIcon,
@@ -1160,6 +1166,7 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         'puzzle-piece': solid_PuzzlePieceIcon,
         'question-mark-circle': solid_QuestionMarkCircleIcon,
         'queue-list': solid_QueueListIcon,
+        'receipt-refund': solid_ReceiptRefundIcon,
         'rectangle-group': solid_RectangleGroupIcon,
         'rectangle-stack': solid_RectangleStackIcon,
         'rocket-launch': solid_RocketLaunchIcon,
@@ -1330,6 +1337,7 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         'puzzle-piece': mini_PuzzlePieceIcon,
         'question-mark-circle': mini_QuestionMarkCircleIcon,
         'queue-list': mini_QueueListIcon,
+        'receipt-refund': mini_ReceiptRefundIcon,
         'rectangle-group': mini_RectangleGroupIcon,
         'rectangle-stack': mini_RectangleStackIcon,
         'rocket-launch': mini_RocketLaunchIcon,
@@ -1500,6 +1508,7 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         'puzzle-piece': micro_PuzzlePieceIcon,
         'question-mark-circle': micro_QuestionMarkCircleIcon,
         'queue-list': micro_QueueListIcon,
+        'receipt-refund': micro_ReceiptRefundIcon,
         'rectangle-group': micro_RectangleGroupIcon,
         'rectangle-stack': micro_RectangleStackIcon,
         'rocket-launch': micro_RocketLaunchIcon,

@@ -132,6 +132,7 @@ const names = [
     'puzzle-piece',
     'question-mark-circle',
     'queue-list',
+    'receipt-refund',
     'rectangle-group',
     'rectangle-stack',
     'rocket-launch',
