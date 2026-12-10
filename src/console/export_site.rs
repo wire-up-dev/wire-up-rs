@@ -2,6 +2,7 @@ use std::path::PathBuf;
 
 use laravel::console::{Console, command};
 
+use crate::http::handlers::export_import::transfer_root;
 use crate::services::site_exporter;
 
 /// Export this site to a transferable bundle
@@ -17,10 +18,7 @@ async fn export_site(
 ) -> laravel::Result<()> {
     let path = match path.filter(|path| !path.is_empty()) {
         Some(path) => PathBuf::from(path),
-        None => laravel::config()
-            .app
-            .storage_path("app/transfers")
-            .join(site_exporter::bundle_name(None).await?),
+        None => transfer_root().join(site_exporter::bundle_name(None).await?),
     };
     let manifest = site_exporter::export(&path, with_secrets).await?;
     let detail = |label: &str, value: String| format!("{label:<14} {value}");

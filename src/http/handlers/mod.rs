@@ -17,6 +17,7 @@ pub mod cookie_consent;
 pub mod dashboard;
 pub mod design;
 pub mod error_reports;
+pub mod export_import;
 pub mod forms;
 pub mod general_settings;
 pub mod identity;

@@ -43,3 +43,9 @@ pub struct BotBlock {
     #[env("LARAVEL_BOT_BLOCK_MONITOR_KEY")]
     pub monitor_key: Option<String>,
 }
+
+#[derive(Debug, Clone, Section)]
+pub struct Transfers {
+    #[env("WIREUP_TRANSFER_PATH")]
+    pub path: Option<String>,
+}

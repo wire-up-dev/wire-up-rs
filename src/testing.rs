@@ -25,6 +25,7 @@ pub fn configure() -> ApplicationBuilder {
             ("SESSION_DRIVER", "memory"),
             ("SMS_SENDER", "log"),
             ("WIREUP_OG_PATH", "storage/framework/testing/og"),
+            ("WIREUP_TRANSFER_PATH", "storage/framework/testing/transfers"),
             ("WORKFLOW_STORE", "memory"),
         ])
         .refresh_database()

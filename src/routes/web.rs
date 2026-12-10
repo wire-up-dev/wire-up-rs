@@ -5,9 +5,9 @@ use laravel::prelude::*;
 use crate::http::handlers::{
     access_tokens, account, admin, admin_account, admin_placeholders, admin_search, app_integrations, auth,
     block_sources, booking_settings, booking_site, bookings_admin, categories, content_types, cookie_consent,
-    dashboard, design, error_reports, forms, general_settings, identity, images, inbox, integrations, media, menus,
-    orders_admin, pages, passkeys, record_library, records, redirects, roles, shop_settings, shop_site, site, social,
-    stripe_integration, translations, ui, users, webhooks,
+    dashboard, design, error_reports, export_import, forms, general_settings, identity, images, inbox, integrations,
+    media, menus, orders_admin, pages, passkeys, record_library, records, redirects, roles, shop_settings, shop_site,
+    site, social, stripe_integration, translations, ui, users, webhooks,
 };
 use crate::http::middleware::{SECURITY_PATH, cache_public_pages, only_admins, require_two_factor};
 
@@ -201,6 +201,15 @@ pub fn routes(route: &mut Router) {
             route.delete("/admin/inbox/{submission}", inbox::destroy);
             route.post("/admin/inbox/{submission}/read", inbox::toggle_read);
             route.post("/admin/inbox/{submission}/newsletter", inbox::retry_newsletter);
+            route.get("/admin/settings/export-import", export_import::show);
+            route.get("/admin/settings/export-import/download", export_import::download);
+            route.post("/admin/settings/export-import/inspect", export_import::inspect);
+            route.post("/admin/settings/export-import/import", export_import::start);
+            route.delete(
+                "/admin/settings/export-import/inspection",
+                export_import::forget_inspection,
+            );
+            route.delete("/admin/settings/export-import/state", export_import::dismiss);
             route.get("/admin/settings/developer", error_reports::edit);
             route.put("/admin/settings/developer", error_reports::update);
             route.delete("/admin/settings/developer/slack", error_reports::remove_slack);
