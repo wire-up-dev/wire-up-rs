@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 use crate::http::handlers::users::{authorize, toast};
 use crate::localization::{t, t_with};
 use crate::models::User;
+use crate::services::google_analytics::{self, Analytics};
 use crate::services::site_settings::SiteSettings;
 use crate::services::{newsletter, public_url_guard, settings, turnstile};
 
@@ -21,10 +22,18 @@ pub struct Card {
     pub disconnects: &'static [&'static str],
 }
 
-pub const CARDS: [Card; 5] = [
+pub const CARDS: [Card; 6] = [
     Card {
         key: "pexels",
         disconnects: &["pexels_api_key"],
+    },
+    Card {
+        key: "google-analytics",
+        disconnects: &[
+            "google_analytics_id",
+            "google_analytics_property_id",
+            "google_analytics_credentials",
+        ],
     },
     Card {
         key: "google-maps",
@@ -64,6 +73,14 @@ fn saved(settings: &SiteSettings, key: &str) -> String {
 
 fn typed(value: Option<&String>) -> String {
     value.map(|text| text.trim().to_owned()).unwrap_or_default()
+}
+
+fn analytics_hint(saved: &str) -> String {
+    if saved.is_empty() {
+        return String::new();
+    }
+
+    google_analytics::credentials(saved).map_or_else(|| "…".to_owned(), |credentials| credentials.client_email)
 }
 
 fn slack_hint(saved: &str) -> String {
@@ -126,6 +143,12 @@ pub async fn props(settings: &SiteSettings) -> Value {
         "pexels": {
             "connected": !saved(settings, "pexels_api_key").is_empty(),
             "hint": last_four(&saved(settings, "pexels_api_key")),
+        },
+        "google_analytics": {
+            "connected": !saved(settings, "google_analytics_id").is_empty(),
+            "measurement_id": saved(settings, "google_analytics_id"),
+            "property_id": saved(settings, "google_analytics_property_id"),
+            "hint": analytics_hint(&saved(settings, "google_analytics_credentials")),
         },
         "google_maps": {
             "connected": !saved(settings, "google_maps_api_key").is_empty(),
@@ -319,6 +342,145 @@ pub async fn slack_test(url: &str, brand: &str) -> Result<String, String> {
         let reason: String = response.text().trim().chars().take(100).collect();
         Err(t_with("Slack rejected the webhook: :reason", &[("reason", &reason)]).await)
     }
+}
+
+#[laravel::input]
+#[validate(anyone)]
+pub struct GoogleAnalyticsForm {
+    google_analytics_id: Option<String>,
+    google_analytics_property_id: Option<String>,
+    google_analytics_credentials: Option<String>,
+}
+
+struct ValidAnalytics {
+    measurement_id: String,
+    property_id: String,
+    credentials: String,
+}
+
+fn is_measurement_id(value: &str) -> bool {
+    value.strip_prefix("G-").is_some_and(|rest| {
+        !rest.is_empty()
+            && rest
+                .chars()
+                .all(|character| character.is_ascii_uppercase() || character.is_ascii_digit())
+    })
+}
+
+async fn valid_analytics(form: &GoogleAnalyticsForm, settings: &SiteSettings) -> laravel::Result<ValidAnalytics> {
+    let mut errors = InvalidInput::new();
+    let measurement_id = typed(form.google_analytics_id.as_ref());
+    let property_id = typed(form.google_analytics_property_id.as_ref());
+    let typed_credentials = typed(form.google_analytics_credentials.as_ref());
+    let saved_credentials = saved(settings, "google_analytics_credentials");
+
+    if measurement_id.is_empty() {
+        errors.add(
+            "google_analytics_id",
+            t("Enter your Google Analytics measurement ID.").await,
+        );
+    } else if measurement_id.len() > 40 || !is_measurement_id(&measurement_id) {
+        errors.add(
+            "google_analytics_id",
+            t("Enter a valid Google Analytics measurement ID, like G-XXXXXXXXXX.").await,
+        );
+    }
+
+    if property_id.is_empty() {
+        if !typed_credentials.is_empty() {
+            errors.add(
+                "google_analytics_property_id",
+                t("Add the property ID to enable analytics reports.").await,
+            );
+        }
+    } else if property_id.len() > 20 || !property_id.chars().all(|character| character.is_ascii_digit()) {
+        errors.add(
+            "google_analytics_property_id",
+            t("Enter the numeric GA4 property ID, like 123456789.").await,
+        );
+    }
+
+    if !typed_credentials.is_empty() {
+        if typed_credentials.len() > 10_000 || google_analytics::credentials(&typed_credentials).is_none() {
+            errors.add(
+                "google_analytics_credentials",
+                t("Paste the full service account JSON key file.").await,
+            );
+        }
+    } else if !property_id.is_empty() && saved_credentials.is_empty() {
+        errors.add(
+            "google_analytics_credentials",
+            t("Add the service account JSON to enable analytics reports.").await,
+        );
+    }
+
+    if !errors.is_empty() {
+        return Err(errors.into());
+    }
+
+    let credentials = match (property_id.is_empty(), typed_credentials.is_empty()) {
+        (true, _) => String::new(),
+        (false, true) => saved_credentials,
+        (false, false) => typed_credentials,
+    };
+
+    Ok(ValidAnalytics {
+        measurement_id,
+        property_id,
+        credentials,
+    })
+}
+
+pub async fn connect_google_analytics(
+    auth: Auth<User>,
+    form: ValidRequest<GoogleAnalyticsForm>,
+) -> laravel::Result<Redirect> {
+    authorize(&auth, "settings.edit").await?;
+    let valid = valid_analytics(&form, &SiteSettings::current().await?).await?;
+    settings::update([
+        ("google_analytics_id".to_owned(), json!(valid.measurement_id)),
+        ("google_analytics_property_id".to_owned(), json!(valid.property_id)),
+        ("google_analytics_credentials".to_owned(), json!(valid.credentials)),
+    ])
+    .await?;
+
+    connected(t("Google Analytics connected.").await).await
+}
+
+pub async fn test_google_analytics(
+    auth: Auth<User>,
+    form: ValidRequest<GoogleAnalyticsForm>,
+) -> laravel::Result<Redirect> {
+    let user = authorize(&auth, "settings.edit").await?;
+    let valid = valid_analytics(&form, &SiteSettings::current().await?).await?;
+    if valid.property_id.is_empty() {
+        return Err(invalid_one(
+            "google_analytics_property_id",
+            t("Add the property ID to enable analytics reports.").await,
+        ));
+    }
+    if let Some(redirect) = allows_another_test(&user).await? {
+        return Ok(redirect);
+    }
+
+    let today = laravel::now().date();
+    let result = match Analytics::new(valid.property_id.clone(), valid.credentials)
+        .totals(today, today)
+        .await
+    {
+        Ok(_) => Ok(t_with(
+            "Google Analytics answered for property :id.",
+            &[("id", &valid.property_id)],
+        )
+        .await),
+        Err(reason) => Err(t_with("Google Analytics refused the test: :reason", &[("reason", &reason)]).await),
+    };
+
+    Ok(report(result))
+}
+
+pub async fn disconnect_google_analytics(auth: Auth<User>) -> laravel::Result<Redirect> {
+    disconnect(auth, "google-analytics").await
 }
 
 #[laravel::input]

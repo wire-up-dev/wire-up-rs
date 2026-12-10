@@ -6614,6 +6614,7 @@ dependencies = [
  "p256",
  "qrcode",
  "resvg",
+ "rsa",
  "serde",
  "serde_json",
  "sha2",

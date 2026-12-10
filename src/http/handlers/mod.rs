@@ -4,6 +4,7 @@ pub mod admin;
 pub mod admin_account;
 pub mod admin_placeholders;
 pub mod admin_search;
+pub mod analytics;
 pub mod app_integrations;
 pub mod auth;
 pub mod backups;

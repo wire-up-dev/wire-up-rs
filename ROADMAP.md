@@ -591,6 +591,14 @@ Gate: install on a clean Ubuntu VM with systemd and nginx, update from one tagge
 
 - Analytics tab on the GA4 Data API, help page, remaining settings.
   - Done 2026-12-10 (help page): `/admin/help` (`handlers/help.rs`, `Help.vue`) is open to all staff, as in PHP, and is linked from the account menu and admin search. It has the same five topics and sixteen questions, all through `t()`. Search and the topic filter run in the browser, because the whole list arrives with the page, so filtering needs no round trip the way the Livewire version did.
+  - Done 2026-12-10 (analytics): `rsa` 0.10 is a direct dependency now (approved 2026-12-10). It was already compiled in through `webauthn-rs`, so nothing new is built; it is used only for the `pkcs1v15` RS256 signature that `openssl_sign` gave PHP. `services/google_analytics.rs` follows `GoogleAnalyticsDataService`:
+    - It signs the service-account JWT, swaps it for a token cached 55 minutes, and runs the same four `runReport` calls (totals, users per day with missing days filled with 0, top countries and top pages), each cached 30 minutes under a hash of property and payload.
+    - It reads PKCS#8 keys (Google's format) and falls back to PKCS#1.
+    - It has no crate for base64; the URL-safe encoder is a few lines.
+    - The Google Analytics integration card was missing entirely, so the measurement ID had no admin field either. `GoogleAnalyticsIntegration.vue` now has the measurement ID, property ID and service account JSON (kept when left blank, cleared when the property ID is removed, hint is the account email) with PHP's messages. It adds a Test button PHP lacked, which runs a one-day totals report.
+    - `/admin/analytics` (`Analytics.vue`) is open to staff once a property and key are saved, and 404s until then, as in PHP. The sidebar item under Dashboard and the search entry follow the same check.
+    - Adapted: the four reports are deferred props in one group, so the page paints immediately with skeletons, and the date range reloads only those props. Any report that fails comes back `null` and the page shows PHP's "Analytics unavailable" callout with a link to the integrations.
+    - Tested in `tests/analytics.rs`: an `openssl`-generated key verifies the RS256 signature, a faked Google covers reports and caching, a refused token shows as unavailable, and the integration form is checked end to end.
 - Walk the PHP test suite file by file (361 files) and confirm each behaviour has a Rust test or a written reason it does not apply.
 - Coverage gate at 100% line coverage, matching the PHP project's rule.
 - Release pipeline: tag, build binaries for Linux x86_64 and aarch64 and the assets tarball, draft release, local `release:sign` step, publish.

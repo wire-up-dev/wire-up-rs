@@ -149,6 +149,10 @@ pub async fn navigation(user: &User, photo_url: Option<String>) -> laravel::Resu
     let access = Access::of(user).await?;
     let mut items = vec![item("Dashboard", "squares-2x2", "/admin").await];
 
+    if crate::http::handlers::analytics::configured().await? {
+        items.push(item("Analytics", "chart-bar", "/admin/analytics").await);
+    }
+
     if access.can("inbox.view") && Submission::inbox_in_use().await? {
         let unread = Submission::unread_count().await?;
         let mut inbox_item = item("Inbox", "inbox", "/admin/inbox").await;

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
 import SettingsTabs from '@/components/admin/SettingsTabs.vue';
+import GoogleAnalyticsIntegration from '@/components/admin/integrations/GoogleAnalyticsIntegration.vue';
 import KeyIntegration from '@/components/admin/integrations/KeyIntegration.vue';
 import MailIntegration from '@/components/admin/integrations/MailIntegration.vue';
 import NewsletterIntegration from '@/components/admin/integrations/NewsletterIntegration.vue';
@@ -27,6 +28,7 @@ const props = defineProps<{
     cards: {
         stripe: InstanceType<typeof StripeIntegration>['$props']['state'];
         pexels: { connected: boolean; hint: string };
+        google_analytics: InstanceType<typeof GoogleAnalyticsIntegration>['$props']['state'];
         google_maps: { connected: boolean; hint: string };
         slack: InstanceType<typeof SlackIntegration>['$props']['state'];
         turnstile: InstanceType<typeof TurnstileIntegration>['$props']['state'];
@@ -84,6 +86,7 @@ function updateCode(): void {
                         </svg>
                     </template>
                 </KeyIntegration>
+                <GoogleAnalyticsIntegration :state="cards.google_analytics" :can-edit="can_edit" />
                 <KeyIntegration
                     integration="google-maps"
                     name="Google Maps"

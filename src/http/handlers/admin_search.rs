@@ -154,6 +154,14 @@ async fn places(access: &Access, record_types: &[RecordType]) -> laravel::Result
     let mut places = vec![
         place(t("Dashboard").await, "", "home", "home overview start", "/admin", true),
         place(
+            t("Analytics").await,
+            "",
+            "chart-pie",
+            "stats reports visitors traffic",
+            "/admin/analytics",
+            crate::http::handlers::analytics::configured().await?,
+        ),
+        place(
             t("Inbox").await,
             "",
             "inbox",
