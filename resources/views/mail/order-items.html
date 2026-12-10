@@ -1,0 +1,14 @@
+{% import "laravel::mail.components" as components %}
+{% call components.table() %}
+    <table>
+        <thead><tr><th align="left">{{ details.labels.item }}</th><th align="center">{{ details.labels.quantity }}</th><th align="right">{{ details.labels.amount }}</th></tr></thead>
+        <tbody>
+            {% for item in details.items %}
+                <tr><td>{{ item.name }}</td><td align="center">{{ item.quantity }}</td><td align="right">{{ item.amount }}</td></tr>
+            {% endfor %}
+            {% for row in details.totals %}
+                <tr><td>{% if row.strong %}<strong>{{ row.label }}</strong>{% else %}{{ row.label }}{% endif %}</td><td></td><td align="right">{% if row.strong %}<strong>{{ row.amount }}</strong>{% else %}{{ row.amount }}{% endif %}</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+{% endcall %}

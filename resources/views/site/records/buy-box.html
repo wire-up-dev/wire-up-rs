@@ -1,0 +1,36 @@
+{% set box = record.buy_box %}
+<form method="POST" action="{{ box.action }}" class="mt-2 flex flex-col gap-3" data-buy-box>
+    {{ csrf_field() }}
+    <div class="flex flex-wrap items-stretch gap-3">
+        <button type="submit" class="wire-btn inline-flex min-w-48 cursor-pointer items-center justify-center gap-2 rounded-(--wire-btn-radius) bg-(--wire-primary-bg) px-8 py-4 text-lg font-semibold text-(--wire-primary-text) transition [--wire-btn-border:var(--wire-primary-border)] hover:opacity-90 disabled:opacity-50">{{ t("Add to cart") }}</button>
+
+        <div class="wire-field inline-flex items-center rounded-(--wire-btn-radius) bg-(--wire-input-bg) text-(--wire-input-text)">
+            <button type="button" onclick="this.nextElementSibling.nextElementSibling.stepDown()" aria-label="{{ t("Fewer") }}" class="flex h-full cursor-pointer items-center px-4 opacity-70 transition hover:opacity-100">{{ icon("minus", variant="mini", class="size-5") }}</button>
+            <label class="sr-only" for="buy-quantity-{{ box.id }}">{{ t("Quantity") }}</label>
+            <input
+                id="buy-quantity-{{ box.id }}"
+                name="quantity"
+                type="number"
+                min="1"
+                max="{{ box.max }}"
+                step="1"
+                value="1"
+                {% if error("quantity") %}aria-invalid="true" aria-describedby="buy-quantity-{{ box.id }}-error"{% endif %}
+                class="w-12 [appearance:textfield] bg-transparent text-center text-lg tabular-nums focus:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+            >
+            <button type="button" onclick="this.previousElementSibling.stepUp()" aria-label="{{ t("More") }}" class="flex h-full cursor-pointer items-center px-4 opacity-70 transition hover:opacity-100">{{ icon("plus", variant="mini", class="size-5") }}</button>
+        </div>
+    </div>
+
+    {% if session("cart_status") %}
+        <p role="status" class="text-sm font-medium" data-buy-box-status>{{ session("cart_status") }}</p>
+    {% endif %}
+
+    {% if in_cart > 0 %}
+        <p class="text-sm">{{ t(":count in your cart", count=in_cart) }} · <a href="{{ box.cart_url }}" class="text-(--wire-accent) underline">{{ t("View cart") }}</a></p>
+    {% endif %}
+
+    {% if error("quantity") %}
+        <p id="buy-quantity-{{ box.id }}-error" role="alert" class="text-sm font-medium text-red-600">{{ error("quantity") }}</p>
+    {% endif %}
+</form>

@@ -1,9 +1,10 @@
-{% from "site.components" import brand, nav, theme_toggle, language_picker %}
+{% from "site.components" import brand, nav, theme_toggle, language_picker, cart_icon %}
 {% set h = site.header %}
 <header data-site-header data-layout="{{ h.layout }}" class="{% if h.transparent %}absolute inset-x-0 top-0 z-40{% elif h.sticky %}sticky top-0 z-40 shadow-sm{% else %}relative{% endif %} text-(--wire-header-text){% if not h.transparent %} bg-(--wire-header-bg){% endif %}">
     {% if h.layout == "centered" %}
     <div class="relative mx-auto flex max-w-(--wire-container) flex-col justify-center space-y-6 px-(--wire-gutter) py-8 text-center"{% if h.height %} style="min-height:{{ h.height }}px"{% endif %}>
         <div class="absolute inset-e-6 top-4 max-md:hidden">
+            {{ cart_icon(h.cart) }}
             {{ theme_toggle(h.theme_toggle) }}
             {{ language_picker(h.languages) }}
         </div>
@@ -16,6 +17,7 @@
         {{ nav(h.links, h.nav_size, h.nav_hover, "justify-center max-md:hidden") }}
         <div class="flex items-center justify-end gap-4 max-md:hidden">
             {{ nav(h.buttons, h.nav_size, h.nav_hover) }}
+            {{ cart_icon(h.cart) }}
             {{ theme_toggle(h.theme_toggle) }}
             {{ language_picker(h.languages) }}
         </div>
@@ -29,6 +31,7 @@
         {{ brand(h.logo, h.logo_dark, h.brand, h.logo_size, h.logo_height) }}
         <div class="flex items-center gap-6 max-md:hidden">
             {{ nav(h.items, h.nav_size, h.nav_hover) }}
+            {{ cart_icon(h.cart) }}
             {{ theme_toggle(h.theme_toggle) }}
             {{ language_picker(h.languages) }}
         </div>
@@ -46,7 +49,8 @@
             </div>
             {{ nav(h.items, h.nav_size, h.nav_hover, "flex-col items-start gap-4") }}
             <div class="flex items-center gap-4">
-                {{ theme_toggle(h.theme_toggle) }}
+                {{ cart_icon(h.cart) }}
+            {{ theme_toggle(h.theme_toggle) }}
                 {{ language_picker(h.languages, "start") }}
             </div>
         </div>

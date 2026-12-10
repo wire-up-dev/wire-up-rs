@@ -4,7 +4,9 @@ use laravel::http::client::{self, PendingRequest};
 use laravel::time::ToSpan;
 use serde_json::{Value, json};
 
+use crate::models::Order;
 use crate::services::image_service;
+use crate::services::orders;
 use crate::services::site_settings::SiteSettings;
 
 pub const API: &str = "https://api.stripe.com";
@@ -247,6 +249,57 @@ pub fn verify_signature(payload: &[u8], header: &str, secret: &str, now: i64) ->
         .any(|signature| image_service::constant_time_eq(&expected, signature))
 }
 
-pub async fn handle_event(_event: &Value) -> laravel::Result<()> {
+pub async fn secret_key() -> laravel::Result<String> {
+    Ok(keys(&SiteSettings::current().await?).secret)
+}
+
+pub async fn create_checkout_session(params: &Value) -> laravel::Result<Value> {
+    Ok(call(&secret_key().await?, "POST", "/v1/checkout/sessions", params).await?)
+}
+
+pub async fn retrieve_checkout_session(session_id: &str) -> laravel::Result<Value> {
+    Ok(call(
+        &secret_key().await?,
+        "GET",
+        &format!("/v1/checkout/sessions/{session_id}"),
+        &json!({ "expand": ["shipping_cost.shipping_rate"] }),
+    )
+    .await?)
+}
+
+pub async fn expire_checkout_session(session_id: &str) -> laravel::Result<Value> {
+    Ok(call(
+        &secret_key().await?,
+        "POST",
+        &format!("/v1/checkout/sessions/{session_id}/expire"),
+        &json!({}),
+    )
+    .await?)
+}
+
+pub fn is_stripe_error(error: &laravel::Error) -> bool {
+    error.is::<StripeError>()
+}
+
+pub async fn handle_event(event: &Value) -> laravel::Result<()> {
+    let object = &event["data"]["object"];
+    let session_id = object["id"].as_str().unwrap_or_default();
+
+    match event["type"].as_str().unwrap_or_default() {
+        "checkout.session.completed" | "checkout.session.async_payment_succeeded" if !session_id.is_empty() => {
+            orders::fulfil(session_id).await?;
+        }
+        "checkout.session.expired" | "checkout.session.async_payment_failed" if !session_id.is_empty() => {
+            if let Some(order) = Order::query()
+                .filter(Order::stripe_session_id.eq(session_id.to_owned()))
+                .first()
+                .await?
+            {
+                orders::release(&order).await?;
+            }
+        }
+        _ => {}
+    }
+
     Ok(())
 }

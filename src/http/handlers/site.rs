@@ -15,6 +15,7 @@ use crate::services::page_cache;
 use crate::services::previews::{PageDraft, RecordDraft};
 use crate::services::record_view;
 use crate::services::seo::Seo;
+use crate::services::shop;
 use crate::services::site_settings::SiteSettings;
 use crate::services::site_view::{self, CurrentRequest};
 
@@ -36,6 +37,10 @@ pub(crate) async fn current_request(auth: &Auth<User>, request: &Request) -> lar
         signed_in: user.is_some(),
         impersonating,
         member: user.map(|user| (user.name, user.email)),
+        cart_count: match request.session() {
+            Ok(session) => shop::count(session).await?,
+            Err(_) => 0,
+        },
     })
 }
 
@@ -536,6 +541,7 @@ async fn render_record(
             description => description,
             seo => head,
             record => record_view::detail(&record, &record_type).await?,
+            in_cart => request.session().map_or(0, |session| shop::quantity_of(session, record.id)),
             trail => trail,
             content => content,
             notice => notice,

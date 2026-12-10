@@ -3,7 +3,9 @@ mod generate_share_images;
 mod import_media;
 mod import_site;
 mod inspire;
+mod prune_abandoned_orders;
 mod prune_image_cache;
+mod reconcile_orders;
 mod send_booking_reminders;
 
 use laravel::schedule::{self, Schedule};
@@ -32,4 +34,12 @@ fn schedule(schedule: &mut Schedule) {
         .every_five_minutes()
         .without_overlapping();
     schedule.call(|| async { Booking::prune().await.map(|_| ()) }).daily();
+    schedule
+        .command("wireup:reconcile-orders")
+        .every_five_minutes()
+        .without_overlapping();
+    schedule
+        .command("wireup:prune-abandoned-orders")
+        .daily()
+        .without_overlapping();
 }

@@ -1,0 +1,12 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as components %}
+
+{% block content %}
+    <h1>{{ details.heading }}</h1>
+    <p>{{ details.intro }}</p>
+    {% include "mail.order-items" %}
+    {% if details.address %}
+        <p><strong>{{ details.address_label }}</strong><br>{{ details.address.name }}<br>{{ details.address.lines }}</p>
+    {% endif %}
+    <p>{{ details.regards }}<br>{{ details.brand }}</p>
+{% endblock %}

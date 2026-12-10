@@ -157,6 +157,15 @@
 {% endif %}
 {%- endmacro %}
 
+{% macro cart_icon(cart) -%}
+{% if cart %}
+<a href="{{ cart.url }}" aria-label="{{ t("Cart (:count)", count=cart.count) if cart.count > 0 else t("Cart") }}" title="{{ t("Cart") }}" data-cart-icon class="relative inline-flex items-center justify-center rounded-(--wire-btn-radius) p-1.5 text-current transition hover:opacity-70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current">
+    {{ icon("shopping-cart", variant="mini", class="size-5 shrink-0") }}
+    {% if cart.count > 0 %}<span class="absolute -end-1 -top-1 flex min-w-4 items-center justify-center rounded-full bg-(--wire-primary-bg) px-1 text-[0.65rem] leading-4 font-bold text-(--wire-primary-text) tabular-nums">{{ cart.count }}</span>{% endif %}
+</a>
+{% endif %}
+{%- endmacro %}
+
 {% macro social(links, class="") -%}
 {% if links %}
 <div class="flex items-center gap-4 {{ class }}">

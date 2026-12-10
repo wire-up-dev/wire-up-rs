@@ -1,0 +1,1110 @@
+use std::collections::BTreeMap;
+
+use app::jobs::{DeliverWebhook, PostOrderToSlack};
+use app::models::{
+    Activity, ContentStatus, HasSlugs, HasTranslations, Order, OrderItem, OrderStatus, Record, RecordType, User,
+    Webhook,
+};
+use app::services::orders::{self, OrderConfirmation, OrderReceived};
+use app::services::settings;
+use app::services::shop::{self, CartLine};
+use app::services::site_settings::SiteSettings;
+use app::services::{image_service, stripe, webhooks};
+use laravel::db::Json;
+use laravel::http::client::{self, HttpFake, Request};
+use laravel::mail;
+use laravel::model::{create, update};
+use laravel::queue;
+use laravel::testing::TestResponse;
+use laravel::testing::prelude::*;
+use laravel::time::ToSpan;
+use serde_json::{Value, json};
+
+type Route = (&'static str, &'static str, u16, Value);
+
+fn fake_stripe(routes: Vec<Route>) -> HttpFake {
+    client::fake()
+        .with("https://api.stripe.com/*", move |request: &Request| {
+            let path = request
+                .url()
+                .trim_start_matches(stripe::API)
+                .split('?')
+                .next()
+                .unwrap_or_default()
+                .to_owned();
+            let method = request.method().as_str();
+            routes
+                .iter()
+                .find(|(route_method, pattern, _, _)| {
+                    *route_method == method
+                        && pattern.split_once('*').map_or(path == *pattern, |(prefix, suffix)| {
+                            path.starts_with(prefix) && path.ends_with(suffix)
+                        })
+                })
+                .map_or_else(
+                    || {
+                        client::response().status(599).json(
+                            json!({ "error": { "message": format!("Unexpected Stripe request: {method} {path}") } }),
+                        )
+                    },
+                    |(_, _, status, body)| client::response().status(*status).json(body.clone()),
+                )
+        })
+        .prevent_stray_requests()
+}
+
+fn sent(http: &HttpFake, method: &str, path: &str) -> Vec<Value> {
+    http.sent()
+        .iter()
+        .filter(|request| {
+            request.method().as_str() == method
+                && request.url().trim_start_matches(stripe::API).split('?').next() == Some(path)
+        })
+        .map(Request::data)
+        .collect()
+}
+
+fn checkout_session(id: &str, overrides: Value) -> Value {
+    let mut session = json!({
+        "id": id,
+        "object": "checkout.session",
+        "status": "complete",
+        "payment_status": "paid",
+        "amount_subtotal": 2000,
+        "amount_total": 2650,
+        "total_details": { "amount_shipping": 500, "amount_tax": 150, "amount_discount": 0 },
+        "customer_details": { "email": "buyer@example.com", "name": "Sam Buyer" },
+        "collected_information": { "shipping_details": { "name": "Sam Buyer", "address": { "line1": "1 Main St", "city": "Toronto", "country": "CA" } } },
+        "shipping_cost": { "shipping_rate": { "id": "shr_1", "object": "shipping_rate", "display_name": "Standard delivery" } },
+        "payment_intent": "pi_123",
+    });
+    for (key, value) in overrides.as_object().unwrap() {
+        session[key] = value.clone();
+    }
+
+    session
+}
+
+fn created_session() -> Route {
+    (
+        "POST",
+        "/v1/checkout/sessions",
+        200,
+        json!({ "id": "cs_test_new", "object": "checkout.session", "url": "https://checkout.stripe.com/c/pay/cs_test_new" }),
+    )
+}
+
+async fn save(values: Value) {
+    settings::set(
+        values
+            .as_object()
+            .unwrap()
+            .iter()
+            .map(|(key, value)| (key.clone(), value.clone())),
+    )
+    .await
+    .unwrap();
+}
+
+async fn connect_stripe() {
+    save(json!({
+        "stripe_publishable_key": "pk_test_shop",
+        "stripe_secret_key": "sk_test_shop",
+        "stripe_webhook_secret": "whsec_shop",
+        "currency": "USD",
+    }))
+    .await;
+}
+
+async fn configure_mail() {
+    save(json!({
+        "mail_host": "smtp.acme.test",
+        "mail_username": "postmaster",
+        "mail_password": "secret-12345678",
+        "mail_from_address": "shop@acme.test",
+    }))
+    .await;
+}
+
+async fn sellable_type(fields: Option<Value>, sellable: bool) -> RecordType {
+    RecordType::factory()
+        .state(move |record_type, _| {
+            record_type
+                .sellable(sellable)
+                .has_detail_page(true)
+                .fields(fields.clone())
+        })
+        .create()
+        .await
+        .unwrap()
+}
+
+async fn sellable_in(record_type: &RecordType, data: Value, stock: Option<u32>) -> Record {
+    let record_type_id = record_type.id;
+    let record = Record::factory()
+        .published()
+        .state(move |record, _| {
+            record
+                .record_type_id(record_type_id)
+                .data(Some(data.clone()))
+                .stock(stock)
+        })
+        .create()
+        .await
+        .unwrap();
+    let title = BTreeMap::from([("en".to_owned(), format!("Item {}", record.id))]);
+    record
+        .store_translations(&BTreeMap::from([("title".to_owned(), title)]))
+        .await
+        .unwrap();
+    record.set_slugs().await.unwrap();
+
+    record
+}
+
+async fn sellable(data: Value, stock: Option<u32>) -> Record {
+    sellable_in(&sellable_type(None, true).await, data, stock).await
+}
+
+async fn lamp(price: &str, stock: Option<u32>) -> Record {
+    sellable(
+        json!({ "current_price": price, "heading": { "en": "Walnut lamp" }, "sku": "LAMP-1" }),
+        stock,
+    )
+    .await
+}
+
+fn cart(entries: &[(&Record, u32)]) -> Value {
+    let map: serde_json::Map<String, Value> = entries
+        .iter()
+        .map(|(record, quantity)| (record.id.to_string(), json!(quantity)))
+        .collect();
+
+    json!({ "cart": map })
+}
+
+async fn stock_of(record: &Record) -> Option<u32> {
+    Record::find(record.id).await.unwrap().unwrap().stock
+}
+
+async fn reload(order: &Order) -> Order {
+    Order::find(order.id).await.unwrap().unwrap()
+}
+
+async fn order_with(attributes: Value) -> Order {
+    Order::factory()
+        .state(move |order, _| {
+            let mut order = order.stripe_session_id(Some(
+                attributes["stripe_session_id"]
+                    .as_str()
+                    .unwrap_or("cs_test_1")
+                    .to_owned(),
+            ));
+            if let Some(status) = attributes["status"].as_str() {
+                order = order.status(serde_json::from_value::<OrderStatus>(json!(status)).unwrap());
+            }
+            if let Some(reference) = attributes["reference"].as_str() {
+                order = order.reference(reference.to_owned());
+            }
+            if let Some(user_id) = attributes["user_id"].as_i64() {
+                order = order.user_id(Some(user_id));
+            }
+            order
+        })
+        .create()
+        .await
+        .unwrap()
+}
+
+async fn item_for(order: &Order, record: Option<&Record>, quantity: u32, reserved: u32) -> OrderItem {
+    let (order_id, record_id) = (order.id, record.map(|record| record.id));
+    OrderItem::factory()
+        .state(move |item, _| {
+            item.order_id(order_id)
+                .record_id(record_id)
+                .quantity(quantity)
+                .reserved_stock(reserved)
+                .name("Walnut lamp".to_owned())
+        })
+        .create()
+        .await
+        .unwrap()
+}
+
+fn signed(payload: &str) -> String {
+    let timestamp = laravel::now().timestamp().as_second();
+
+    format!(
+        "t={timestamp},v1={}",
+        image_service::signature(b"whsec_shop", &format!("{timestamp}.{payload}"))
+    )
+}
+
+async fn webhook(app: &Application, kind: &str, session_id: &str) -> TestResponse {
+    let payload = json!({ "id": "evt_1", "type": kind, "data": { "object": { "id": session_id } } }).to_string();
+
+    app.post("/stripe/webhook")
+        .header("content-type", "application/json")
+        .header("stripe-signature", signed(&payload))
+        .body(payload)
+        .await
+}
+
+#[laravel::test]
+async fn the_shop_opens_once_stripe_is_connected_and_a_type_is_sellable(_app: Application) {
+    let record = lamp("19.99", Some(3)).await;
+    let record_type = RecordType::find(record.record_type_id).await.unwrap().unwrap();
+
+    assert!(
+        !shop::is_purchasable(&record, &record_type, &SiteSettings::current().await.unwrap())
+            .await
+            .unwrap()
+    );
+    connect_stripe().await;
+    let settings = SiteSettings::current().await.unwrap();
+    assert!(shop::is_open(&settings).await.unwrap());
+    assert!(shop::is_purchasable(&record, &record_type, &settings).await.unwrap());
+}
+
+#[laravel::test]
+async fn prices_billing_shipping_and_stock_follow_the_record(_app: Application) {
+    for (stored, expected) in [
+        (json!("19.99"), Some("19.99")),
+        (json!(25), Some("25")),
+        (json!({ "en": "12.50" }), Some("12.50")),
+        (json!("0"), None),
+        (json!("free"), None),
+        (Value::Null, None),
+    ] {
+        let record = sellable(json!({ "current_price": stored }), None).await;
+        assert_eq!(shop::price(&record).as_deref(), expected, "{stored}");
+    }
+    for (billing, expected) in [
+        ("Monthly", shop::MONTHLY),
+        (" yearly ", shop::YEARLY),
+        ("One-time", shop::ONE_TIME),
+        ("Weekly", shop::ONE_TIME),
+    ] {
+        let record = sellable(json!({ "current_price": "5", "billing": billing }), None).await;
+        assert_eq!(shop::billing(&record), expected);
+        assert_eq!(shop::is_subscription(&record), expected != shop::ONE_TIME);
+    }
+
+    let shipped = sellable(json!({ "current_price": "5", "shippable": true }), Some(3)).await;
+    let digital = sellable(json!({ "current_price": "5" }), None).await;
+    assert!(shop::needs_shipping(&shipped));
+    assert!(!shop::needs_shipping(&digital));
+    assert!(shop::in_stock(&shipped, 3));
+    assert!(!shop::in_stock(&shipped, 4));
+    assert!(shop::in_stock(&digital, 500));
+    assert_eq!(shop::max_quantity(&shipped), 3);
+    assert_eq!(shop::max_quantity(&digital), shop::MAX_QUANTITY);
+    assert_eq!(shop::format_minor(123_456, "USD"), "$1,234.56");
+    assert_eq!(shop::format_minor(500, "JPY"), "¥500");
+}
+
+#[laravel::test]
+async fn only_live_priced_sellable_records_in_stock_can_be_bought(_app: Application) {
+    connect_stripe().await;
+    let settings = SiteSettings::current().await.unwrap();
+    let plain_type = sellable_type(None, false).await;
+    let cases = [
+        (lamp("5", None).await, true),
+        (
+            sellable_in(&plain_type, json!({ "current_price": "5" }), None).await,
+            false,
+        ),
+        (lamp("", None).await, false),
+        (lamp("5", Some(0)).await, false),
+    ];
+    let mut draft = lamp("5", None).await;
+    update!(draft {
+        status: ContentStatus::Draft
+    })
+    .await
+    .unwrap();
+
+    for (record, expected) in cases.iter().chain([(draft, false)].iter()) {
+        let record_type = RecordType::find(record.record_type_id).await.unwrap().unwrap();
+        assert_eq!(
+            shop::is_purchasable(record, &record_type, &settings).await.unwrap(),
+            *expected
+        );
+    }
+}
+
+#[laravel::test]
+async fn adding_to_the_cart_respects_stock_and_availability(app: Application) {
+    connect_stripe().await;
+    let record = lamp("12.50", Some(3)).await;
+
+    let response = app
+        .post(format!("/cart/add/{}", record.id))
+        .form([("quantity", "2")])
+        .await;
+    response
+        .assert_redirect()
+        .assert_session_has("cart_status", "Added to your cart.");
+    assert_eq!(response.session("cart").unwrap()[record.id.to_string()], 2);
+
+    app.post(format!("/cart/add/{}", record.id))
+        .form([("quantity", "4")])
+        .await
+        .assert_invalid_messages(&[("quantity", "Only 3 left in stock.")]);
+    app.post(format!("/cart/add/{}", record.id))
+        .form([("quantity", "0")])
+        .await
+        .assert_invalid_messages(&[("quantity", "Choose at least 1.")]);
+
+    let subscription = sellable(json!({ "current_price": "9", "billing": "Monthly" }), None).await;
+    app.post(format!("/cart/add/{}", subscription.id))
+        .form([("quantity", "1")])
+        .await
+        .assert_invalid_messages(&[("quantity", "This item is no longer available.")]);
+}
+
+#[laravel::test]
+async fn the_cart_lists_lines_and_drops_what_can_no_longer_be_bought(app: Application) {
+    connect_stripe().await;
+    let lamp = lamp("12.50", Some(2)).await;
+    let gone = sellable(json!({ "current_price": "4", "heading": { "en": "Old mug" } }), Some(0)).await;
+
+    let response = app
+        .get("/cart")
+        .with_session(json!({ "cart": { lamp.id.to_string(): 5, gone.id.to_string(): 1, "999999": 1, "junk": "x" } }))
+        .await;
+    response
+        .assert_ok()
+        .assert_see("Walnut lamp")
+        .assert_see("$25.00")
+        .assert_see("Shipping and taxes are worked out at checkout.")
+        .assert_dont_see("Old mug");
+    assert_eq!(response.session("cart").unwrap(), &json!({ lamp.id.to_string(): 2 }));
+
+    app.get("/cart").await.assert_ok().assert_see("Your cart is empty.");
+}
+
+#[laravel::test]
+async fn shoppers_change_and_remove_cart_lines(app: Application) {
+    connect_stripe().await;
+    let lamp = lamp("12.50", Some(5)).await;
+    let mug = lamp_like("Mug").await;
+
+    let changed = app
+        .post(format!("/cart/{}", lamp.id))
+        .with_session(cart(&[(&lamp, 1), (&mug, 1)]))
+        .form([("quantity", "9")])
+        .await;
+    changed.assert_redirect_to("/cart");
+    assert_eq!(changed.session("cart").unwrap()[lamp.id.to_string()], 5);
+
+    let zeroed = app
+        .post(format!("/cart/{}", lamp.id))
+        .with_session(cart(&[(&lamp, 1), (&mug, 1)]))
+        .form([("quantity", "0")])
+        .await;
+    assert_eq!(zeroed.session("cart").unwrap(), &json!({ mug.id.to_string(): 1 }));
+
+    let removed = app
+        .post(format!("/cart/{}/remove", mug.id))
+        .with_session(cart(&[(&lamp, 1), (&mug, 1)]))
+        .await;
+    assert_eq!(removed.session("cart").unwrap(), &json!({ lamp.id.to_string(): 1 }));
+}
+
+async fn lamp_like(heading: &str) -> Record {
+    sellable(json!({ "current_price": "3", "heading": { "en": heading } }), None).await
+}
+
+#[laravel::test]
+async fn checkout_opens_stripe_and_reserves_the_stock(app: Application) {
+    connect_stripe().await;
+    let http = fake_stripe(vec![created_session()]);
+    let record = lamp("12.50", Some(5)).await;
+
+    let response = app.post("/checkout").with_session(cart(&[(&record, 2)])).await;
+    response.assert_redirect_to("https://checkout.stripe.com/c/pay/cs_test_new");
+
+    let order = Order::query().first().await.unwrap().unwrap();
+    assert_eq!(order.status, OrderStatus::Pending);
+    assert_eq!(order.stripe_session_id.as_deref(), Some("cs_test_new"));
+    assert_eq!(order.subtotal_amount, 2500);
+    let item = &order.line_items().await.unwrap()[0];
+    assert_eq!(
+        (
+            item.name.as_str(),
+            item.sku.as_deref(),
+            item.quantity,
+            item.unit_amount,
+            item.reserved_stock
+        ),
+        ("Walnut lamp", Some("LAMP-1"), 2, 1250, 2)
+    );
+    assert_eq!(stock_of(&record).await, Some(3));
+    response.assert_session_has(orders::LAST_ORDER_KEY, order.id);
+
+    let params = &sent(&http, "POST", "/v1/checkout/sessions")[0];
+    assert_eq!(params["mode"], "payment");
+    assert_eq!(params["line_items[0][quantity]"], "2");
+    assert_eq!(params["line_items[0][price_data][unit_amount]"], "1250");
+    assert_eq!(params["line_items[0][price_data][currency]"], "usd");
+    assert_eq!(params["metadata[order_id]"], order.id.to_string());
+    assert!(
+        params["success_url"]
+            .as_str()
+            .unwrap()
+            .ends_with("/checkout/success?session_id={CHECKOUT_SESSION_ID}")
+    );
+    assert!(
+        params["cancel_url"]
+            .as_str()
+            .unwrap()
+            .ends_with(&format!("/cart?cancelled={}", order.reference))
+    );
+    for missing in [
+        "line_items[0][price_data][tax_behavior]",
+        "shipping_address_collection[allowed_countries][0]",
+        "automatic_tax[enabled]",
+        "customer_email",
+    ] {
+        assert!(params.get(missing).is_none(), "{missing}");
+    }
+}
+
+#[laravel::test]
+async fn checkout_fills_in_a_members_email_and_offers_shipping_with_tax(app: Application) {
+    connect_stripe().await;
+    save(json!({
+        "shop_shipping_countries": ["CA", "US", "IR"],
+        "shop_shipping_rates": [{ "name": "Standard delivery", "amount": "5.00" }, { "name": "", "amount": "1" }],
+        "shop_automatic_tax": true,
+        "shop_prices_include_tax": true,
+    }))
+    .await;
+    let http = fake_stripe(vec![created_session()]);
+    let member = create!(User::factory() { email: "member@example.com" }).await.unwrap();
+    let record = sellable(json!({ "current_price": "20", "shippable": true }), None).await;
+
+    app.post("/checkout")
+        .with_session(cart(&[(&record, 1)]))
+        .acting_as(&member)
+        .await
+        .assert_redirect();
+
+    assert_eq!(Order::query().first().await.unwrap().unwrap().user_id, Some(member.id));
+    let params = &sent(&http, "POST", "/v1/checkout/sessions")[0];
+    assert_eq!(params["customer_email"], "member@example.com");
+    assert_eq!(params["shipping_address_collection[allowed_countries][0]"], "CA");
+    assert_eq!(params["shipping_address_collection[allowed_countries][1]"], "US");
+    assert!(
+        params
+            .get("shipping_address_collection[allowed_countries][2]")
+            .is_none()
+    );
+    assert_eq!(
+        params["shipping_options[0][shipping_rate_data][fixed_amount][amount]"],
+        "500"
+    );
+    assert_eq!(
+        params["shipping_options[0][shipping_rate_data][tax_behavior]"],
+        "inclusive"
+    );
+    assert!(
+        params
+            .get("shipping_options[1][shipping_rate_data][display_name]")
+            .is_none()
+    );
+    assert_eq!(params["line_items[0][price_data][tax_behavior]"], "inclusive");
+    assert_eq!(params["automatic_tax[enabled]"], "true");
+}
+
+#[laravel::test]
+async fn checkout_is_refused_with_a_friendly_reason(app: Application) {
+    connect_stripe().await;
+    let http = fake_stripe(vec![]);
+    let shipped = sellable(json!({ "current_price": "20", "shippable": true }), None).await;
+
+    app.post("/checkout")
+        .await
+        .assert_invalid_messages(&[("checkout", "Your cart is empty.")]);
+    app.post("/checkout")
+        .with_session(cart(&[(&shipped, 1)]))
+        .await
+        .assert_invalid_messages(&[("checkout", "Checkout is not available yet. Please try again later.")]);
+
+    assert_eq!(Order::query().count().await.unwrap(), 0);
+    http.assert_nothing_sent();
+}
+
+#[laravel::test]
+async fn an_item_that_sells_out_during_checkout_rolls_the_whole_order_back(_app: Application) {
+    connect_stripe().await;
+    let other = sellable(json!({ "current_price": "5" }), Some(4)).await;
+    let record = lamp("10", Some(1)).await;
+    let line = |record: &Record, record_type: RecordType, quantity: u32| CartLine {
+        record: record.clone(),
+        record_type,
+        quantity,
+        unit_amount: 1000,
+        line_amount: 1000 * i64::from(quantity),
+    };
+    let type_of = |record: &Record| RecordType::find(record.record_type_id);
+    let lines = [
+        line(&other, type_of(&other).await.unwrap().unwrap(), 1),
+        line(&record, type_of(&record).await.unwrap().unwrap(), 2),
+    ];
+
+    let error = orders::create_order(&lines, None).await.unwrap_err();
+
+    assert_eq!(
+        orders::refusal(&error).as_deref(),
+        Some("Walnut lamp just sold out, so your cart has been updated.")
+    );
+    assert_eq!(Order::query().count().await.unwrap(), 0);
+    assert_eq!(stock_of(&other).await, Some(4));
+    assert_eq!(stock_of(&record).await, Some(1));
+}
+
+#[laravel::test]
+async fn a_stripe_failure_puts_the_stock_back(app: Application) {
+    connect_stripe().await;
+    let _http = fake_stripe(vec![(
+        "POST",
+        "/v1/checkout/sessions",
+        400,
+        json!({ "error": { "message": "Stripe Tax is not set up" } }),
+    )]);
+    let record = lamp("5", Some(3)).await;
+
+    app.post("/checkout")
+        .with_session(cart(&[(&record, 2)]))
+        .await
+        .assert_invalid_messages(&[(
+            "checkout",
+            "Checkout is not available right now. Please try again later.",
+        )]);
+
+    assert_eq!(stock_of(&record).await, Some(3));
+    assert_eq!(
+        Order::query().first().await.unwrap().unwrap().status,
+        OrderStatus::Cancelled
+    );
+}
+
+#[laravel::test]
+async fn returning_to_the_cart_gives_back_the_stock_of_an_unpaid_checkout(app: Application) {
+    connect_stripe().await;
+    let http = fake_stripe(vec![
+        created_session(),
+        (
+            "POST",
+            "/v1/checkout/sessions/cs_test_new/expire",
+            200,
+            json!({ "id": "cs_test_new", "status": "expired" }),
+        ),
+    ]);
+    let record = lamp("12.50", Some(1)).await;
+
+    let response = app.post("/checkout").with_session(cart(&[(&record, 1)])).await;
+    assert_eq!(stock_of(&record).await, Some(0));
+    let order = Order::query().first().await.unwrap().unwrap();
+
+    app.get("/cart")
+        .with_session(json!({ "cart": response.session("cart").unwrap(), orders::LAST_ORDER_KEY: order.id }))
+        .await
+        .assert_ok()
+        .assert_see("Walnut lamp");
+
+    assert_eq!(stock_of(&record).await, Some(1));
+    assert_eq!(reload(&order).await.status, OrderStatus::Cancelled);
+    assert_eq!(sent(&http, "POST", "/v1/checkout/sessions/cs_test_new/expire").len(), 1);
+    assert!(
+        Activity::query()
+            .filter(Activity::event.eq("order.cancelled".to_owned()))
+            .exists()
+            .await
+            .unwrap()
+    );
+}
+
+#[laravel::test]
+async fn opening_checkout_over_and_over_is_slowed_down(app: Application) {
+    connect_stripe().await;
+    let _http = fake_stripe(vec![
+        created_session(),
+        (
+            "POST",
+            "/v1/checkout/sessions/*/expire",
+            200,
+            json!({ "status": "expired" }),
+        ),
+    ]);
+    let record = lamp("5", None).await;
+
+    for _ in 0..shop_site_max_checkouts() {
+        app.post("/checkout")
+            .with_session(cart(&[(&record, 1)]))
+            .await
+            .assert_redirect_to("https://checkout.stripe.com/c/pay/cs_test_new");
+        update!(Order::query() { stripe_session_id: None::<String> })
+            .await
+            .unwrap();
+    }
+
+    app.post("/checkout")
+        .with_session(cart(&[(&record, 1)]))
+        .await
+        .assert_invalid(&["checkout"]);
+}
+
+fn shop_site_max_checkouts() -> u32 {
+    app::http::handlers::shop_site::MAX_CHECKOUTS
+}
+
+#[laravel::test]
+async fn fulfilment_marks_the_order_paid_once_with_what_stripe_collected(app: Application) {
+    connect_stripe().await;
+    let http = fake_stripe(vec![(
+        "GET",
+        "/v1/checkout/sessions/cs_test_1",
+        200,
+        checkout_session("cs_test_1", json!({})),
+    )]);
+    let order = order_with(json!({})).await;
+
+    orders::fulfil("cs_test_1").await.unwrap();
+    let paid = reload(&order).await;
+    assert_eq!(paid.status, OrderStatus::Paid);
+    assert_eq!(
+        (
+            paid.email.as_deref(),
+            paid.name.as_deref(),
+            paid.subtotal_amount,
+            paid.shipping_amount,
+            paid.tax_amount,
+            paid.total_amount
+        ),
+        (Some("buyer@example.com"), Some("Sam Buyer"), 2000, 500, 150, 2650)
+    );
+    assert_eq!(paid.shipping_method.as_deref(), Some("Standard delivery"));
+    assert_eq!(paid.stripe_payment_intent.as_deref(), Some("pi_123"));
+    assert_eq!(paid.shipping_address.as_ref().unwrap()["address"]["city"], "Toronto");
+    assert!(http.sent().iter().any(|request| {
+        request.url().contains("/v1/checkout/sessions/cs_test_1?")
+            && request.url().contains("=shipping_cost.shipping_rate")
+            && request.url().contains("expand")
+    }));
+
+    app.travel(1.hours());
+    orders::fulfil("cs_test_1").await.unwrap();
+    assert_eq!(reload(&order).await.paid_at, paid.paid_at);
+    assert!(orders::fulfil("cs_unknown").await.unwrap().is_none());
+}
+
+#[laravel::test]
+async fn fulfilment_waits_for_delayed_payments_and_open_checkouts(_app: Application) {
+    connect_stripe().await;
+    let _http = fake_stripe(vec![
+        (
+            "GET",
+            "/v1/checkout/sessions/cs_delayed",
+            200,
+            checkout_session(
+                "cs_delayed",
+                json!({ "payment_status": "unpaid", "payment_intent": { "id": "pi_obj", "object": "payment_intent" } }),
+            ),
+        ),
+        (
+            "GET",
+            "/v1/checkout/sessions/cs_open",
+            200,
+            checkout_session("cs_open", json!({ "status": "open" })),
+        ),
+    ]);
+    let delayed = order_with(json!({ "stripe_session_id": "cs_delayed" })).await;
+    let open = order_with(json!({ "stripe_session_id": "cs_open" })).await;
+
+    orders::fulfil("cs_delayed").await.unwrap();
+    orders::fulfil("cs_open").await.unwrap();
+
+    let delayed = reload(&delayed).await;
+    assert_eq!(delayed.status, OrderStatus::Processing);
+    assert_eq!(delayed.stripe_payment_intent.as_deref(), Some("pi_obj"));
+    assert_eq!(reload(&open).await.status, OrderStatus::Pending);
+}
+
+#[laravel::test]
+async fn a_late_payment_takes_the_stock_again_or_is_flagged_oversold(_app: Application) {
+    connect_stripe().await;
+    let _http = fake_stripe(vec![(
+        "GET",
+        "/v1/checkout/sessions/*",
+        200,
+        checkout_session("cs_late", json!({})),
+    )]);
+    let plenty = lamp("5", Some(5)).await;
+    let scarce = lamp("5", Some(1)).await;
+    let untracked = lamp("5", None).await;
+    let kept = order_with(json!({ "stripe_session_id": "cs_kept", "status": "cancelled" })).await;
+    item_for(&kept, Some(&plenty), 2, 0).await;
+    let short = order_with(json!({ "stripe_session_id": "cs_short", "status": "cancelled" })).await;
+    item_for(&short, Some(&scarce), 2, 0).await;
+    item_for(&short, Some(&untracked), 1, 0).await;
+    item_for(&short, None, 1, 0).await;
+
+    orders::fulfil("cs_kept").await.unwrap();
+    orders::fulfil("cs_short").await.unwrap();
+
+    let kept = reload(&kept).await;
+    assert_eq!(
+        (kept.status, kept.oversold, kept.cancelled_at),
+        (OrderStatus::Paid, false, None)
+    );
+    assert_eq!(stock_of(&plenty).await, Some(3));
+    assert!(reload(&short).await.oversold);
+    assert_eq!(stock_of(&scarce).await, Some(0));
+    assert_eq!(stock_of(&untracked).await, None);
+}
+
+#[laravel::test]
+async fn releasing_returns_reserved_stock_once_and_never_touches_paid_orders(_app: Application) {
+    let record = lamp("5", Some(1)).await;
+    let pending = order_with(json!({})).await;
+    item_for(&pending, Some(&record), 2, 2).await;
+    let paid = order_with(json!({ "stripe_session_id": "cs_paid", "status": "paid" })).await;
+    item_for(&paid, Some(&record), 2, 2).await;
+
+    orders::release(&pending).await.unwrap();
+    orders::release(&pending).await.unwrap();
+    orders::release(&paid).await.unwrap();
+
+    assert_eq!(reload(&pending).await.status, OrderStatus::Cancelled);
+    assert_eq!(pending.line_items().await.unwrap()[0].reserved_stock, 0);
+    assert_eq!(reload(&paid).await.status, OrderStatus::Paid);
+    assert_eq!(stock_of(&record).await, Some(3));
+}
+
+#[laravel::test]
+async fn stripe_webhooks_settle_checkouts(app: Application) {
+    connect_stripe().await;
+    let _http = fake_stripe(vec![(
+        "GET",
+        "/v1/checkout/sessions/cs_hook",
+        200,
+        checkout_session("cs_hook", json!({})),
+    )]);
+    let record = lamp("5", Some(0)).await;
+    let paid = order_with(json!({ "stripe_session_id": "cs_hook" })).await;
+    let expired = order_with(json!({ "stripe_session_id": "cs_gone" })).await;
+    item_for(&expired, Some(&record), 1, 1).await;
+
+    webhook(&app, "checkout.session.completed", "cs_hook").await.assert_ok();
+    webhook(&app, "checkout.session.expired", "cs_gone").await.assert_ok();
+    webhook(&app, "checkout.session.async_payment_failed", "cs_nobody")
+        .await
+        .assert_ok();
+
+    assert_eq!(reload(&paid).await.status, OrderStatus::Paid);
+    assert_eq!(reload(&expired).await.status, OrderStatus::Cancelled);
+    assert_eq!(stock_of(&record).await, Some(1));
+}
+
+#[laravel::test]
+async fn a_paid_order_tells_the_owner_thanks_the_customer_and_fires_webhooks(_app: Application) {
+    connect_stripe().await;
+    configure_mail().await;
+    save(json!({
+        "contact_email": "owner@acme.test",
+        "slack_webhook_url": "https://93.184.216.34/services/T/B/x",
+    }))
+    .await;
+    create!(Webhook::factory() {
+        name: "CRM",
+        url: "https://93.184.216.34/hooks/crm",
+        secret: webhooks::encrypted_secret("whsec_orders").unwrap(),
+        events: Json(vec!["order.paid".to_owned()]),
+        active: true,
+    })
+    .await
+    .unwrap();
+    let mail = mail::fake();
+    let queue = queue::fake();
+    let _http = fake_stripe(vec![(
+        "GET",
+        "/v1/checkout/sessions/cs_notify",
+        200,
+        checkout_session("cs_notify", json!({})),
+    )]);
+    let order = order_with(json!({ "stripe_session_id": "cs_notify", "reference": "MAIL0001" })).await;
+    item_for(&order, None, 2, 0).await;
+
+    orders::fulfil("cs_notify").await.unwrap();
+    orders::fulfil("cs_notify").await.unwrap();
+
+    mail.assert_queued_times::<OrderReceived>(1);
+    mail.assert_queued_where::<OrderReceived>(|email| {
+        email.has_to("owner@acme.test") && email.subject() == "New order MAIL0001"
+    });
+    mail.assert_queued_times::<OrderConfirmation>(1);
+    mail.assert_queued_where::<OrderConfirmation>(|email| {
+        email.has_to("buyer@example.com") && email.subject().contains("MAIL0001")
+    });
+    queue.assert_pushed_times::<PostOrderToSlack>(1);
+    queue.assert_pushed_times::<DeliverWebhook>(1);
+}
+
+#[laravel::test]
+async fn the_customer_is_not_emailed_while_mail_is_not_set_up(_app: Application) {
+    connect_stripe().await;
+    let mail = mail::fake();
+    let _http = fake_stripe(vec![(
+        "GET",
+        "/v1/checkout/sessions/cs_quiet",
+        200,
+        checkout_session("cs_quiet", json!({})),
+    )]);
+    order_with(json!({ "stripe_session_id": "cs_quiet" })).await;
+
+    orders::fulfil("cs_quiet").await.unwrap();
+
+    mail.assert_queued_times::<OrderConfirmation>(0);
+}
+
+#[laravel::test]
+async fn order_messages_list_the_items_address_and_link(_app: Application) {
+    let mut order = Order::factory().paid().create().await.unwrap();
+    update!(order {
+        reference: "SLCK0001".to_owned(),
+        name: Some("Ada <Shopper>".to_owned()),
+        oversold: true,
+        shipping_address: Some(
+            json!({ "name": "Ada Shopper", "address": { "line1": "1 Main St", "city": "Toronto" } })
+        ),
+    })
+    .await
+    .unwrap();
+    item_for(&order, None, 2, 0).await;
+    update!(OrderItem::query() { name: "Lamp & shade".to_owned() })
+        .await
+        .unwrap();
+
+    let payload = orders::slack_payload(&order).await.unwrap();
+    assert_eq!(payload["text"], "New order SLCK0001");
+    let summary = payload["blocks"][1]["text"]["text"].as_str().unwrap();
+    assert!(summary.contains("Ada &lt;Shopper&gt;") && summary.contains("Lamp &amp; shade × 2"));
+    assert_eq!(payload["blocks"][2]["elements"][0]["url"], orders::admin_url(&order));
+
+    let data = orders::order_data(&order).await.unwrap();
+    assert_eq!(data["reference"], "SLCK0001");
+    assert_eq!(data["items"][0]["quantity"], 2);
+    assert_eq!(data["admin_url"], orders::admin_url(&order));
+}
+
+#[laravel::test]
+async fn the_success_page_confirms_the_order_only_to_whoever_placed_it(app: Application) {
+    connect_stripe().await;
+    let _http = fake_stripe(vec![
+        (
+            "GET",
+            "/v1/checkout/sessions/cs_done",
+            200,
+            checkout_session("cs_done", json!({})),
+        ),
+        (
+            "GET",
+            "/v1/checkout/sessions/cs_member",
+            200,
+            checkout_session("cs_member", json!({ "payment_status": "unpaid" })),
+        ),
+        (
+            "GET",
+            "/v1/checkout/sessions/cs_private",
+            200,
+            checkout_session("cs_private", json!({})),
+        ),
+        (
+            "GET",
+            "/v1/checkout/sessions/cs_offline",
+            500,
+            json!({ "error": { "message": "Stripe is down" } }),
+        ),
+    ]);
+    let order = order_with(json!({ "stripe_session_id": "cs_done", "reference": "WXYZ9876" })).await;
+    item_for(&order, None, 1, 0).await;
+
+    let response = app
+        .get("/checkout/success?session_id=cs_done")
+        .with_session(json!({ orders::LAST_ORDER_KEY: order.id, "cart": { "5": 1 } }))
+        .await;
+    response
+        .assert_ok()
+        .assert_see("Your order WXYZ9876 is confirmed.")
+        .assert_see("Walnut lamp")
+        .assert_session_missing("cart");
+    assert_eq!(reload(&order).await.status, OrderStatus::Paid);
+
+    let member = create!(User::factory() {}).await.unwrap();
+    order_with(json!({ "stripe_session_id": "cs_member", "user_id": member.id })).await;
+    app.get("/checkout/success?session_id=cs_member")
+        .acting_as(&member)
+        .await
+        .assert_see("Your payment is being processed. We will email you once it clears.");
+
+    order_with(json!({ "stripe_session_id": "cs_private", "reference": "SECRET01" })).await;
+    let stranger = app
+        .get("/checkout/success?session_id=cs_private")
+        .with_session(json!({ "cart": { "5": 1 } }))
+        .await;
+    stranger
+        .assert_ok()
+        .assert_see("Your order has been received.")
+        .assert_dont_see("SECRET01");
+    assert!(stranger.session("cart").is_some());
+
+    let offline = order_with(json!({ "stripe_session_id": "cs_offline" })).await;
+    app.get("/checkout/success?session_id=cs_offline")
+        .with_session(json!({ orders::LAST_ORDER_KEY: offline.id }))
+        .await
+        .assert_ok()
+        .assert_see("We are confirming your payment with the bank. This page will show your order once it does.");
+}
+
+#[laravel::test]
+async fn reconciling_settles_checkouts_that_never_reached_the_site(app: Application) {
+    let stale = |session: Option<&'static str>, reference: &'static str| async move {
+        let mut order = order_with(json!({ "stripe_session_id": session, "reference": reference })).await;
+        update!(order {
+            stripe_session_id: session.map(str::to_owned),
+            expires_at: Some((laravel::now() - 10.minutes()).timestamp()),
+        })
+        .await
+        .unwrap();
+        order
+    };
+    let untouched = stale(Some("cs_waiting"), "WAIT0001").await;
+    app.command("wireup:reconcile-orders").await.assert_successful();
+    assert_eq!(reload(&untouched).await.status, OrderStatus::Pending);
+
+    connect_stripe().await;
+    let http = fake_stripe(vec![
+        (
+            "GET",
+            "/v1/checkout/sessions/cs_complete",
+            200,
+            checkout_session("cs_complete", json!({})),
+        ),
+        (
+            "GET",
+            "/v1/checkout/sessions/cs_open",
+            200,
+            checkout_session("cs_open", json!({ "status": "open" })),
+        ),
+        (
+            "GET",
+            "/v1/checkout/sessions/cs_expired",
+            200,
+            checkout_session("cs_expired", json!({ "status": "expired" })),
+        ),
+        (
+            "POST",
+            "/v1/checkout/sessions/cs_open/expire",
+            200,
+            checkout_session("cs_open", json!({ "status": "expired" })),
+        ),
+        (
+            "GET",
+            "/v1/checkout/sessions/cs_waiting",
+            500,
+            json!({ "error": { "message": "Stripe is down" } }),
+        ),
+    ]);
+    let completed = stale(Some("cs_complete"), "DONE0001").await;
+    let open = stale(Some("cs_open"), "OPEN0001").await;
+    let expired = stale(Some("cs_expired"), "GONE0001").await;
+    let orphan = stale(None, "LOST0001").await;
+    let recent = order_with(json!({ "stripe_session_id": "cs_recent" })).await;
+
+    app.command("wireup:reconcile-orders")
+        .await
+        .assert_successful()
+        .assert_output_contains("Checked 5 unfinished orders.")
+        .assert_error_output_contains("Could not check order WAIT0001 with Stripe.");
+
+    assert_eq!(reload(&completed).await.status, OrderStatus::Paid);
+    assert_eq!(reload(&open).await.status, OrderStatus::Cancelled);
+    assert_eq!(reload(&expired).await.status, OrderStatus::Cancelled);
+    assert_eq!(reload(&orphan).await.status, OrderStatus::Cancelled);
+    assert_eq!(reload(&recent).await.status, OrderStatus::Pending);
+    assert_eq!(reload(&untouched).await.status, OrderStatus::Pending);
+    assert_eq!(sent(&http, "POST", "/v1/checkout/sessions/cs_open/expire").len(), 1);
+}
+
+#[laravel::test]
+async fn week_old_unpaid_checkouts_are_deleted(app: Application) {
+    let record = lamp("5", Some(1)).await;
+    let mut make = Vec::new();
+    for (status, paid) in [
+        ("cancelled", false),
+        ("pending", false),
+        ("refunded", true),
+        ("cancelled", true),
+    ] {
+        let mut order =
+            order_with(json!({ "stripe_session_id": format!("cs_{}", make.len()), "status": status })).await;
+        update!(order {
+            created_at: laravel::now() - 8.days(),
+            paid_at: paid.then(|| laravel::now().timestamp()),
+        })
+        .await
+        .unwrap();
+        make.push(order);
+    }
+    item_for(&make[1], Some(&record), 2, 2).await;
+    let recent = order_with(json!({ "stripe_session_id": "cs_recent", "status": "cancelled" })).await;
+
+    app.command("wireup:prune-abandoned-orders")
+        .await
+        .assert_successful()
+        .assert_output_contains("Deleted 2 abandoned checkouts.");
+
+    assert!(Order::find(make[0].id).await.unwrap().is_none());
+    assert!(Order::find(make[1].id).await.unwrap().is_none());
+    assert!(Order::find(make[2].id).await.unwrap().is_some());
+    assert!(Order::find(make[3].id).await.unwrap().is_some());
+    assert!(Order::find(recent.id).await.unwrap().is_some());
+    assert_eq!(stock_of(&record).await, Some(3));
+    assert_eq!(OrderItem::query().count().await.unwrap(), 0);
+}
+
+#[laravel::test]
+async fn record_pages_show_the_buy_box_and_the_header_shows_the_cart(app: Application) {
+    let fields = json!([
+        { "key": "heading", "type": "text", "translatable": true, "label": { "en": "Heading" }, "placement": "main" },
+        { "key": "current_price", "type": "money", "translatable": false, "label": { "en": "Price" }, "placement": "sidebar" },
+    ]);
+    let record_type = sellable_type(Some(fields), true).await;
+    let record = sellable_in(
+        &record_type,
+        json!({ "heading": { "en": "Walnut lamp" }, "current_price": "12.50" }),
+        Some(4),
+    )
+    .await;
+    let url = format!("/{}/{}", record_type.slug_prefix, record.slug().await.unwrap());
+
+    app.get(&url)
+        .await
+        .assert_ok()
+        .assert_dont_see("data-buy-box")
+        .assert_dont_see("data-cart-icon");
+
+    connect_stripe().await;
+    app.get(&url)
+        .with_session(cart(&[(&record, 2)]))
+        .await
+        .assert_ok()
+        .assert_see_html("data-buy-box")
+        .assert_see_html(&format!("action=\"/cart/add/{}\"", record.id))
+        .assert_see_html("max=\"4\"")
+        .assert_see("2 in your cart")
+        .assert_see_html("aria-label=\"Cart (2)\"");
+}

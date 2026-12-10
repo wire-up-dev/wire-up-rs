@@ -35,6 +35,7 @@ pub async fn themed_errors(request: Request, next: Next) -> Response {
         signed_in,
         impersonating: None,
         member: None,
+        cart_count: 0,
     };
 
     match site::error_page(code, &current).await {

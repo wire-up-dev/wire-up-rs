@@ -6,6 +6,7 @@ use serde_json::Value;
 use crate::localization;
 use crate::models::behaviours::PageLayout;
 use crate::services::menu_resolver::{MenuForDisplay, MenuItem, MenuResolver};
+use crate::services::shop;
 use crate::services::site_settings::{MenuGroup, SiteSettings, group_menu_items};
 use crate::services::theme_css::{self, ThemeHead};
 use crate::theme;
@@ -37,6 +38,7 @@ pub struct HeaderView {
     pub show_mobile_menu: bool,
     pub languages: Vec<Language>,
     pub theme_toggle: bool,
+    pub cart: Option<CartLink>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -110,6 +112,13 @@ pub struct CurrentRequest {
     pub signed_in: bool,
     pub impersonating: Option<String>,
     pub member: Option<(String, String)>,
+    pub cart_count: u32,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct CartLink {
+    pub url: String,
+    pub count: u32,
 }
 
 fn setting_string(settings: &SiteSettings, key: &str, default: &str) -> String {
@@ -180,6 +189,14 @@ pub async fn header(
         .cloned()
         .collect();
     let logos = settings.logos_for_surface("logo_header", "header_bg");
+    let cart = if shop::is_open(settings).await? {
+        Some(CartLink {
+            url: localization::url("/cart").await,
+            count: request.cart_count,
+        })
+    } else {
+        None
+    };
 
     Ok(HeaderView {
         layout: setting_string(settings, "header_layout", theme::DEFAULT_HEADER_LAYOUT),
@@ -190,7 +207,7 @@ pub async fn header(
         logo_height: settings.header_logo_height(),
         nav_size: setting_string(settings, "header_nav_size", theme::DEFAULT_HEADER_NAV_SIZE),
         nav_hover: setting_string(settings, "header_nav_hover", theme::DEFAULT_HEADER_NAV_HOVER),
-        show_mobile_menu: !items.is_empty() || localization::active_locales().await.len() > 1,
+        show_mobile_menu: !items.is_empty() || localization::active_locales().await.len() > 1 || cart.is_some(),
         items,
         links,
         buttons,
@@ -199,6 +216,7 @@ pub async fn header(
         logo_dark: logos.dark.map(|logo| logo.url()),
         languages: languages(language_urls, request).await,
         theme_toggle: settings.theme_toggle_enabled(),
+        cart,
     })
 }
 

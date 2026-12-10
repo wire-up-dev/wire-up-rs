@@ -32,6 +32,7 @@ pub mod records;
 pub mod redirects;
 pub mod roles;
 pub mod share_images;
+pub mod shop_site;
 pub mod site;
 pub mod social;
 pub mod stripe_integration;

@@ -1,0 +1,75 @@
+{% extends "site.layout" %}
+{% block content %}
+{% set primary_button = "wire-btn inline-flex cursor-pointer items-center justify-center rounded-(--wire-btn-radius) bg-(--wire-primary-bg) px-6 py-3 text-base font-medium text-(--wire-primary-text) transition [--wire-btn-border:var(--wire-primary-border)] hover:opacity-90 disabled:opacity-50" %}
+<section class="w-full" data-cart>
+    <div class="mx-auto max-w-3xl px-(--wire-gutter) py-16">
+        <h1 class="text-(length:--wire-heading-size) tracking-tight">{{ title }}</h1>
+
+        {% if session("warning") %}
+            <p role="alert" class="mt-6 rounded-(--wire-radius) border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-800 dark:text-amber-200">{{ session("warning") }}</p>
+        {% endif %}
+
+        {% if not lines %}
+            <div class="mt-8 flex flex-col items-start gap-4">
+                <p>{{ t("Your cart is empty.") }}</p>
+                <a href="{{ home_url }}" class="text-(--wire-accent) underline">{{ t("Continue shopping") }}</a>
+            </div>
+        {% else %}
+            <ul class="mt-8 divide-y divide-current/10 border-y border-current/10">
+                {% for line in lines %}
+                    <li class="flex flex-wrap items-center gap-4 py-5" data-cart-line="{{ line.id }}">
+                        <div class="min-w-0 flex-1">
+                            {% if line.url %}
+                                <a href="{{ line.url }}" class="font-medium hover:underline">{{ line.heading }}</a>
+                            {% else %}
+                                <span class="font-medium">{{ line.heading }}</span>
+                            {% endif %}
+                            <p class="text-sm opacity-70">{{ line.unit }}</p>
+                        </div>
+
+                        <form method="POST" action="{{ line.update_url }}" data-cart-quantity>
+                            {{ csrf_field() }}
+                            <label class="sr-only" for="cart-quantity-{{ line.id }}">{{ t("Quantity") }}</label>
+                            <input
+                                id="cart-quantity-{{ line.id }}"
+                                name="quantity"
+                                type="number"
+                                min="0"
+                                max="{{ line.max }}"
+                                step="1"
+                                value="{{ line.quantity }}"
+                                onchange="this.form.requestSubmit()"
+                                class="wire-field w-20 rounded-(--wire-btn-radius) bg-(--wire-input-bg) px-3 py-2 text-base text-(--wire-input-text) focus:outline-none"
+                            >
+                        </form>
+
+                        <span class="w-24 text-end font-medium tabular-nums">{{ line.amount }}</span>
+
+                        <form method="POST" action="{{ line.remove_url }}">
+                            {{ csrf_field() }}
+                            <button type="submit" aria-label="{{ line.remove_label }}" class="cursor-pointer rounded-(--wire-btn-radius) p-1.5 opacity-70 transition hover:opacity-100 focus-visible:outline-2 focus-visible:outline-current">
+                                {{ icon("x-mark", class="size-5") }}
+                            </button>
+                        </form>
+                    </li>
+                {% endfor %}
+            </ul>
+
+            <div class="mt-6 flex items-center justify-between text-lg">
+                <span>{{ t("Subtotal") }}</span>
+                <span class="font-semibold tabular-nums" data-cart-subtotal>{{ subtotal }}</span>
+            </div>
+            <p class="mt-1 text-sm opacity-70">{{ t("Shipping and taxes are worked out at checkout.") }}</p>
+
+            {% if error("checkout") %}
+                <p role="alert" class="mt-6 rounded-(--wire-radius) bg-red-100 px-3 py-2 text-sm font-medium text-red-700" data-checkout-error>{{ error("checkout") }}</p>
+            {% endif %}
+
+            <form method="POST" action="{{ checkout_url }}" class="mt-8 flex justify-end" onsubmit="this.querySelector('button').disabled = true">
+                {{ csrf_field() }}
+                <button type="submit" class="{{ primary_button }}">{{ t("Checkout") }}</button>
+            </form>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}

@@ -20,6 +20,9 @@
                 <span class="line-through opacity-50">{{ field.compare }}</span>
             {% endif %}
         </div>
+        {% if record.buy_box %}
+            {% include "site.records.buy-box" %}
+        {% endif %}
     </div>
 {% elif field.kind == "text" %}
     <div data-field="{{ field.key }}">

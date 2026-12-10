@@ -1,0 +1,16 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as components %}
+
+{% block content %}
+    <h1>{{ details.heading }}</h1>
+    <p>{{ details.intro }}</p>
+    {% if details.oversold %}
+        {% call components.panel() %}{{ details.oversold }}{% endcall %}
+    {% endif %}
+    {% include "mail.order-items" %}
+    {% if details.address %}
+        <p><strong>{{ details.address_label }}</strong><br>{{ details.address.name }}<br>{{ details.address.lines }}</p>
+    {% endif %}
+    {{ components.button(details.view_label, details.view_url) }}
+    <p>{{ details.regards }}<br>{{ details.brand }}</p>
+{% endblock %}

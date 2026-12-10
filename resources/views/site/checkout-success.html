@@ -1,0 +1,38 @@
+{% extends "site.layout" %}
+{% block content %}
+<section class="w-full" data-checkout-success>
+    <div class="mx-auto max-w-2xl px-(--wire-gutter) py-16">
+        <h1 class="text-(length:--wire-heading-size) tracking-tight">{{ title }}</h1>
+
+        {% if not order %}
+            <p class="mt-6">{{ description }}</p>
+        {% else %}
+            <p class="mt-6">{{ order.message }}</p>
+
+            <ul class="mt-8 divide-y divide-current/10 border-y border-current/10">
+                {% for item in order["items"] %}
+                    <li class="flex items-center justify-between gap-4 py-4">
+                        <span>{{ item.name }} <span class="opacity-70">× {{ item.quantity }}</span></span>
+                        <span class="tabular-nums">{{ item.amount }}</span>
+                    </li>
+                {% endfor %}
+            </ul>
+
+            <dl class="mt-6 grid grid-cols-2 gap-y-2">
+                {% if order.shipping %}
+                    <dt>{{ t("Shipping") }}</dt>
+                    <dd class="text-end tabular-nums">{{ order.shipping }}</dd>
+                {% endif %}
+                {% if order.tax %}
+                    <dt>{{ t("Tax") }}</dt>
+                    <dd class="text-end tabular-nums">{{ order.tax }}</dd>
+                {% endif %}
+                <dt class="font-semibold">{{ t("Total") }}</dt>
+                <dd class="text-end font-semibold tabular-nums">{{ order.total }}</dd>
+            </dl>
+        {% endif %}
+
+        <a href="{{ home_url }}" class="mt-10 inline-block text-(--wire-accent) underline">{{ t("Continue shopping") }}</a>
+    </div>
+</section>
+{% endblock %}

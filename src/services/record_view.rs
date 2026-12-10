@@ -11,6 +11,7 @@ use crate::models::{
 use crate::services::block_html_sanitizer;
 use crate::services::media_urls::{image_url, media_image_srcset, media_image_url};
 use crate::services::record_field_text::{self, EMPTY, text_of};
+use crate::services::shop;
 use crate::services::site_settings::SiteSettings;
 
 const PLACEHOLDER: &str = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR4nGNgYAAAAAMAASsJTYQAAAAASUVORK5CYII=";
@@ -36,6 +37,8 @@ pub struct RecordDetail {
     pub has_sidebar: bool,
     pub main: Vec<Value>,
     pub sidebar: Vec<Value>,
+    pub buy_box: Option<Value>,
+    pub loose_buy_box: bool,
 }
 
 pub async fn cards(
@@ -152,7 +155,14 @@ pub async fn detail(record: &Record, record_type: &RecordType) -> laravel::Resul
         sidebar.extend(field_view(record, record_type, field, true).await?);
     }
 
+    let buy_box = buy_box(record, record_type).await?;
+    let price_shown = record_type
+        .field_by_key(PRICE_FIELD)
+        .is_some_and(|field| record_type.placement_for(&field) != FieldPlacement::Hidden);
+
     Ok(RecordDetail {
+        loose_buy_box: buy_box.is_some() && !price_shown,
+        buy_box,
         type_key: record_type.key.clone(),
         sr_heading: heading_field
             .as_ref()
@@ -164,6 +174,19 @@ pub async fn detail(record: &Record, record_type: &RecordType) -> laravel::Resul
         main,
         sidebar,
     })
+}
+
+async fn buy_box(record: &Record, record_type: &RecordType) -> laravel::Result<Option<Value>> {
+    if !shop::accepts(record, record_type, &SiteSettings::current().await?).await? {
+        return Ok(None);
+    }
+
+    Ok(Some(json!({
+        "id": record.id,
+        "action": localization::url(&format!("/cart/add/{}", record.id)).await,
+        "cart_url": localization::url("/cart").await,
+        "max": shop::max_quantity(record),
+    })))
 }
 
 async fn field_view(

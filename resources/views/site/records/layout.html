@@ -17,6 +17,10 @@
                 {% for field in record.main %}
                     {% include "site.records.field" %}
                 {% endfor %}
+
+                {% if record.loose_buy_box and not record.has_sidebar %}
+                    {% include "site.records.buy-box" %}
+                {% endif %}
             </div>
 
             {% if record.has_sidebar %}
@@ -24,6 +28,10 @@
                     {% for field in record.sidebar %}
                         {% include "site.records.field" %}
                     {% endfor %}
+
+                    {% if record.loose_buy_box %}
+                        {% include "site.records.buy-box" %}
+                    {% endif %}
                 </aside>
             {% endif %}
         </div>

@@ -6,7 +6,8 @@ use crate::http::handlers::{
     access_tokens, account, admin, admin_account, admin_placeholders, admin_search, app_integrations, auth,
     block_sources, booking_settings, booking_site, bookings_admin, categories, content_types, cookie_consent, design,
     error_reports, forms, general_settings, identity, images, inbox, integrations, media, menus, pages, passkeys,
-    record_library, records, redirects, roles, site, social, stripe_integration, translations, ui, users, webhooks,
+    record_library, records, redirects, roles, shop_site, site, social, stripe_integration, translations, ui, users,
+    webhooks,
 };
 use crate::http::middleware::{SECURITY_PATH, cache_public_pages, only_admins, require_two_factor};
 
@@ -32,6 +33,12 @@ pub fn routes(route: &mut Router) {
         .middleware(Throttle::per_minute(60));
     route.post("/booking/manage/{token}/move", booking_site::move_booking);
     route.post("/booking/manage/{token}/cancel", booking_site::cancel);
+    route.get("/cart", shop_site::show);
+    route.post("/cart/add/{record}", shop_site::add);
+    route.post("/cart/{record}", shop_site::update);
+    route.post("/cart/{record}/remove", shop_site::remove);
+    route.post("/checkout", shop_site::checkout);
+    route.get("/checkout/success", shop_site::success);
 
     route.middleware(RedirectIfAuthenticated).group(|route| {
         route.get("/register", auth::show_register);
