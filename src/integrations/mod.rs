@@ -112,6 +112,14 @@ pub const INTEGRATIONS: [Integration; 15] = [
     },
 ];
 
+pub const MAIL_DISCONNECTS: [&str; 5] = [
+    "mail_host",
+    "mail_username",
+    "mail_password",
+    "mail_from_address",
+    "mail_from_name",
+];
+
 pub const MAIL_REQUIRED_SETTINGS: [&str; 4] = ["mail_host", "mail_username", "mail_password", "mail_from_address"];
 
 fn keys_where(matches: impl Fn(SettingKind) -> bool) -> Vec<&'static str> {

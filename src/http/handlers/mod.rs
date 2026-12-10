@@ -14,6 +14,7 @@ pub mod design;
 pub mod general_settings;
 pub mod identity;
 pub mod images;
+pub mod integrations;
 pub mod mcp;
 pub mod media;
 pub mod menus;

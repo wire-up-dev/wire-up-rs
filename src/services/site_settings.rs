@@ -498,8 +498,7 @@ impl SiteSettings {
     }
 
     pub fn mail_configured(&self) -> bool {
-        self.smtp_settings_complete()
-            || !matches!(laravel::config().mail.default.as_str(), "" | "log" | "null" | "array")
+        self.smtp_settings_complete() || crate::services::mailer::has_fallback_transport()
     }
 
     pub fn smtp_settings_complete(&self) -> bool {

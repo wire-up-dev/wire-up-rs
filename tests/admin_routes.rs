@@ -138,6 +138,9 @@ const ROUTES: &[AdminRoute] = &[
     get("/admin/settings/translations", SETTINGS),
     write("PUT", "/admin/settings/translations", SETTINGS_EDIT),
     get("/admin/settings/integrations", SETTINGS),
+    write("PUT", "/admin/settings/integrations/mail", SETTINGS_EDIT),
+    write("POST", "/admin/settings/integrations/mail/test", SETTINGS_EDIT),
+    write("DELETE", "/admin/settings/integrations/mail", SETTINGS_EDIT),
     get("/admin/settings/webhooks", SETTINGS),
     get("/admin/settings/updates", SETTINGS),
     get("/admin/settings/backups", SETTINGS),
@@ -343,12 +346,12 @@ async fn placeholder_pages_show_their_title_and_settings_tabs(app: Application) 
         .acting_as(&owner)
         .await
         .assert_redirect_to("/admin/settings/general");
-    app.get("/admin/settings/integrations")
+    app.get("/admin/settings/webhooks")
         .acting_as(&owner)
         .await
         .assert_inertia()
         .component("Placeholder")
-        .equals("title", "App Integrations")
+        .equals("title", "Webhooks")
         .equals("settings", true);
     app.get("/admin/records/missing")
         .acting_as(&owner)

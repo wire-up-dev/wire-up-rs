@@ -17,6 +17,7 @@ pub mod image_service;
 pub mod impersonation;
 pub mod invitations;
 pub mod lucide;
+pub mod mailer;
 pub mod media_import;
 pub mod media_store;
 pub mod media_urls;

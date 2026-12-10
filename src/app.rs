@@ -15,6 +15,8 @@ pub fn configure() -> ApplicationBuilder {
     Application::configure()
         .with_migrations(migrations())
         .with_schema(laravel::db::schema!("database/schema"))
+        .with_config(|config, _| crate::services::mailer::configure(&mut config.mail))
+        .with_services(|app| crate::services::mailer::register(app.mail()))
         .with_auth(|auth, _| {
             auth.session::<model::Users<User>>();
         })

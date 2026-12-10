@@ -4,8 +4,8 @@ use laravel::prelude::*;
 
 use crate::http::handlers::{
     access_tokens, account, admin, admin_account, admin_placeholders, admin_search, auth, block_sources, categories,
-    content_types, cookie_consent, design, general_settings, identity, images, media, menus, pages, passkeys,
-    record_library, records, redirects, roles, site, social, translations, ui, users,
+    content_types, cookie_consent, design, general_settings, identity, images, integrations, media, menus, pages,
+    passkeys, record_library, records, redirects, roles, site, social, translations, ui, users,
 };
 use crate::http::middleware::{SECURITY_PATH, cache_public_pages, only_admins, require_two_factor};
 
@@ -100,6 +100,10 @@ pub fn routes(route: &mut Router) {
             route.delete("/admin/settings/page-cache", general_settings::clear_page_cache);
             route.get("/admin/settings/identity", identity::edit);
             route.put("/admin/settings/identity", identity::update);
+            route.get("/admin/settings/integrations", integrations::edit);
+            route.put("/admin/settings/integrations/mail", integrations::update_mail);
+            route.post("/admin/settings/integrations/mail/test", integrations::test_mail);
+            route.delete("/admin/settings/integrations/mail", integrations::disconnect_mail);
             route.get("/admin/settings/social", social::edit);
             route.put("/admin/settings/social", social::update);
             route.get("/admin/settings/cookie-consent", cookie_consent::edit);
