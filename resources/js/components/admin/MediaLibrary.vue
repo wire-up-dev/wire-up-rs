@@ -17,6 +17,7 @@ import {
     Switch,
     Text,
 } from '@/components/ui';
+import PexelsBrowser from '@/components/admin/PexelsBrowser.vue';
 import { analyzeFile, fileMd5 } from '@/lib/file-analysis';
 import { getJson, postJson, sendJson, uploadForm, ValidationFailed } from '@/lib/http';
 import {
@@ -34,6 +35,7 @@ interface LibraryPage {
     items: MediaItem[];
     has_more: boolean;
     limits: { image: number; video: number };
+    pexels: boolean;
 }
 
 interface Usage {
@@ -56,6 +58,8 @@ const loaded = ref(false);
 const loading = ref(false);
 const hasMore = ref(false);
 const limits = ref({ image: 10240, video: 307200 });
+const pexelsConfigured = ref(false);
+const pexelsMode = ref(false);
 const search = ref('');
 const typeFilter = ref('');
 const usage = ref('');
@@ -110,6 +114,11 @@ const accept = computed(() => {
 const showFilters = computed(() => singleKind.value === null || mediaLibrary.gallery);
 const hasFilters = computed(() => (singleKind.value === null && typeFilter.value !== '') || usage.value !== '');
 const first = computed(() => selected.value[0] ?? null);
+const pexelsKinds = computed(() =>
+    (['image', 'video'] as const).filter(
+        (kind) => mediaLibrary.types.length === 0 || mediaLibrary.types.includes(kind),
+    ),
+);
 const deletableCount = computed(() => selected.value.length - blocked.value.length);
 
 function resetFilters() {
@@ -152,6 +161,7 @@ async function load(more = false) {
         items.value = more ? [...items.value, ...page.items] : page.items;
         hasMore.value = page.has_more;
         limits.value = page.limits;
+        pexelsConfigured.value = page.pexels;
         loaded.value = true;
     } catch {
         toast({ variant: 'danger', text: 'The media library could not be loaded.' });
@@ -183,6 +193,7 @@ watch(
         }
 
         selected.value = [...mediaLibrary.selected];
+        pexelsMode.value = false;
         search.value = '';
         items.value = [];
         loaded.value = false;
@@ -191,6 +202,14 @@ watch(
         reload();
     },
 );
+
+function pexelsImported(media: MediaItem) {
+    pexelsMode.value = false;
+    search.value = '';
+    resetFilters();
+    reload();
+    add(media, false);
+}
 
 function isSelected(id: number): boolean {
     return selected.value.some((item) => item.id === id);
@@ -534,7 +553,8 @@ onBeforeUnmount(() => {
         :dismissible="false"
         class="w-[calc(100vw-2rem)] max-w-7xl sm:w-[calc(100vw-4rem)]"
     >
-        <div class="grid gap-6 md:grid-cols-7">
+        <PexelsBrowser v-if="pexelsMode" :kinds="pexelsKinds" @close="pexelsMode = false" @imported="pexelsImported" />
+        <div v-else class="grid gap-6 md:grid-cols-7">
             <div class="md:col-span-5">
                 <div class="mb-6 flex flex-col justify-between gap-4 md:flex-row md:items-center md:gap-6">
                     <div class="flex flex-wrap items-center gap-3">
@@ -576,14 +596,36 @@ onBeforeUnmount(() => {
                             usage === 'used' ? 'In use' : 'Not used'
                         }}</Badge>
                     </div>
-                    <Input
-                        v-model="search"
-                        icon="magnifying-glass"
-                        size="sm"
-                        placeholder="Search..."
-                        clearable
-                        class="md:max-w-64"
-                    />
+                    <div class="flex items-center gap-3">
+                        <Input
+                            v-model="search"
+                            icon="magnifying-glass"
+                            size="sm"
+                            placeholder="Search..."
+                            clearable
+                            class="md:max-w-64"
+                        />
+                        <Button
+                            v-if="pexelsConfigured && pexelsKinds.length > 0"
+                            size="sm"
+                            square
+                            variant="filled"
+                            tooltip="Search in Pexels"
+                            aria-label="Search in Pexels"
+                            @click="pexelsMode = true"
+                        >
+                            <svg viewBox="0 0 48 48" class="size-4.5" aria-hidden="true">
+                                <path
+                                    fill="#05A081"
+                                    d="M8 0h32a8 8 0 0 1 8 8v32a8 8 0 0 1-8 8H8a8 8 0 0 1-8-8V8a8 8 0 0 1 8-8Z"
+                                />
+                                <path
+                                    fill="#fff"
+                                    d="M18 13h9a8.5 8.5 0 0 1 0 17h-4.5v5H18V13Zm4.5 4v9H27a4.5 4.5 0 1 0 0-9h-4.5Z"
+                                />
+                            </svg>
+                        </Button>
+                    </div>
                 </div>
 
                 <label
@@ -777,6 +819,18 @@ onBeforeUnmount(() => {
                                         <dt class="text-zinc-500 dark:text-zinc-400">Uploaded at</dt>
                                         <dd class="text-zinc-700 dark:text-zinc-300">
                                             {{ uploadedAt(first.created_at) }}
+                                        </dd>
+                                    </div>
+                                    <div v-if="first.credit" class="flex items-center justify-between gap-2 py-2">
+                                        <dt class="shrink-0 text-zinc-500 dark:text-zinc-400">Credit</dt>
+                                        <dd class="truncate">
+                                            <a
+                                                :href="first.credit.url || 'https://www.pexels.com'"
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                class="text-zinc-500 underline hover:no-underline dark:text-zinc-400"
+                                                >Photo by {{ first.credit.name }} on Pexels</a
+                                            >
                                         </dd>
                                     </div>
                                 </dl>

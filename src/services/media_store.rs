@@ -159,10 +159,11 @@ pub struct UploadDetails<'a> {
     pub height: Option<u32>,
     pub duration: Option<u64>,
     pub alt_text: Option<String>,
-    pub thumbnail: Option<&'a UploadedFile>,
+    pub thumbnail: Option<&'a IncomingFile>,
     pub metadata: Option<serde_json::Value>,
 }
 
+#[derive(Debug)]
 pub struct IncomingFile {
     path: PathBuf,
     name: String,
@@ -171,6 +172,15 @@ pub struct IncomingFile {
 }
 
 impl IncomingFile {
+    pub fn new(path: PathBuf, name: impl Into<String>, mime_type: impl Into<String>, size: u64) -> Self {
+        Self {
+            path,
+            name: name.into(),
+            mime_type: Some(mime_type.into()),
+            size,
+        }
+    }
+
     pub fn upload(file: &UploadedFile) -> Self {
         Self {
             path: file.path().to_owned(),
@@ -443,20 +453,21 @@ fn chunks(mut file: tokio::fs::File) -> impl laravel::stream::Stream<Item = std:
     }
 }
 
-async fn store_thumbnail(thumbnail: &UploadedFile, slug: &str, private: bool) -> laravel::Result<Option<String>> {
-    let Some(extension) = thumbnail
-        .content_type()
-        .filter(|mime| matches!(*mime, "image/png" | "image/jpeg" | "image/webp" | "image/gif"))
-        .and(thumbnail.extension())
-    else {
-        return Ok(None);
+async fn store_thumbnail(thumbnail: &IncomingFile, slug: &str, private: bool) -> laravel::Result<Option<String>> {
+    let extension = match thumbnail.mime_type.as_deref() {
+        Some("image/png") => "png",
+        Some("image/jpeg") => "jpg",
+        Some("image/webp") => "webp",
+        Some("image/gif") => "gif",
+        _ => return Ok(None),
     };
-    let name = format!("{}_{slug}_thumb.{extension}", laravel::str::uuid());
+    let path = format!("media/{}_{slug}_thumb.{extension}", laravel::str::uuid());
 
     storage::disk(media_disk(private))?
-        .put_file_as("media", thumbnail, &name)
-        .await
-        .map(Some)
+        .write_stream(&path, chunks(tokio::fs::File::open(&thumbnail.path).await?))
+        .await?;
+
+    Ok(Some(path))
 }
 
 pub async fn set_privacy(mut media: Media, private: bool) -> laravel::Result<()> {
@@ -530,6 +541,14 @@ pub fn media_json(media: &Media) -> serde_json::Value {
             .filter(|_| !media.is_private)
             .map(crate::blocks::template::media_url),
         "preview_url": preview_url(media),
+        "credit": media
+            .metadata
+            .as_ref()
+            .filter(|metadata| metadata["source"] == "pexels")
+            .map(|metadata| serde_json::json!({
+                "name": metadata["photographer"],
+                "url": metadata["photographer_url"],
+            })),
         "icon": MediaKind::from_value(&media.r#type).map_or("document", MediaKind::icon),
         "created_at": media.created_at,
     })

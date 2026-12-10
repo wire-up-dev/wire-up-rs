@@ -21,3 +21,9 @@ pub struct ShareImages {
     #[env("WIREUP_OG_PATH")]
     pub path: Option<String>,
 }
+
+#[derive(Debug, Clone, Section)]
+pub struct Pexels {
+    #[env("PEXELS_API_KEY")]
+    pub key: Option<String>,
+}

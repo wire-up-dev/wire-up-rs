@@ -14,10 +14,10 @@ use zip::write::SimpleFileOptions;
 
 use crate::localization;
 use crate::models::{Media, User};
-use crate::services::media_store::{self, MediaKind, UploadDetails, UploadError};
-use crate::services::media_usage;
+use crate::services::media_store::{self, IncomingFile, MediaKind, UploadDetails, UploadError};
 use crate::services::site_bundle::media_disk;
 use crate::services::site_exporter::zip_error;
+use crate::services::{media_usage, pexels};
 
 const PER_PAGE: u64 = 20;
 
@@ -54,6 +54,25 @@ pub struct LibraryQuery {
     usage: String,
     #[default]
     offset: u64,
+}
+
+#[laravel::query]
+pub struct PexelsQuery {
+    #[default]
+    query: String,
+    #[default]
+    kind: String,
+    #[default]
+    page: u32,
+}
+
+#[laravel::input]
+#[validate(anyone)]
+pub struct PexelsImport {
+    #[serde(default)]
+    kind: String,
+    #[validate(required)]
+    id: i64,
 }
 
 #[laravel::query]
@@ -143,7 +162,39 @@ pub async fn index(auth: Auth<User>, Query(filters): Query<LibraryQuery>) -> lar
             "image": media_store::upload_cap_kilobytes(&[MediaKind::Image]),
             "video": media_store::upload_cap_kilobytes(&[MediaKind::Video]),
         },
+        "pexels": pexels::configured().await,
     })))
+}
+
+pub async fn pexels_search(auth: Auth<User>, Query(query): Query<PexelsQuery>) -> laravel::Result<Json<Value>> {
+    staff(&auth).await?;
+    let kind = pexels::Kind::from_value(&query.kind).unwrap_or(pexels::Kind::Photo);
+
+    Ok(Json(
+        match pexels::search(kind, &query.query, query.page.max(1)).await {
+            Ok(found) => json!({ "results": found.results, "has_more": found.has_more }),
+            Err(error) => json!({
+                "results": [],
+                "has_more": false,
+                "error": localization::t(&error.to_string()).await,
+            }),
+        },
+    ))
+}
+
+pub async fn pexels_import(auth: Auth<User>, form: ValidRequest<PexelsImport>) -> laravel::Result<Json<Value>> {
+    staff(&auth).await?;
+    let kind = pexels::Kind::from_value(&form.kind).unwrap_or(pexels::Kind::Photo);
+
+    match pexels::import(kind, form.id).await {
+        Ok(media) => Ok(Json(json!({ "media": media_store::media_json(&media) }))),
+        Err(error) => {
+            if let pexels::PexelsError::Upload(UploadError::Failed(failure)) = &error {
+                tracing::warn!(error = %failure, "Pexels import failed");
+            }
+            invalid!(id => localization::t(&error.to_string()).await)
+        }
+    }
 }
 
 pub async fn lookup(auth: Auth<User>, Query(query): Query<LookupQuery>) -> laravel::Result<Json<Value>> {
@@ -315,12 +366,13 @@ pub async fn store(auth: Auth<User>, form: ValidRequest<Upload>) -> laravel::Res
         invalid!(file => localization::t(&UploadError::Unsupported.to_string()).await);
     }
 
+    let thumbnail = form.thumbnail.as_ref().map(IncomingFile::upload);
     let details = UploadDetails {
         width: form.width,
         height: form.height,
         duration: form.duration,
         alt_text: form.alt_text.clone(),
-        thumbnail: form.thumbnail.as_ref(),
+        thumbnail: thumbnail.as_ref(),
         metadata: None,
     };
 

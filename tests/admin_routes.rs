@@ -40,6 +40,8 @@ const ROUTES: &[AdminRoute] = &[
     write("POST", "/admin/media", STAFF),
     get("/admin/media", STAFF),
     get("/admin/media/lookup", STAFF),
+    get("/admin/media/pexels", STAFF),
+    write("POST", "/admin/media/pexels", STAFF),
     get("/admin/media/download", STAFF),
     write("POST", "/admin/media/usages", STAFF),
     write("POST", "/admin/media/delete", STAFF),

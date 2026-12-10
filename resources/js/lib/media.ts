@@ -17,6 +17,7 @@ export interface MediaItem {
     url: string;
     thumbnail_url: string | null;
     preview_url: string | null;
+    credit: { name: string; url: string } | null;
     icon: IconName;
     created_at: string;
 }

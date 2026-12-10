@@ -76,6 +76,8 @@ pub fn routes(route: &mut Router) {
                 .middleware(LimitUploads::megabytes(301));
             route.get("/admin/media", media::index);
             route.get("/admin/media/lookup", media::lookup);
+            route.get("/admin/media/pexels", media::pexels_search);
+            route.post("/admin/media/pexels", media::pexels_import);
             route.get("/admin/media/download", media::download);
             route.post("/admin/media/usages", media::usages);
             route.post("/admin/media/delete", media::destroy);
