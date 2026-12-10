@@ -40,6 +40,7 @@ pub mod revision_history;
 pub mod role_presets;
 pub mod seo;
 pub mod settings;
+pub mod share_images;
 pub mod site_bundle;
 pub mod site_exporter;
 pub mod site_importer;

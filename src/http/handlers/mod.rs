@@ -23,6 +23,7 @@ pub mod record_library;
 pub mod records;
 pub mod redirects;
 pub mod roles;
+pub mod share_images;
 pub mod site;
 pub mod social;
 pub mod translations;

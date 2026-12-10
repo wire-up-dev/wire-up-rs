@@ -13,3 +13,11 @@ pub struct MediaUploads {
     #[env("MEDIA_TRANSFORM_CACHE_MAX_MEGABYTES")]
     pub transform_cache_max_megabytes: Option<u64>,
 }
+
+#[derive(Debug, Clone, Section)]
+pub struct ShareImages {
+    #[env("WIREUP_OG_IMAGES")]
+    pub enabled: Option<bool>,
+    #[env("WIREUP_OG_PATH")]
+    pub path: Option<String>,
+}

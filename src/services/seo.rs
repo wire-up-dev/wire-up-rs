@@ -11,6 +11,7 @@ use crate::models::behaviours::{Content, HasMedia, HasSeo};
 use crate::models::{HasPublishing, HasSlugs, HasTranslations, Page, Record, RecordType};
 use crate::services::breadcrumbs::{self, Crumbable};
 use crate::services::record_schema::RecordSchema;
+use crate::services::share_images;
 use crate::services::site_settings::SiteSettings;
 use crate::services::structured_data;
 
@@ -132,6 +133,10 @@ impl Seo {
 
             if let Some(image) = image {
                 return Ok(Some(self.absolute(image.url())));
+            }
+
+            if let Some(generated) = share_images::url(content, &localization::current_locale()).await? {
+                return Ok(Some(self.absolute(generated)));
             }
         }
 

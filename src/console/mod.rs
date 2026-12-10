@@ -1,4 +1,5 @@
 mod export_site;
+mod generate_share_images;
 mod import_media;
 mod import_site;
 mod inspire;
