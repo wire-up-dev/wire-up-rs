@@ -1,0 +1,292 @@
+<script setup lang="ts">
+import { router } from '@inertiajs/vue3';
+import { ref, watch } from 'vue';
+import BulkBar from '@/components/admin/BulkBar.vue';
+import AdminLayout from '@/layouts/AdminLayout.vue';
+import { modal } from '@/lib/modals';
+import { useSelection } from '@/lib/selection';
+import {
+    Badge,
+    Breadcrumbs,
+    BreadcrumbsItem,
+    Button,
+    Checkbox,
+    Dropdown,
+    Input,
+    Menu,
+    MenuItem,
+    MenuRadio,
+    MenuRadioGroup,
+    MenuSeparator,
+    Modal,
+    ModalClose,
+    Spacer,
+    Table,
+    TableCell,
+    TableColumn,
+    TableColumns,
+    TableRow,
+    TableRows,
+    Text,
+    Tooltip,
+} from '@/components/ui';
+import type { Paginator } from '@/components/ui/pagination';
+
+interface SubmissionRow {
+    id: number;
+    name: string | null;
+    email: string | null;
+    form_name: string | null;
+    read: boolean;
+    created_at: string;
+}
+
+interface Filters {
+    q: string;
+    status: string;
+    sort: string;
+    direction: 'asc' | 'desc';
+}
+
+const props = defineProps<{
+    submissions: Paginator<SubmissionRow>;
+    filters: Filters;
+    can: { delete: boolean };
+}>();
+
+const base = '/admin/inbox';
+const search = ref(props.filters.q);
+const status = ref(props.filters.status);
+
+function params(changes: Partial<Filters> = {}): Record<string, string> {
+    const query: Record<string, string> = { ...props.filters, q: search.value, status: status.value, ...changes };
+
+    return Object.fromEntries(Object.entries(query).filter(([, value]) => value !== ''));
+}
+
+function visit(changes: Partial<Filters> = {}): void {
+    router.get(base, params(changes), { preserveState: true, preserveScroll: true, replace: true });
+}
+
+let timer: ReturnType<typeof setTimeout> | undefined;
+watch(search, () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => visit(), 300);
+});
+watch(status, () => visit());
+
+function sortBy(column: string): void {
+    const direction = props.filters.sort === column && props.filters.direction === 'asc' ? 'desc' : 'asc';
+    visit({ sort: column, direction });
+}
+
+const { selected, all, some, clear, toggleRow } = useSelection(() => props.submissions.data.map((row) => row.id));
+
+function exportCsv(): void {
+    const query = new URLSearchParams(params());
+
+    for (const id of selected.value) {
+        query.append('ids[]', String(id));
+    }
+
+    window.location.href = `${base}/export?${query.toString()}`;
+}
+
+function toggleRead(row: SubmissionRow): void {
+    router.post(`${base}/${row.id}/read`, {}, { preserveScroll: true });
+}
+
+function bulk(action: string): void {
+    router.post(`${base}/bulk`, { action, ids: selected.value }, { preserveScroll: true, onSuccess: clear });
+}
+
+function deleteSelected(): void {
+    router.post(
+        `${base}/bulk`,
+        { action: 'delete', ids: selected.value },
+        { preserveScroll: true, onSuccess: clear, onFinish: () => modal('bulk-delete').close() },
+    );
+}
+
+const deleting = ref<SubmissionRow | null>(null);
+
+function confirmDelete(row: SubmissionRow): void {
+    deleting.value = row;
+    modal('delete-submission').show();
+}
+
+function destroy(): void {
+    if (!deleting.value) {
+        return;
+    }
+
+    router.delete(`${base}/${deleting.value.id}`, {
+        preserveScroll: true,
+        onFinish: () => modal('delete-submission').close(),
+    });
+}
+</script>
+
+<template>
+    <AdminLayout title="Inbox">
+        <template #header>
+            <Breadcrumbs>
+                <BreadcrumbsItem>Inbox</BreadcrumbsItem>
+            </Breadcrumbs>
+        </template>
+
+        <div class="grid gap-6">
+            <div v-if="selected.length === 0" class="flex flex-wrap items-center gap-3">
+                <Dropdown>
+                    <template #trigger>
+                        <Button size="sm" icon="funnel" icon-variant="outline" class="shrink-0">Filter</Button>
+                    </template>
+                    <Menu>
+                        <MenuRadioGroup v-model="status" heading="Status">
+                            <MenuRadio value="">All</MenuRadio>
+                            <MenuRadio value="unread">Unread</MenuRadio>
+                            <MenuRadio value="read">Read</MenuRadio>
+                        </MenuRadioGroup>
+                        <template v-if="status !== ''">
+                            <MenuSeparator />
+                            <MenuItem icon="x-mark" @select="status = ''">Clear filters</MenuItem>
+                        </template>
+                    </Menu>
+                </Dropdown>
+                <Badge v-if="status !== ''" as="button" size="sm" icon="x-mark" @click="status = ''">{{
+                    status === 'unread' ? 'Unread' : 'Read'
+                }}</Badge>
+
+                <Input
+                    v-model="search"
+                    icon="magnifying-glass"
+                    size="sm"
+                    placeholder="Search..."
+                    clearable
+                    class="ms-auto min-w-40 flex-1 sm:w-52 sm:flex-none"
+                />
+                <Button size="sm" icon="arrow-down-tray" icon-variant="outline" class="shrink-0" @click="exportCsv"
+                    >Export</Button
+                >
+            </div>
+
+            <BulkBar v-else :count="selected.length" @clear="clear">
+                <MenuItem icon="envelope-open" @select="bulk('read')">Mark as read</MenuItem>
+                <MenuItem icon="envelope" @select="bulk('unread')">Mark as unread</MenuItem>
+                <MenuItem icon="arrow-down-tray" @select="exportCsv">Export</MenuItem>
+                <template v-if="can.delete">
+                    <MenuSeparator />
+                    <MenuItem icon="trash" variant="danger" @select="modal('bulk-delete').show()">Delete</MenuItem>
+                </template>
+            </BulkBar>
+
+            <Table :paginate="submissions" class="md:[&_table]:table-fixed">
+                <TableColumns>
+                    <TableColumn class="w-11 ps-3!">
+                        <Checkbox v-model="all" :indeterminate="some" aria-label="Select all" />
+                    </TableColumn>
+                    <TableColumn class="w-6" />
+                    <TableColumn
+                        sortable
+                        :sorted="filters.sort === 'name'"
+                        :direction="filters.direction"
+                        @sort="sortBy('name')"
+                        >Name</TableColumn
+                    >
+                    <TableColumn
+                        sortable
+                        :sorted="filters.sort === 'email'"
+                        :direction="filters.direction"
+                        @sort="sortBy('email')"
+                        >Email</TableColumn
+                    >
+                    <TableColumn class="w-1/6">Form</TableColumn>
+                    <TableColumn
+                        class="w-1/6"
+                        sortable
+                        :sorted="filters.sort === 'created_at'"
+                        :direction="filters.direction"
+                        @sort="sortBy('created_at')"
+                        >Added on</TableColumn
+                    >
+                    <TableColumn class="w-12" />
+                </TableColumns>
+                <TableRows>
+                    <TableRow
+                        v-for="row in submissions.data"
+                        :key="row.id"
+                        :class="selected.includes(row.id) ? 'bg-zinc-50 dark:bg-zinc-900' : undefined"
+                        @dblclick="toggleRow($event, row.id)"
+                        @mousedown="$event.detail > 1 && $event.preventDefault()"
+                    >
+                        <TableCell class="ps-3!">
+                            <Checkbox
+                                v-model="selected"
+                                :value="row.id"
+                                :aria-label="`Select ${row.name ?? 'Unknown'}`"
+                            />
+                        </TableCell>
+                        <TableCell>
+                            <Tooltip v-if="!row.read" content="Unread">
+                                <span class="bg-accent inline-block size-2.5 rounded-full" aria-label="Unread" />
+                            </Tooltip>
+                        </TableCell>
+                        <TableCell class="truncate">
+                            <a :href="`${base}/${row.id}`">
+                                <Text :variant="row.read ? 'default' : 'strong'" class="truncate hover:underline">{{
+                                    row.name ?? 'Unknown'
+                                }}</Text>
+                            </a>
+                        </TableCell>
+                        <TableCell class="truncate">{{ row.email ?? '—' }}</TableCell>
+                        <TableCell class="truncate">{{ row.form_name ?? '—' }}</TableCell>
+                        <TableCell class="whitespace-nowrap">{{ row.created_at }}</TableCell>
+                        <TableCell align="end">
+                            <Dropdown align="end">
+                                <template #trigger>
+                                    <Button variant="ghost" size="sm" icon="ellipsis-horizontal" square />
+                                </template>
+                                <Menu>
+                                    <MenuItem icon="eye" :href="`${base}/${row.id}`">View</MenuItem>
+                                    <MenuItem
+                                        :icon="row.read ? 'envelope' : 'envelope-open'"
+                                        @select="toggleRead(row)"
+                                        >{{ row.read ? 'Mark as unread' : 'Mark as read' }}</MenuItem
+                                    >
+                                    <template v-if="can.delete">
+                                        <MenuSeparator />
+                                        <MenuItem icon="trash" variant="danger" @select="confirmDelete(row)"
+                                            >Delete</MenuItem
+                                        >
+                                    </template>
+                                </Menu>
+                            </Dropdown>
+                        </TableCell>
+                    </TableRow>
+                </TableRows>
+            </Table>
+        </div>
+
+        <Modal v-if="can.delete" name="bulk-delete" heading="Delete the selected messages?" class="min-w-88">
+            <Text>This cannot be undone.</Text>
+            <div class="mt-6 flex gap-3">
+                <Spacer />
+                <ModalClose>
+                    <Button variant="ghost">Cancel</Button>
+                </ModalClose>
+                <Button variant="danger" @click="deleteSelected">Delete</Button>
+            </div>
+        </Modal>
+
+        <Modal v-if="can.delete" name="delete-submission" heading="Delete message" class="min-w-88">
+            <Text>Are you sure you want to delete this message? This cannot be undone.</Text>
+            <div class="mt-6 flex gap-3">
+                <Spacer />
+                <ModalClose>
+                    <Button variant="ghost">Cancel</Button>
+                </ModalClose>
+                <Button variant="danger" @click="destroy">Delete</Button>
+            </div>
+        </Modal>
+    </AdminLayout>
+</template>

@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use app::models::{Category, Page, Record, RecordType, Role, User};
+use app::models::{Category, Page, Record, RecordType, Role, Submission, User};
 use laravel::db::Json;
 use laravel::http::Method;
 use laravel::model::create;
@@ -112,6 +112,13 @@ const ROUTES: &[AdminRoute] = &[
     get("/admin/categories/{category}/edit", Some("categories.edit")),
     write("PUT", "/admin/categories/{category}", Some("categories.edit")),
     write("DELETE", "/admin/categories/{category}", Some("categories.delete")),
+    get("/admin/inbox", Some("inbox.view")),
+    get("/admin/inbox/export", Some("inbox.view")),
+    write("POST", "/admin/inbox/bulk", Some("inbox.view")),
+    get("/admin/inbox/{submission}", Some("inbox.view")),
+    write("DELETE", "/admin/inbox/{submission}", Some("inbox.delete")),
+    write("POST", "/admin/inbox/{submission}/read", Some("inbox.view")),
+    write("POST", "/admin/inbox/{submission}/newsletter", Some("inbox.view")),
     get("/admin/redirects", SETTINGS),
     write("POST", "/admin/redirects", SETTINGS_EDIT),
     write("POST", "/admin/redirects/import", SETTINGS_EDIT),
@@ -196,6 +203,7 @@ fn body(route: &AdminRoute, role_id: i64) -> Value {
         }
         "/admin/pages" | "/admin/pages/{page}/duplicate" => json!({ "title": "Copy" }),
         "/admin/pages/bulk" | "/admin/records/{record_type}/bulk" => json!({ "action": "publish", "ids": [] }),
+        "/admin/inbox/bulk" => json!({ "action": "read", "ids": [] }),
         "/admin/records/{record_type}" | "/admin/records/{record_type}/{record}/duplicate" => {
             json!({ "title": "Copy" })
         }
@@ -209,6 +217,7 @@ struct Fixtures {
     page: Page,
     record: Record,
     category: Category,
+    submission: Submission,
 }
 
 impl Fixtures {
@@ -223,6 +232,7 @@ impl Fixtures {
         let member = user_with(&member_role).await;
         let page = Page::factory().create().await.unwrap();
         let category = Category::factory().create().await.unwrap();
+        let submission = Submission::factory().create().await.unwrap();
 
         Self {
             member,
@@ -230,6 +240,7 @@ impl Fixtures {
             page,
             record,
             category,
+            submission,
         }
     }
 
@@ -249,6 +260,7 @@ impl Fixtures {
             .replace("{*path}", "media/missing.jpg")
             .replace("{record_type}", "news")
             .replace("{record}", &self.record.id.to_string())
+            .replace("{submission}", &self.submission.id.to_string())
     }
 }
 

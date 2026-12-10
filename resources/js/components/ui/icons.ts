@@ -79,6 +79,7 @@ import {
     EllipsisHorizontalIcon as outline_EllipsisHorizontalIcon,
     EllipsisVerticalIcon as outline_EllipsisVerticalIcon,
     EnvelopeIcon as outline_EnvelopeIcon,
+    EnvelopeOpenIcon as outline_EnvelopeOpenIcon,
     ExclamationCircleIcon as outline_ExclamationCircleIcon,
     ExclamationTriangleIcon as outline_ExclamationTriangleIcon,
     EyeIcon as outline_EyeIcon,
@@ -248,6 +249,7 @@ import {
     EllipsisHorizontalIcon as solid_EllipsisHorizontalIcon,
     EllipsisVerticalIcon as solid_EllipsisVerticalIcon,
     EnvelopeIcon as solid_EnvelopeIcon,
+    EnvelopeOpenIcon as solid_EnvelopeOpenIcon,
     ExclamationCircleIcon as solid_ExclamationCircleIcon,
     ExclamationTriangleIcon as solid_ExclamationTriangleIcon,
     EyeIcon as solid_EyeIcon,
@@ -417,6 +419,7 @@ import {
     EllipsisHorizontalIcon as mini_EllipsisHorizontalIcon,
     EllipsisVerticalIcon as mini_EllipsisVerticalIcon,
     EnvelopeIcon as mini_EnvelopeIcon,
+    EnvelopeOpenIcon as mini_EnvelopeOpenIcon,
     ExclamationCircleIcon as mini_ExclamationCircleIcon,
     ExclamationTriangleIcon as mini_ExclamationTriangleIcon,
     EyeIcon as mini_EyeIcon,
@@ -586,6 +589,7 @@ import {
     EllipsisHorizontalIcon as micro_EllipsisHorizontalIcon,
     EllipsisVerticalIcon as micro_EllipsisVerticalIcon,
     EnvelopeIcon as micro_EnvelopeIcon,
+    EnvelopeOpenIcon as micro_EnvelopeOpenIcon,
     ExclamationCircleIcon as micro_ExclamationCircleIcon,
     ExclamationTriangleIcon as micro_ExclamationTriangleIcon,
     EyeIcon as micro_EyeIcon,
@@ -757,6 +761,7 @@ export type IconName =
     | 'ellipsis-horizontal'
     | 'ellipsis-vertical'
     | 'envelope'
+    | 'envelope-open'
     | 'exclamation-circle'
     | 'exclamation-triangle'
     | 'eye'
@@ -926,6 +931,7 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         'ellipsis-horizontal': outline_EllipsisHorizontalIcon,
         'ellipsis-vertical': outline_EllipsisVerticalIcon,
         envelope: outline_EnvelopeIcon,
+        'envelope-open': outline_EnvelopeOpenIcon,
         'exclamation-circle': outline_ExclamationCircleIcon,
         'exclamation-triangle': outline_ExclamationTriangleIcon,
         eye: outline_EyeIcon,
@@ -1094,6 +1100,7 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         'ellipsis-horizontal': solid_EllipsisHorizontalIcon,
         'ellipsis-vertical': solid_EllipsisVerticalIcon,
         envelope: solid_EnvelopeIcon,
+        'envelope-open': solid_EnvelopeOpenIcon,
         'exclamation-circle': solid_ExclamationCircleIcon,
         'exclamation-triangle': solid_ExclamationTriangleIcon,
         eye: solid_EyeIcon,
@@ -1262,6 +1269,7 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         'ellipsis-horizontal': mini_EllipsisHorizontalIcon,
         'ellipsis-vertical': mini_EllipsisVerticalIcon,
         envelope: mini_EnvelopeIcon,
+        'envelope-open': mini_EnvelopeOpenIcon,
         'exclamation-circle': mini_ExclamationCircleIcon,
         'exclamation-triangle': mini_ExclamationTriangleIcon,
         eye: mini_EyeIcon,
@@ -1430,6 +1438,7 @@ export const icons: Record<IconVariant, Record<IconName, Component>> = {
         'ellipsis-horizontal': micro_EllipsisHorizontalIcon,
         'ellipsis-vertical': micro_EllipsisVerticalIcon,
         envelope: micro_EnvelopeIcon,
+        'envelope-open': micro_EnvelopeOpenIcon,
         'exclamation-circle': micro_ExclamationCircleIcon,
         'exclamation-triangle': micro_ExclamationTriangleIcon,
         eye: micro_EyeIcon,

@@ -2,7 +2,7 @@ use serde_json::{Value, json};
 
 use crate::localization::t;
 use crate::models::RecordType;
-use crate::models::{Role, User};
+use crate::models::{Role, Submission, User};
 
 pub struct Access {
     role: Option<Role>,
@@ -121,6 +121,13 @@ async fn item(label: &str, icon: &str, href: &str) -> Value {
 pub async fn navigation(user: &User, photo_url: Option<String>) -> laravel::Result<Value> {
     let access = Access::of(user).await?;
     let mut items = vec![item("Dashboard", "squares-2x2", "/admin").await];
+
+    if access.can("inbox.view") && Submission::inbox_in_use().await? {
+        let unread = Submission::unread_count().await?;
+        let mut inbox_item = item("Inbox", "inbox", "/admin/inbox").await;
+        inbox_item["badge"] = if unread > 0 { json!(unread) } else { Value::Null };
+        items.push(inbox_item);
+    }
 
     if access.can("users.view") {
         items.push(item("Users", "users", "/admin/users").await);

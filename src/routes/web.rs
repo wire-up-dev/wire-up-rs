@@ -4,8 +4,8 @@ use laravel::prelude::*;
 
 use crate::http::handlers::{
     access_tokens, account, admin, admin_account, admin_placeholders, admin_search, auth, block_sources, categories,
-    content_types, cookie_consent, design, forms, general_settings, identity, images, integrations, media, menus,
-    pages, passkeys, record_library, records, redirects, roles, site, social, translations, ui, users,
+    content_types, cookie_consent, design, forms, general_settings, identity, images, inbox, integrations, media,
+    menus, pages, passkeys, record_library, records, redirects, roles, site, social, translations, ui, users,
 };
 use crate::http::middleware::{SECURITY_PATH, cache_public_pages, only_admins, require_two_factor};
 
@@ -113,6 +113,13 @@ pub fn routes(route: &mut Router) {
             route.put("/admin/settings/design", design::update);
             route.get("/admin/settings/menus", menus::edit);
             route.put("/admin/settings/menus", menus::update);
+            route.get("/admin/inbox", inbox::index);
+            route.get("/admin/inbox/export", inbox::export);
+            route.post("/admin/inbox/bulk", inbox::bulk);
+            route.get("/admin/inbox/{submission}", inbox::show);
+            route.delete("/admin/inbox/{submission}", inbox::destroy);
+            route.post("/admin/inbox/{submission}/read", inbox::toggle_read);
+            route.post("/admin/inbox/{submission}/newsletter", inbox::retry_newsletter);
             route.get("/admin/redirects", redirects::index);
             route.post("/admin/redirects", redirects::store);
             route.post("/admin/redirects/import", redirects::import);

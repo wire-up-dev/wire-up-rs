@@ -2,6 +2,8 @@ use laravel::model::{Faker, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 use serde_json::Value;
 
+use crate::models::Block;
+
 #[model]
 pub struct Submission {
     pub id: i64,
@@ -38,6 +40,18 @@ impl Submission {
         fields.sort_by_key(|(_, field)| field.get("position").and_then(Value::as_i64).unwrap_or(i64::MAX));
 
         fields
+    }
+
+    pub async fn inbox_in_use() -> laravel::Result<bool> {
+        Ok(Self::query().exists().await?
+            || Block::query()
+                .filter(Block::r#type.is_in(vec!["contact-form", "newsletter"]))
+                .exists()
+                .await?)
+    }
+
+    pub async fn unread_count() -> laravel::Result<u64> {
+        Self::query().filter(Self::read_at.is_null()).count().await
     }
 
     pub fn newsletter_status(&self) -> Option<&str> {

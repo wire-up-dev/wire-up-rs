@@ -15,6 +15,7 @@ pub mod forms;
 pub mod general_settings;
 pub mod identity;
 pub mod images;
+pub mod inbox;
 pub mod integrations;
 pub mod mcp;
 pub mod media;

@@ -3,7 +3,7 @@ use laravel::prelude::*;
 use serde_json::{Value, json};
 
 use crate::localization::t;
-use crate::models::{HasPublishing, HasTranslations, Page, Record, RecordType, User};
+use crate::models::{HasPublishing, HasTranslations, Page, Record, RecordType, Submission, User};
 use crate::services::admin_shell::{Access, settings_sections};
 use crate::services::site_search_query::matching_search;
 
@@ -122,6 +122,14 @@ async fn places(access: &Access, record_types: &[RecordType]) -> laravel::Result
 
     let mut places = vec![
         place(t("Dashboard").await, "", "home", "home overview start", "/admin", true),
+        place(
+            t("Inbox").await,
+            "",
+            "inbox",
+            "messages contact form submissions enquiries",
+            "/admin/inbox",
+            access.can("inbox.view") && Submission::inbox_in_use().await?,
+        ),
         place(
             t("Pages").await,
             &content,

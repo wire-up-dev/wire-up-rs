@@ -78,6 +78,7 @@ const names = [
     'ellipsis-horizontal',
     'ellipsis-vertical',
     'envelope',
+    'envelope-open',
     'exclamation-circle',
     'exclamation-triangle',
     'eye',
