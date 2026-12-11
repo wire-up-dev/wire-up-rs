@@ -41,7 +41,9 @@
             --edge: rgba(26, 26, 0, 0.16);
             --button: #1b1b18;
             --button-text: #fff;
-            --accent: #38b6ff;
+            --accent: #f25a1f;
+            --spark: #ff8a3d;
+            --ember: #7a3416;
         }
 
         @media (prefers-color-scheme: dark) {
@@ -211,12 +213,12 @@
 
         .pulse {
             fill: none;
-            stroke: var(--accent);
+            stroke: var(--spark);
             stroke-width: 2;
             stroke-linecap: round;
             stroke-dasharray: 6 194;
             opacity: 0;
-            filter: drop-shadow(0 0 3px var(--accent));
+            filter: drop-shadow(0 0 2px var(--spark)) drop-shadow(0 0 6px var(--accent));
             animation: pulse 3.2s linear infinite;
             animation-delay: calc(1.2s + var(--wave) * 700ms);
         }
@@ -235,14 +237,17 @@
 
         .chip .body { fill: url(#chip); stroke: #494844; stroke-width: 1.25; }
         .chip .pin { fill: #62605b; }
-        .chip .mark { fill: #eeeeec; transition: fill 500ms ease-out; }
+        .chip .mark { fill: #eeeeec; transition: fill 500ms ease-out, filter 500ms ease-out; }
         .chip .halo { fill: url(#halo); opacity: 0; transition: opacity 700ms ease-out; }
 
-        .welcome:hover .trace, .welcome:focus-within .trace { stroke: #2c5f80; }
-        .welcome:hover .via, .welcome:focus-within .via { stroke: var(--accent); }
-        .welcome:hover .block rect.frame, .welcome:focus-within .block rect.frame { stroke: #2c5f80; }
-        .welcome:hover .block .heading, .welcome:focus-within .block .heading { fill: var(--accent); }
-        .welcome:hover .chip .mark, .welcome:focus-within .chip .mark { fill: var(--accent); }
+        .welcome:hover .trace, .welcome:focus-within .trace { stroke: var(--ember); }
+        .welcome:hover .via, .welcome:focus-within .via { stroke: var(--spark); }
+        .welcome:hover .block rect.frame, .welcome:focus-within .block rect.frame { stroke: var(--ember); }
+        .welcome:hover .block .heading, .welcome:focus-within .block .heading { fill: var(--spark); }
+        .welcome:hover .chip .mark, .welcome:focus-within .chip .mark {
+            fill: var(--accent);
+            filter: drop-shadow(0 0 6px color-mix(in oklab, var(--accent), transparent 40%));
+        }
         .welcome:hover .chip .halo, .welcome:focus-within .chip .halo { opacity: 0.35; }
 
         @keyframes draw {
@@ -293,7 +298,7 @@
             {% else %}
             <a class="button" href="/login">{{ t("Log in") }}</a>
             {% endif %}
-            <p class="version muted">Wire Up {{ version }}</p>
+            <p class="version muted">Wire Up {{ version }} (Rust {{ rust_version }})</p>
         </div>
         <div class="artwork" aria-hidden="true">
             <svg viewBox="0 0 400 400" preserveAspectRatio="xMidYMid slice">
@@ -306,8 +311,8 @@
                         <stop offset="1" stop-color="#1d1d1b"/>
                     </linearGradient>
                     <radialGradient id="halo">
-                        <stop offset="0" stop-color="#38b6ff"/>
-                        <stop offset="1" stop-color="#38b6ff" stop-opacity="0"/>
+                        <stop offset="0" stop-color="#f25a1f"/>
+                        <stop offset="1" stop-color="#f25a1f" stop-opacity="0"/>
                     </radialGradient>
                 </defs>
                 <rect width="400" height="400" fill="url(#grid)"/>

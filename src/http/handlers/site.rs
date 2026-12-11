@@ -331,6 +331,7 @@ async fn welcome(auth: &Auth<User>, settings: &SiteSettings) -> laravel::Result<
         "site.welcome",
         data! {
             version => updates::current_version(),
+            rust_version => updates::rust_version(),
             signed_in => auth.check().await?,
             favicon => settings.favicon_url("default").map(|favicon| favicon.url()),
         },

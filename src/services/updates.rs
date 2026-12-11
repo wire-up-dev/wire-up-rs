@@ -67,6 +67,10 @@ pub fn current_version() -> String {
     format!("v{}", env!("CARGO_PKG_VERSION"))
 }
 
+pub fn rust_version() -> String {
+    format!("v{}", env!("WIREUP_RUST_VERSION"))
+}
+
 pub fn repository() -> String {
     laravel::config()
         .section::<Updates>()

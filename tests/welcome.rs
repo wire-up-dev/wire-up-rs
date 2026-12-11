@@ -31,7 +31,11 @@ async fn a_fresh_install_shows_the_welcome_screen_until_the_home_page_is_publish
         .assert_see_html(r#"aria-label="Wire Up""#)
         .assert_see_html(r#"<meta name="robots" content="noindex">"#)
         .assert_see_html(r#"href="/login""#)
-        .assert_see(&format!("Wire Up {}", updates::current_version()));
+        .assert_see(&format!(
+            "Wire Up {} (Rust {})",
+            updates::current_version(),
+            updates::rust_version()
+        ));
 
     let pages = Page::query().get().await.unwrap();
     let mut seeded = Vec::new();
