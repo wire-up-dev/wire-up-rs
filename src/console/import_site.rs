@@ -20,7 +20,7 @@ async fn import_site(
     /// Skip the confirmation prompt
     #[arg(long)]
     force: bool,
-    /// Import a bundle from an install with more migrations, such as the PHP app
+    /// Import a bundle from a newer version of this app
     #[arg(long)]
     skip_version_check: bool,
     console: &mut Console,

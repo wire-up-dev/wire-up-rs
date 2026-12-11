@@ -1,15 +1,16 @@
-use std::path::PathBuf;
+use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
 
 use app::http::handlers::export_import::{includes_secrets, transfer_root};
 use app::jobs::RunSiteImport;
 use app::models::{Role, User};
-use app::services::{site_exporter, transfers};
+use app::services::{site_bundle, site_exporter, transfers};
 use laravel::http::client::Attachment;
 use laravel::model::create;
 use laravel::queue;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 async fn user_with(preset: &str) -> User {
     let role = Role::preset(preset).await.unwrap();
@@ -25,6 +26,41 @@ async fn bundle() -> PathBuf {
     site_exporter::export(&path, false).await.unwrap();
 
     path
+}
+
+async fn php_bundle() -> PathBuf {
+    let exported = bundle().await;
+    let mut archive = zip::ZipArchive::new(std::fs::File::open(&exported).unwrap()).unwrap();
+    let path = exported.with_extension("php.zip");
+    let mut zip = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
+
+    for index in 0..archive.len() {
+        let mut entry = archive.by_index(index).unwrap();
+        let name = entry.name().unwrap().into_owned();
+        let mut contents = Vec::new();
+        entry.read_to_end(&mut contents).unwrap();
+
+        if name == site_bundle::MANIFEST_ENTRY {
+            let mut manifest: Value = serde_json::from_slice(&contents).unwrap();
+            manifest.as_object_mut().unwrap().remove("app");
+            manifest["app_version"] = json!("0.9.6");
+            manifest["migrations"] = json!(9999);
+            contents = manifest.to_string().into_bytes();
+        }
+
+        zip.start_file(name, zip::write::SimpleFileOptions::default()).unwrap();
+        zip.write_all(&contents).unwrap();
+    }
+    zip.finish().unwrap();
+
+    path
+}
+
+fn relative(path: &Path) -> String {
+    path.strip_prefix(&laravel::config().app.base_path)
+        .unwrap()
+        .to_string_lossy()
+        .into_owned()
 }
 
 fn props(response: &TestResponse) -> Value {
@@ -98,6 +134,23 @@ async fn checking_a_server_path_shows_what_the_bundle_holds(app: Application) {
     assert_eq!(screen["inspection"]["problems"], serde_json::json!([]));
     assert!(screen["inspection"]["tables"].is_array());
     assert!(path.is_file());
+}
+
+#[laravel::test]
+async fn a_bundle_from_the_php_app_passes_the_check(app: Application) {
+    let owner = user_with("owner").await;
+    let path = php_bundle().await;
+
+    let checked = inspect_path(&app, &owner, &relative(&path)).await;
+    checked.assert_redirect();
+    let screen = props(
+        &app.get("/admin/settings/export-import")
+            .acting_as(&owner)
+            .with_cookies_from(&checked)
+            .await,
+    );
+
+    assert_eq!(screen["inspection"]["problems"], json!([]));
 }
 
 #[laravel::test]

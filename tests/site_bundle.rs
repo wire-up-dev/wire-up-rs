@@ -234,12 +234,17 @@ async fn a_bundle_records_its_format_and_this_installs_migrations(_app: Applicat
     assert_eq!(manifest["media"], json!({ "count": 0, "bytes": 0, "missing": [] }));
     assert!(site_bundle::incompatibilities(&manifest).await.unwrap().is_empty());
 
-    let foreign = json!({ "format": 2, "migrations": 9999 });
+    assert_eq!(manifest["app"], json!(site_bundle::APP));
+
+    let foreign = json!({ "format": 2, "app": site_bundle::APP, "migrations": 9999 });
     let problems = site_bundle::incompatibilities(&foreign).await.unwrap();
 
     assert_eq!(problems.len(), 2);
     assert_eq!(problems[0], "This bundle uses format 2; this install reads format 1.");
     assert!(problems[1].starts_with("The bundle comes from a newer install (9999 migrations against "));
+
+    let from_php = json!({ "format": 1, "app_version": "0.9.6", "migrations": 9999 });
+    assert!(site_bundle::incompatibilities(&from_php).await.unwrap().is_empty());
 }
 
 #[laravel::test]

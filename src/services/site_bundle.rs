@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 pub const FORMAT: i64 = 1;
+pub const APP: &str = "wire-up-rs";
 
 pub const MANIFEST_ENTRY: &str = "manifest.json";
 
@@ -102,6 +103,7 @@ pub async fn manifest(tables: &[(&str, usize)], with_secrets: bool, media: Media
 
     Ok(json!({
         "format": FORMAT,
+        "app": APP,
         "app_version": app_version(),
         "migrations": applied_migrations().await?,
         "exported_at": laravel::now().strftime("%Y-%m-%dT%H:%M:%S%:z").to_string(),
@@ -135,7 +137,7 @@ pub async fn incompatibilities_with(manifest: &Value, check_migrations: bool) ->
     if let Some(migrations) = manifest
         .get("migrations")
         .and_then(Value::as_i64)
-        .filter(|_| check_migrations)
+        .filter(|_| check_migrations && manifest.get("app").and_then(Value::as_str) == Some(APP))
     {
         let applied = applied_migrations().await?;
 
