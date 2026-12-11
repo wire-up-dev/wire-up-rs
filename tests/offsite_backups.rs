@@ -337,3 +337,26 @@ async fn fetch_downloads_the_newest_or_a_named_off_site_copy(app: Application) {
         ]
     );
 }
+
+#[laravel::test]
+async fn retrying_does_nothing_while_a_copy_is_still_running(app: Application) {
+    let owner = owner().await;
+    let queue = laravel::queue::fake();
+    offsite_backups::mark_copying("backup-2026-12-10-031500-automatic.zip")
+        .await
+        .unwrap();
+
+    app.post("/admin/settings/backups/offsite/retry")
+        .acting_as(&owner)
+        .await
+        .assert_redirect();
+
+    queue.assert_pushed_times::<app::jobs::CopyBackupOffsite>(0);
+
+    app.travel(71.minutes());
+    app.post("/admin/settings/backups/offsite/retry")
+        .acting_as(&owner)
+        .await
+        .assert_redirect();
+    queue.assert_pushed_times::<app::jobs::CopyBackupOffsite>(1);
+}

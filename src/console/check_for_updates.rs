@@ -17,6 +17,8 @@ async fn check_for_updates(console: &mut Console) -> laravel::Result<()> {
 
     if latest.failed {
         console.warn("Couldn’t reach the release server.");
+    } else if latest.version.is_none() {
+        console.warn("No release tags found.");
     } else if let Some(available) = updates::available().await {
         console.info(format!("Update available: {available}."));
     } else {

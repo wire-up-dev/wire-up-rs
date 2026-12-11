@@ -17,6 +17,7 @@ use zip::{CompressionMethod, ZipWriter};
 
 use crate::config::services::Backups;
 use crate::localization::{t, t_with};
+use crate::services::mail_frame::{self, MailFrame, with_frame};
 use crate::services::site_settings::SiteSettings;
 use crate::services::{mailer, public_url_guard, site_bundle, submissions};
 
@@ -243,6 +244,29 @@ pub fn all_in(directory: &Path) -> Vec<Backup> {
     backups
 }
 
+pub const DATABASE_DUMPS_KEPT: usize = 5;
+
+pub fn prune_database_dumps() {
+    let Ok(entries) = std::fs::read_dir(directory()) else {
+        return;
+    };
+    let mut dumps = entries
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .filter(|path| {
+            path.is_file()
+                && path
+                    .file_name()
+                    .is_some_and(|name| name.to_string_lossy().starts_with("db-backup-"))
+        })
+        .collect::<Vec<_>>();
+    dumps.sort();
+
+    for expired in dumps.iter().take(dumps.len().saturating_sub(DATABASE_DUMPS_KEPT)) {
+        let _ = std::fs::remove_file(expired);
+    }
+}
+
 pub fn all() -> Vec<Backup> {
     all_in(&directory())
 }
@@ -438,6 +462,7 @@ pub fn postgres_url() -> Option<String> {
 async fn dump_postgres(path: &Path) -> laravel::Result<()> {
     let url = postgres_url()
         .ok_or_else(|| laravel::Error::msg("Backups need the PostgreSQL connection given as DATABASE_URL."))?;
+    let existed = path.exists();
     let output = tokio::process::Command::new("pg_dump")
         .arg("--no-owner")
         .arg(format!("--file={}", path.display()))
@@ -450,7 +475,9 @@ async fn dump_postgres(path: &Path) -> laravel::Result<()> {
         return Ok(());
     }
 
-    let _ = std::fs::remove_file(path);
+    if !existed {
+        let _ = std::fs::remove_file(path);
+    }
 
     Err(laravel::Error::msg(
         format!(
@@ -555,6 +582,7 @@ pub struct BackupFailedEmail {
     recipient: String,
     from: Address,
     subject: String,
+    frame: MailFrame,
     data: Value,
 }
 
@@ -564,7 +592,7 @@ impl Mailable for BackupFailedEmail {
             .from(self.from.clone())
             .to(self.recipient.as_str())
             .subject(self.subject.clone())
-            .view(view("mail.backup-failed", self.data.clone())))
+            .view(view("mail.backup-failed", with_frame(&self.data, &self.frame))))
     }
 }
 
@@ -603,6 +631,7 @@ pub async fn notify_failure(settings: &SiteSettings, reason: &str, saved_locally
 
     if !email.is_empty() {
         let message = BackupFailedEmail {
+            frame: mail_frame::current().await,
             recipient: email,
             from: Address::new(laravel::config().mail.from.email().to_owned()).with_name(brand.clone()),
             subject: subject.clone(),

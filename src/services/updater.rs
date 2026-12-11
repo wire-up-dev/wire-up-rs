@@ -14,6 +14,7 @@ use tokio::io::AsyncWriteExt as _;
 
 use crate::config::services::Updates;
 use crate::localization::{t, t_with};
+use crate::services::mail_frame::{self, MailFrame, with_frame};
 use crate::services::media_store::readable_size;
 use crate::services::site_settings::SiteSettings;
 use crate::services::updates::{self, CHECKSUMS, SIGNATURE};
@@ -258,11 +259,21 @@ async fn applied_migrations() -> Option<i64> {
 }
 
 async fn run_quiet(program: &Path, args: &[&str]) -> Result<(), String> {
-    let output = tokio::process::Command::new(program)
+    let limit = Duration::from_secs(section().step_seconds.max(1));
+    let running = tokio::process::Command::new(program)
         .args(args)
         .current_dir(&laravel::config().app.base_path)
-        .output()
+        .kill_on_drop(true)
+        .output();
+    let output = tokio::time::timeout(limit, running)
         .await
+        .map_err(|_| {
+            format!(
+                "{} ran for over {} seconds and was stopped.",
+                program.display(),
+                limit.as_secs()
+            )
+        })?
         .map_err(|error| format!("{} could not start: {error}", program.display()))?;
 
     if output.status.success() {
@@ -509,6 +520,7 @@ async fn install(tag: &str) -> Result<(), (Failure, Option<String>)> {
     backups::dump_database(&dump)
         .await
         .map_err(|error| (failure(&label, error.to_string()), None))?;
+    backups::prune_database_dumps();
 
     let migrations_before = applied_migrations().await;
 
@@ -554,6 +566,7 @@ async fn install(tag: &str) -> Result<(), (Failure, Option<String>)> {
     }
 
     let _ = tokio::fs::remove_dir_all(&folder).await;
+    let _ = tokio::fs::remove_dir_all(&previous).await;
 
     Ok(())
 }
@@ -587,6 +600,25 @@ async fn finish_succeeded(tag: &str) {
     notify(tag, None, None).await;
 }
 
+pub async fn record_job_failure(tag: &str, error: &str) {
+    if updates::current_version() == tag {
+        return;
+    }
+
+    let state = updates::state().await;
+    if state.status == "failed" || ServerLock::try_acquire().is_none() {
+        return;
+    }
+
+    let step = if state.status == "running" {
+        state.step.unwrap_or_else(|| "update".to_owned())
+    } else {
+        "update".to_owned()
+    };
+
+    finish_failed(tag, failure(&step, error), None).await;
+}
+
 async fn finish_failed(tag: &str, failed: Failure, rolled_back_to: Option<String>) {
     let output = tail(&failed.output);
     let _ = updates::write_state(
@@ -606,6 +638,7 @@ pub struct UpdateCompletedEmail {
     recipient: String,
     from: Address,
     subject: String,
+    frame: MailFrame,
     data: Value,
 }
 
@@ -615,7 +648,7 @@ impl Mailable for UpdateCompletedEmail {
             .from(self.from.clone())
             .to(self.recipient.as_str())
             .subject(self.subject.clone())
-            .view(view("mail.update-completed", self.data.clone())))
+            .view(view("mail.update-completed", with_frame(&self.data, &self.frame))))
     }
 }
 
@@ -675,6 +708,7 @@ async fn notify(tag: &str, failed: Option<(&str, &str)>, rolled_back_to: Option<
     };
 
     let message = UpdateCompletedEmail {
+        frame: mail_frame::current().await,
         recipient: email,
         from: Address::new(laravel::config().mail.from.email().to_owned()).with_name(brand),
         subject,

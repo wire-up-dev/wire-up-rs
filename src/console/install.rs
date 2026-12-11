@@ -5,7 +5,7 @@ use laravel::console::{Console, command};
 use crate::console::create_admin::create_admin_user;
 use crate::console::run_self;
 use crate::models::{Role, User};
-use crate::services::role_presets;
+use crate::services::{default_content, role_presets};
 
 /// Prepare a server install of Wire Up
 #[command("wireup:install")]
@@ -45,6 +45,10 @@ async fn install(console: &mut Console) -> laravel::Result<()> {
         Role::sync_preset(&preset).await?;
     }
     console.success("Set up the roles");
+
+    if default_content::seed_if_empty().await? {
+        console.success("Added the welcome page and draft Home, About and Contact pages");
+    }
 
     if base.join("public/build/manifest.json").is_file() {
         console.success("Frontend assets are already built");

@@ -5,9 +5,10 @@ use serde_json::{Value, json};
 
 use crate::jobs::PostBookingToSlack;
 use crate::localization;
-use crate::models::{Booking, BookingStatus};
+use crate::models::{Booking, BookingStatus, Order};
 use crate::services::booking_calendar;
 use crate::services::bookings::{self, BookingSettings};
+use crate::services::mail_frame::{self, MailFrame};
 use crate::services::site_forms;
 use crate::services::site_settings::SiteSettings;
 use crate::services::submissions::{self, sender, slack_escape};
@@ -91,6 +92,7 @@ pub struct BookingUpdate {
     from: Address,
     reply_to: Option<String>,
     subject: String,
+    frame: MailFrame,
     calendar: Option<String>,
     data: Value,
 }
@@ -120,6 +122,7 @@ impl BookingUpdate {
         let contact = settings.contact_email();
 
         Ok(Self {
+            frame: mail_frame::current().await,
             recipient: booking.email.clone().unwrap_or_default(),
             from: sender(settings),
             reply_to: (!contact.is_empty()).then_some(contact),
@@ -153,7 +156,10 @@ impl Mailable for BookingUpdate {
             .from(self.from.clone())
             .to(self.recipient.as_str())
             .subject(self.subject.clone())
-            .view(view("mail.booking-update", data! { details => self.data }));
+            .view(view(
+                "mail.booking-update",
+                data! { frame => self.frame, details => self.data },
+            ));
         if let Some(reply_to) = &self.reply_to {
             message = message.reply_to(reply_to.as_str());
         }
@@ -173,6 +179,7 @@ pub struct BookingAlert {
     from: Address,
     reply_to: Option<String>,
     subject: String,
+    frame: MailFrame,
     data: Value,
 }
 
@@ -194,7 +201,10 @@ impl BookingAlert {
             None => localization::t("No name given").await,
         };
 
+        let refund_url = refund_url(booking, kind).await;
+
         Self {
+            frame: mail_frame::current().await,
             recipients,
             from: sender(settings),
             reply_to: booking.email.clone().filter(|email| !email.is_empty()),
@@ -210,9 +220,25 @@ impl BookingAlert {
                 "notes": booking.notes,
                 "view_label": localization::t("View booking").await,
                 "view_url": bookings::admin_url(booking),
+                "refund_note": localization::t("This booking was paid. Refund it from the order if you need to.").await,
+                "refund_label": localization::t("Refund the payment").await,
+                "refund_url": refund_url,
             }),
         }
     }
+}
+
+async fn refund_url(booking: &Booking, kind: Alert) -> Option<String> {
+    if kind != Alert::Cancelled {
+        return None;
+    }
+
+    let order = Order::find(booking.order_id?).await.ok().flatten()?;
+
+    order
+        .status
+        .can_be_refunded()
+        .then(|| format!("{}/admin/orders/{}?refund=1", bookings::site_url(), order.id))
 }
 
 impl Mailable for BookingAlert {
@@ -221,7 +247,10 @@ impl Mailable for BookingAlert {
             .from(self.from.clone())
             .to(self.recipients.clone())
             .subject(self.subject.clone())
-            .view(view("mail.booking-alert", data! { details => self.data }));
+            .view(view(
+                "mail.booking-alert",
+                data! { frame => self.frame, details => self.data },
+            ));
         if let Some(reply_to) = &self.reply_to {
             message = message.reply_to(reply_to.as_str());
         }

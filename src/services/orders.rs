@@ -15,6 +15,7 @@ use crate::models::{BookingActor, BookingStatus, Order, OrderItem, OrderStatus, 
 use crate::services::activity_log::{self, ActivityEvent};
 use crate::services::booking_actions;
 use crate::services::bookings::site_url;
+use crate::services::mail_frame::{self, MailFrame};
 use crate::services::page_cache;
 use crate::services::shop::{self, CartLine};
 use crate::services::site_forms;
@@ -849,6 +850,7 @@ pub struct OrderConfirmation {
     from: Address,
     reply_to: Option<String>,
     subject: String,
+    frame: MailFrame,
     data: Value,
 }
 
@@ -862,6 +864,7 @@ impl OrderConfirmation {
         }
 
         Ok(Self {
+            frame: mail_frame::current().await,
             recipient: order.email.clone().unwrap_or_default(),
             from: sender(settings),
             reply_to: (!contact.is_empty()).then_some(contact),
@@ -888,7 +891,10 @@ impl Mailable for OrderConfirmation {
             .from(self.from.clone())
             .to(self.recipient.as_str())
             .subject(self.subject.clone())
-            .view(view("mail.order-confirmation", data! { details => self.data }));
+            .view(view(
+                "mail.order-confirmation",
+                data! { frame => self.frame, details => self.data },
+            ));
         if let Some(reply_to) = &self.reply_to {
             message = message.reply_to(reply_to.as_str());
         }
@@ -902,6 +908,7 @@ pub struct OrderReceived {
     from: Address,
     reply_to: Option<String>,
     subject: String,
+    frame: MailFrame,
     data: Value,
 }
 
@@ -915,6 +922,7 @@ impl OrderReceived {
         };
 
         Ok(Self {
+            frame: mail_frame::current().await,
             recipients,
             from: sender(settings),
             reply_to: order.email.clone().filter(|email| !email.is_empty()),
@@ -940,7 +948,10 @@ impl Mailable for OrderReceived {
             .from(self.from.clone())
             .to(self.recipients.clone())
             .subject(self.subject.clone())
-            .view(view("mail.order-received", data! { details => self.data }));
+            .view(view(
+                "mail.order-received",
+                data! { frame => self.frame, details => self.data },
+            ));
         if let Some(reply_to) = &self.reply_to {
             message = message.reply_to(reply_to.as_str());
         }

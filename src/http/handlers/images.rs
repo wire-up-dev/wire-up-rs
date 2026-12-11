@@ -21,3 +21,11 @@ pub async fn preview(
 
     image_service::respond(&options, &path, request.ip()).await
 }
+
+pub async fn wire_up_mail_logo() -> Response {
+    crate::services::mail_frame::WIRE_UP_LOGO
+        .to_vec()
+        .into_response()
+        .with_header("content-type", "image/png")
+        .with_header("cache-control", "public, max-age=2592000, s-maxage=2592000")
+}

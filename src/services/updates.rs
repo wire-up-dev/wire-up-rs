@@ -10,6 +10,10 @@ pub const LATEST_KEY: &str = "wireup:update:latest";
 
 pub const STATE_KEY: &str = "wireup:update:state";
 
+pub const HELD_BACK_KEY: &str = "wireup:update:held-back";
+
+pub const HELD_BACK_ALERT_HOURS: i64 = 24;
+
 pub const CHECKSUMS: &str = "SHA256SUMS";
 
 pub const SIGNATURE: &str = "SHA256SUMS.sig";
@@ -145,7 +149,7 @@ pub async fn check() -> Latest {
             .map(|release| release.tag_name.clone());
 
         latest.held_back = newest.filter(|newest| installable.as_ref() != Some(newest) && is_newer(newest, &current));
-        latest.version = installable.or_else(|| Some(current.clone()));
+        latest.version = installable.or_else(|| (!releases.is_empty()).then(|| current.clone()));
 
         if let Some(version) = latest.version.clone().filter(|version| is_newer(version, &current)) {
             latest.notes = releases
@@ -159,6 +163,10 @@ pub async fn check() -> Latest {
         }
     }
 
+    if !latest.failed {
+        track_held_back(latest.held_back.as_deref()).await;
+    }
+
     if latest.failed {
         let previous = cached().await;
         latest.version = previous.version;
@@ -169,6 +177,43 @@ pub async fn check() -> Latest {
     let _ = cache::put(LATEST_KEY, &latest, 3650.days()).await;
 
     latest
+}
+
+#[derive(Serialize, Deserialize)]
+struct HeldBack {
+    tag: String,
+    since: Timestamp,
+}
+
+async fn track_held_back(tag: Option<&str>) {
+    let Some(tag) = tag else {
+        let _ = cache::forget(HELD_BACK_KEY).await;
+
+        return;
+    };
+
+    let now = laravel::now().timestamp();
+    let since = cache::get::<HeldBack>(HELD_BACK_KEY)
+        .await
+        .ok()
+        .flatten()
+        .filter(|held| held.tag == tag)
+        .map_or(now, |held| held.since);
+    let _ = cache::put(
+        HELD_BACK_KEY,
+        &HeldBack {
+            tag: tag.to_owned(),
+            since,
+        },
+        3650.days(),
+    )
+    .await;
+
+    if now.as_second() - since.as_second() > HELD_BACK_ALERT_HOURS * 3600 {
+        laravel::report(laravel::Error::msg(format!(
+            "Wire Up {tag} came out more than a day ago, but its release files are still not signed, so this site is not offering it. Sign them with: scripts/sign-release.sh {tag}"
+        )));
+    }
 }
 
 pub async fn cached() -> Latest {
@@ -203,7 +248,10 @@ pub async fn state() -> UpdateState {
         let pending_since = now.checked_sub(10.minutes()).unwrap_or(now);
         let running_since = now.checked_sub(30.minutes()).unwrap_or(now);
 
-        if (status == "pending" && at < pending_since) || (status == "running" && at < running_since) {
+        let running_too_long =
+            status == "running" && at < running_since && crate::services::updater::ServerLock::try_acquire().is_some();
+
+        if (status == "pending" && at < pending_since) || running_too_long {
             status = "stalled".to_owned();
         }
     }

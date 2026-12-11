@@ -12,5 +12,9 @@
     {% if details.notes %}
         {% call components.panel() %}{{ details.notes|e|replace("\n", "<br>")|safe }}{% endcall %}
     {% endif %}
+    {% if details.refund_url %}
+        <p>{{ details.refund_note }}</p>
+        {{ components.button(details.refund_label, details.refund_url) }}
+    {% endif %}
     {{ components.button(details.view_label, details.view_url) }}
 {% endblock %}

@@ -617,6 +617,23 @@ Gate: install on a clean Ubuntu VM with systemd and nginx, update from one tagge
     - Regenerating recovery codes needs a password reveal in the last 15 minutes.
     - `TRUSTED_PROXIES` adds proxies to loopback (`*` or a list of networks).
     - Turnstile protects sign-in, sign-up and password reset.
+  - Done 2026-12-10 (install and update gaps):
+    - `wireup:install` adds the published Welcome page as the homepage (noindex, no header or footer) and draft Home, About and Contact pages, but only when the site has no pages.
+    - The update job only runs for the pending tag. Its `failed()` handler keeps an existing failure and stays quiet while another run holds the lock or once the tag is installed. Otherwise it records the failed step and emails the owner.
+    - With no release on GitHub or no connection, `wireup:update` fails with "No release tag to install." and `wireup:check` warns "No release tags found."
+    - A long update that still holds the server lock is not shown as stalled.
+    - Each update step that runs a command stops after `WIREUP_UPDATE_STEP_SECONDS` (default 1200) and rolls back.
+    - Database dumps are pruned to the five newest after each update dump. The previous-version snapshot is removed after a successful update.
+    - A release held back for over a day (no signed files) is reported through the error log and error reports. The wait starts again for each new held-back release.
+  - Done 2026-12-10 (mail gaps):
+    - Every email's header and footer use the site title and the current year. The header shows the header logo when it is a raster image, the site name when it is an SVG, and the Wire Up logo when none is set. The Wire Up logo is built into the binary and served at `/mail/wire-up-logo.png`, because releases ship only `public/build` and the views.
+    - The owner's alert for a cancelled booking with a refundable order has a "Refund the payment" button that opens the order's refund dialog.
+  - Done 2026-12-10 (error report and backup gaps):
+    - An error that can't be written to the error log is still reported, without a link to the log.
+    - No error reports go out while an update is pending or running.
+    - A failed `pg_dump` only removes the file if it created it.
+    - Resetting PostgreSQL sequences after an import or restore never lowers them (checked by hand on PostgreSQL 17, since CI runs SQLite only).
+    - Retrying an off-site copy does nothing while a copy is still running. A stalled copy can be retried.
 - Coverage gate at 100% line coverage, matching the PHP project's rule.
 - Release pipeline: tag, build binaries for Linux x86_64 and aarch64 and the assets tarball, draft release, local `release:sign` step, publish.
 - Documentation on wireup.rs: install, update, differences from the PHP app.

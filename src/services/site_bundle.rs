@@ -267,7 +267,7 @@ pub async fn reset_sequences(tables: &[&str]) -> laravel::Result<()> {
 
         connection
             .query(db::AssertSqlSafe(format!(
-                "SELECT setval(pg_get_serial_sequence('{table}', 'id'), COALESCE((SELECT MAX(id) FROM {table}), 1), (SELECT MAX(id) FROM {table}) IS NOT NULL)"
+                "SELECT setval(pg_get_serial_sequence('{table}', 'id'), GREATEST(COALESCE((SELECT MAX(id) FROM {table}), 0) + 1, nextval(pg_get_serial_sequence('{table}', 'id'))), false)"
             )))
             .select()
             .await?;

@@ -11,6 +11,7 @@ use crate::http::handlers::users::{authorize, toast};
 use crate::integrations::MAIL_DISCONNECTS;
 use crate::localization::{t, t_with};
 use crate::models::User;
+use crate::services::mail_frame::{self, MailFrame};
 use crate::services::mailer::{self, Encryption, Smtp};
 use crate::services::settings;
 use crate::services::site_settings::SiteSettings;
@@ -276,6 +277,7 @@ pub struct IntegrationTestEmail {
     pub from: Address,
     pub brand: String,
     pub subject: String,
+    pub frame: MailFrame,
     pub heading: String,
     pub body: String,
     pub regards: String,
@@ -289,7 +291,7 @@ impl Mailable for IntegrationTestEmail {
             .subject(self.subject.clone())
             .view(view(
                 "mail.integration-test",
-                data! {
+                data! { frame => self.frame,
                     heading => self.heading,
                     body => self.body,
                     regards => self.regards,
@@ -321,6 +323,7 @@ pub async fn test_mail(auth: Auth<User>, form: ValidRequest<MailSettings>) -> la
     let recipient = test_recipient(&settings, &user);
     let from = Address::new(valid.from_address.as_str()).with_name(valid.from_name.as_str());
     let email = IntegrationTestEmail {
+        frame: mail_frame::current().await,
         recipient: recipient.clone(),
         from: from.clone(),
         subject: t_with("Test email from :site", &[("site", &brand)]).await,

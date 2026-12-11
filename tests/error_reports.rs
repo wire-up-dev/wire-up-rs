@@ -338,3 +338,33 @@ async fn errors_unseen_for_ninety_days_are_pruned(app: Application) {
     assert!(ErrorLog::find(stale.id).await.unwrap().is_none());
     assert!(ErrorLog::find(recent.id).await.unwrap().is_some());
 }
+
+#[laravel::test]
+async fn an_error_is_still_reported_when_the_log_cannot_be_written(_: Application) {
+    let mail = mail::fake();
+    save(json!({ "error_report_email": "dev@example.com" })).await;
+    laravel::db::query!("DROP TABLE error_logs").statement().await.unwrap();
+
+    assert!(error_reports::record(captured("app::Broken", 10)).await.is_err());
+
+    mail.assert_sent_where::<ErrorReportEmail>(|email| {
+        email.subject().ends_with(": Broken")
+            && email.html().is_some_and(|html| {
+                html.contains("src/http/handlers/pages.rs:10") && !html.contains("/admin/settings/errors?error=")
+            })
+    });
+}
+
+#[laravel::test]
+async fn no_error_reports_go_out_while_an_update_runs(_: Application) {
+    let mail = mail::fake();
+    save(json!({ "error_report_email": "dev@example.com" })).await;
+    app::services::updates::write_state("running", "v99.0.0", Some("Updating the database"), None, false, None)
+        .await
+        .unwrap();
+
+    let recorded = error_reports::record(captured("app::Broken", 10)).await.unwrap();
+
+    assert_eq!(recorded.occurrences, 1);
+    mail.assert_nothing_sent();
+}

@@ -10,7 +10,8 @@ pub struct RunSystemUpdate {
 #[job(queue = "system", tries = 1, timeout = 180.minutes())]
 impl RunSystemUpdate {
     async fn handle(self) -> laravel::Result<()> {
-        if updates::state().await.status != "pending" {
+        let state = updates::state().await;
+        if state.status != "pending" || state.tag.as_deref() != Some(self.tag.as_str()) {
             return Ok(());
         }
 
@@ -18,6 +19,8 @@ impl RunSystemUpdate {
     }
 
     async fn failed(self, error: &laravel::Error) -> laravel::Result<()> {
-        updates::write_state("failed", &self.tag, None, Some(&error.to_string()), false, None).await
+        updater::record_job_failure(&self.tag, &error.to_string()).await;
+
+        Ok(())
     }
 }

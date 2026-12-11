@@ -16,21 +16,17 @@ async fn update(
     console: &mut Console,
 ) -> laravel::Result<u8> {
     let current = updates::current_version();
-    let tag = match tag.map(|tag| tag.trim().to_owned()).filter(|tag| !tag.is_empty()) {
+    let requested = tag.map(|tag| tag.trim().to_owned()).filter(|tag| !tag.is_empty());
+    let tag = match requested {
         Some(tag) => tag,
         None => {
-            if updates::available().await.is_none() {
-                updates::check().await;
-            }
-            match updates::available().await {
-                Some(tag) => tag,
-                None if force => current.clone(),
-                None => {
-                    console.info("Already up to date.");
+            let Some(latest) = updates::check().await.version else {
+                console.error("No release tag to install.");
 
-                    return Ok(0);
-                }
-            }
+                return Ok(1);
+            };
+
+            latest
         }
     };
 

@@ -3,7 +3,8 @@ use std::collections::{BTreeMap, HashSet};
 use app::jobs::PostBookingToSlack;
 use app::localization;
 use app::models::{
-    Activity, Booking, BookingActor, BookingClaim, BookingStatus, Locale, Record, RecordType, Webhook, WebhookDelivery,
+    Activity, Booking, BookingActor, BookingClaim, BookingStatus, Locale, Order, OrderStatus, Record, RecordType,
+    Webhook, WebhookDelivery,
 };
 use app::services::booking_actions::{self, BookingDetails};
 use app::services::booking_calendar;
@@ -1053,6 +1054,32 @@ async fn words_each_owner_alert_for_what_happened(_app: Application) {
         assert!(email.reply_to().is_empty());
         assert!(email.html().is_some_and(|html| html.contains("No name given")));
     }
+}
+
+#[laravel::test]
+async fn a_paid_cancellation_alert_offers_a_refund_until_the_order_is_refunded(_app: Application) {
+    let current = SiteSettings::current().await.unwrap();
+    let mut order = Order::factory().paid().create().await.unwrap();
+    let booking = create!(Booking::factory() { order_id: Some(order.id) }).await.unwrap();
+    let alert = async |kind| {
+        mail::render(BookingAlert::new(&booking, kind, vec!["owner@acme.test".to_owned()], &current).await)
+            .unwrap()
+            .html()
+            .unwrap_or_default()
+            .to_owned()
+    };
+
+    let cancelled = alert(Alert::Cancelled).await;
+    assert!(cancelled.contains("Refund the payment"));
+    assert!(cancelled.contains(&format!("/admin/orders/{}?refund=1", order.id)));
+    assert!(!alert(Alert::New).await.contains("Refund the payment"));
+
+    update!(order {
+        status: OrderStatus::Refunded
+    })
+    .await
+    .unwrap();
+    assert!(!alert(Alert::Cancelled).await.contains("Refund the payment"));
 }
 
 #[laravel::test]

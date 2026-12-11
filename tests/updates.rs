@@ -1,5 +1,5 @@
 use app::jobs::RunSystemUpdate;
-use app::models::{Role, User};
+use app::models::{ErrorLog, Role, User};
 use app::services::settings;
 use app::services::site_settings::SiteSettings;
 use app::services::updates::{self, CHECKSUMS, SIGNATURE};
@@ -202,4 +202,92 @@ async fn the_nightly_check_queues_an_update_only_when_automatic_updates_are_on(a
         .unwrap();
     app.command("wireup:check").await.assert_successful();
     queue.assert_pushed_where::<RunSystemUpdate>(|job| job.tag == "v98.1.0");
+}
+
+#[laravel::test]
+async fn with_no_releases_the_check_warns_and_the_update_command_refuses(app: Application) {
+    let _http = client::fake()
+        .with(RELEASES, |_: &Request| client::response().status(200).json(json!([])))
+        .prevent_stray_requests();
+
+    app.command("wireup:check")
+        .await
+        .assert_successful()
+        .assert_output_contains("unknown")
+        .assert_error_output_contains("No release tags found.");
+    app.command("wireup:update")
+        .await
+        .assert_exit_code(1)
+        .assert_error_output_contains("No release tag to install.");
+    assert_eq!(updates::state().await.status, "idle");
+}
+
+#[laravel::test]
+async fn the_update_command_refuses_when_github_cannot_be_reached(app: Application) {
+    let _http = releases_fake(503);
+
+    app.command("wireup:update")
+        .await
+        .assert_exit_code(1)
+        .assert_error_output_contains("No release tag to install.");
+}
+
+#[laravel::test]
+async fn the_check_reports_an_available_update_or_being_up_to_date(app: Application) {
+    let _http = releases_fake(200);
+
+    app.command("wireup:check")
+        .await
+        .assert_successful()
+        .assert_output_contains("Latest version   v98.1.0")
+        .assert_error_output_contains("Update available: v98.1.0.")
+        .assert_output_contains("v99.0.0 is out and will be offered once its files are ready.");
+}
+
+async fn reported_alerts() -> Vec<String> {
+    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+
+    ErrorLog::query()
+        .get()
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|log| log.message)
+        .filter(|message| message.contains("came out more than a day ago"))
+        .collect()
+}
+
+#[laravel::test]
+async fn a_release_held_back_for_over_a_day_alerts_the_developer(app: Application) {
+    let _http = releases_fake(200);
+
+    updates::check().await;
+    app.travel(23.hours());
+    updates::check().await;
+    assert!(reported_alerts().await.is_empty());
+
+    app.travel(2.hours());
+    updates::check().await;
+    let alerts = reported_alerts().await;
+    assert_eq!(alerts.len(), 1);
+    assert!(alerts[0].contains("Wire Up v99.0.0"));
+    assert!(alerts[0].contains("scripts/sign-release.sh v99.0.0"));
+}
+
+#[laravel::test]
+async fn the_held_back_wait_starts_again_after_the_release_is_signed(app: Application) {
+    let _http = releases_fake(200);
+    updates::check().await;
+
+    let _http = client::fake()
+        .with(RELEASES, |_: &Request| client::response().status(200).json(json!([])))
+        .prevent_stray_requests();
+    updates::check().await;
+
+    app.travel(25.hours());
+    let _http = releases_fake(200);
+    updates::check().await;
+
+    assert_eq!(updates::cached().await.held_back.as_deref(), Some("v99.0.0"));
+    assert!(reported_alerts().await.is_empty());
 }

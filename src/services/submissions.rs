@@ -11,6 +11,7 @@ use crate::jobs::PostSubmissionToSlack;
 use crate::localization;
 use crate::models::behaviours::truthy;
 use crate::models::{Block, Submission};
+use crate::services::mail_frame::{self, MailFrame};
 use crate::services::site_forms::localized;
 use crate::services::site_settings::SiteSettings;
 use crate::services::webhooks::{self, WebhookEvent};
@@ -218,6 +219,7 @@ pub struct SubmissionReceived {
     from: Address,
     reply_to: Option<String>,
     subject: String,
+    frame: MailFrame,
     data: Value,
 }
 
@@ -233,6 +235,7 @@ impl SubmissionReceived {
         let subject = subject(submission).await;
 
         Self {
+            frame: mail_frame::current().await,
             recipients: recipients.to_vec(),
             from: sender(settings),
             data: json!({
@@ -269,7 +272,10 @@ impl Mailable for SubmissionReceived {
             .from(self.from.clone())
             .to(self.recipients.clone())
             .subject(self.subject.clone())
-            .view(view("mail.submission-received", data! { details => self.data }));
+            .view(view(
+                "mail.submission-received",
+                data! { frame => self.frame, details => self.data },
+            ));
         if let Some(reply_to) = &self.reply_to {
             message = message.reply_to(reply_to.as_str());
         }
@@ -283,6 +289,7 @@ pub struct SubmissionAutoReply {
     from: Address,
     reply_to: String,
     subject: String,
+    frame: MailFrame,
     data: Value,
 }
 
@@ -302,6 +309,7 @@ impl SubmissionAutoReply {
         };
 
         Self {
+            frame: mail_frame::current().await,
             recipient: recipient.to_owned(),
             from: sender(settings),
             reply_to: settings.contact_email(),
@@ -325,7 +333,10 @@ impl Mailable for SubmissionAutoReply {
             .from(self.from.clone())
             .to(self.recipient.as_str())
             .subject(self.subject.clone())
-            .view(view("mail.submission-auto-reply", data! { details => self.data }));
+            .view(view(
+                "mail.submission-auto-reply",
+                data! { frame => self.frame, details => self.data },
+            ));
         if !self.reply_to.is_empty() {
             message = message.reply_to(self.reply_to.as_str());
         }

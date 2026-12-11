@@ -1,0 +1,22 @@
+{% extends "laravel::mail.layout" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block header %}
+{%- if frame is defined -%}
+<tr>
+<td class="header" style="padding: 0 0 40px;">
+<a href="{{ frame.url }}" style="color: #09090b; font-size: 18px; font-weight: 600; letter-spacing: -0.01em; text-decoration: none;">
+{%- if frame.logo -%}
+<img src="{{ frame.logo }}" alt="{{ frame.name }}" height="{{ frame.logo_height }}" style="display: block; height: {{ frame.logo_height }}px; width: auto; max-width: 100%; border: 0;">
+{%- else -%}
+{{ frame.name }}
+{%- endif -%}
+</a>
+</td>
+</tr>
+{%- else -%}
+{{ mail.header(app_name, app_url, logo=mail_logo) }}
+{%- endif -%}
+{% endblock %}
+
+{% block footer %}{% call mail.footer() %}&copy; {% if frame is defined %}{{ frame.year }} {{ frame.name }}{% else %}{{ app_name }}{% endif %}. All rights reserved.{% endcall %}{% endblock %}

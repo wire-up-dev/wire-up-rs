@@ -66,6 +66,8 @@ pub struct Updates {
     pub lock: Option<String>,
     #[env("WIREUP_RELEASE_SIGNERS")]
     pub signers: Option<String>,
+    #[env("WIREUP_UPDATE_STEP_SECONDS", default = 1200)]
+    pub step_seconds: u64,
 }
 
 #[derive(Debug, Clone, Section)]

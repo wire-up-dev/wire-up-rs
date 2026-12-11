@@ -10,6 +10,7 @@ use sha2::{Digest, Sha256};
 use crate::http::handlers::auth;
 use crate::localization;
 use crate::models::User;
+use crate::services::mail_frame::{self, MailFrame};
 use crate::services::site_settings::SiteSettings;
 
 const LIFETIME_DAYS: i64 = 7;
@@ -95,6 +96,7 @@ pub struct InvitationEmail {
     pub token: String,
     pub brand: String,
     pub subject: String,
+    pub frame: MailFrame,
     pub greeting: String,
     pub invited: String,
     pub accept: String,
@@ -108,7 +110,7 @@ impl Mailable for InvitationEmail {
 
         Ok(Message::new().from(from).subject(self.subject.clone()).view(view(
             "mail.invitation",
-            data! {
+            data! { frame => self.frame,
                 url => self.url,
                 greeting => self.greeting,
                 invited => self.invited,
@@ -144,6 +146,7 @@ pub async fn send(inviter: &User, invitee: &mut User) -> laravel::Result<SendSta
         [("token", token.as_str()), ("email", invitee.email.as_str())],
     )?;
     let email = InvitationEmail {
+        frame: mail_frame::current().await,
         url,
         token,
         subject: localization::t("You have been invited to join :app_name")

@@ -345,10 +345,11 @@ pub async fn test_offsite(auth: Auth<User>, form: ValidRequest<OffsiteForm>) -> 
 pub async fn retry_offsite(auth: Auth<User>) -> laravel::Result<Redirect> {
     authorize(&auth, "settings.edit").await?;
 
-    let Some(file) = offsite_backups::state()
-        .await
-        .and_then(|state| state.get("file").and_then(Value::as_str).map(str::to_owned))
-    else {
+    let state = offsite_backups::state().await.unwrap_or_default();
+    if state["status"] == "copying" {
+        return Ok(Redirect::back());
+    }
+    let Some(file) = state.get("file").and_then(Value::as_str).map(str::to_owned) else {
         return Ok(Redirect::back());
     };
 

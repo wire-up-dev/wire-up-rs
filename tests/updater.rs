@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use app::jobs::RunSystemUpdate;
 use app::services::settings;
 use app::services::updater::{self, UpdateCompletedEmail};
 use app::services::updates::{self, CHECKSUMS, SIGNATURE};
@@ -96,15 +97,19 @@ fn install_current() {
 }
 
 fn release(migrate_exit: u8, signed_by_trusted_key: bool) -> Release {
+    release_running(
+        &format!("echo \"migrations ran: $*\"\nexit {migrate_exit}"),
+        signed_by_trusted_key,
+    )
+}
+
+fn release_running(script: &str, signed_by_trusted_key: bool) -> Release {
     let root = root();
     let trusted = key(&root, "trusted");
     trust(&root, &trusted);
 
     let package = root.join("package");
-    write(
-        &package.join("wireup"),
-        &format!("#!/bin/sh\necho \"migrations ran: $*\"\nexit {migrate_exit}\n"),
-    );
+    write(&package.join("wireup"), &format!("#!/bin/sh\n{script}\n"));
     write(&package.join("public/build/manifest.json"), "{\"new\":true}");
     write(&package.join("resources/views/new.html"), "new");
     let archive = root.join(updates::archive_name());
@@ -178,11 +183,29 @@ async fn prepare() -> laravel::mail::MailFake {
 async fn a_signed_release_replaces_the_binary_assets_and_views_and_emails_the_owner(_app: Application) {
     let mail = prepare().await;
     let _http = github(release(0, true));
+    let dumps = app::services::backups::directory();
+    for day in 1..=5 {
+        write(&dumps.join(format!("db-backup-2020-01-0{day}-000000.sqlite")), "");
+    }
 
     updater::run(TAG).await.unwrap();
 
     let state = updates::state().await;
     assert_eq!(state.status, "finished", "{:?}", state.output);
+    assert!(!updater::work_path().join("previous").exists());
+    let kept = std::fs::read_dir(&dumps)
+        .unwrap()
+        .filter(|entry| {
+            entry
+                .as_ref()
+                .unwrap()
+                .file_name()
+                .to_string_lossy()
+                .starts_with("db-backup-")
+        })
+        .count();
+    assert_eq!(kept, 5);
+    assert!(!dumps.join("db-backup-2020-01-01-000000.sqlite").exists());
     assert!(
         std::fs::read_to_string(updater::binary_path())
             .unwrap()
@@ -321,4 +344,104 @@ async fn the_update_command_waits_its_turn_when_another_site_is_updating(app: Ap
         .await
         .assert_exit_code(1)
         .assert_error_output_contains("Another update is already running.");
+}
+
+fn job_app() -> Application {
+    app_in("job")
+}
+
+#[laravel::test(app = job_app)]
+async fn the_update_job_skips_a_tag_that_is_no_longer_pending(_: Application) {
+    let mail = prepare().await;
+    let _http = client::fake().prevent_stray_requests();
+
+    RunSystemUpdate::dispatch_sync(RunSystemUpdate {
+        tag: "v98.0.0".to_owned(),
+    })
+    .await
+    .unwrap();
+
+    assert_eq!(updates::state().await.status, "pending");
+    assert_eq!(std::fs::read_to_string(updater::binary_path()).unwrap(), "old binary");
+    mail.assert_nothing_sent();
+}
+
+#[laravel::test(app = job_app)]
+async fn a_failed_update_job_is_reported_once_and_only_when_nothing_else_handled_it(_: Application) {
+    let mail = prepare().await;
+
+    updates::write_state("running", TAG, Some("Downloading the release"), None, false, None)
+        .await
+        .unwrap();
+    let held = updater::ServerLock::try_acquire().unwrap();
+    updater::record_job_failure(TAG, "timed out").await;
+    assert_eq!(updates::state().await.status, "running");
+    drop(held);
+
+    updater::record_job_failure(TAG, "timed out").await;
+    let failed = updates::state().await;
+    assert_eq!(failed.status, "failed");
+    assert_eq!(failed.step.as_deref(), Some("Downloading the release"));
+    assert_eq!(failed.output.as_deref(), Some("timed out"));
+    mail.assert_sent_where::<UpdateCompletedEmail>(|sent| sent.subject().contains("update to v99.0.0 failed"));
+
+    updater::record_job_failure(TAG, "a later retry").await;
+    assert_eq!(updates::state().await.output.as_deref(), Some("timed out"));
+    mail.assert_sent_times::<UpdateCompletedEmail>(1);
+
+    updates::write_state("pending", &updates::current_version(), None, None, false, None)
+        .await
+        .unwrap();
+    updater::record_job_failure(&updates::current_version(), "leftover retry").await;
+    assert_eq!(updates::state().await.status, "pending");
+    mail.assert_sent_times::<UpdateCompletedEmail>(1);
+}
+
+fn stalled_app() -> Application {
+    app_in("stalled")
+}
+
+#[laravel::test(app = stalled_app)]
+async fn a_long_update_is_not_called_stalled_while_it_holds_the_lock(app: Application) {
+    let _mail = prepare().await;
+    updates::write_state("running", TAG, Some("Running database migrations"), None, false, None)
+        .await
+        .unwrap();
+    app.travel(31.minutes());
+
+    let held = updater::ServerLock::try_acquire().unwrap();
+    assert_eq!(updates::state().await.status, "running");
+
+    drop(held);
+    assert_eq!(updates::state().await.status, "stalled");
+}
+
+fn slow_app() -> Application {
+    let root = folder("slow");
+
+    app::testing::configure()
+        .with_env("WIREUP_BINARY_PATH", format!("{root}/install/wireup"))
+        .with_env("WIREUP_BUILD_PATH", format!("{root}/install/public/build"))
+        .with_env("WIREUP_VIEWS_PATH", format!("{root}/install/resources/views"))
+        .with_env("WIREUP_UPDATES_PATH", format!("{root}/work"))
+        .with_env("WIREUP_SERVER_UPDATE_LOCK", format!("{root}/update.lock"))
+        .with_env("WIREUP_RELEASE_SIGNERS", format!("{root}/allowed_signers"))
+        .with_env("WIREUP_BACKUP_PATH", format!("{root}/backups"))
+        .with_env("WIREUP_UPDATE_STEP_SECONDS", "1")
+        .create()
+}
+
+#[laravel::test(app = slow_app)]
+async fn a_migration_that_runs_out_of_time_is_rolled_back(_: Application) {
+    let _mail = prepare().await;
+    let _http = github(release_running("sleep 5", true));
+
+    updater::run(TAG).await.unwrap();
+
+    let state = updates::state().await;
+    assert_eq!(state.status, "failed");
+    assert_eq!(state.step.as_deref(), Some("Updating the database"));
+    assert!(state.output.unwrap_or_default().contains("was stopped"));
+    assert_eq!(state.rolled_back_to, Some(updates::current_version()));
+    assert_eq!(std::fs::read_to_string(updater::binary_path()).unwrap(), "old binary");
 }

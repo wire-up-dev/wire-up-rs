@@ -43,33 +43,33 @@ The 83 missing-feature cases come down to the items below. Ticked items are done
 
 ### Fresh installs
 
-- [ ] No default content is seeded. PHP publishes a Welcome page as the homepage, marked noindex, and adds draft Home, About and Contact pages, all under the default locale. On a fresh Rust install, `/` returns 404.
+- [x] No default content is seeded. PHP publishes a Welcome page as the homepage, marked noindex, and adds draft Home, About and Contact pages, all under the default locale. On a fresh Rust install, `/` returns 404.
 
 ### Updates
 
-- [ ] `RunSystemUpdate` runs without checking that the pending tag is its own.
-- [ ] `RunSystemUpdate::failed` overwrites an existing failure and writes "failed" while another update holds the lock. It also does so after the update already installed, and it sends no failure email.
-- [ ] `wireup:update` exits 0 with "Already up to date." when GitHub cannot be reached or no release exists. PHP fails with "No release tag to install."
-- [ ] `wireup:check` says "Up to date." when no release exists. PHP warns "No release tags found."
-- [ ] An update is marked stalled after 30 minutes, even while it still holds the lock.
-- [ ] The migrate step has no time limit, so a hung migration never rolls back.
-- [ ] Before-update database dumps are never pruned. PHP keeps the five newest.
-- [ ] The snapshot of the previous version stays on disk after a successful update.
-- [ ] No alert is sent when a release has waited more than a day for its signed files. PHP also restarts that wait for each newly held-back release.
+- [x] `RunSystemUpdate` runs without checking that the pending tag is its own.
+- [x] `RunSystemUpdate::failed` overwrites an existing failure and writes "failed" while another update holds the lock. It also does so after the update already installed, and it sends no failure email.
+- [x] `wireup:update` exits 0 with "Already up to date." when GitHub cannot be reached or no release exists. PHP fails with "No release tag to install."
+- [x] `wireup:check` says "Up to date." when no release exists. PHP warns "No release tags found."
+- [x] An update is marked stalled after 30 minutes, even while it still holds the lock.
+- [x] The migrate step has no time limit, so a hung migration never rolls back.
+- [x] Before-update database dumps are never pruned. PHP keeps the five newest.
+- [x] The snapshot of the previous version stays on disk after a successful update.
+- [x] No alert is sent when a release has waited more than a day for its signed files. PHP also restarts that wait for each newly held-back release.
 
 ### Mail
 
-- [ ] The header and footer show `APP_NAME` instead of the site title and year.
-- [ ] The mail header never uses the header logo. PHP uses the logo if it is a raster image, the brand name if it is an SVG, and the Wire Up logo when none is set.
-- [ ] The booking alert for a paid cancellation has no "Refund the payment" button. PHP hides that button once the order has been refunded.
+- [x] The header and footer show `APP_NAME` instead of the site title and year.
+- [x] The mail header never uses the header logo. PHP uses the logo if it is a raster image, the brand name if it is an SVG, and the Wire Up logo when none is set.
+- [x] The booking alert for a paid cancellation has no "Refund the payment" button. PHP hides that button once the order has been refunded.
 
 ### Error reports and backups
 
-- [ ] An error that cannot be written to the log is not reported either.
-- [ ] Error reports are still sent while an update runs.
-- [ ] A failed PostgreSQL dump deletes the target file even if that file existed before.
-- [ ] After an import, PostgreSQL sequences can move backwards. PHP never lowers a sequence.
-- [ ] Retrying an off-site copy can queue a second copy while one is still running.
+- [x] An error that cannot be written to the log is not reported either.
+- [x] Error reports are still sent while an update runs.
+- [x] A failed PostgreSQL dump deletes the target file even if that file existed before.
+- [x] After an import, PostgreSQL sequences can move backwards. PHP never lowers a sequence.
+- [x] Retrying an off-site copy can queue a second copy while one is still running.
 
 ### Admin
 

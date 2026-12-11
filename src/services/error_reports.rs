@@ -12,8 +12,9 @@ use sha2::{Digest, Sha256};
 use crate::localization::{t, t_with};
 use crate::models::{ErrorLog, short_type};
 use crate::services::activity_log::USER_KEY;
+use crate::services::mail_frame::{self, MailFrame};
 use crate::services::site_settings::SiteSettings;
-use crate::services::{mailer, public_url_guard};
+use crate::services::{mailer, public_url_guard, updates};
 
 pub const MAX_PER_HOUR: u32 = 20;
 const TRACE_FRAMES: usize = 30;
@@ -188,8 +189,35 @@ fn context_values() -> Json<Map<String, Value>> {
 
 pub async fn record(captured: CapturedError) -> laravel::Result<ErrorLog> {
     let fingerprint = fingerprint(&captured.r#type, &captured.file, captured.line);
+
+    match store(captured.clone(), &fingerprint).await {
+        Ok((error, reopened)) => {
+            report_if_due(&saved_report(&error), &fingerprint, reopened).await;
+
+            Ok(error)
+        }
+        Err(failure) => {
+            report_if_due(&unsaved_report(captured), &fingerprint, false).await;
+
+            Err(failure)
+        }
+    }
+}
+
+async fn report_if_due(report: &Report, fingerprint: &str, reopened: bool) {
+    let Ok(settings) = SiteSettings::current().await else {
+        return;
+    };
+    let routes = routes(&settings);
+
+    if !routes.is_empty() && !updates::updating().await && (reopened || first_in_an_hour(fingerprint).await) {
+        deliver(report, &routes).await;
+    }
+}
+
+async fn store(captured: CapturedError, fingerprint: &str) -> laravel::Result<(ErrorLog, bool)> {
     let existing = ErrorLog::query()
-        .filter(ErrorLog::fingerprint.eq(fingerprint.clone()))
+        .filter(ErrorLog::fingerprint.eq(fingerprint.to_owned()))
         .first()
         .await?;
     let reopened = existing.as_ref().is_some_and(ErrorLog::is_resolved);
@@ -212,7 +240,7 @@ pub async fn record(captured: CapturedError) -> laravel::Result<ErrorLog> {
         }
         None => {
             create!(ErrorLog {
-                fingerprint: fingerprint.clone(),
+                fingerprint: fingerprint.to_owned(),
                 r#type: captured.r#type,
                 message: captured.message,
                 file: captured.file,
@@ -230,12 +258,7 @@ pub async fn record(captured: CapturedError) -> laravel::Result<ErrorLog> {
     };
     let error = ErrorLog::find(id).await?.ok_or_else(|| laravel::abort(404))?;
 
-    let routes = routes(&SiteSettings::current().await?);
-    if !routes.is_empty() && (reopened || first_in_an_hour(&fingerprint).await) {
-        deliver(&saved_report(&error), &routes).await;
-    }
-
-    Ok(error)
+    Ok((error, reopened))
 }
 
 async fn first_in_an_hour(fingerprint: &str) -> bool {
@@ -282,11 +305,8 @@ fn saved_report(error: &ErrorLog) -> Report {
     }
 }
 
-pub async fn send_test(routes: &Routes) -> Vec<String> {
-    let captured = capture(&laravel::Error::msg(
-        t("This is a test error report. Error reports are working.").await,
-    ));
-    let report = Report {
+fn unsaved_report(captured: CapturedError) -> Report {
+    Report {
         r#type: captured.r#type,
         message: captured.message,
         file: captured.file,
@@ -302,9 +322,15 @@ pub async fn send_test(routes: &Routes) -> Vec<String> {
         time: laravel::now().strftime("%Y-%m-%d %H:%M:%S").to_string(),
         trace: captured.trace,
         link: None,
-    };
+    }
+}
 
-    deliver(&report, routes).await
+pub async fn send_test(routes: &Routes) -> Vec<String> {
+    let captured = capture(&laravel::Error::msg(
+        t("This is a test error report. Error reports are working.").await,
+    ));
+
+    deliver(&unsaved_report(captured), routes).await
 }
 
 async fn deliver(report: &Report, routes: &Routes) -> Vec<String> {
@@ -322,6 +348,7 @@ async fn deliver(report: &Report, routes: &Routes) -> Vec<String> {
 
     if let Some(email) = &routes.email {
         let message = ErrorReportEmail {
+            frame: mail_frame::current().await,
             recipient: email.clone(),
             from: Address::new(laravel::config().mail.from.email().to_owned()).with_name(brand.clone()),
             subject: subject.clone(),
@@ -409,6 +436,7 @@ pub struct ErrorReportEmail {
     recipient: String,
     from: Address,
     subject: String,
+    frame: MailFrame,
     data: Value,
 }
 
@@ -418,7 +446,10 @@ impl Mailable for ErrorReportEmail {
             .from(self.from.clone())
             .to(self.recipient.as_str())
             .subject(self.subject.clone())
-            .view(view("mail.error-report", data! { report => self.data })))
+            .view(view(
+                "mail.error-report",
+                data! { frame => self.frame, report => self.data },
+            )))
     }
 }
 
