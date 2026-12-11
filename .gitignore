@@ -16,3 +16,7 @@
 .env
 /.cargo/config.local.toml
 /.env.testing
+
+/ROADMAP.md
+/PARITY.md
+/parity/

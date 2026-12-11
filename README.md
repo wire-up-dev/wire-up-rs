@@ -19,7 +19,6 @@ The port is close to complete but has no release yet.
 - Done: content model, public site, sign-in with two-factor and passkeys, the admin editors, media, forms and inbox, shop and bookings, self-update, backups and analytics. Every PHP admin page has a Rust version except Settings → Assistant and Remote MCP.
 - Waiting for Laravel for Rust's AI SDK: the MCP server and the in-admin AI assistant. `/mcp` answers 501 until then.
 - Not yet supported: MySQL, and HEIC uploads.
-- Progress against the PHP test suite is tracked case by case in [PARITY.md](PARITY.md), and the build order in [ROADMAP.md](ROADMAP.md).
 
 ## Key features
 
