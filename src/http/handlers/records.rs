@@ -534,7 +534,7 @@ pub async fn duplicate(
     let record_type = record_type(&key).await?;
     authorize(&auth, &ability(&record_type, "create")).await?;
     let source = record_of(&record_type, id).await?;
-    let copy = content_actions::duplicate_record(&source, Some(form.title.trim())).await?;
+    let copy = content_actions::duplicate_record(&source, form.title.trim()).await?;
 
     Ok(Redirect::to(edit_path(&record_type, copy.id)))
 }

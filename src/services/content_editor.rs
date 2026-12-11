@@ -129,20 +129,11 @@ pub fn requested_status(value: &str) -> Option<PublishingStatus> {
 }
 
 pub fn schedule_date(text: &str) -> Option<Timestamp> {
-    text.parse::<Timestamp>()
-        .ok()
-        .or_else(|| {
-            text.parse::<civil::DateTime>()
-                .ok()
-                .and_then(|datetime| tz::Offset::UTC.to_timestamp(datetime).ok())
-        })
-        .or_else(|| {
-            text.parse::<civil::Date>().ok().and_then(|date| {
-                tz::Offset::UTC
-                    .to_timestamp(date.to_datetime(civil::Time::midnight()))
-                    .ok()
-            })
-        })
+    text.parse::<Timestamp>().ok().or_else(|| {
+        text.parse::<civil::DateTime>()
+            .ok()
+            .and_then(|datetime| tz::Offset::UTC.to_timestamp(datetime).ok())
+    })
 }
 
 fn schedule_day(at: Timestamp) -> String {
@@ -271,14 +262,6 @@ async fn check_layout(errors: &mut InvalidInput, layout: Option<&Value>, develop
             );
         }
     }
-}
-
-pub async fn check<C: HasSlugs + HasPublishing>(
-    content: &C,
-    form: &ContentForm,
-    rules: &EditorRules<'_>,
-) -> laravel::Result<CheckedContent> {
-    check_with(content, form, rules, InvalidInput::new()).await
 }
 
 pub async fn check_with<C: HasSlugs + HasPublishing>(

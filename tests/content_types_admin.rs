@@ -1,4 +1,5 @@
-use app::models::{Activity, Record, RecordType, Redirect, Role, Slug, User};
+use app::models::{Activity, FieldType, Media, Mediable, Record, RecordType, Redirect, Role, Slug, User};
+use app::services::record_type_presets::{self as presets, label_in};
 use app::services::record_types;
 use laravel::db::Json;
 use laravel::model::{MorphType, create};
@@ -313,4 +314,95 @@ async fn types_in_use_cannot_be_deleted(app: Application) {
         Role::find(role.id).await.unwrap().unwrap().abilities.0,
         ["records.event.view"]
     );
+}
+
+#[test]
+fn preset_fields_take_object_overrides_and_labels_fall_back() {
+    let plain = presets::field("notes", FieldType::Text, "Notes", json!(null));
+    assert_eq!(plain["label"], json!({ "en": "Notes" }));
+    assert_eq!(plain["placement"], "sidebar");
+
+    assert_eq!(label_in(&json!({ "label": { "fr": "Lieu" } }), "en"), "Lieu");
+    assert_eq!(label_in(&json!({ "label": "Venue" }), "en"), "Venue");
+    assert_eq!(label_in(&json!({ "key": "venue" }), "en"), "");
+}
+
+async fn record_type_events(event: &str) -> u64 {
+    Activity::query()
+        .filter(Activity::event.eq(event))
+        .count()
+        .await
+        .unwrap()
+}
+
+#[laravel::test]
+async fn saving_content_types_again_logs_only_real_changes(app: Application) {
+    let editor = user_with_abilities(&["settings.view", "settings.edit"]).await;
+    let events = RecordType::factory()
+        .state(|record_type, _| record_type.key("events").name("Events").slug_prefix("events"))
+        .create()
+        .await
+        .unwrap();
+    let fair = create!(Record::factory() { record_type_id: events.id }).await.unwrap();
+    let brochure = Media::factory()
+        .state(|media, _| {
+            media
+                .r#type("document")
+                .source("media/content-types-brochure.pdf".to_owned())
+        })
+        .create()
+        .await
+        .unwrap();
+    Mediable::factory()
+        .for_(Mediable::mediable, &fair)
+        .for_(Mediable::media, &brochure)
+        .state(|item, _| item.role("files").locale("en"))
+        .create()
+        .await
+        .unwrap();
+    let save = async |types: Vec<Value>| {
+        app.put("/admin/settings/content-types")
+            .acting_as(&editor)
+            .from("/admin/settings/content-types")
+            .json(json!({ "types": types }))
+            .await
+            .assert_redirect_to("/admin/settings/content-types");
+    };
+
+    let mut happenings = kind(None, "", "Events", "happenings", vec![]);
+    happenings["translations"] = json!({ "fr": "Événements" });
+    let mut sessions = kind(None, "", "Sessions", "sessions", vec![]);
+    sessions["bookable"] = json!(true);
+    save(vec![happenings.clone(), sessions.clone()]).await;
+
+    let created = types().await;
+    let (happening_type, session_type) = (&created[1], &created[2]);
+    assert_eq!(happening_type.key, "events_1");
+    assert!(session_type.bookable && !session_type.sellable);
+    assert!(session_type.field_by_key("duration_minutes").is_some());
+    assert_eq!(record_type_events("record_type.created").await, 2);
+
+    happenings["id"] = json!(happening_type.id);
+    happenings["translations"] = json!({ "fr": "" });
+    sessions["id"] = json!(session_type.id);
+    save(vec![sessions.clone(), happenings.clone()]).await;
+    save(vec![sessions.clone(), happenings.clone()]).await;
+
+    let moved = types().await;
+    assert_eq!((moved[1].id, moved[2].id), (session_type.id, happening_type.id));
+    assert!(
+        record_types::name_translations(happening_type.id)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(record_type_events("record_type.updated").await, 0);
+
+    let mut private = kind(Some(events.id), "events", "Events", "events", vec![]);
+    private["admin_only"] = json!(true);
+    save(vec![private]).await;
+
+    assert!(RecordType::find(events.id).await.unwrap().unwrap().admin_only);
+    assert!(Media::find(brochure.id).await.unwrap().unwrap().is_private);
+    assert_eq!(record_type_events("record_type.updated").await, 1);
 }

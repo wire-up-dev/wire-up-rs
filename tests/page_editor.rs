@@ -6,6 +6,7 @@ use app::models::{
     Role, Translation, User,
 };
 use app::services::content_editor::{self, CHANGED_ELSEWHERE};
+use app::services::settings;
 use laravel::db::Json;
 use laravel::model::{MorphType, create, update};
 use laravel::testing::TestResponse;
@@ -491,4 +492,131 @@ async fn the_editor_offers_draft_links_only_for_unpublished_languages(app: Appli
         .await
         .assert_inertia()
         .equals("draft_links", json!({}));
+}
+
+#[laravel::test]
+async fn saving_reports_lengths_formats_and_unknown_statuses(app: Application) {
+    let editor = user_with("editor").await;
+    let page = titled("About").await;
+
+    app.put(format!("/admin/pages/{}", page.id))
+        .json(with(
+            form(&page).await,
+            json!({
+                "title": { "en": "Ab" },
+                "slugs": { "en": "ab" },
+                "status": "archived",
+                "published_at": "not a date",
+                "new_categories": ["x".repeat(256)],
+                "layout": { "backgroundColor": "x".repeat(31), "customCss": "x".repeat(50_001) },
+            }),
+        ))
+        .acting_as(&editor)
+        .await
+        .assert_invalid_messages(&[
+            ("status", "Choose a status."),
+            ("published_at", "Choose a valid date."),
+            ("title.en", "The title field must be at least 3 characters."),
+            ("slugs.en", "The web address field must be at least 3 characters."),
+            ("categories", "Category names must not be greater than 255 characters."),
+            (
+                "layout.backgroundColor",
+                "The background color must not be greater than 30 characters.",
+            ),
+            (
+                "layout.customCss",
+                "The custom CSS must not be greater than 50000 characters.",
+            ),
+        ]);
+
+    app.put(format!("/admin/pages/{}", page.id))
+        .json(with(
+            form(&page).await,
+            json!({ "title": { "en": "x".repeat(256) }, "slugs": { "en": "a".repeat(256) }, "published_locales": [] }),
+        ))
+        .acting_as(&editor)
+        .await
+        .assert_invalid_messages(&[
+            ("title.en", "The title field must not be greater than 255 characters."),
+            (
+                "slugs.en",
+                "The web address field must not be greater than 255 characters.",
+            ),
+        ]);
+
+    app.put(format!("/admin/pages/{}", page.id))
+        .json(with(
+            form(&page).await,
+            json!({ "layout": { "structuredData": "x".repeat(20_001), "sidebar": { "menus": [] } } }),
+        ))
+        .acting_as(&user_with("developer").await)
+        .await
+        .assert_invalid_messages(&[(
+            "layout.structuredData",
+            "The structured data must not be greater than 20000 characters.",
+        )]);
+}
+
+#[laravel::test]
+async fn scheduling_and_hiding_a_page_logs_each_status_change(app: Application) {
+    let editor = user_with("editor").await;
+    let page = titled("About").await;
+    let save = async |changes: Value| {
+        let page = Page::find(page.id).await.unwrap().unwrap();
+        app.put(format!("/admin/pages/{}", page.id))
+            .json(with(form(&page).await, changes))
+            .acting_as(&editor)
+            .await
+    };
+
+    let scheduled =
+        save(json!({ "status": "scheduled", "published_at": "2099-01-01", "published_locales": ["en", "en"] })).await;
+    assert_eq!(toast(&scheduled), saved());
+    let stored = Page::find(page.id).await.unwrap().unwrap();
+    assert_eq!(stored.metadata.as_ref().unwrap()["published_locales"], json!(["en"]));
+
+    app.get(format!("/admin/pages/{}/edit", page.id))
+        .acting_as(&editor)
+        .await
+        .assert_inertia()
+        .equals("form.status", "scheduled")
+        .equals("form.published_at", "2099-01-01");
+
+    save(json!({ "status": "private" })).await;
+    app.get(format!("/admin/pages/{}/edit", page.id))
+        .acting_as(&editor)
+        .await
+        .assert_inertia()
+        .equals("form.status", "private");
+    save(json!({ "status": "draft" })).await;
+
+    assert_eq!(
+        events().await,
+        vec!["page.scheduled", "page.unpublished", "page.updated"]
+    );
+}
+
+#[laravel::test]
+async fn the_editor_offers_custom_menus_and_keeps_the_background_color(app: Application) {
+    let editor = user_with("editor").await;
+    let mut page = titled("About").await;
+    update!(page {
+        metadata: Some(json!({ "layout": { "backgroundColor": "#123456", "sidebar": { "menus": ["docs"] } } }))
+    })
+    .await
+    .unwrap();
+    settings::set(vec![(
+        "menus".to_owned(),
+        json!([{ "key": "header" }, { "key": "docs", "name": "Docs" }]),
+    )])
+    .await
+    .unwrap();
+
+    app.get(format!("/admin/pages/{}/edit", page.id))
+        .acting_as(&editor)
+        .await
+        .assert_inertia()
+        .equals("menus", json!([{ "key": "docs", "label": "Docs" }]))
+        .equals("form.layout.backgroundColor", "#123456")
+        .equals("form.layout.sidebar.menus", json!(["docs"]));
 }

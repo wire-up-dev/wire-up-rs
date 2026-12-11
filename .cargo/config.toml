@@ -4,4 +4,4 @@ include = [{ path = "config.local.toml", optional = true }]
 build-dir = "{cargo-cache-home}/build/laravel-rust"
 
 [alias]
-coverage = "llvm-cov --no-fail-fast --summary-only --ignore-filename-regex src/main\\.rs --fail-under-lines 92"
+coverage = "llvm-cov --no-fail-fast --summary-only --ignore-filename-regex src/main\\.rs --fail-under-lines 94"

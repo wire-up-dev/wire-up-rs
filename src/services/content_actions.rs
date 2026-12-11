@@ -119,10 +119,12 @@ async fn unlink(record: &Record) -> laravel::Result<()> {
             .await?;
 
         for linking in linking {
-            let mut data = match linking.data {
-                Some(Value::Object(data)) => data,
-                _ => serde_json::Map::new(),
-            };
+            let mut data = linking
+                .data
+                .as_ref()
+                .and_then(Value::as_object)
+                .cloned()
+                .unwrap_or_default();
             let ids: Vec<Value> = match data.get(&key) {
                 Some(Value::Array(ids)) => ids
                     .iter()
@@ -230,16 +232,14 @@ pub async fn delete<C: ManagedContent>(content: C) -> laravel::Result<()> {
     .await
 }
 
-pub async fn copy_titles<C: ManagedContent>(content: &C, title: Option<&str>) -> laravel::Result<TranslatedTexts> {
+pub async fn copy_titles<C: ManagedContent>(content: &C, title: &str) -> laravel::Result<TranslatedTexts> {
     let mut titles = content.translations_for("title").await?;
     for body in titles.values_mut() {
         if !body.is_empty() {
             *body = format!("Copy of {body}");
         }
     }
-    if let Some(title) = title {
-        titles.insert(localization::current_locale(), title.to_owned());
-    }
+    titles.insert(localization::current_locale(), title.to_owned());
 
     Ok(TranslatedTexts::from([
         ("title".to_owned(), titles),
@@ -292,7 +292,7 @@ pub async fn create_page(title: &str) -> laravel::Result<Page> {
     .await
 }
 
-pub async fn duplicate_page(source: &Page, title: Option<&str>) -> laravel::Result<Page> {
+pub async fn duplicate_page(source: &Page, title: &str) -> laravel::Result<Page> {
     db::transaction(async |_| {
         let copy = create!(Page {
             status: ContentStatus::Draft,
@@ -333,7 +333,7 @@ pub async fn create_record(record_type: &RecordType, title: &str) -> laravel::Re
     .await
 }
 
-pub async fn duplicate_record(source: &Record, title: Option<&str>) -> laravel::Result<Record> {
+pub async fn duplicate_record(source: &Record, title: &str) -> laravel::Result<Record> {
     db::transaction(async |_| {
         let copy = create!(Record {
             record_type_id: source.record_type_id,

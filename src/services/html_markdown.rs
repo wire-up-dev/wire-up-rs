@@ -51,17 +51,6 @@ impl Node {
         self.tag().is_some_and(|tag| BLOCK_TAGS.contains(&tag))
     }
 
-    fn attribute(&self, name: &str) -> String {
-        match self {
-            Self::Element { attributes, .. } => attributes
-                .iter()
-                .find(|(key, _)| key == name)
-                .map(|(_, value)| value.clone())
-                .unwrap_or_default(),
-            Self::Text(_) => String::new(),
-        }
-    }
-
     fn text_content(&self) -> String {
         match self {
             Self::Text(text) => text.clone(),
@@ -91,12 +80,17 @@ struct Open {
     children: Vec<Node>,
 }
 
+fn attribute(attributes: &[(String, String)], name: &str) -> String {
+    attributes
+        .iter()
+        .find(|(key, _)| key == name)
+        .map(|(_, value)| value.clone())
+        .unwrap_or_default()
+}
+
 fn parse(html: &str) -> Vec<Node> {
-    let mut stack = vec![Open {
-        tag: String::new(),
-        attributes: Vec::new(),
-        children: Vec::new(),
-    }];
+    let mut root = Vec::new();
+    let mut stack: Vec<Open> = Vec::new();
     let mut rest = html;
 
     while !rest.is_empty() {
@@ -114,7 +108,7 @@ fn parse(html: &str) -> Vec<Node> {
             rest = &rest[end + 1..];
 
             if let Some(name) = inner.strip_prefix('/') {
-                close(&mut stack, &name.trim().to_ascii_lowercase());
+                close(&mut root, &mut stack, &name.trim().to_ascii_lowercase());
             } else if !inner.starts_with('!') {
                 let (tag, attributes, self_closing) = parse_tag(inner);
 
@@ -129,17 +123,19 @@ fn parse(html: &str) -> Vec<Node> {
                 }
 
                 if matches!(tag.as_str(), "p" | "li") && stack.last().is_some_and(|open| open.tag == tag) {
-                    close(&mut stack, &tag);
+                    close(&mut root, &mut stack, &tag);
                 }
 
                 if self_closing || VOID_TAGS.contains(&tag.as_str()) {
-                    if let Some(open) = stack.last_mut() {
-                        open.children.push(Node::Element {
+                    append(
+                        &mut root,
+                        &mut stack,
+                        Node::Element {
                             tag,
                             attributes,
                             children: Vec::new(),
-                        });
-                    }
+                        },
+                    );
                 } else {
                     stack.push(Open {
                         tag,
@@ -152,36 +148,42 @@ fn parse(html: &str) -> Vec<Node> {
         }
 
         let next = rest[1..].find('<').map_or(rest.len(), |offset| offset + 1);
-        if let Some(open) = stack.last_mut() {
-            open.children.push(Node::Text(decode_entities(&rest[..next])));
-        }
+        append(&mut root, &mut stack, Node::Text(decode_entities(&rest[..next])));
         rest = &rest[next..];
     }
 
-    while stack.len() > 1 {
-        fold(&mut stack);
-    }
+    while fold(&mut root, &mut stack) {}
 
-    stack.pop().map(|root| root.children).unwrap_or_default()
+    root
 }
 
-fn fold(stack: &mut Vec<Open>) {
-    if let Some(open) = stack.pop()
-        && let Some(parent) = stack.last_mut()
-    {
-        parent.children.push(Node::Element {
+fn append(root: &mut Vec<Node>, stack: &mut [Open], node: Node) {
+    match stack.last_mut() {
+        Some(open) => open.children.push(node),
+        None => root.push(node),
+    }
+}
+
+fn fold(root: &mut Vec<Node>, stack: &mut Vec<Open>) -> bool {
+    let Some(open) = stack.pop() else {
+        return false;
+    };
+    append(
+        root,
+        stack,
+        Node::Element {
             tag: open.tag,
             attributes: open.attributes,
             children: open.children,
-        });
-    }
+        },
+    );
+
+    true
 }
 
-fn close(stack: &mut Vec<Open>, tag: &str) {
-    if let Some(position) = stack.iter().skip(1).rposition(|open| open.tag == tag) {
-        while stack.len() > position + 1 {
-            fold(stack);
-        }
+fn close(root: &mut Vec<Node>, stack: &mut Vec<Open>, tag: &str) {
+    if let Some(position) = stack.iter().rposition(|open| open.tag == tag) {
+        while stack.len() > position && fold(root, stack) {}
     }
 }
 
@@ -342,9 +344,13 @@ fn normalized_tag(node: Option<&Node>) -> Option<&str> {
 fn convert(siblings: &[Node], index: usize, node: &Node, context: &Context<'_>) -> String {
     let next = siblings.get(index + 1);
 
-    let (tag, children) = match node {
+    let (tag, attributes, children) = match node {
         Node::Text(text) => return text_markdown(text, context.parent, next),
-        Node::Element { tag, children, .. } => (tag.as_str(), children),
+        Node::Element {
+            tag,
+            attributes,
+            children,
+        } => (tag.as_str(), attributes.as_slice(), children),
     };
 
     let list_depth = context.list_depth + usize::from(matches!(tag, "ul" | "ol"));
@@ -352,14 +358,14 @@ fn convert(siblings: &[Node], index: usize, node: &Node, context: &Context<'_>) 
         parent: tag,
         list_depth,
         list_start: (tag == "ol")
-            .then(|| node.attribute("start").trim().parse().ok())
+            .then(|| attribute(attributes, "start").trim().parse().ok())
             .flatten(),
     };
 
     match tag {
-        "pre" => return preformatted(node),
+        "pre" => return preformatted(children),
         "code" => return code_span(&node.text_content()),
-        "img" => return image(node),
+        "img" => return image(attributes),
         "br" => return "  \n".to_owned(),
         "hr" => return "---\n\n".to_owned(),
         _ => {}
@@ -389,7 +395,7 @@ fn convert(siblings: &[Node], index: usize, node: &Node, context: &Context<'_>) 
                 normalized_tag(next) == own,
             )
         }
-        "a" => link(node, &value),
+        "a" => link(attributes, &value),
         "ul" | "ol" => format!("{value}\n"),
         "li" => list_item(siblings, index, node, &value, context),
         "blockquote" => blockquote(&value),
@@ -532,9 +538,9 @@ fn is_email(text: &str) -> bool {
     })
 }
 
-fn link(node: &Node, value: &str) -> String {
-    let href = node.attribute("href");
-    let title = node.attribute("title");
+fn link(attributes: &[(String, String)], value: &str) -> String {
+    let href = attribute(attributes, "href");
+    let title = attribute(attributes, "title");
     let text = value.trim_matches(['\t', '\n', '\r', '\0', '\x0B']);
 
     if href.is_empty() {
@@ -559,10 +565,10 @@ fn link(node: &Node, value: &str) -> String {
     }
 }
 
-fn image(node: &Node) -> String {
-    let source = node.attribute("src");
-    let alt = node.attribute("alt").replace('[', "\\[").replace(']', "\\]");
-    let title = node.attribute("title");
+fn image(attributes: &[(String, String)]) -> String {
+    let source = attribute(attributes, "src");
+    let alt = attribute(attributes, "alt").replace('[', "\\[").replace(']', "\\]");
+    let title = attribute(attributes, "title");
 
     if title.is_empty() {
         format!("![{alt}]({source})")
@@ -610,18 +616,13 @@ fn code_span(code: &str) -> String {
     format!("{fence}{pad}{code}{pad}{fence}")
 }
 
-fn preformatted(node: &Node) -> String {
-    let Node::Element { children, .. } = node else {
-        return String::new();
-    };
-
+fn preformatted(children: &[Node]) -> String {
     let elements: Vec<&Node> = children
         .iter()
         .filter(|child| !matches!(child, Node::Text(text) if text.trim().is_empty()))
         .collect();
     let language = match elements.as_slice() {
-        [code] if code.tag() == Some("code") => code
-            .attribute("class")
+        [Node::Element { tag, attributes, .. }] if tag == "code" => attribute(attributes, "class")
             .split_whitespace()
             .find_map(|class| class.strip_prefix("language-"))
             .unwrap_or_default()
@@ -629,7 +630,7 @@ fn preformatted(node: &Node) -> String {
         _ => String::new(),
     };
 
-    let code = node.text_content();
+    let code: String = children.iter().map(Node::text_content).collect();
     let code = code.strip_suffix('\n').unwrap_or(&code);
     let fence = "`".repeat((backtick_run(code) + 1).max(3));
 

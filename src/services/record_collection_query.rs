@@ -83,11 +83,10 @@ pub fn content_int(content: &Value, key: &str) -> Option<i64> {
     }
 
     Some(match value {
-        Value::Number(number) => number
-            .as_i64()
-            .unwrap_or_else(|| number.as_f64().map_or(0, |number| number as i64)),
         Value::String(text) => text.trim().parse::<f64>().map_or(0, |number| number as i64),
-        _ => 0,
+        _ => value
+            .as_i64()
+            .unwrap_or_else(|| value.as_f64().map_or(0, |number| number as i64)),
     })
 }
 

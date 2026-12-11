@@ -123,9 +123,7 @@ pub async fn viewable(access: &Access, kind: &str, id: i64) -> laravel::Result<O
             let Some(record) = Record::find(id).await? else {
                 return Ok(None);
             };
-            let Some(record_type) = RecordType::find(record.record_type_id).await? else {
-                return Ok(None);
-            };
+            let record_type = RecordType::query().find_or_fail(record.record_type_id).await?;
 
             Ok(
                 (!record_type.admin_only && access.can(&format!("records.{}.view", record_type.key)))

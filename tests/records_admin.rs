@@ -2,8 +2,8 @@ use std::collections::BTreeMap;
 
 use app::models::behaviours::Content;
 use app::models::{
-    Activity, Category, ContentStatus, HasCategories, HasSlugs, HasTranslations, Record, RecordType, Role, Translation,
-    User,
+    Activity, Category, ContentStatus, HasCategories, HasSlugs, HasTranslations, Media, Mediable, Record, RecordType,
+    Role, Translation, User,
 };
 use app::services::csv_export;
 use laravel::model::{MorphType, create};
@@ -677,4 +677,251 @@ async fn relationship_columns_list_linked_titles_in_the_stored_order(app: Applic
         .equals("records.data.0.title", "Empty")
         .equals("records.data.0.columns.0", "—")
         .equals("records.data.1.columns.0", "Rug, Lamp");
+}
+
+fn kit_fields() -> Value {
+    json!([
+        { "key": "mystery", "type": "hologram" },
+        { "key": "lead", "type": "relationship", "record_type": "kit", "required": true, "label": { "fr": "Chef" } },
+        { "key": "links", "type": "relationship", "record_type": "kit" },
+        { "key": "badges", "type": "tags", "required": true },
+        { "key": "keywords", "type": "tags" },
+        { "key": "price", "type": "money", "translatable": true },
+        { "key": "note", "type": "text" },
+        { "key": "active", "type": "boolean" },
+        { "key": "on", "type": "boolean" },
+        { "key": "flags", "type": "boolean" },
+        { "key": "code", "type": "text", "required": true },
+        { "key": "count", "type": "number" },
+        { "key": "cover", "type": "photo", "translatable": true, "required": true },
+    ])
+}
+
+#[laravel::test]
+async fn saving_a_record_reports_list_relationship_and_value_errors(app: Application) {
+    let kit = record_type("kit", false, kit_fields()).await;
+    let editor = user_with("editor").await;
+    let first = record(&kit, "First", json!({})).await;
+    let second = record(&kit, "Second", json!({})).await;
+    let item = record(&kit, "Item", json!({})).await;
+    let mut form = editor_form(
+        &item,
+        json!({
+            "mystery": "ignored",
+            "lead": [],
+            "links": [first.id, second.id],
+            "badges": [],
+            "keywords": ["x".repeat(101)],
+            "price": { "en": "1.2.3" },
+            "note": 5,
+            "active": "yes",
+            "on": 2,
+            "flags": ["x"],
+            "code": "",
+            "count": true,
+        }),
+    )
+    .await;
+    form["published_locales"] = json!(["en"]);
+    form["stock"] = json!("1.5");
+    form["media"] = json!({ "cover": { "en": [] } });
+
+    app.put(format!("/admin/records/kit/{}", item.id))
+        .json(form)
+        .acting_as(&editor)
+        .await
+        .assert_invalid_messages(&[
+            ("data.lead", "The Chef field is required."),
+            ("data.links", "The links field must not have more than 1 items."),
+            ("data.badges", "The badges field is required."),
+            (
+                "data.keywords",
+                "The keywords field must not be greater than 100 characters.",
+            ),
+            ("data.price.en", "The price field must be a number."),
+            ("data.note", "The note field must be a string."),
+            ("data.active", "The active field must be true or false."),
+            ("data.on", "The on field must be true or false."),
+            ("data.flags", "The flags field must be true or false."),
+            ("data.code", "The code field is required."),
+            ("data.count", "The count field must be a number."),
+            ("stock", "The stock field must be an integer."),
+            ("media.cover.en", "Add at least one item."),
+        ]);
+
+    for (stock, message) in [
+        ("2000000", "The stock field must not be greater than 1000000."),
+        ("abc", "The stock field must be an integer."),
+    ] {
+        let mut form = editor_form(&item, json!({ "lead": [first.id], "badges": ["new"], "code": "K-1" })).await;
+        form["stock"] = json!(stock);
+        app.put(format!("/admin/records/kit/{}", item.id))
+            .json(form)
+            .acting_as(&editor)
+            .await
+            .assert_invalid_messages(&[("stock", message)]);
+    }
+
+    app.get(format!("/admin/records/kit/{}/edit", item.id))
+        .acting_as(&editor)
+        .await
+        .assert_inertia()
+        .has_count("fields", 12)
+        .equals("fields.0.key", "lead")
+        .missing("form.values.mystery")
+        .equals("form.media.cover.en", json!([]));
+}
+
+#[laravel::test]
+async fn saving_a_record_normalizes_loose_values_and_prefills_the_description(app: Application) {
+    let notes = record_type(
+        "notes",
+        false,
+        json!([
+            { "key": "summary", "type": "textarea", "prefills": "description" },
+            { "key": "tags", "type": "tags" },
+            { "key": "codes", "type": "tags" },
+            { "key": "flags", "type": "tags" },
+            { "key": "count", "type": "number" },
+            { "key": "extra", "type": "text" },
+            { "key": "other", "type": "text" },
+            { "key": "price", "type": "money", "translatable": true },
+        ]),
+    )
+    .await;
+    let editor = user_with("editor").await;
+    let note = record(&notes, "Note", json!({})).await;
+
+    app.put(format!("/admin/records/notes/{}", note.id))
+        .json(
+            editor_form(
+                &note,
+                json!({
+                    "summary": "<p>Short summary</p>",
+                    "tags": "a, b",
+                    "codes": 5,
+                    "flags": [1, true, false, null],
+                    "count": 7,
+                    "extra": {},
+                    "other": [],
+                    "price": { "en": "abc" },
+                }),
+            )
+            .await,
+        )
+        .from(&format!("/admin/records/notes/{}/edit", note.id))
+        .acting_as(&editor)
+        .await
+        .assert_redirect_back_without_errors();
+
+    let note = Record::find(note.id).await.unwrap().unwrap();
+    assert_eq!(
+        note.data,
+        Some(json!({
+            "summary": "<p>Short summary</p>",
+            "tags": ["a", "b"],
+            "codes": ["5"],
+            "flags": ["1"],
+            "count": 7,
+            "extra": null,
+            "other": null,
+            "price": {},
+        }))
+    );
+    assert_eq!(note.translation("description").await.unwrap(), "Short summary");
+}
+
+#[laravel::test]
+async fn scheduling_drafting_and_publishing_a_record_logs_each_change(app: Application) {
+    let notes = record_type("notes", false, json!([])).await;
+    let editor = user_with("editor").await;
+    let note = record(&notes, "Note", json!({})).await;
+    let save = async |changes: Value| {
+        let note = Record::find(note.id).await.unwrap().unwrap();
+        let mut form = editor_form(&note, json!({})).await;
+        for (key, value) in changes.as_object().unwrap() {
+            form[key] = value.clone();
+        }
+        app.put(format!("/admin/records/notes/{}", note.id))
+            .json(form)
+            .from(&format!("/admin/records/notes/{}/edit", note.id))
+            .acting_as(&editor)
+            .await
+            .assert_redirect_back_without_errors();
+    };
+
+    save(json!({ "status": "scheduled", "published_at": "2099-01-01", "published_locales": ["en"] })).await;
+    save(json!({ "status": "draft" })).await;
+    save(json!({ "status": "published", "published_locales": ["en"] })).await;
+
+    assert_eq!(
+        events().await,
+        vec!["record.scheduled", "record.unpublished", "record.published"]
+    );
+}
+
+#[laravel::test]
+async fn deleting_a_record_unlinks_single_and_loose_references(app: Application) {
+    let products = record_type("products", false, json!([])).await;
+    let bundles = record_type(
+        "bundles",
+        false,
+        json!([{ "key": "items", "type": "relationship", "record_type": "products" }]),
+    )
+    .await;
+    let editor = user_with("editor").await;
+    let mug = record(&products, "Mug", json!({})).await;
+    let cap = record(&products, "Cap", json!({})).await;
+    let single = record(&bundles, "Single", json!({ "items": mug.id, "note": "kept" })).await;
+    let loose = record(
+        &bundles,
+        "Loose",
+        json!({ "items": [mug.id, cap.id.to_string(), null] }),
+    )
+    .await;
+
+    app.delete(format!("/admin/records/products/{}", mug.id))
+        .from("/admin/records/products")
+        .acting_as(&editor)
+        .await;
+
+    assert_eq!(
+        Record::find(single.id).await.unwrap().unwrap().data,
+        Some(json!({ "items": null, "note": "kept" }))
+    );
+    assert_eq!(
+        Record::find(loose.id).await.unwrap().unwrap().data,
+        Some(json!({ "items": [cap.id.to_string(), null] }))
+    );
+}
+
+#[laravel::test]
+async fn duplicating_an_untitled_record_copies_its_media(app: Application) {
+    let products = record_type("products", false, json!([{ "key": "photo", "type": "photo" }])).await;
+    let editor = user_with("editor").await;
+    let source = record(&products, "", json!({})).await;
+    let photo = Media::factory().create().await.unwrap();
+    Mediable::factory()
+        .for_(Mediable::mediable, &source)
+        .for_(Mediable::media, &photo)
+        .state(|item, _| item.role("photo").locale("en").position(3u16))
+        .create()
+        .await
+        .unwrap();
+
+    app.post(format!("/admin/records/products/{}/duplicate", source.id))
+        .json(json!({ "title": "Copy" }))
+        .acting_as(&editor)
+        .await;
+
+    let copy = Record::query().latest(Record::id).first().await.unwrap().unwrap();
+    assert_ne!(copy.id, source.id);
+    assert_eq!(copy.translation("title").await.unwrap(), "Copy");
+    let copied = Mediable::query()
+        .filter(Mediable::mediable_id.eq(copy.id) & Mediable::media_id.eq(photo.id))
+        .get()
+        .await
+        .unwrap();
+    assert_eq!(copied.len(), 1);
+    assert_eq!((copied[0].role.as_deref(), copied[0].position), (Some("photo"), 3));
 }

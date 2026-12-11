@@ -2,10 +2,11 @@ use std::collections::BTreeMap;
 
 use app::models::behaviours::BlockInput;
 use app::models::{Block, HasBlocks, HasTranslations, Page, Record, RecordType, Role, User};
-use app::services::block_editor::replace_recursive;
+use app::services::block_editor::{check_blocks, replace_recursive, with_defaults};
 use app::services::{content_editor, settings};
 use laravel::model::create;
 use laravel::testing::prelude::*;
+use laravel::validation::InvalidInput;
 use serde_json::{Map, Value, json};
 
 async fn user_with(key: &str) -> User {
@@ -61,6 +62,44 @@ fn defaults_merge_like_php_array_replace_recursive() {
             "size": null,
         })
     );
+    assert_eq!(replace_recursive(&json!([1]), &json!([2, 3])), json!([2, 3]));
+}
+
+#[test]
+fn defaults_fill_missing_content_and_item_ids() {
+    assert_eq!(with_defaults("marquee", &json!("text")), json!({}));
+    assert_eq!(
+        with_defaults("marquee", &json!({ "items": [{ "id": "kept" }, "loose"] })),
+        json!({ "items": [{ "id": "kept" }, "loose"] })
+    );
+
+    let stats = with_defaults("stats", &json!({ "items": [{ "id": "" }, { "id": null }, {}] }));
+    let ids: Vec<&str> = stats["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|item| item["id"].as_str())
+        .collect();
+    assert_eq!(ids.len(), 3);
+    assert!(ids.iter().all(|id| !id.is_empty()));
+}
+
+#[laravel::test]
+async fn repeated_anchors_count_up_until_they_are_unique(_: Application) {
+    let mut errors = InvalidInput::new();
+    let blocks: Vec<Value> = ["Intro", "intro", "Intro", "intro-2"]
+        .iter()
+        .map(|anchor| json!({ "type": "rich-text", "content": { "anchor": anchor } }))
+        .collect();
+
+    let inputs = check_blocks(&mut errors, &blocks).await.unwrap();
+
+    assert!(errors.is_empty());
+    let anchors: Vec<&str> = inputs
+        .iter()
+        .filter_map(|input| input.content["anchor"].as_str())
+        .collect();
+    assert_eq!(anchors, ["intro", "intro-2", "intro-3", "intro-2-2"]);
 }
 
 #[laravel::test]
@@ -304,4 +343,90 @@ async fn the_editor_sends_the_options_block_forms_choose_from(app: Application) 
             "block_options.pages.3",
             json!({ "value": "auth:register", "label": "Register" }),
         );
+}
+
+#[laravel::test]
+async fn block_sources_search_list_and_copy_by_staff_access(app: Application) {
+    let staff = async |key: &str, abilities: &[&str]| {
+        let role = create!(Role::factory() {
+            key: key,
+            name: key,
+            abilities: laravel::db::Json(abilities.iter().map(|ability| (*ability).to_owned()).collect::<Vec<_>>()),
+        })
+        .await
+        .unwrap();
+        create!(User::factory().role(&role) {}).await.unwrap()
+    };
+    let editor = staff("content-viewer", &["pages.view", "records.events.view"]).await;
+    let untitled = page_with("", &[block("spacer", json!({}))]).await;
+    page_with(
+        "Welcome",
+        &[block(
+            "rich-text",
+            json!({ "body": { "en": "<p>Plain body text</p>" } }),
+        )],
+    )
+    .await;
+    let events = RecordType::factory()
+        .state(|record_type, _| record_type.key("events".to_owned()).name("Events".to_owned()))
+        .create()
+        .await
+        .unwrap();
+    let fair = create!(Record::factory() { record_type_id: events.id }).await.unwrap();
+    fair.store_translations(&BTreeMap::from([(
+        "title".to_owned(),
+        BTreeMap::from([("en".to_owned(), "Summer fair".to_owned())]),
+    )]))
+    .await
+    .unwrap();
+    fair.update_blocks(&[block("rich-text", json!({ "body": { "en": "<p>Fair body</p>" } }))])
+        .await
+        .unwrap();
+    let other = create!(Record::factory() { record_type_id: events.id }).await.unwrap();
+    other.update_blocks(&[block("spacer", json!({}))]).await.unwrap();
+
+    app.get("/admin/block-sources")
+        .acting_as(&editor)
+        .await
+        .assert_json_fragment(json!({ "type": "page", "id": untitled.id, "title": "Untitled", "blocks": 1 }))
+        .assert_json_path("groups.1.heading", "Events");
+    app.get("/admin/block-sources?q=Welc")
+        .acting_as(&editor)
+        .await
+        .assert_json_path("groups.0.items.0.title", "Welcome");
+    app.get(format!(
+        "/admin/block-sources?q=fair&exclude_type=record&exclude_id={}",
+        other.id
+    ))
+    .acting_as(&editor)
+    .await
+    .assert_json_path(
+        "groups.0.items",
+        json!([{ "type": "record", "id": fair.id, "title": "Summer fair", "blocks": 1 }]),
+    );
+
+    app.get(format!("/admin/block-sources/record/{}", fair.id))
+        .acting_as(&editor)
+        .await
+        .assert_ok()
+        .assert_json_path("title", "Summer fair")
+        .assert_json_path("blocks.0.summary", "Fair body");
+    app.get("/admin/block-sources/record/999999")
+        .acting_as(&editor)
+        .await
+        .assert_status(404);
+    app.get(format!("/admin/block-sources/widget/{}", fair.id))
+        .acting_as(&editor)
+        .await
+        .assert_status(404);
+    app.get("/admin/blocks/999999")
+        .acting_as(&editor)
+        .await
+        .assert_status(404);
+
+    let viewer = staff("event-viewer", &["records.events.view"]).await;
+    app.get("/admin/block-sources")
+        .acting_as(&viewer)
+        .await
+        .assert_json_path("groups.0.heading", "Events");
 }

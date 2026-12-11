@@ -2,11 +2,11 @@ use std::collections::BTreeMap;
 
 use app::models::behaviours::BlockInput;
 use app::models::{
-    Category, ContentStatus, Field, FieldPlacement, FieldType, HasBlocks, HasSlugs, HasTranslations, Media, Mediable,
-    Page, Record, RecordType,
+    Category, ContentStatus, Field, FieldPlacement, FieldType, HasBlocks, HasCategories, HasSlugs, HasTranslations,
+    Media, Mediable, Page, Record, RecordType,
 };
-use app::services::record_field_text;
-use app::services::record_view::{is_email, is_hex_color, parse_date, url_host};
+use app::services::record_view::{self, is_email, is_hex_color, parse_date, url_host};
+use app::services::{record_collection_query, record_field_text, record_neighbour_query};
 use laravel::testing::prelude::*;
 use laravel::time::ToSpan;
 use serde_json::{Value, json};
@@ -136,11 +136,14 @@ fn dates_and_values_format_like_the_php_views() {
     assert_eq!(date.time(), "4:05 PM");
     assert_eq!(parse_date(&json!("2026-01-09")).unwrap().time(), "12:00 AM");
     assert_eq!(parse_date(&json!("2026-02-30")), None);
+    assert_eq!(parse_date(&json!("2026-04-31")), None);
+    assert_eq!(parse_date(&json!("2026-07-04T24:00")), None);
     assert_eq!(parse_date(&json!("soon")), None);
     assert_eq!(parse_date(&json!(20260704)), None);
 
     assert_eq!(url_host("https://www.example.com/fair?x=1"), "www.example.com");
     assert_eq!(url_host("https://user@example.com:8080"), "example.com");
+    assert_eq!(url_host("http://[::1]:8080/admin"), "[::1]");
     assert!(is_email("fair@example.com"));
     assert!(!is_email("fair@example"));
     assert!(!is_email("two@@example.com"));
@@ -620,4 +623,502 @@ async fn record_pages_survive_any_field_value(app: Application) {
         assert!(!html.contains("<script>x"), "{value}");
         assert!(!html.contains(r#"href="javascript:"#), "{value}");
     }
+}
+
+async fn media(kind: &str, source: &str, thumbnail: Option<&str>, alt: Option<&str>) -> Media {
+    let (kind, source) = (kind.to_owned(), source.to_owned());
+    let (thumbnail, alt) = (thumbnail.map(str::to_owned), alt.map(str::to_owned));
+
+    Media::factory()
+        .state(move |media, _| {
+            media
+                .r#type(kind.clone())
+                .source(source.clone())
+                .filename(source.rsplit('/').next().map(str::to_owned))
+                .thumbnail(thumbnail.clone())
+                .alt_text(alt.clone())
+                .size(Some(2048u64))
+        })
+        .create()
+        .await
+        .unwrap()
+}
+
+async fn attach_media(record: &Record, role: &str, media: &Media, caption: Option<&str>, position: u16) {
+    let role = role.to_owned();
+    let metadata = caption.map(|caption| json!({ "caption": caption }));
+    Mediable::factory()
+        .for_(Mediable::mediable, record)
+        .for_(Mediable::media, media)
+        .state(move |item, _| {
+            item.role(role.clone())
+                .locale("en")
+                .metadata(metadata.clone())
+                .position(position)
+        })
+        .create()
+        .await
+        .unwrap();
+}
+
+#[laravel::test]
+async fn record_details_describe_media_prices_and_values(_: Application) {
+    let showcase = RecordType::factory()
+        .state(|record_type, _| {
+            record_type
+                .key("showcase".to_owned())
+                .slug_prefix("showcase".to_owned())
+                .bookable(true)
+                .has_detail_page(true)
+                .fields(Some(json!([
+                    { "key": "overview", "type": "rich-text", "translatable": true, "placement": "main" },
+                    { "key": "current_price", "type": "money", "placement": "main" },
+                    { "key": "cover", "type": "photo", "placement": "main" },
+                    { "key": "poster", "type": "photo", "placement": "sidebar" },
+                    { "key": "gallery", "type": "media-gallery", "placement": "main" },
+                    { "key": "clip", "type": "video", "placement": "main" },
+                    { "key": "files", "type": "document", "placement": "sidebar" },
+                    { "key": "labels", "type": "tags", "placement": "sidebar", "label": { "en": "Labels" } },
+                    { "key": "duration_minutes", "type": "number", "placement": "sidebar" },
+                    { "key": "starts_at", "type": "datetime", "placement": "sidebar" },
+                    { "key": "ends_at", "type": "datetime", "placement": "hidden" },
+                    { "key": "website", "type": "url", "placement": "sidebar" },
+                    { "key": "day", "type": "date", "placement": "sidebar" },
+                ])))
+        })
+        .create()
+        .await
+        .unwrap();
+    let item = record(
+        &showcase,
+        "Workshop",
+        json!({
+            "overview": { "en": "" },
+            "current_price": 8,
+            "regular_price": "10",
+            "labels": { "a": "Outdoor", "b": " " },
+            "duration_minutes": 45,
+            "starts_at": "2026-07-04T22:00",
+            "ends_at": "2026-07-05T01:30",
+            "website": "https:///nowhere",
+            "day": "2026-07-04",
+        }),
+    )
+    .await;
+    item.store_translations(&texts(&[("title", "Workshop"), ("description", "Hands-on session")]))
+        .await
+        .unwrap();
+    attach_media(
+        &item,
+        "cover",
+        &media("image", "media/cover.jpg", None, Some("Cover alt")).await,
+        None,
+        0,
+    )
+    .await;
+    attach_media(
+        &item,
+        "poster",
+        &media("video", "media/poster.mp4", None, None).await,
+        None,
+        0,
+    )
+    .await;
+    attach_media(
+        &item,
+        "gallery",
+        &media("image", "media/front.jpg", None, None).await,
+        Some("Front"),
+        0,
+    )
+    .await;
+    attach_media(
+        &item,
+        "gallery",
+        &media("video", "media/tour.mp4", Some("media/tour.jpg"), None).await,
+        None,
+        1,
+    )
+    .await;
+    attach_media(
+        &item,
+        "gallery",
+        &media("video", "media/raw.mp4", None, None).await,
+        None,
+        2,
+    )
+    .await;
+    attach_media(
+        &item,
+        "clip",
+        &media("video", "media/clip.mp4", Some("media/clip.jpg"), None).await,
+        Some(""),
+        0,
+    )
+    .await;
+    attach_media(
+        &item,
+        "files",
+        &media("document", "media/brochure.pdf", None, None).await,
+        Some("Brochure"),
+        0,
+    )
+    .await;
+
+    let detail = record_view::detail(&item, &showcase).await.unwrap();
+    let main_keys: Vec<&str> = detail.main.iter().filter_map(|view| view["key"].as_str()).collect();
+    let sidebar_keys: Vec<&str> = detail.sidebar.iter().filter_map(|view| view["key"].as_str()).collect();
+    let view = |key: &str| {
+        detail
+            .main
+            .iter()
+            .chain(&detail.sidebar)
+            .find(|view| view["key"] == key)
+            .cloned()
+            .unwrap()
+    };
+
+    assert_eq!(main_keys, ["overview", "current_price", "cover", "gallery", "clip"]);
+    assert_eq!(
+        sidebar_keys,
+        ["files", "labels", "duration_minutes", "starts_at", "website", "day"]
+    );
+    assert_eq!(
+        view("overview"),
+        json!({ "kind": "description", "key": "overview", "text": "Hands-on session" })
+    );
+    let price = view("current_price");
+    assert_eq!(
+        (
+            price["price"].as_str(),
+            price["discount"].as_i64(),
+            price["compare"].as_str()
+        ),
+        (Some("$8.00"), Some(20), Some("$10.00"))
+    );
+    assert_eq!(view("cover")["alt"], "Cover alt");
+
+    let gallery = view("gallery")["items"].as_array().cloned().unwrap();
+    let front = &gallery[0];
+    assert_eq!(front["caption"], "Front");
+    assert!(
+        front["thumb"]
+            .as_str()
+            .unwrap()
+            .starts_with("/img/w=200,q=80,fm=webp/media/front.jpg")
+    );
+    let tour = &gallery[1];
+    assert_eq!(tour["full"], "/storage/media/tour.mp4");
+    assert!(
+        tour["poster"]
+            .as_str()
+            .unwrap()
+            .starts_with("/img/w=900/media/tour.jpg")
+    );
+    assert!(tour["thumb"].as_str().unwrap().starts_with("/img/w=200/media/tour.jpg"));
+    let raw = &gallery[2];
+    assert_eq!(raw["full"], "/storage/media/raw.mp4");
+    assert!(raw["poster"].as_str().unwrap().starts_with("data:image/png;base64,"));
+    assert_eq!(raw["poster"], raw["thumb"]);
+
+    let clip = &view("clip")["items"][0];
+    assert_eq!(
+        (clip["label"].as_str(), clip["size"].as_u64()),
+        (Some("clip.mp4"), Some(2048))
+    );
+    assert!(
+        clip["poster"]
+            .as_str()
+            .unwrap()
+            .starts_with("/img/w=1200/media/clip.jpg")
+    );
+    let brochure = &view("files")["items"][0];
+    assert_eq!(
+        (brochure["label"].as_str(), brochure["poster"].is_null()),
+        (Some("Brochure"), true)
+    );
+
+    assert_eq!(view("labels")["items"], json!(["Outdoor"]));
+    assert_eq!(view("duration_minutes")["text"], "45 min");
+    assert_eq!(
+        view("starts_at")["text"],
+        "July 4, 2026 · 10:00 PM – July 5, 2026 · 1:30 AM"
+    );
+    let website = view("website");
+    assert_eq!(
+        (website["text"].as_str(), website["href"].as_str()),
+        (Some("https:///nowhere"), Some("https:///nowhere"))
+    );
+    assert_eq!(view("day")["text"], "July 4, 2026");
+    assert!(detail.buy_box.is_none() && !detail.loose_buy_box);
+
+    let listed = record(&showcase, "Listed", json!({ "overview": { "en": ["Not text"] } })).await;
+    let listed_detail = record_view::detail(&listed, &showcase).await.unwrap();
+    assert!(listed_detail.main.iter().all(|view| view["key"] != "overview"));
+}
+
+#[laravel::test]
+async fn record_cards_show_boolean_badges_meta_and_images(_: Application) {
+    let notices = RecordType::factory()
+        .state(|record_type, _| {
+            record_type
+                .key("notices".to_owned())
+                .slug_prefix("notices".to_owned())
+                .has_detail_page(false)
+                .fields(Some(json!([
+                    { "key": "free", "type": "boolean", "label": { "en": "Free entry" } },
+                    { "key": "location", "type": "text", "label": { "en": "Location" } },
+                    { "key": "photo", "type": "photo" },
+                ])))
+        })
+        .create()
+        .await
+        .unwrap();
+    let open_day = record(&notices, "Open day", json!({ "free": true, "location": "Hall" })).await;
+    let closed_day = record(&notices, "Closed day", json!({ "free": false })).await;
+    attach_media(
+        &open_day,
+        "photo",
+        &media("image", "media/open.jpg", None, None).await,
+        None,
+        0,
+    )
+    .await;
+    let keys = ["free".to_owned(), "location".to_owned(), "photo".to_owned()];
+
+    let (cards, fields) = record_view::cards(&[open_day.clone(), closed_day], true, true, &keys)
+        .await
+        .unwrap();
+
+    assert_eq!(fields.len(), 2);
+    assert_eq!(
+        (cards[0].badges.clone(), cards[0].meta.clone()),
+        (vec!["Free entry".to_owned()], vec!["Hall".to_owned()])
+    );
+    assert_eq!(cards[0].url, None);
+    assert!(
+        cards[0]
+            .image
+            .as_deref()
+            .unwrap()
+            .starts_with("/img/w=400,q=80,fm=webp/media/open.jpg")
+    );
+    assert!(
+        cards[0]
+            .srcset
+            .as_deref()
+            .unwrap()
+            .contains("/img/w=200,q=80,fm=webp/media/open.jpg")
+    );
+    assert!(cards[1].badges.is_empty() && cards[1].meta.is_empty() && cards[1].image.is_none());
+
+    let plain = record_view::card(&open_day, &notices, false, false, &fields)
+        .await
+        .unwrap();
+    assert!(plain.image.is_none() && plain.srcset.is_none());
+}
+
+fn ids(records: &[Record]) -> Vec<i64> {
+    records.iter().map(|record| record.id).collect()
+}
+
+#[laravel::test]
+async fn collection_queries_choose_records_by_source(_: Application) {
+    let people = record_type("people", "people", "People", json!([])).await;
+    let first = record(&people, "First", json!({})).await;
+    let events = record_type("event", "events", "Events", json!([])).await;
+    let oldest = record_at(&events, "Oldest", json!({}), 3).await;
+    let middle = record_at(&events, "Middle", json!({}), 2).await;
+    let newest = record_at(&events, "Newest", json!({}), 1).await;
+    let category = Category::factory().create().await.unwrap();
+    oldest.attach_categories(&[category.id]).await.unwrap();
+    newest.attach_categories(&[category.id]).await.unwrap();
+    let resolve = async |content: Value, current: Option<&Record>| {
+        ids(&record_collection_query::resolve(&content, current).await.unwrap())
+    };
+
+    assert_eq!(
+        resolve(json!({ "source": "category", "recordTypeId": events.id }), None).await,
+        Vec::<i64>::new()
+    );
+    assert_eq!(
+        resolve(
+            json!({ "source": "category", "recordTypeId": events.id.to_string(), "categoryId": category.id as f64 }),
+            None
+        )
+        .await,
+        [newest.id, oldest.id]
+    );
+    assert_eq!(resolve(json!({ "source": "related" }), None).await, Vec::<i64>::new());
+    assert_eq!(
+        resolve(json!({ "source": "related" }), Some(&middle)).await,
+        [newest.id, oldest.id]
+    );
+    assert_eq!(
+        resolve(json!({ "source": "related" }), Some(&oldest)).await,
+        [newest.id]
+    );
+    assert_eq!(
+        resolve(json!({ "source": "manual", "recordTypeId": events.id, "recordIds": { "a": newest.id.to_string(), "b": oldest.id as f64 } }), None).await,
+        [newest.id, oldest.id]
+    );
+    assert_eq!(
+        resolve(
+            json!({ "source": "manual", "recordTypeId": events.id, "recordIds": middle.id }),
+            None
+        )
+        .await,
+        [middle.id]
+    );
+    assert_eq!(
+        resolve(
+            json!({ "source": "manual", "recordTypeId": events.id, "recordIds": [true, null, "x"] }),
+            None
+        )
+        .await,
+        Vec::<i64>::new()
+    );
+    assert_eq!(
+        resolve(
+            json!({ "source": "manual", "recordTypeId": people.id, "recordIds": [true] }),
+            None
+        )
+        .await,
+        [first.id]
+    );
+    assert_eq!(
+        resolve(json!({ "source": "manual", "recordTypeId": events.id }), None).await,
+        Vec::<i64>::new()
+    );
+
+    let empty = record_collection_query::paginate(&json!({}), 2, 1, None).await.unwrap();
+    assert!(empty.items().is_empty());
+    let uncategorised =
+        record_collection_query::paginate(&json!({ "source": "category", "recordTypeId": events.id }), 2, 1, None)
+            .await
+            .unwrap();
+    assert!(uncategorised.items().is_empty());
+    let manual = record_collection_query::paginate(
+        &json!({ "source": "manual", "recordTypeId": events.id, "recordIds": [oldest.id, middle.id, newest.id] }),
+        2,
+        2,
+        None,
+    )
+    .await
+    .unwrap();
+    assert_eq!((ids(manual.items()), manual.last_page()), (vec![newest.id], 2));
+}
+
+#[laravel::test]
+async fn unpublished_records_have_no_neighbours(_: Application) {
+    let events = record_type("event", "events", "Events", json!([])).await;
+    record_at(&events, "Older", json!({}), 2).await;
+    let mut draft = record(&events, "Draft", json!({})).await;
+    laravel::model::update!(draft { published_at: None }).await.unwrap();
+
+    let neighbours = record_neighbour_query::for_record(&draft, false).await.unwrap();
+
+    assert!(neighbours.previous.is_none() && neighbours.next.is_none());
+}
+
+#[laravel::test]
+async fn field_text_formats_columns_and_exports_for_every_kind(_: Application) {
+    let people = record_type("people", "people", "People", json!([])).await;
+    let ana = record(&people, "Ana", json!({})).await;
+    let services = RecordType::factory()
+        .state(|record_type, _| {
+            record_type
+                .key("services".to_owned())
+                .bookable(true)
+                .fields(Some(json!([
+                    { "key": "hosts", "type": "relationship", "record_type": "people" },
+                    { "key": "strangers", "type": "relationship", "record_type": "nobody" },
+                    { "key": "photo", "type": "photo" },
+                    { "key": "labels", "type": "tags" },
+                    { "key": "duration_minutes", "type": "number" },
+                    { "key": "day", "type": "date" },
+                    { "key": "fee", "type": "money" },
+                    { "key": "free", "type": "boolean" },
+                    { "key": "starts_at", "type": "datetime" },
+                    { "key": "notes", "type": "rich-text" },
+                    { "key": "extra", "type": "text" },
+                ])))
+        })
+        .create()
+        .await
+        .unwrap();
+    let massage = record(
+        &services,
+        "Massage",
+        json!({
+            "hosts": [ana.id],
+            "strangers": [ana.id],
+            "labels": { "a": "Calm", "b": 2, "c": null },
+            "duration_minutes": "60",
+            "fee": "12.5",
+            "free": false,
+            "starts_at": "2026-07-04T10:00",
+            "notes": "<p>One</p><p>Two &amp; three</p><br/>unclosed < tag",
+            "extra": null,
+        }),
+    )
+    .await;
+    let lonely = record(
+        &services,
+        "Lonely",
+        json!({ "duration_minutes": 30, "day": "2026-07-04T10:00" }),
+    )
+    .await;
+    let photo = media("image", "media/massage.jpg", None, None).await;
+    attach_media(&massage, "photo", &photo, None, 0).await;
+    attach_media(&massage, "photo", &photo, None, 1).await;
+    let unnamed = Media::factory()
+        .state(|media, _| media.source("media/unnamed.png".to_owned()).filename(None::<String>))
+        .create()
+        .await
+        .unwrap();
+    attach_media(&massage, "photo", &unnamed, None, 2).await;
+    let field = |key: &str| services.field_by_key(key).unwrap();
+    let column = async |record: &Record, key: &str| {
+        record_field_text::column(record, &services, &field(key), true)
+            .await
+            .unwrap()
+    };
+    let export = async |record: &Record, key: &str| record_field_text::export(record, &field(key)).await.unwrap();
+
+    assert_eq!(column(&massage, "hosts").await, "Ana");
+    assert_eq!(column(&lonely, "hosts").await, "—");
+    assert_eq!(column(&massage, "photo").await, "3");
+    assert_eq!(column(&massage, "labels").await, "Calm, 2");
+    assert_eq!(column(&massage, "duration_minutes").await, "60 min");
+    assert_eq!(column(&lonely, "duration_minutes").await, "30 min");
+    assert_eq!(column(&lonely, "day").await, "2026-07-04");
+    assert_eq!(column(&massage, "fee").await, "$12.50");
+
+    assert_eq!(export(&massage, "hosts").await, "Ana");
+    assert_eq!(export(&massage, "photo").await, "massage.jpg; unnamed.png");
+    assert_eq!(export(&massage, "labels").await, "Calm; 2");
+    assert_eq!(export(&massage, "free").await, "No");
+    assert_eq!(export(&massage, "starts_at").await, "2026-07-04 10:00");
+    assert_eq!(export(&massage, "notes").await, "One Two & three unclosed");
+    assert_eq!(export(&massage, "extra").await, "");
+
+    assert!(
+        record_field_text::linked_titles(&[lonely], &field("hosts"))
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert!(
+        record_field_text::linked_titles(std::slice::from_ref(&massage), &field("strangers"))
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(
+        record_field_text::linked_titles(&[massage], &field("hosts"))
+            .await
+            .unwrap(),
+        BTreeMap::from([(ana.id, "Ana".to_owned())])
+    );
 }

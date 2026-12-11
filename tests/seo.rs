@@ -5,8 +5,12 @@ use app::blocks::schema::parse_price;
 use app::http::handlers::site::prefers_markdown;
 use app::localization;
 use app::models::behaviours::BlockInput;
-use app::models::{ContentStatus, HasBlocks, HasSlugs, HasTranslations, Locale, Page, Record, RecordType};
+use app::models::{
+    ContentStatus, HasBlocks, HasSlugs, HasTranslations, Locale, Media, Mediable, Page, Record, RecordType,
+};
+use app::services::content_markdown::{self, Subject};
 use app::services::html_markdown::from_html;
+use app::services::record_schema::RecordSchema;
 use app::services::{settings, structured_data};
 use laravel::model::update;
 use laravel::testing::prelude::*;
@@ -83,6 +87,52 @@ fn html_converts_to_markdown_like_league_html_to_markdown() {
         ("<p></p><p> </p><p>x</p>", "x"),
         ("<li>orphan</li>", "1. orphan"),
         ("<p>a|b</p>", "a\\|b"),
+    ];
+
+    for (html, markdown) in cases {
+        assert_eq!(from_html(html), markdown, "{html}");
+    }
+}
+
+#[test]
+fn unusual_html_still_converts_like_league_html_to_markdown() {
+    let cases = [
+        ("<p>a<!-- note -->b</p>", "ab"),
+        ("<p>a<!-- never closed", "a"),
+        ("<p>one<p>two", "one\n\ntwo"),
+        ("<!DOCTYPE html><p>x</p>", "x"),
+        ("<p>x</span>y</p>", "xy"),
+        (
+            "<p><a href=/plain title='T'>x</a> <span data-x>y</span> <span =x>z</span></p>",
+            "[x](/plain \"T\") y z",
+        ),
+        (
+            "<p>&#169; &#x41; &#X42; &#xZZ; &#abc; &#99999999; &bogus; &amp</p>",
+            "© A B &amp;#xZZ; &amp;#abc; &amp;#99999999; &amp;bogus; &amp;amp",
+        ),
+        (
+            "<p>&apos;&nbsp;&copy;&reg;&trade;&hellip;&mdash;&ndash;&lsquo;&rsquo;&ldquo;&rdquo;&laquo;&raquo;&middot;&bull;&euro;&pound;&yen;&cent;&deg;&times;&eacute;&egrave;&ecirc;&aacute;&agrave;&acirc;&auml;&ouml;&uuml;&ccedil;&iacute;&oacute;&uacute;&ntilde;&szlig;</p>",
+            "'\u{a0}©®™…—–‘’“”«»·•€£¥¢°×éèêáàâäöüçíóúñß",
+        ),
+        ("<p><i>x</i><i>y</i></p>", "*xy*"),
+        (
+            "<p>Text <img src=\"/a.jpg\" alt=\"A [b]\"> <img src=\"/b.jpg\" alt=\"B\" title=\"Tb\"> <img alt=\"C\" title=\"Tc\"></p>",
+            "Text ![A \\[b\\]](/a.jpg) ![B](/b.jpg \"Tb\") ![C](<> \"Tc\")",
+        ),
+        ("<h2></h2><p>x</p>", "x"),
+        ("<p>2024 was good</p>", "2024 was good"),
+        ("<p>a <em> </em> b</p>", "a  b"),
+        (
+            "<p><a href=\"https://x.com/a*b\">https://x.com/a*b</a> <a href=\"/about\">/about</a> <a href=\"/a b(c)\">x</a></p>",
+            "<https://x.com/a*b> [/about](/about) [x](</a b(c)>)",
+        ),
+        (
+            "<p><code></code>x <code>a`b</code> <code>`tick</code></p>",
+            "x ``a`b`` `` `tick ``",
+        ),
+        ("<pre><code>a</code><span>b</span></pre>", "```\nab\n```"),
+        ("<ol start=\"-5\"><li>x</li></ol>", "1. x"),
+        ("<ol start=\"100\"><li>a<br>b</li></ol>", "100. a  \n     b"),
     ];
 
     for (html, markdown) in cases {
@@ -645,4 +695,232 @@ async fn every_block_type_has_a_markdown_form(app: Application) {
     for missing in ["clip.mp4", "[Broken]", "Ghost", "nameless.test", "<p>"] {
         assert!(!markdown.contains(missing), "{missing}");
     }
+}
+
+#[laravel::test]
+async fn record_markdown_lists_each_field_as_plain_text(app: Application) {
+    let people = record_type("people", "people", json!([])).await;
+    let ana = record(&people, "Ana", json!({}), json!({})).await;
+    let events = record_type(
+        "event",
+        "events",
+        json!([
+            { "key": "overview", "type": "rich-text", "translatable": true, "placement": "hidden" },
+            { "key": "count", "type": "number", "label": { "en": "Count" } },
+            { "key": "fee", "type": "money", "label": { "en": "Fee" } },
+            { "key": "deposit", "type": "money", "label": { "en": "Deposit" } },
+            { "key": "day", "type": "date", "label": { "en": "Day" } },
+            { "key": "starts", "type": "datetime", "label": { "en": "Starts" } },
+            { "key": "notes", "type": "rich-text", "label": { "en": "Notes" } },
+            { "key": "blank", "type": "rich-text", "label": { "en": "Blank" } },
+            { "key": "free", "type": "boolean", "label": { "en": "Free" } },
+            { "key": "tags", "type": "tags", "label": { "en": "Tags" } },
+            { "key": "extra", "type": "text", "label": { "en": "Extra" } },
+            { "key": "empty", "type": "text", "label": { "en": "Empty" } },
+            { "key": "hosts", "type": "relationship", "record_type": "people", "label": { "en": "Hosts" } },
+        ]),
+    )
+    .await;
+    let fair = record(
+        &events,
+        "Summer fair",
+        json!({
+            "overview": { "en": "<p>Hidden overview</p>" },
+            "count": 3,
+            "fee": "12.5",
+            "deposit": "abc",
+            "day": "2026-07-04T10:00",
+            "starts": "2026-07-04T10:00:00",
+            "notes": "<p>A &amp; B</p>",
+            "blank": "<p></p>",
+            "free": false,
+            "tags": ["a", 2, true, null, { "x": 1 }],
+            "extra": { "x": 1 },
+            "empty": "",
+            "hosts": [ana.id],
+        }),
+        json!({}),
+    )
+    .await;
+    fair.store_translations(&texts(&[
+        ("title", "en", "Summer fair"),
+        ("description", "en", "Shown instead"),
+    ]))
+    .await
+    .unwrap();
+    record(&events, "Quiet", json!({}), json!({})).await;
+
+    let markdown = async |path: &str| app.get(path).header("accept", "text/markdown").await.text();
+
+    assert_eq!(
+        markdown("/events/summer-fair").await,
+        "# Summer fair\n\nShown instead\n\n- **Count:** 3\n- **Fee:** $12.50\n- **Day:** 2026-07-04\n- **Starts:** 2026-07-04 10:00\n- **Notes:** A & B\n- **Free:** No\n- **Tags:** a, 2, 1\n- **Hosts:** Ana\n"
+    );
+    assert_eq!(markdown("/events/quiet").await, "# Quiet\n");
+}
+
+#[laravel::test]
+async fn untitled_pages_take_the_site_name_as_their_markdown_heading(_: Application) {
+    configure(json!({ "title": { "en": "Acme" } })).await;
+    let page = Page::factory().create().await.unwrap();
+
+    assert_eq!(
+        content_markdown::render(Subject::Page(&page), &[], "http://localhost")
+            .await
+            .unwrap(),
+        "# Acme\n"
+    );
+}
+
+async fn attach_media(record: &Record, role: &str, kind: &str, source: &str, crop: Option<Value>) {
+    let (kind, source, role) = (kind.to_owned(), source.to_owned(), role.to_owned());
+    let media = Media::factory()
+        .state(move |media, _| media.r#type(kind.clone()).source(source.clone()))
+        .create()
+        .await
+        .unwrap();
+    Mediable::factory()
+        .for_(Mediable::mediable, record)
+        .for_(Mediable::media, &media)
+        .state(move |item, _| item.role(role.clone()).locale("en").crop(crop.clone()))
+        .create()
+        .await
+        .unwrap();
+}
+
+async fn schema_node(record: &Record, record_type: &RecordType, description: &str) -> Option<Value> {
+    RecordSchema {
+        org_id: "http://localhost#organization",
+        fallback_image: Some("http://localhost/og.jpg"),
+        origin: "http://localhost",
+    }
+    .nodes(record, record_type, "http://localhost/item", description)
+    .await
+    .unwrap()
+    .into_iter()
+    .next()
+}
+
+#[laravel::test]
+async fn each_record_type_preset_maps_to_its_schema_org_kind(_: Application) {
+    let products = record_type(
+        "product",
+        "shop",
+        json!([
+            { "key": "current_price", "type": "money" },
+            { "key": "regular_price", "type": "money" },
+            { "key": "sold", "type": "boolean" },
+        ]),
+    )
+    .await;
+    let sold_out = record(
+        &products,
+        "Mug",
+        json!({ "regular_price": 20, "sold": true }),
+        json!({}),
+    )
+    .await;
+    let unpriced = record(&products, "Cup", json!({ "current_price": "abc" }), json!({})).await;
+    attach_media(
+        &sold_out,
+        "photo",
+        "image",
+        "media/mug.jpg",
+        Some(json!({ "default": { "crop_w": 400, "crop_h": 300, "crop_x": 10, "crop_y": 20 } })),
+    )
+    .await;
+    attach_media(&sold_out, "gallery", "image", "media/side.jpg", None).await;
+    attach_media(&sold_out, "gallery", "video", "media/clip.mp4", None).await;
+
+    let product = schema_node(&sold_out, &products, "A sturdy mug").await.unwrap();
+    assert_eq!(product["@type"], "Product");
+    assert_eq!(product["description"], "A sturdy mug");
+    assert_eq!(product["offers"]["price"], "20");
+    assert_eq!(product["offers"]["availability"], "https://schema.org/OutOfStock");
+    let images: Vec<&str> = product["image"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(Value::as_str)
+        .collect();
+    assert_eq!(images.len(), 2);
+    assert!(images[0].starts_with("http://localhost/img/w=1600,crop=400-300-10-20/media/mug.jpg"));
+    assert!(images[1].starts_with("http://localhost/img/w=1600/media/side.jpg"));
+    let plain = schema_node(&unpriced, &products, "").await.unwrap();
+    assert!(plain.get("offers").is_none() && plain.get("description").is_none());
+    assert_eq!(plain["image"], json!(["http://localhost/og.jpg"]));
+
+    let posts = record_type("post", "blog", json!([])).await;
+    let post = record(&posts, "Launch notes", json!({}), json!({})).await;
+    let article = schema_node(&post, &posts, "").await.unwrap();
+    assert_eq!(article["@type"], "Article");
+    assert_eq!(article["headline"], "Launch notes");
+    assert_eq!(article["mainEntityOfPage"], "http://localhost/item");
+    assert_eq!(article["author"]["@id"], "http://localhost#organization");
+    assert!(article["datePublished"].is_string());
+    let mut draft = record(&posts, "Draft notes", json!({}), json!({})).await;
+    update!(draft { published_at: None }).await.unwrap();
+    assert!(
+        schema_node(&draft, &posts, "")
+            .await
+            .unwrap()
+            .get("datePublished")
+            .is_none()
+    );
+
+    let team = record_type("team-member", "team", json!([{ "key": "role", "type": "text" }])).await;
+    let chair = record(&team, "Ana", json!({ "role": "Chair" }), json!({})).await;
+    let member = record(&team, "Bo", json!({ "role": "" }), json!({})).await;
+    let person = schema_node(&chair, &team, "").await.unwrap();
+    assert_eq!(
+        (person["@type"].as_str(), person["jobTitle"].as_str()),
+        (Some("Person"), Some("Chair"))
+    );
+    assert_eq!(person["worksFor"]["@id"], "http://localhost#organization");
+    assert!(schema_node(&member, &team, "").await.unwrap().get("jobTitle").is_none());
+
+    let projects = record_type("project", "work", json!([{ "key": "link", "type": "url" }])).await;
+    let site = record(&projects, "Site", json!({ "link": "https://example.com" }), json!({})).await;
+    let archive = record(&projects, "Archive", json!({ "link": "ftp://example.com" }), json!({})).await;
+    let work = schema_node(&site, &projects, "").await.unwrap();
+    assert_eq!(
+        (work["@type"].as_str(), work["url"].as_str()),
+        (Some("CreativeWork"), Some("https://example.com"))
+    );
+    assert!(schema_node(&archive, &projects, "").await.unwrap().get("url").is_none());
+
+    let services = record_type("service", "services", json!([])).await;
+    let massage = record(&services, "Massage", json!({}), json!({})).await;
+    let service = schema_node(&massage, &services, "").await.unwrap();
+    assert_eq!(service["@type"], "Service");
+    assert_eq!(service["provider"]["@id"], "http://localhost#organization");
+
+    let jobs = record_type(
+        "job",
+        "jobs",
+        json!([{ "key": "employment_type", "type": "text" }, { "key": "location", "type": "text" }]),
+    )
+    .await;
+    let opening = record(
+        &jobs,
+        "Baker",
+        json!({ "employment_type": "FULL_TIME", "location": "Toronto" }),
+        json!({}),
+    )
+    .await;
+    let mut closed = record(&jobs, "Cook", json!({}), json!({})).await;
+    update!(closed { published_at: None }).await.unwrap();
+    let posting = schema_node(&opening, &jobs, "").await.unwrap();
+    assert_eq!(posting["@type"], "JobPosting");
+    assert_eq!(posting["title"], "Baker");
+    assert_eq!(posting["employmentType"], "FULL_TIME");
+    assert_eq!(
+        posting["jobLocation"],
+        json!({ "@type": "Place", "address": "Toronto" })
+    );
+    assert!(posting["datePosted"].is_string());
+    let bare = schema_node(&closed, &jobs, "").await.unwrap();
+    assert!(
+        bare.get("datePosted").is_none() && bare.get("employmentType").is_none() && bare.get("jobLocation").is_none()
+    );
 }

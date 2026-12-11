@@ -156,9 +156,8 @@ pub fn text_of(value: &Value) -> String {
 
 fn number(value: &Value) -> f64 {
     match value {
-        Value::Number(number) => number.as_f64().unwrap_or_default(),
         Value::String(text) => text.trim().parse().unwrap_or_default(),
-        _ => 0.0,
+        _ => value.as_f64().unwrap_or_default(),
     }
 }
 

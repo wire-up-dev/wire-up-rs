@@ -496,6 +496,10 @@ fn block_html_is_cleaned_without_touching_safe_markup() {
         block_html_sanitizer::value("<svg><a><animate attributeName=\"xlink:href\" /></a></svg>"),
         "<svg><a></a></svg>"
     );
+    assert_eq!(
+        block_html_sanitizer::value("<select><xmp><script>x</script></xmp></select>"),
+        ""
+    );
     assert_eq!(block_html_sanitizer::safe_url("vbscript:x"), "");
     assert_eq!(block_html_sanitizer::safe_url("/about"), "/about");
     assert_eq!(

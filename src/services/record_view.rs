@@ -214,7 +214,7 @@ async fn field_view(
     }
 
     if key == PRICE_FIELD {
-        return price_view(record).await;
+        return Ok(Some(price_view(record).await?));
     }
 
     match kind {
@@ -316,7 +316,7 @@ fn gallery_item(item: &Mediable) -> Value {
     })
 }
 
-async fn price_view(record: &Record) -> laravel::Result<Option<Value>> {
+async fn price_view(record: &Record) -> laravel::Result<Value> {
     let settings = SiteSettings::current().await?;
     let is_sold = record.field_value("sold", false).as_ref().is_some_and(truthy) || record.stock == Some(0);
     let price = record.field_value(PRICE_FIELD, false).unwrap_or(Value::Null);
@@ -330,18 +330,14 @@ async fn price_view(record: &Record) -> laravel::Result<Option<Value>> {
         _ => None,
     };
 
-    if price_number.is_none() && !is_sold {
-        return Ok(None);
-    }
-
-    Ok(Some(json!({
+    Ok(json!({
         "kind": "price",
         "key": PRICE_FIELD,
         "price": if price_number.is_some() { Some(settings.format_money(&price).await?) } else { None },
         "discount": discount,
         "compare": if discount.is_some() { Some(settings.format_money(&compare).await?) } else { None },
         "sold": is_sold,
-    })))
+    }))
 }
 
 async fn text_view(record: &Record, record_type: &RecordType, field: &Field) -> laravel::Result<Option<Value>> {
@@ -406,11 +402,7 @@ async fn value_view(
                 .collect();
         }
         FieldType::Boolean => {
-            text = if value.is_null() || value.as_str() == Some("") {
-                String::new()
-            } else {
-                localization::t(if truthy(&value) { "Yes" } else { "No" }).await
-            };
+            text = localization::t(if truthy(&value) { "Yes" } else { "No" }).await;
         }
         _ if key == DURATION_FIELD && record_type.bookable && is_numeric(&value) => {
             let minutes = number(&value).trunc().to_string();
@@ -488,9 +480,8 @@ async fn value_view(
 
 fn number(value: &Value) -> f64 {
     match value {
-        Value::Number(number) => number.as_f64().unwrap_or_default(),
         Value::String(text) => text.trim().parse().unwrap_or_default(),
-        _ => 0.0,
+        _ => value.as_f64().unwrap_or_default(),
     }
 }
 

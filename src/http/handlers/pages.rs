@@ -353,7 +353,7 @@ pub async fn duplicate(
 ) -> laravel::Result<Redirect> {
     authorize(&auth, "pages.create").await?;
     let source = Page::find(id).await?.ok_or_else(|| laravel::abort(404))?;
-    let copy = content_actions::duplicate_page(&source, Some(form.title.trim())).await?;
+    let copy = content_actions::duplicate_page(&source, form.title.trim()).await?;
 
     Ok(Redirect::to(edit_path(copy.id)))
 }

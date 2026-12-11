@@ -197,3 +197,37 @@ async fn preview_drafts_store_block_media_like_a_save(_app: Application) {
     assert_eq!(image["source"], json!("media/beach.jpg"));
     assert_eq!(image["id"], json!(beach.id));
 }
+
+#[laravel::test]
+async fn every_media_slot_keeps_only_library_items_of_its_kind(_app: Application) {
+    let beach = media("image", "beach.jpg").await;
+    let clip = media("video", "clip.mp4").await;
+    let menu = media("document", "menu.pdf").await;
+    let ada = media("image", "ada.jpg").await;
+
+    let rows = app::services::previews::draft_blocks(&[
+        json!({ "type": "video", "content": { "video": { "id": clip.id }, "poster": { "id": beach.id } } }),
+        json!({ "type": "downloads", "content": { "files": [{ "id": menu.id }, { "source": "" }, { "note": "x" }] } }),
+        json!({ "type": "testimonials", "content": { "items": [{ "avatar": { "id": ada.id } }] } }),
+        json!({ "type": "sponsors", "content": { "items": [{ "logo": { "source": "media/beach.jpg" } }] } }),
+        json!({ "type": "feature-cards", "content": { "items": [{ "image": "media/beach.jpg" }] } }),
+        json!({ "type": "hero", "content": {} }),
+    ])
+    .await
+    .unwrap();
+    let content = |index: usize| rows[index].content.clone().unwrap();
+
+    assert_eq!(content(0)["video"]["id"], json!(clip.id));
+    assert_eq!(content(0)["poster"]["id"], json!(beach.id));
+    let files: Vec<i64> = content(1)["files"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|file| file["id"].as_i64())
+        .collect();
+    assert_eq!(files, vec![menu.id]);
+    assert_eq!(content(2)["items"][0]["avatar"]["source"], json!("media/ada.jpg"));
+    assert_eq!(content(3)["items"][0]["logo"]["id"], json!(beach.id));
+    assert_eq!(content(4)["items"][0]["image"], Value::Null);
+    assert!(content(5).get("background").is_none());
+}

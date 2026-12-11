@@ -193,13 +193,9 @@ fn typed(kind: &str) -> Map<String, Value> {
 }
 
 fn php_float(value: &Value) -> Option<String> {
-    if !is_numeric(value) {
-        return None;
-    }
-
     let number = match value {
         Value::Number(number) => number.as_f64()?,
-        Value::String(text) => text.trim().parse::<f64>().ok()?,
+        Value::String(text) if is_numeric(value) => text.trim().parse::<f64>().ok()?,
         _ => return None,
     };
 

@@ -160,10 +160,8 @@ pub async fn check_blocks(errors: &mut InvalidInput, blocks: &[Value]) -> larave
         })
         .collect();
     block_media::store_block_media(contents.iter_mut().map(|(block_type, content)| (*block_type, content))).await?;
-    for (input, (_, content)) in inputs.iter_mut().zip(contents) {
-        if let Value::Object(content) = content {
-            input.content = content;
-        }
+    for (input, (_, mut content)) in inputs.iter_mut().zip(contents) {
+        input.content = content.as_object_mut().map(std::mem::take).unwrap_or_default();
     }
 
     Ok(inputs)
