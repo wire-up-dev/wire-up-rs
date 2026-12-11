@@ -5,7 +5,9 @@ const props = withDefaults(defineProps<{ sticky?: boolean; class?: string }>(), 
 </script>
 
 <template>
-    <header :class="cn('flex min-h-14 items-center gap-2 px-4 lg:px-6', sticky && 'sticky top-0 z-30', props.class)">
+    <header
+        :class="cn('flex min-h-14 items-center gap-2 px-6 py-3 lg:px-8', sticky && 'sticky top-0 z-30', props.class)"
+    >
         <slot />
     </header>
 </template>

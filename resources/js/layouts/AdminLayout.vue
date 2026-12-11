@@ -110,14 +110,19 @@ function logout() {
                 <ModalTrigger name="admin-search" shortcut="cmd.k">
                     <button
                         type="button"
-                        class="inline-flex h-8 items-center gap-2 rounded-lg bg-zinc-800/5 px-2.5 text-sm text-zinc-500 hover:bg-zinc-800/10 lg:w-48 dark:bg-white/10 dark:text-zinc-400 dark:hover:bg-white/15"
+                        class="relative flex h-10 w-10 items-center rounded-lg bg-zinc-800/5 text-sm hover:bg-zinc-800/10 lg:w-48 lg:ps-10 lg:pe-16 dark:bg-white/10 dark:hover:bg-white/15"
                         aria-label="Search"
                     >
-                        <Icon name="magnifying-glass" variant="micro" />
-                        <span class="hidden flex-1 text-left lg:inline">Search...</span>
-                        <kbd
-                            class="hidden rounded border border-zinc-300 px-1 font-sans text-[10px] text-zinc-400 lg:inline dark:border-white/20"
-                            >⌘K</kbd
+                        <span
+                            class="absolute inset-y-0 start-0 flex items-center ps-3 text-zinc-400/75 dark:text-white/60"
+                        >
+                            <Icon name="magnifying-glass" variant="mini" />
+                        </span>
+                        <span class="hidden flex-1 text-start font-medium text-zinc-400 lg:block dark:text-white/40"
+                            >Search...</span
+                        >
+                        <span class="absolute inset-y-0 end-0 hidden items-center pe-4 text-xs text-zinc-400/75 lg:flex"
+                            >⌘K</span
                         >
                     </button>
                 </ModalTrigger>

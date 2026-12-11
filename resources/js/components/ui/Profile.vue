@@ -21,14 +21,23 @@ const props = withDefaults(
         type="button"
         :class="
             cn(
-                'inline-flex items-center gap-2 rounded-lg p-1 text-sm font-medium text-zinc-800 hover:bg-zinc-800/5 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-hidden dark:text-white dark:hover:bg-white/10',
-                name && 'pr-2',
+                'group flex items-center rounded-lg p-1 hover:bg-zinc-800/5 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-hidden dark:hover:bg-white/15',
                 props.class,
             )
         "
     >
-        <Avatar :src="avatar" :name="name" :initials="initials" :size="size === 'sm' ? 'sm' : 'base'" />
-        <span v-if="name" class="hidden truncate sm:inline">{{ name }}</span>
-        <Icon v-if="chevron" name="chevron-down" variant="micro" class="text-zinc-400" />
+        <Avatar :src="avatar" :name="name" :initials="initials" size="sm" />
+        <span
+            v-if="name"
+            class="mx-2 hidden truncate text-sm font-medium text-zinc-500 group-hover:text-zinc-800 sm:inline dark:text-white/80 dark:group-hover:text-white"
+            >{{ name }}</span
+        >
+        <span v-if="chevron" class="ms-auto flex size-8 shrink-0 items-center justify-center">
+            <Icon
+                name="chevron-down"
+                variant="micro"
+                class="text-zinc-400 group-hover:text-zinc-800 dark:text-white/80 dark:group-hover:text-white"
+            />
+        </span>
     </button>
 </template>
