@@ -18,6 +18,7 @@
     {% if content is defined and content.has_code %}{{ vite("resources/js/code.ts") }}{% endif %}
     {% if site.consent %}<template data-consent="head">{% include "site.head-scripts" %}</template>{% else %}{% include "site.head-scripts" %}{% endif %}
     {% with theme = site.theme %}{% include "site.theme" %}{% endwith %}
+    {% if site.page_transitions %}<style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>{% endif %}
     <title>{% if title %}{{ title }} | {% endif %}{{ site.site_name }}</title>
     {% if seo is defined %}{% include "site.meta" %}{% endif %}
 </head>

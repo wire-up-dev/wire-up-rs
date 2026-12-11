@@ -103,6 +103,7 @@ pub struct SiteView {
     pub left_sidebars: Vec<SidebarView>,
     pub right_sidebars: Vec<SidebarView>,
     pub impersonating: Option<String>,
+    pub page_transitions: bool,
 }
 
 pub struct CurrentRequest {
@@ -379,6 +380,7 @@ pub async fn build(
         left_sidebars,
         right_sidebars,
         impersonating: request.impersonating.clone(),
+        page_transitions: flag(&settings, "page_transitions"),
     })
 }
 

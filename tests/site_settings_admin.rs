@@ -404,6 +404,7 @@ async fn design_saves_a_custom_theme_layout_and_logos(app: Application) {
             "gutter": "",
             "header_layout": "split",
             "header_sticky": true,
+            "page_transitions": true,
             "footer_credit": "Website by Acme",
             "footer_credit_url": "https://acme.test",
             "custom_css": " .hero { color: red; } ",
@@ -421,6 +422,7 @@ async fn design_saves_a_custom_theme_layout_and_logos(app: Application) {
     assert_eq!(stored("gutter").await, Value::Null);
     assert_eq!(stored("header_layout").await, json!("split"));
     assert_eq!(stored("header_sticky").await, json!(true));
+    assert_eq!(stored("page_transitions").await, json!(true));
     assert_eq!(stored("footer_credit_url").await, json!("https://acme.test"));
     assert_eq!(stored("custom_css").await, json!(".hero { color: red; }"));
     assert_eq!(stored("logo_header").await["source"], json!(logo.source));

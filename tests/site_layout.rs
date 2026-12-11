@@ -187,6 +187,19 @@ async fn the_footer_renders_groups_social_links_and_credit(app: Application) {
 }
 
 #[laravel::test]
+async fn page_transitions_are_off_until_turned_on(app: Application) {
+    page("Home", json!({})).await;
+
+    app.get("/").await.assert_ok().assert_dont_see_html("@view-transition");
+
+    configure(json!({ "page_transitions": true })).await;
+
+    app.get("/")
+        .await
+        .assert_see_html("@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }");
+}
+
+#[laravel::test]
 async fn sidebars_come_from_the_page_layout(app: Application) {
     page("Home", json!({})).await;
     page("Guide", json!({ "sidebar": { "menus": ["docs", "missing"] } })).await;

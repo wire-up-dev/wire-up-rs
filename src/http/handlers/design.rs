@@ -19,13 +19,14 @@ const IMAGES: [(&str, &str); 5] = [
     ("auth_image", "The selected side image is no longer available."),
 ];
 
-const FLAGS: [(&str, bool); 6] = [
+const FLAGS: [(&str, bool); 7] = [
     ("block_space_top", theme::DEFAULT_BLOCK_SPACE_TOP),
     ("header_transparent", false),
     ("header_sticky", false),
     ("header_theme_toggle", false),
     ("footer_transparent", false),
     ("theme_dark", true),
+    ("page_transitions", false),
 ];
 
 const NUMBERS: [(&str, i64, i64, &str); 4] = [

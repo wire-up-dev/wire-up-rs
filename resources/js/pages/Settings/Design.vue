@@ -58,6 +58,7 @@ interface DesignForm {
     gutter: number | null;
     block_spacing: string;
     block_space_top: boolean;
+    page_transitions: boolean;
     header_layout: string;
     header_transparent: boolean;
     header_sticky: boolean;
@@ -747,6 +748,13 @@ function update(): void {
                     v-model="form.block_space_top"
                     label="Space above the first block"
                     description="Skipped when the page opens with a full-width hero."
+                    align="left"
+                />
+
+                <Switch
+                    v-model="form.page_transitions"
+                    label="Page transitions"
+                    description="Fade between pages as visitors browse."
                     align="left"
                 />
 
