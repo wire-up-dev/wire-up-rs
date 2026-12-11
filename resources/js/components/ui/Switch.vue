@@ -37,14 +37,14 @@ const id = useId();
             :disabled="disabled"
             :class="
                 cn(
-                    'relative inline-flex h-5 w-8 shrink-0 items-center rounded-full border border-transparent bg-zinc-300 transition dark:bg-white/20',
-                    'data-[state=checked]:bg-accent',
-                    'disabled:opacity-75',
+                    'group relative inline-flex h-5 w-8 min-w-8 shrink-0 items-center rounded-full bg-zinc-800/15 transition outline-offset-2 [print-color-adjust:exact] dark:border dark:border-white/20 dark:bg-transparent',
+                    'data-[state=checked]:border-0 data-[state=checked]:bg-accent',
+                    'disabled:opacity-50 dark:disabled:border-white/10',
                 )
             "
         >
             <SwitchThumb
-                class="block size-4 translate-x-0.5 rounded-full bg-white shadow-sm transition data-[state=checked]:translate-x-3.5 dark:data-[state=checked]:bg-zinc-800"
+                class="block size-3.5 translate-x-[0.1875rem] rounded-full bg-white transition data-[state=checked]:translate-x-[0.9375rem] data-[state=checked]:bg-accent-foreground rtl:-translate-x-[0.1875rem] dark:translate-x-[0.125rem] dark:data-[state=checked]:translate-x-[0.9375rem] rtl:data-[state=checked]:-translate-x-[0.9375rem] dark:rtl:-translate-x-[0.125rem] dark:rtl:data-[state=checked]:-translate-x-[0.9375rem]"
             />
         </SwitchRoot>
         <div v-if="(label || description) && align === 'left'" class="grid gap-1">
