@@ -75,10 +75,12 @@ pub fn qr_code_svg(user: &User) -> laravel::Result<Option<String>> {
         .light_color(svg::Color("#ffffff"))
         .build();
 
-    Ok(Some(match image.find("<svg") {
-        Some(start) => image[start..].to_owned(),
-        None => image,
-    }))
+    Ok(Some(
+        image
+            .find("<svg")
+            .map_or(image.as_str(), |start| &image[start..])
+            .to_owned(),
+    ))
 }
 
 pub async fn enable(user: &mut User, force: bool) -> laravel::Result<()> {

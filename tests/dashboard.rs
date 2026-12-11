@@ -195,7 +195,13 @@ async fn the_scheduler_counts_as_running_for_ten_minutes_after_a_task_starts(app
     assert!(system_health::scheduler_is_running().await.unwrap());
 }
 
-#[laravel::test]
+fn database_queue() -> Application {
+    app::testing::configure()
+        .with_env("QUEUE_CONNECTION", "database")
+        .create()
+}
+
+#[laravel::test(app = database_queue)]
 async fn jobs_waiting_over_fifteen_minutes_are_counted_outside_the_system_queue(_app: Application) {
     let now = laravel::now().timestamp();
     for (queue, available) in [
@@ -215,8 +221,7 @@ async fn jobs_waiting_over_fifteen_minutes_are_counted_outside_the_system_queue(
             .unwrap();
     }
 
-    let expected = u64::from(laravel::config().queue.default == "database");
-    assert_eq!(system_health::waiting_jobs().await.unwrap(), expected);
+    assert_eq!(system_health::waiting_jobs().await.unwrap(), 1);
 }
 
 fn database_sessions() -> Application {

@@ -168,10 +168,6 @@ pub fn needs_shipping(record: &Record) -> bool {
     value(record, SHIPPABLE_FIELD).as_ref().is_some_and(truthy)
 }
 
-pub fn tracks_stock(record: &Record) -> bool {
-    record.stock.is_some()
-}
-
 pub fn in_stock(record: &Record, quantity: u32) -> bool {
     record.stock.is_none_or(|stock| stock >= quantity)
 }
@@ -242,10 +238,7 @@ async fn sellable(record_id: i64) -> laravel::Result<Option<(Record, RecordType)
     Ok(Some((record, record_type)))
 }
 
-pub async fn add(session: &Session, record: &Record, record_type: &RecordType, quantity: u32) -> laravel::Result<bool> {
-    if !accepts(record, record_type, &SiteSettings::current().await?).await? {
-        return Ok(false);
-    }
+pub fn add(session: &Session, record: &Record, quantity: u32) {
     let mut cart = stored(session);
     let total = cart
         .get(&record.id)
@@ -254,8 +247,6 @@ pub async fn add(session: &Session, record: &Record, record_type: &RecordType, q
         .saturating_add(quantity);
     cart.insert(record.id, clamp(record, total));
     store(session, &cart);
-
-    Ok(true)
 }
 
 pub async fn update(session: &Session, record_id: i64, quantity: i64) -> laravel::Result<()> {

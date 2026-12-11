@@ -58,6 +58,17 @@ async fn the_mail_header_uses_a_raster_logo_and_the_name_for_an_svg(_: Applicati
 }
 
 #[laravel::test]
+async fn only_mail_data_given_as_fields_gets_the_frame(_: Application) {
+    let frame = mail_frame::current().await;
+
+    assert_eq!(mail_frame::with_frame(&json!(["line"]), &frame), json!(["line"]));
+    assert_eq!(
+        mail_frame::with_frame(&json!({ "greeting": "Hello" }), &frame)["frame"]["name"],
+        json!(frame.name)
+    );
+}
+
+#[laravel::test]
 async fn the_wire_up_mail_logo_is_served_from_the_binary(app: Application) {
     app.get(mail_frame::WIRE_UP_LOGO_PATH)
         .await

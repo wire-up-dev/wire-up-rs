@@ -545,6 +545,7 @@ async fn refunds_that_are_too_large_or_for_unpaid_orders_are_refused(_app: Appli
     ] {
         let error = orders::issue_refund(target, amount, false).await.unwrap_err();
         assert_eq!(orders::refusal(&error).as_deref(), Some(message));
+        assert_eq!(error.to_string(), message);
     }
     assert!(sent(&http, "POST", "/v1/refunds").is_empty());
 }
@@ -748,6 +749,10 @@ async fn refunds_made_in_the_stripe_dashboard_are_recorded_once(_app: Applicatio
         BookingStatus::Confirmed
     );
     assert!(orders::record_refund("pi_unknown", 100, true).await.unwrap().is_none());
+
+    let settled = orders::record_refund("pi_refund", 3000, true).await.unwrap().unwrap();
+    assert_eq!(settled.status, OrderStatus::Refunded);
+    assert_eq!(events("order.refunded").await.len(), 3);
 }
 
 #[laravel::test]
@@ -855,4 +860,36 @@ async fn the_stripe_webhook_records_a_dashboard_refund(app: Application) {
         (refunded.status, refunded.refunded_amount),
         (OrderStatus::Refunded, 3000)
     );
+}
+
+#[laravel::test]
+async fn a_restocking_refund_skips_items_that_are_not_products(_app: Application) {
+    connect_stripe().await;
+    let _http = fake_stripe(vec![refunds_ok()]);
+    let order = refundable(None).await;
+
+    orders::issue_refund(&order, 3000, true).await.unwrap();
+
+    let refunded = reload(&order).await;
+    assert_eq!(refunded.status, OrderStatus::Refunded);
+    assert!(refunded.restocked_at.is_some());
+}
+
+#[laravel::test]
+async fn only_pending_orders_are_cancelled_and_manual_ones_skip_stripe(_app: Application) {
+    let http = fake_stripe(vec![]);
+    let record = stocked(0).await;
+    let manual = create!(Order::factory() { stripe_session_id: None::<String> })
+        .await
+        .unwrap();
+    item(&manual, Some(&record), 1, 1).await;
+    let paid = paid("PAID0001").await;
+
+    assert!(orders::cancel(&manual).await.unwrap());
+    assert!(!orders::cancel(&paid).await.unwrap());
+
+    http.assert_nothing_sent();
+    assert_eq!(reload(&manual).await.status, OrderStatus::Cancelled);
+    assert_eq!(stock_of(&record).await, Some(1));
+    assert_eq!(reload(&paid).await.status, OrderStatus::Paid);
 }

@@ -117,6 +117,14 @@ async fn the_mcp_route_takes_a_valid_staff_token(app: Application) {
         .header("authorization", "Bearer wu_not-a-real-token")
         .await
         .assert_status(401);
+    app.post("/mcp")
+        .header(
+            "authorization",
+            format!("Bearer {}", plain_text.trim_start_matches("wu_")),
+        )
+        .await
+        .assert_status(401)
+        .assert_json_path("error", INVALID);
 
     app.post("/mcp")
         .header("authorization", &bearer)

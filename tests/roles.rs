@@ -242,6 +242,14 @@ async fn the_last_full_access_user_cannot_be_locked_out(_app: Application) {
 }
 
 #[laravel::test]
+async fn without_any_full_access_role_every_user_counts_as_the_last_one(_app: Application) {
+    let editor = user_with("editor").await;
+    Role::query().update().bypass(false).await.unwrap();
+
+    assert!(UserGuard::is_last_full_access_user(&editor).await.unwrap());
+}
+
+#[laravel::test]
 async fn the_permission_list_keeps_the_built_in_resources_when_record_types_cannot_be_read(_app: Application) {
     laravel::db::query!("DROP TABLE record_types")
         .statement()

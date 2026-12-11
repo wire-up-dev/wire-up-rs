@@ -632,3 +632,166 @@ async fn the_account_page_lists_upcoming_bookings(app: Application) {
         .assert_see("/booking/manage/")
         .assert_dont_see("Cancelled call");
 }
+
+#[laravel::test]
+async fn returning_customers_are_reused_and_tax_inclusive_prices_are_marked(_app: Application) {
+    connect_stripe().await;
+    set(json!({ "shop_automatic_tax": true, "shop_prices_include_tax": true })).await;
+    let http = fake_stripe(subscription_checkout());
+    let (record, record_type) = subscription_record("Monthly").await;
+
+    subscriptions::start_checkout(&member(Some("cus_known")).await, &record, &record_type)
+        .await
+        .unwrap();
+
+    assert!(sent(&http, "POST", "/v1/customers").is_empty());
+    let params = &sent(&http, "POST", "/v1/checkout/sessions")[0];
+    assert_eq!(params["customer"], "cus_known");
+    assert_eq!(params["line_items[0][price_data][tax_behavior]"], "inclusive");
+}
+
+#[laravel::test]
+async fn subscription_events_for_unknown_customers_change_nothing(_app: Application) {
+    let user = member(Some("cus_ada")).await;
+    subscription_of(&user, "default", "sub_kept", "active", None).await;
+
+    for (handler, object) in [
+        (
+            "created",
+            json!({ "id": "sub_new", "customer": "cus_stranger", "status": "active" }),
+        ),
+        (
+            "updated",
+            json!({ "id": "sub_new", "customer": "cus_stranger", "status": "active" }),
+        ),
+        ("deleted", json!({ "id": "sub_kept", "customer": "cus_stranger" })),
+        ("customer", json!({ "id": "cus_stranger" })),
+        (
+            "created",
+            json!({ "id": "sub_new", "customer": null, "status": "active" }),
+        ),
+    ] {
+        match handler {
+            "created" => subscriptions::record_created(&object).await.unwrap(),
+            "updated" => subscriptions::record_updated(&object).await.unwrap(),
+            "deleted" => subscriptions::record_deleted(&object).await.unwrap(),
+            _ => subscriptions::customer_deleted(&object).await.unwrap(),
+        }
+    }
+
+    let kept = Subscription::query().sole().await.unwrap();
+    assert_eq!(kept.stripe_id, "sub_kept");
+    assert_eq!(kept.ends_at, None);
+}
+
+#[laravel::test]
+async fn a_new_subscription_ends_the_members_generic_trial(_app: Application) {
+    let user = member(Some("cus_ada")).await;
+    User::query()
+        .filter(User::id.eq(user.id))
+        .update()
+        .trial_ends_at(Some(laravel::now().timestamp() + 72.hours()))
+        .await
+        .unwrap();
+
+    subscriptions::record_created(&json!({ "id": "sub_1", "customer": "cus_ada", "status": "active" }))
+        .await
+        .unwrap();
+
+    assert_eq!(User::find(user.id).await.unwrap().unwrap().trial_ends_at, None);
+    let subscription = Subscription::query().sole().await.unwrap();
+    assert_eq!(subscription.r#type, "default");
+    assert_eq!(SubscriptionItem::query().count().await.unwrap(), 0);
+}
+
+#[laravel::test]
+async fn an_update_for_a_subscription_not_seen_yet_records_it(_app: Application) {
+    let user = member(Some("cus_ada")).await;
+    let trial_end = laravel::now().timestamp().as_second() + 7 * 86_400;
+
+    subscriptions::record_updated(&json!({
+        "id": "sub_late",
+        "customer": "cus_ada",
+        "status": "trialing",
+        "trial_end": trial_end,
+        "metadata": { "name": "record-5" },
+        "items": { "data": [{ "id": "si_9", "quantity": 3, "price": { "id": "price_9", "product": "prod_9" } }] },
+    }))
+    .await
+    .unwrap();
+    subscriptions::record_updated(&json!({
+        "id": "sub_gone",
+        "customer": "cus_ada",
+        "status": "incomplete_expired",
+    }))
+    .await
+    .unwrap();
+
+    let recorded = Subscription::query().sole().await.unwrap();
+    assert_eq!(recorded.user_id, user.id);
+    assert_eq!(recorded.stripe_id, "sub_late");
+    assert_eq!(recorded.r#type, "record-5");
+    assert_eq!(recorded.stripe_status, "trialing");
+    assert_eq!(recorded.stripe_price.as_deref(), Some("price_9"));
+    assert_eq!(recorded.quantity, Some(3));
+    assert_eq!(recorded.trial_ends_at.map(|at| at.as_second()), Some(trial_end));
+    assert_eq!(SubscriptionItem::query().count().await.unwrap(), 1);
+
+    subscriptions::record_updated(&json!({ "id": "sub_quiet", "customer": "cus_ada" }))
+        .await
+        .unwrap();
+    let quiet = Subscription::query()
+        .filter(Subscription::stripe_id.eq("sub_quiet".to_owned()))
+        .sole()
+        .await
+        .unwrap();
+    assert_eq!(quiet.stripe_status, "incomplete");
+}
+
+#[laravel::test]
+async fn deleting_an_unknown_subscription_or_a_customer_without_any_only_forgets_the_customer(_app: Application) {
+    let user = member(Some("cus_ada")).await;
+
+    subscriptions::record_deleted(&json!({ "id": "sub_never", "customer": "cus_ada" }))
+        .await
+        .unwrap();
+    assert_eq!(
+        User::find(user.id).await.unwrap().unwrap().stripe_id.as_deref(),
+        Some("cus_ada")
+    );
+
+    subscriptions::customer_deleted(&json!({ "id": "cus_ada" }))
+        .await
+        .unwrap();
+
+    assert_eq!(User::find(user.id).await.unwrap().unwrap().stripe_id, None);
+    assert_eq!(Subscription::query().count().await.unwrap(), 0);
+}
+
+#[laravel::test]
+async fn members_who_are_not_stripe_customers_cannot_open_the_billing_portal(app: Application) {
+    connect_stripe().await;
+    let user = member(None).await;
+    let http = fake_stripe(vec![]);
+
+    app.post("/account/billing")
+        .acting_as(&user)
+        .from("/account")
+        .await
+        .assert_invalid_messages(&[(
+            "billing",
+            "Billing cannot be managed right now. Please try again later.",
+        )]);
+    http.assert_nothing_sent();
+}
+
+#[laravel::test]
+async fn a_subscription_without_a_product_is_listed_by_a_generic_name(_app: Application) {
+    let user = member(Some("cus_ada")).await;
+    subscription_of(&user, "default", "sub_1", "active", None).await;
+
+    assert_eq!(
+        subscriptions::account_rows(&user).await.unwrap(),
+        vec![json!({ "name": "Subscription", "status": "Renews automatically" })]
+    );
+}

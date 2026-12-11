@@ -40,28 +40,24 @@ pub async fn start(auth: &Auth<User>, session: &Session, actor: &User, target: &
 }
 
 pub async fn stop(auth: &Auth<User>, session: &Session, member: &User) -> laravel::Result<String> {
-    let impersonator = match impersonator_id(session) {
-        Some(id) => User::find(id).await?,
-        None => None,
-    };
+    if let Some(id) = impersonator_id(session)
+        && let Some(impersonator) = User::find(id).await?
+        && impersonator.active
+        && impersonator.can_access_admin().await?
+    {
+        auth.login(&impersonator).await?;
+        session.forget(SESSION_KEY);
+        entry(ActivityEvent::ImpersonationStopped)
+            .user_subject(member)
+            .by(Some(impersonator.id))
+            .impersonator(None)
+            .record()
+            .await;
 
-    match impersonator {
-        Some(impersonator) if impersonator.active && impersonator.can_access_admin().await? => {
-            auth.login(&impersonator).await?;
-            session.forget(SESSION_KEY);
-            entry(ActivityEvent::ImpersonationStopped)
-                .user_subject(member)
-                .by(Some(impersonator.id))
-                .impersonator(None)
-                .record()
-                .await;
-
-            Ok(format!("/admin/users/{}/edit", member.id))
-        }
-        _ => {
-            auth.logout().await?;
-
-            Ok("/login".to_owned())
-        }
+        return Ok(format!("/admin/users/{}/edit", member.id));
     }
+
+    auth.logout().await?;
+
+    Ok("/login".to_owned())
 }

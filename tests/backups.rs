@@ -478,3 +478,584 @@ async fn a_database_backup_from_before_an_update_can_be_restored_on_its_own(app:
         "Before"
     );
 }
+
+mod support;
+
+fn untouched_app() -> Application {
+    app_with_folder("never-created")
+}
+
+#[laravel::test(app = untouched_app)]
+async fn a_backup_folder_that_does_not_exist_yet_lists_nothing(_app: Application) {
+    let _ = std::fs::remove_dir_all(backups::directory());
+
+    backups::prune_database_dumps();
+
+    assert!(backups::all().is_empty());
+    assert!(!backups::directory().exists());
+    assert!(backups::free_bytes().await.is_some_and(|free| free > 0));
+}
+
+#[laravel::test]
+async fn free_space_is_unknown_when_df_fails_or_answers_oddly(_app: Application) {
+    use laravel::process;
+
+    let _disk = process::fake().with(
+        "df -Pk *",
+        process::sequence([
+            process::result().failed_to_start(std::io::ErrorKind::NotFound),
+            process::result().error_output("df: no such file").exit_code(1),
+            process::result().output("Filesystem\n/dev/disk1 lots"),
+            process::result().output("Filesystem 1024-blocks Used Available\n/dev/disk1 4096 1024 3072 25% /\n"),
+        ]),
+    );
+
+    assert_eq!(backups::free_bytes().await, None);
+    assert_eq!(backups::free_bytes().await, None);
+    assert_eq!(backups::free_bytes().await, None);
+    assert_eq!(backups::free_bytes().await, Some(3072 * 1024));
+}
+
+fn dumps_app() -> Application {
+    app_with_folder("dumps")
+}
+
+#[laravel::test(app = dumps_app)]
+async fn only_the_newest_database_dumps_are_kept(_app: Application) {
+    let folder = fresh_folder();
+    for day in 1..=7 {
+        std::fs::write(folder.join(format!("db-backup-2026-12-0{day}.sqlite")), b"dump").unwrap();
+    }
+    std::fs::create_dir(folder.join("db-backup-folder")).unwrap();
+    std::fs::write(folder.join("notes.txt"), b"keep").unwrap();
+
+    backups::prune_database_dumps();
+
+    let mut left = std::fs::read_dir(&folder)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .collect::<Vec<_>>();
+    left.sort();
+    assert_eq!(
+        left,
+        [
+            "db-backup-2026-12-03.sqlite",
+            "db-backup-2026-12-04.sqlite",
+            "db-backup-2026-12-05.sqlite",
+            "db-backup-2026-12-06.sqlite",
+            "db-backup-2026-12-07.sqlite",
+            "db-backup-folder",
+            "notes.txt",
+        ]
+    );
+}
+
+fn default_folder_app() -> Application {
+    app::testing::configure().with_env("WIREUP_BACKUP_PATH", " ").create()
+}
+
+#[laravel::test(app = default_folder_app)]
+async fn backups_default_to_the_storage_folder_and_read_saved_numbers(_app: Application) {
+    assert_eq!(backups::directory(), laravel::config().app.storage_path("app/backups"));
+
+    settings::update([("backups_to_keep".to_owned(), json!(" 7 "))])
+        .await
+        .unwrap();
+    let current = app::services::site_settings::SiteSettings::current().await.unwrap();
+    assert_eq!(backups::to_keep(&current), 7);
+}
+
+#[laravel::test]
+async fn sizes_are_written_in_the_largest_whole_unit(_app: Application) {
+    assert_eq!(backups::file_size(512), "512 B");
+    assert_eq!(backups::file_size(1536), "1.5 KB");
+    assert_eq!(backups::file_size(3 * 1024 * 1024 * 1024), "3.0 GB");
+    assert_eq!(backups::file_size(5 * 1024_u64.pow(5)), "5120.0 TB");
+}
+
+#[laravel::test]
+async fn a_backup_that_has_run_for_an_hour_is_called_stalled_and_failures_keep_the_end(app: Application) {
+    backups::mark_running().await.unwrap();
+    app.travel(61.minutes());
+    assert_eq!(backups::state().await.status, "stalled");
+
+    laravel::cache::put(backups::CACHE_KEY, &json!({ "status": "running" }), 60.seconds())
+        .await
+        .unwrap();
+    assert_eq!(backups::state().await.status, "running");
+
+    laravel::cache::put(backups::CACHE_KEY, &json!({ "file": "backup.zip" }), 60.seconds())
+        .await
+        .unwrap();
+    assert_eq!(backups::state().await.status, "idle");
+
+    backups::mark_failed(&format!("{}{}", "a".repeat(100), "b".repeat(2000)))
+        .await
+        .unwrap();
+    let failed = backups::state().await;
+    assert_eq!(failed.status, "failed");
+    assert_eq!(failed.output, Some("b".repeat(2000)));
+}
+
+fn crowded_app() -> Application {
+    app_with_folder("crowded")
+}
+
+#[laravel::test(app = crowded_app)]
+async fn a_backup_is_refused_when_the_last_one_would_not_fit_again(_app: Application) {
+    use laravel::process;
+
+    let folder = fresh_folder();
+    std::fs::File::create(folder.join("backup-2026-12-01-031500-manual.zip"))
+        .unwrap()
+        .set_len(1024 * 1024)
+        .unwrap();
+    let _disk = process::fake().with(
+        "df -Pk *",
+        process::result()
+            .output("Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/disk1 4096 3072 1 99% /\n"),
+    );
+
+    let error = backups::create(false).await.unwrap_err().to_string();
+
+    assert_eq!(
+        error,
+        "There is not enough free disk space for another backup: 1.0 KB is free and the last backup took 1.0 MB."
+    );
+    assert_eq!(backups::all().len(), 1);
+}
+
+#[laravel::test]
+async fn databases_are_named_by_driver_and_dump_urls_keep_only_connection_options(_app: Application) {
+    use laravel::db::Driver;
+
+    assert_eq!(backups::driver_label(Driver::Sqlite), "sqlite");
+    assert_eq!(backups::driver_label(Driver::Postgres), "pgsql");
+    assert_eq!(backups::driver_label(Driver::MySql), "unknown");
+    assert_eq!(
+        backups::dump_url("postgres://app:secret@db/app?sslmode=require&pool_max=5&application_name=wire"),
+        "postgres://app:secret@db/app?sslmode=require&application_name=wire"
+    );
+    assert_eq!(backups::dump_url("postgres://db/app?pool_max=5"), "postgres://db/app");
+    assert_eq!(backups::postgres_url().as_deref(), Some("sqlite::memory:"));
+}
+
+#[laravel::test]
+async fn postgres_is_dumped_and_loaded_with_its_own_tools(_app: Application) {
+    use laravel::process;
+
+    let folder = std::env::temp_dir().join(format!("wireup-pg-{}", laravel::str::random(8)));
+    std::fs::create_dir_all(&folder).unwrap();
+    let dump = folder.join("dump.sql");
+    let processes = process::fake()
+        .with(
+            "pg_dump *",
+            process::sequence([
+                process::result(),
+                process::result()
+                    .error_output("server closed the connection")
+                    .exit_code(1),
+                process::result()
+                    .output("partial")
+                    .error_output("connection refused")
+                    .exit_code(1),
+                process::result().failed_to_start(std::io::ErrorKind::NotFound),
+            ]),
+        )
+        .with(
+            "psql *",
+            process::sequence([
+                process::result(),
+                process::result().error_output("syntax error\n").exit_code(3),
+                process::result().failed_to_start(std::io::ErrorKind::NotFound),
+            ]),
+        )
+        .prevent_stray_processes();
+
+    backups::dump_database_for("pgsql", &dump).await.unwrap();
+    std::fs::write(&dump, b"earlier").unwrap();
+    let kept = backups::dump_database_for("pgsql", &dump).await.unwrap_err();
+    assert_eq!(std::fs::read(&dump).unwrap(), b"earlier");
+    std::fs::remove_file(&dump).unwrap();
+    let failed = backups::dump_database_for("pgsql", &dump).await.unwrap_err();
+    let missing = backups::dump_database_for("pgsql", &dump).await.unwrap_err();
+    let unsupported = backups::dump_database_for("mysql", &dump).await.unwrap_err();
+
+    assert_eq!(kept.to_string(), "server closed the connection");
+    assert_eq!(failed.to_string(), "partial\nconnection refused");
+    assert!(missing.to_string().starts_with("pg_dump could not start: "));
+    assert_eq!(
+        unsupported.to_string(),
+        "Automatic backups support PostgreSQL and SQLite — not \"mysql\". Back up the database manually."
+    );
+    assert!(!dump.exists());
+
+    backups::load_database_for("pgsql", &dump).await.unwrap();
+    assert_eq!(
+        backups::load_database_for("pgsql", &dump).await.unwrap_err(),
+        "syntax error"
+    );
+    assert!(
+        backups::load_database_for("pgsql", &dump)
+            .await
+            .unwrap_err()
+            .starts_with("Restoring the database needs the psql command on the server: ")
+    );
+    assert_eq!(
+        backups::load_database_for("mysql", &dump).await.unwrap_err(),
+        "Restoring supports PostgreSQL and SQLite — not \"mysql\". Restore the database manually."
+    );
+    processes
+        .assert_ran_where(|process| {
+            process.command().starts_with("pg_dump --no-owner ")
+                && process.command().ends_with(" '--dbname=sqlite::memory:'")
+        })
+        .assert_ran_where(|process| {
+            process
+                .command()
+                .starts_with("psql --quiet --single-transaction '--set=ON_ERROR_STOP=1'")
+        });
+    let _ = std::fs::remove_dir_all(folder);
+}
+
+#[laravel::test]
+async fn a_failed_backup_is_posted_to_slack_and_a_mail_problem_is_only_logged(_app: Application) {
+    use laravel::http::client;
+
+    let logs = support::capture_logs();
+    settings::update([
+        ("contact_email".to_owned(), json!("owner@example.com")),
+        ("mail_host".to_owned(), json!("127.0.0.1")),
+        ("mail_port".to_owned(), json!(9)),
+        ("mail_username".to_owned(), json!("postmaster")),
+        ("mail_password".to_owned(), json!("secret-12345678")),
+        ("mail_from_address".to_owned(), json!("site@example.com")),
+        (
+            "slack_webhook_url".to_owned(),
+            json!("https://93.184.216.34/services/T/B/x"),
+        ),
+    ])
+    .await
+    .unwrap();
+    let http = client::fake()
+        .with(
+            "https://93.184.216.34/*",
+            client::sequence()
+                .push(client::response())
+                .push(client::response().status(500)),
+        )
+        .prevent_stray_requests();
+    let current = app::services::site_settings::SiteSettings::current().await.unwrap();
+
+    backups::notify_failure(&current, "disk <full> & gone", true).await;
+    backups::notify_failure(&current, "disk full", false).await;
+
+    let posted = http.sent();
+    assert_eq!(posted.len(), 2);
+    let payload: Value = serde_json::from_slice(posted[0].body()).unwrap();
+    assert_eq!(payload["blocks"][1]["text"]["text"], "disk &lt;full&gt; &amp; gone");
+    assert!(
+        payload["text"]
+            .as_str()
+            .unwrap()
+            .starts_with("The off-site copy of the ")
+    );
+    assert_eq!(
+        logs.lines_containing("the backup failure email could not be sent")
+            .len(),
+        2
+    );
+    assert_eq!(
+        logs.lines_containing("the backup failure could not be posted to Slack")
+            .len(),
+        1
+    );
+}
+
+fn typed_database_app() -> Application {
+    app::testing::configure()
+        .with_config(|config, _| {
+            let default = config.database.default.clone();
+            if let Some(connection) = config.database.connections.get_mut(&default) {
+                connection.source = laravel::config::database::Source::Sqlite(
+                    laravel::config::database::SqliteOptions::new().in_memory(true),
+                );
+            }
+        })
+        .create()
+}
+
+#[laravel::test(app = typed_database_app)]
+async fn postgres_tools_need_the_connection_as_a_url(_app: Application) {
+    let path = std::env::temp_dir().join("wireup-typed.sql");
+
+    assert_eq!(backups::postgres_url(), None);
+    assert_eq!(
+        backups::dump_database_for("pgsql", &path)
+            .await
+            .unwrap_err()
+            .to_string(),
+        "Backups need the PostgreSQL connection given as DATABASE_URL."
+    );
+    assert_eq!(
+        backups::load_database_for("pgsql", &path).await.unwrap_err(),
+        "Restoring needs the PostgreSQL connection given as DATABASE_URL."
+    );
+}
+
+#[laravel::test]
+async fn restored_backups_bring_their_database_up_to_date(_app: Application) {
+    use laravel::process;
+
+    let processes = process::fake()
+        .with(
+            "* migrate --force",
+            process::sequence([
+                process::result(),
+                process::result().error_output("no such table").exit_code(1),
+            ]),
+        )
+        .prevent_stray_processes();
+
+    backups::run_pending_migrations().await.unwrap();
+    let error = backups::run_pending_migrations().await.unwrap_err();
+
+    assert_eq!(
+        error.to_string(),
+        "The backup was restored, but bringing its database up to date failed: no such table"
+    );
+    processes.assert_ran_where(|process| process.command().ends_with(" migrate --force"));
+}
+
+fn blocked_archive_app() -> Application {
+    app_with_folder("blocked-archive")
+}
+
+#[laravel::test(app = blocked_archive_app)]
+async fn a_backup_that_cannot_be_written_leaves_nothing_behind(app: Application) {
+    let folder = fresh_folder();
+    app.travel_to("2026-12-10T03:15:00Z".parse::<laravel::time::Timestamp>().unwrap());
+    let archive = folder.join(format!(
+        "backup-{}-manual.zip",
+        backups::stamp(laravel::now().timestamp())
+    ));
+    std::fs::create_dir_all(archive.join("taken")).unwrap();
+
+    let error = backups::create(false).await.unwrap_err();
+
+    assert_eq!(
+        error.to_string(),
+        format!("The backup file could not be created in {}.", folder.display())
+    );
+    assert!(backups::all().is_empty());
+    assert!(
+        std::fs::read_dir(&folder)
+            .unwrap()
+            .filter_map(Result::ok)
+            .all(|entry| !entry.file_name().to_string_lossy().starts_with(".backup-"))
+    );
+}
+
+fn remote_media_app() -> Application {
+    app::testing::configure()
+        .with_env("WIREUP_BACKUP_PATH", "storage/framework/testing/backups/remote-media")
+        .with_config(|config, _| {
+            config.filesystems.disks.insert(
+                "public".into(),
+                laravel::config::filesystems::DiskConfig::S3(laravel::config::filesystems::S3Disk::new(
+                    "media", "auto",
+                )),
+            );
+        })
+        .create()
+}
+
+#[laravel::test(app = remote_media_app)]
+async fn media_kept_in_cloud_storage_is_left_out_of_the_archive(_app: Application) {
+    fresh_folder();
+    settings::update([("backup_include_files".to_owned(), json!(true))])
+        .await
+        .unwrap();
+
+    let archive = backups::create(false).await.unwrap();
+
+    let zip = zip::ZipArchive::new(std::fs::File::open(&archive).unwrap()).unwrap();
+    assert!(zip.file_names().all(|name| !name.unwrap().starts_with("files/")));
+    assert!(read_entry(&archive, "manifest.json").is_some());
+}
+
+fn zip_of(path: &std::path::Path, entries: &[(&str, &[u8])]) {
+    let mut zip = zip::ZipWriter::new(std::fs::File::create(path).unwrap());
+    for (name, contents) in entries {
+        zip.start_file(
+            *name,
+            zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored),
+        )
+        .unwrap();
+        std::io::Write::write_all(&mut zip, contents).unwrap();
+    }
+    zip.finish().unwrap();
+}
+
+#[laravel::test]
+async fn a_database_entry_that_is_empty_or_damaged_is_not_restored(_app: Application) {
+    let folder = std::env::temp_dir().join(format!("wireup-extract-{}", laravel::str::random(8)));
+    std::fs::create_dir_all(&folder).unwrap();
+    let target = folder.join("restored.sqlite");
+
+    let empty = folder.join("empty.zip");
+    zip_of(&empty, &[("database.sqlite", b"")]);
+    assert_eq!(
+        backups::extract_database(&empty, &target).unwrap_err(),
+        "The database in this backup is empty or cannot be read, so nothing was restored."
+    );
+
+    let damaged = folder.join("damaged.zip");
+    zip_of(&damaged, &[("database.sqlite", b"SQLite format 3 original")]);
+    let mut bytes = std::fs::read(&damaged).unwrap();
+    let at = bytes.windows(8).position(|window| window == b"original").unwrap();
+    bytes[at] = b'O';
+    std::fs::write(&damaged, bytes).unwrap();
+    assert!(
+        backups::extract_database(&damaged, &target)
+            .unwrap_err()
+            .starts_with("The database in this backup could not be unpacked, so nothing was restored: ")
+    );
+    let _ = std::fs::remove_dir_all(folder);
+}
+
+#[laravel::test]
+async fn restoring_files_skips_folders_and_paths_that_leave_the_disk(_app: Application) {
+    let public = storage::fake("public").unwrap();
+    let archive = std::env::temp_dir().join(format!("wireup-files-{}.zip", laravel::str::random(8)));
+    zip_of(
+        &archive,
+        &[
+            ("files/2026/logo.png", b"png"),
+            ("files/2026/", b""),
+            ("files/../escape.txt", b"nope"),
+            ("manifest.json", b"{}"),
+        ],
+    );
+
+    let restored = backups::restore_files(&archive).await.unwrap();
+
+    assert_eq!(restored, 1);
+    assert_eq!(public.get("2026/logo.png").await.unwrap(), "png".as_bytes());
+
+    std::fs::write(&archive, b"not a zip").unwrap();
+    assert!(backups::restore_files(&archive).await.is_err());
+    let _ = std::fs::remove_file(archive);
+}
+
+#[laravel::test]
+async fn an_archive_is_not_written_without_a_database_dump(_app: Application) {
+    let folder = std::env::temp_dir().join(format!("wireup-archive-{}", laravel::str::random(8)));
+    std::fs::create_dir_all(&folder).unwrap();
+    let archive = folder.join("backup.zip");
+
+    let error = backups::write_archive(&archive, &folder.join("missing.sql"), "sql", "manual")
+        .await
+        .unwrap_err();
+
+    assert_eq!(
+        error.to_string(),
+        "The database dump came out empty, so the backup was stopped."
+    );
+    assert!(!archive.exists());
+    let _ = std::fs::remove_dir_all(folder);
+}
+
+#[laravel::test]
+async fn a_database_without_counters_is_restored_as_it_was_saved(_app: Application) {
+    let folder = std::env::temp_dir().join(format!("wireup-plain-{}", laravel::str::random(8)));
+    std::fs::create_dir_all(&folder).unwrap();
+    let saved = folder.join("plain.sqlite");
+    let source = laravel::db::manager()
+        .connect(laravel::config::database::ConnectionConfig::new(format!(
+            "sqlite://{}?mode=rwc",
+            saved.display()
+        )))
+        .unwrap();
+    source
+        .query(laravel::db::AssertSqlSafe(
+            "CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT); INSERT INTO notes (body) VALUES ('kept')"
+                .to_owned(),
+        ))
+        .unprepared()
+        .await
+        .unwrap();
+    drop(source);
+
+    backups::load_database_for("sqlite", &saved).await.unwrap();
+
+    let live = laravel::db::default_connection().unwrap();
+    let body = live
+        .query(laravel::db::AssertSqlSafe("SELECT body FROM notes".to_owned()))
+        .scalar::<String>()
+        .await
+        .unwrap();
+    let tables = live
+        .query(laravel::db::AssertSqlSafe(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'".to_owned(),
+        ))
+        .scalar::<i64>()
+        .await
+        .unwrap();
+    assert_eq!(body.as_deref(), Some("kept"));
+    assert_eq!(tables, Some(1));
+    let _ = std::fs::remove_dir_all(folder);
+}
+
+#[laravel::test]
+async fn a_failure_notice_is_emailed_when_mail_works(_app: Application) {
+    settings::update([("contact_email".to_owned(), json!("owner@example.com"))])
+        .await
+        .unwrap();
+    let mail = mail::fake();
+    let current = app::services::site_settings::SiteSettings::current().await.unwrap();
+
+    backups::notify_failure(&current, "disk full", false).await;
+
+    mail.assert_sent_times::<BackupFailedEmail>(1);
+
+    settings::update([("contact_email".to_owned(), json!(""))])
+        .await
+        .unwrap();
+    let without_contact = app::services::site_settings::SiteSettings::current().await.unwrap();
+    backups::notify_failure(&without_contact, "disk full", false).await;
+
+    mail.assert_sent_times::<BackupFailedEmail>(1);
+}
+
+fn migrations_lost_app() -> Application {
+    app_with_folder("migrations-lost")
+}
+
+#[laravel::test(app = migrations_lost_app)]
+async fn a_restore_cannot_be_planned_without_the_migration_history(_app: Application) {
+    let folder = fresh_folder();
+    zip_of(
+        &folder.join("backup-2026-12-10-031500-manual.zip"),
+        &[
+            (
+                "manifest.json",
+                json!({ "database": "sqlite", "migrations": 1 }).to_string().as_bytes(),
+            ),
+            ("database.sqlite", b"SQLite format 3"),
+        ],
+    );
+    laravel::db::default_connection()
+        .unwrap()
+        .query(laravel::db::AssertSqlSafe("DROP TABLE migrations".to_owned()))
+        .unprepared()
+        .await
+        .unwrap();
+
+    let error = backups::plan_restore("backup-2026-12-10-031500-manual.zip")
+        .await
+        .err()
+        .unwrap();
+
+    assert!(error.contains("migrations"), "{error}");
+}

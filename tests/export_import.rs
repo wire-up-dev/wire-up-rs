@@ -274,3 +274,20 @@ async fn an_import_that_stops_responding_shows_as_stalled(app: Application) {
 
     assert_eq!(screen["transfer"]["status"], "stalled");
 }
+
+#[laravel::test]
+async fn a_transfer_state_without_a_time_is_never_called_stalled(_: Application) {
+    laravel::cache::put(
+        transfers::CACHE_KEY,
+        &serde_json::json!({ "status": "running", "bundle": "site.zip" }),
+        1.hours(),
+    )
+    .await
+    .unwrap();
+
+    let state = transfers::state().await;
+
+    assert_eq!(state.status, "running");
+    assert_eq!(state.bundle.as_deref(), Some("site.zip"));
+    assert!(transfers::importing().await);
+}

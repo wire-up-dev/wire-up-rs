@@ -7,6 +7,8 @@ use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
+mod support;
+
 const DSN: &str = "https://public123@o42.ingest.sentry.io/4507";
 const ENVELOPE: &str = "https://o42.ingest.sentry.io/api/4507/envelope/";
 
@@ -205,4 +207,41 @@ async fn sampled_requests_are_sent_as_transactions_under_their_route(app: Applic
         laravel::task::sleep(std::time::Duration::from_millis(20)).await;
     }
     assert_eq!(envelopes(&http)[1].1[2]["transaction"], "GET /booking/manage/{token}");
+}
+
+fn broken_widget() -> CapturedError {
+    CapturedError {
+        r#type: "QueryError".to_owned(),
+        message: "no such table: widgets".to_owned(),
+        file: "src/services/widgets.rs".to_owned(),
+        line: 12,
+        address: None,
+        user_id: None,
+        trace: Vec::new(),
+    }
+}
+
+#[laravel::test]
+async fn an_unreachable_sentry_is_logged_instead_of_failing_the_report(_app: Application) {
+    settings::update([("sentry_dsn".to_owned(), json!(DSN))]).await.unwrap();
+    let logs = support::capture_logs();
+    let _http = client::fake()
+        .with("https://o42.ingest.sentry.io/*", client::failed_connection())
+        .prevent_stray_requests();
+
+    sentry::report(&broken_widget()).await;
+
+    let warnings = logs.lines_containing("Sentry did not take an error event");
+    assert_eq!(warnings.len(), 1);
+    assert!(warnings[0].contains("reason="), "{}", warnings[0]);
+}
+
+#[laravel::test]
+async fn a_sample_rate_saved_as_text_is_shown_trimmed(_app: Application) {
+    settings::update([("sentry_traces_sample_rate".to_owned(), json!(" 0.3 "))])
+        .await
+        .unwrap();
+    let settings = app::services::site_settings::SiteSettings::current().await.unwrap();
+
+    assert_eq!(sentry::traces_sample_rate_text(&settings), "0.3");
 }

@@ -235,3 +235,40 @@ async fn recovery_codes_are_only_replaced_after_the_password_revealed_them(app: 
     let replaced = User::find(member.id).await.unwrap().unwrap();
     assert_ne!(two_factor::recovery_codes(&replaced).unwrap(), codes);
 }
+
+#[laravel::test]
+async fn without_two_factor_there_is_nothing_to_scan_or_verify(_: Application) {
+    let mut user = user_with("member").await;
+
+    assert_eq!(two_factor::recovery_codes(&user).unwrap(), Vec::<String>::new());
+    assert_eq!(two_factor::qr_code_url(&user).unwrap(), None);
+    assert_eq!(two_factor::qr_code_svg(&user).unwrap(), None);
+    assert!(!two_factor::verify(&mut user, "123456", "").await.unwrap());
+}
+
+#[laravel::test]
+async fn the_qr_code_is_an_inline_svg_for_the_users_secret(_: Application) {
+    let user = with_two_factor(user_with("member").await).await;
+
+    let svg = two_factor::qr_code_svg(&user).unwrap().unwrap();
+
+    assert!(svg.starts_with("<svg"));
+    assert!(svg.ends_with("</svg>"));
+}
+
+#[laravel::test]
+async fn an_unusable_secret_or_account_name_is_reported(_: Application) {
+    let mut user = with_two_factor(user_with("member").await).await;
+
+    let mut unnamed = user.clone();
+    unnamed.email = String::new();
+    assert!(two_factor::qr_code_url(&unnamed).is_err());
+    let mut verbose = user.clone();
+    verbose.email = format!("{}@example.com", "a".repeat(4000));
+    assert!(two_factor::qr_code_url(&verbose).unwrap().is_some());
+    assert!(two_factor::qr_code_svg(&verbose).is_err());
+
+    user.two_factor_secret = Some(laravel::crypt::encrypt_string("not base32 at all!").unwrap());
+    let error = two_factor::qr_code_url(&user).unwrap_err();
+    assert!(error.to_string().starts_with("The two-factor secret is unreadable"));
+}

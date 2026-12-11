@@ -17,6 +17,8 @@ use laravel::queue;
 use laravel::testing::prelude::*;
 use serde_json::{Map, Value, json};
 
+mod support;
+
 async fn page_with(block_type: &str, content: Value) -> (Page, Block) {
     let page = Page::factory().published().create().await.unwrap();
     page.store_translations(&BTreeMap::from([(
@@ -359,15 +361,22 @@ async fn turnstile_blocks_failed_challenges_but_not_outages(app: Application) {
             .contains(r#"data-turnstile data-sitekey="site-key""#)
     );
 
+    let logs = support::capture_logs();
     let _http = client::fake().with(
         turnstile::VERIFY_URL,
         client::sequence()
             .push(client::response().json(json!({ "success": false })))
-            .push(client::response().status(503)),
+            .push(client::response().status(503))
+            .push(client::failed_connection()),
     );
     assert!(!turnstile::verify(&settings, "token", "1.2.3.4").await);
     assert!(!turnstile::verify(&settings, "", "1.2.3.4").await);
     assert!(turnstile::verify(&settings, "token", "1.2.3.4").await);
+    let outage = logs.lines_containing("Turnstile answered with a server error");
+    assert_eq!(outage.len(), 1);
+    assert!(outage[0].contains("status=503"), "{}", outage[0]);
+    assert!(turnstile::verify(&settings, "token", "1.2.3.4").await);
+    assert_eq!(logs.lines_containing("Turnstile could not be reached").len(), 1);
 
     let started = site_forms::started_token();
     app.travel(5.seconds());
@@ -628,4 +637,129 @@ fn hex_md5(value: &str) -> String {
     use md5::{Digest, Md5};
 
     hex::encode(Md5::digest(value.as_bytes()))
+}
+
+#[laravel::test]
+async fn newsletter_sign_ups_send_each_provider_its_own_fields(_: Application) {
+    let unconnected = SiteSettings::current().await.unwrap();
+    assert_eq!(
+        newsletter::subscribe(&unconnected, "ada@example.com", Some("Ada"), None).await,
+        Outcome::Failed {
+            message: "No newsletter service is connected.".to_owned(),
+            retryable: false,
+        }
+    );
+
+    let http = client::fake()
+        .with(
+            "https://us21.api.mailchimp.com/3.0/lists/list1/members/*",
+            client::response().json(json!({})),
+        )
+        .with(
+            "https://api.buttondown.com/v1/subscribers",
+            client::response().json(json!({})),
+        )
+        .with(
+            "https://api.kit.com/v4/subscribers",
+            client::sequence().push(client::response().json(json!({}))).push(
+                client::response()
+                    .status(422)
+                    .json(json!({ "errors": ["Email is invalid."] })),
+            ),
+        )
+        .with(
+            "https://api.kit.com/v4/forms/form9/subscribers",
+            client::response().json(json!({})),
+        );
+
+    save(
+        json!({ "newsletter_provider": "mailchimp", "newsletter_api_key": "abc-us21", "newsletter_list_id": "list1" }),
+    )
+    .await;
+    let mailchimp = SiteSettings::current().await.unwrap();
+    assert_eq!(
+        newsletter::subscribe(&mailchimp, "ada@example.com", Some("Ada"), Some("1.2.3.4")).await,
+        Outcome::Synced
+    );
+    http.assert_sent(|request| {
+        request.url().contains("api.mailchimp.com")
+            && request
+                .json::<Value>()
+                .is_ok_and(|body| body["merge_fields"] == json!({ "FNAME": "Ada" }) && body["ip_signup"] == "1.2.3.4")
+    });
+    assert_eq!(
+        newsletter::subscribe(&mailchimp, "anon@example.com", None, None).await,
+        Outcome::Synced
+    );
+    http.assert_sent(|request| {
+        request.url().contains("api.mailchimp.com")
+            && request.json::<Value>().is_ok_and(|body| {
+                body["email_address"] == "anon@example.com"
+                    && body.get("merge_fields").is_none()
+                    && body.get("ip_signup").is_none()
+            })
+    });
+
+    save(json!({ "newsletter_provider": "buttondown", "newsletter_api_key": "key-1234", "newsletter_double_opt_in": false }))
+        .await;
+    let buttondown = SiteSettings::current().await.unwrap();
+    assert_eq!(
+        newsletter::subscribe(&buttondown, "grace@example.com", Some("Grace"), Some("5.6.7.8")).await,
+        Outcome::Synced
+    );
+    http.assert_sent(|request| {
+        request.url().contains("api.buttondown.com")
+            && request.json::<Value>().is_ok_and(|body| {
+                body["type"] == "regular"
+                    && body["metadata"] == json!({ "first_name": "Grace" })
+                    && body["ip_address"] == "5.6.7.8"
+            })
+    });
+
+    save(json!({ "newsletter_provider": "kit", "newsletter_api_key": "kit-key", "newsletter_list_id": "form9" })).await;
+    let kit = SiteSettings::current().await.unwrap();
+    assert_eq!(
+        newsletter::subscribe(&kit, "linus@example.com", Some("Linus"), None).await,
+        Outcome::Synced
+    );
+    http.assert_sent(|request| {
+        request.url() == "https://api.kit.com/v4/subscribers"
+            && request.json::<Value>().is_ok_and(|body| body["first_name"] == "Linus")
+    });
+    http.assert_sent(|request| {
+        request.url() == "https://api.kit.com/v4/forms/form9/subscribers"
+            && request
+                .json::<Value>()
+                .is_ok_and(|body| body == json!({ "email_address": "linus@example.com" }))
+    });
+
+    assert_eq!(
+        newsletter::subscribe(&kit, "bad@example.com", None, None).await,
+        Outcome::Failed {
+            message: "Email is invalid.".to_owned(),
+            retryable: false,
+        }
+    );
+    assert_eq!(
+        http.sent()
+            .iter()
+            .filter(|request| request.url().ends_with("/forms/form9/subscribers"))
+            .count(),
+        1
+    );
+}
+
+#[laravel::test]
+async fn an_unreachable_newsletter_service_is_retried(_: Application) {
+    save(json!({ "newsletter_provider": "buttondown", "newsletter_api_key": "key-1234" })).await;
+    let settings = SiteSettings::current().await.unwrap();
+    let _http = client::fake().with("https://api.buttondown.com/v1/subscribers", client::failed_connection());
+
+    let Outcome::Failed { message, retryable } = newsletter::subscribe(&settings, "ada@example.com", None, None).await
+    else {
+        panic!("an unreachable service cannot sync");
+    };
+
+    assert!(retryable);
+    assert!(!message.is_empty());
 }

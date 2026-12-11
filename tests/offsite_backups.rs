@@ -8,6 +8,7 @@ use laravel::config::filesystems::{DiskConfig, LocalDisk};
 use laravel::mail;
 use laravel::model::create;
 use laravel::testing::prelude::*;
+use laravel::time::ToSpan;
 use serde_json::{Value, json};
 
 const BASE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/storage/framework/testing/offsite");
@@ -359,4 +360,167 @@ async fn retrying_does_nothing_while_a_copy_is_still_running(app: Application) {
         .await
         .assert_redirect();
     queue.assert_pushed_times::<app::jobs::CopyBackupOffsite>(1);
+}
+
+fn listing_app() -> Application {
+    app_named("listing")
+}
+
+fn unreadable_app() -> Application {
+    app_named("unreadable")
+}
+
+fn unsaveable_app() -> Application {
+    app::testing::configure()
+        .with_env("WIREUP_BACKUP_PATH", "Cargo.toml/offsite")
+        .with_config(|config, _| {
+            config.filesystems.disks.insert(
+                "offsite".into(),
+                DiskConfig::Local(LocalDisk::new(bucket_of("unsaveable"))),
+            );
+        })
+        .create()
+}
+
+async fn saved_connection() -> offsite_backups::Connection {
+    offsite_backups::Connection::saved(&app::services::site_settings::SiteSettings::current().await.unwrap())
+}
+
+#[laravel::test]
+async fn long_failure_reasons_are_shortened(_app: Application) {
+    let reason = offsite_backups::reason(&laravel::Error::msg("x".repeat(400)));
+
+    assert_eq!(reason.chars().count(), 300);
+    assert!(reason.ends_with("x…"));
+}
+
+#[laravel::test(app = listing_app)]
+async fn the_off_site_list_skips_other_files_and_is_remembered_for_a_while(_app: Application) {
+    let (bucket, _) = fresh("listing");
+    std::fs::write(bucket.join("notes.txt"), b"hello").unwrap();
+    std::fs::write(bucket.join("backup-2026-12-01-031500-automatic.zip"), b"first").unwrap();
+    connect("", 14).await;
+    let connection = saved_connection().await;
+
+    let listed = offsite_backups::files(&connection).await.unwrap();
+    std::fs::write(bucket.join("backup-2026-12-02-031500-automatic.zip"), b"second").unwrap();
+    let remembered = offsite_backups::files(&connection).await.unwrap();
+
+    assert_eq!(listed.len(), 1);
+    assert_eq!(listed[0].file, "backup-2026-12-01-031500-automatic.zip");
+    assert_eq!(remembered, listed);
+    assert_eq!(
+        offsite_backups::read(&connection, "notes.txt")
+            .await
+            .err()
+            .unwrap()
+            .to_string(),
+        "That is not a backup file."
+    );
+}
+
+#[laravel::test(app = unreadable_app)]
+async fn fetch_reports_an_off_site_copy_it_cannot_read(_app: Application) {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let (bucket, local) = fresh("unreadable");
+    let file = bucket.join("backup-2026-12-01-031500-automatic.zip");
+    std::fs::write(&file, b"secret").unwrap();
+    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o000)).unwrap();
+    connect("", 14).await;
+
+    let result = offsite_backups::fetch(&saved_connection().await, None).await;
+    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).unwrap();
+
+    assert!(!result.unwrap_err().is_empty());
+    assert!(names_in(&local).is_empty());
+}
+
+#[laravel::test(app = unsaveable_app)]
+async fn fetch_reports_a_backup_folder_it_cannot_write_to(_app: Application) {
+    let bucket = bucket_of("unsaveable");
+    let _ = std::fs::remove_dir_all(&bucket);
+    std::fs::create_dir_all(&bucket).unwrap();
+    std::fs::write(bucket.join("backup-2026-12-01-031500-automatic.zip"), b"copy").unwrap();
+    connect("", 14).await;
+
+    let error = offsite_backups::fetch(&saved_connection().await, None)
+        .await
+        .unwrap_err();
+
+    assert_eq!(
+        error,
+        format!("The backup could not be saved in {}.", backups::directory().display())
+    );
+}
+
+#[laravel::test]
+async fn s3_storage_is_used_when_no_test_disk_is_configured(_app: Application) {
+    let unreachable = offsite_backups::Connection {
+        endpoint: "http://127.0.0.1:9".to_owned(),
+        region: "eu-central-1".to_owned(),
+        bucket: "wire-up".to_owned(),
+        folder: "site".to_owned(),
+        access_key: "access".to_owned(),
+        secret_key: "secret-key-1234".to_owned(),
+    };
+
+    let refused = offsite_backups::test(&unreachable).await.unwrap_err();
+
+    assert!(refused.starts_with("The storage refused the test: "), "{refused}");
+    assert!(!offsite_backups::fetch(&unreachable, None).await.unwrap_err().is_empty());
+    let amazon = offsite_backups::Connection {
+        endpoint: String::new(),
+        region: String::new(),
+        ..unreachable
+    };
+    assert!(amazon.disk().is_ok());
+}
+
+fn blocked_app() -> Application {
+    app_named("blocked-folder")
+}
+
+#[laravel::test(app = blocked_app)]
+async fn fetch_reports_a_copy_it_cannot_put_in_place(_app: Application) {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let (bucket, local) = fresh("blocked-folder");
+    let name = "backup-2026-12-01-031500-automatic.zip";
+    std::fs::write(bucket.join(name), b"copy").unwrap();
+    std::fs::create_dir_all(local.join(name).join("inside")).unwrap();
+    connect("", 14).await;
+    let unsaved = format!("The backup could not be saved in {}.", local.display());
+
+    assert_eq!(
+        offsite_backups::fetch(&saved_connection().await, None)
+            .await
+            .unwrap_err(),
+        unsaved
+    );
+    std::fs::remove_dir_all(local.join(name)).unwrap();
+    std::fs::remove_file(local.join(format!("{name}.part"))).unwrap();
+
+    std::fs::set_permissions(&local, std::fs::Permissions::from_mode(0o555)).unwrap();
+    let locked = offsite_backups::fetch(&saved_connection().await, None).await;
+    std::fs::set_permissions(&local, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+    assert_eq!(locked.unwrap_err(), unsaved);
+    assert!(!local.join(name).exists());
+}
+
+#[laravel::test]
+async fn a_saved_copy_state_without_a_status_reads_as_failed(_app: Application) {
+    laravel::cache::put(
+        offsite_backups::STATE_KEY,
+        &json!({ "file": "backup.zip" }),
+        60.seconds(),
+    )
+    .await
+    .unwrap();
+
+    assert_eq!(
+        offsite_backups::state().await,
+        Some(json!({ "status": "failed", "file": "backup.zip", "output": null }))
+    );
 }

@@ -19,15 +19,7 @@ pub struct MailFrame {
 pub async fn current() -> MailFrame {
     let url = site_url();
     let year = laravel::now().year();
-    let Ok(settings) = SiteSettings::current().await else {
-        return MailFrame {
-            name: laravel::config().app.name.clone(),
-            logo: Some(format!("{url}{WIRE_UP_LOGO_PATH}")),
-            logo_height: 32,
-            url,
-            year,
-        };
-    };
+    let settings = SiteSettings::current_or_empty().await;
 
     let (logo, logo_height) = match settings
         .get("logo_header")
@@ -36,10 +28,9 @@ pub async fn current() -> MailFrame {
     {
         None | Some("") => (Some(format!("{url}{WIRE_UP_LOGO_PATH}")), 32),
         Some(source) if source.to_lowercase().ends_with(".svg") => (None, 0),
-        Some(_) => match settings.logo_url("logo_header", "default", 100) {
-            Some(logo) => (Some(absolute(&url, logo.url())), 50),
-            None => (None, 0),
-        },
+        Some(_) => settings
+            .logo_url("logo_header", "default", 100)
+            .map_or((None, 0), |logo| (Some(format!("{url}{}", logo.url())), 50)),
     };
 
     MailFrame {
@@ -48,14 +39,6 @@ pub async fn current() -> MailFrame {
         logo,
         logo_height,
         year,
-    }
-}
-
-fn absolute(origin: &str, url: String) -> String {
-    if url.starts_with('/') {
-        format!("{origin}{url}")
-    } else {
-        url
     }
 }
 

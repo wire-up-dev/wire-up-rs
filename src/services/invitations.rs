@@ -75,19 +75,17 @@ pub async fn validate(email: &str, token: &str) -> laravel::Result<Option<User>>
 }
 
 pub async fn accept(email: &str, token: &str, password: &Password) -> laravel::Result<Option<User>> {
-    let Some(mut user) = validate(email, token).await? else {
-        return Ok(None);
-    };
+    if let Some(mut user) = validate(email, token).await?
+        && cache::forget(&key(&user)).await?
+    {
+        let hash = hash::make(password).await?;
 
-    if !cache::forget(&key(&user)).await? {
-        return Ok(None);
+        update!(user { password: hash }).await?;
+
+        return Ok(Some(user));
     }
 
-    let hash = hash::make(password).await?;
-
-    update!(user { password: hash }).await?;
-
-    Ok(Some(user))
+    Ok(None)
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

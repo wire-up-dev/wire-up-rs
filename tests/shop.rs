@@ -410,6 +410,14 @@ async fn shoppers_change_and_remove_cart_lines(app: Application) {
         .with_session(cart(&[(&lamp, 1), (&mug, 1)]))
         .await;
     assert_eq!(removed.session("cart").unwrap(), &json!({ lamp.id.to_string(): 1 }));
+
+    let untouched = app
+        .post(format!("/cart/{}", mug.id))
+        .with_session(cart(&[(&lamp, 1)]))
+        .form([("quantity", "3")])
+        .await;
+    untouched.assert_redirect_to("/cart");
+    assert_eq!(untouched.session("cart").unwrap(), &json!({ lamp.id.to_string(): 1 }));
 }
 
 async fn lamp_like(heading: &str) -> Record {
@@ -1107,4 +1115,114 @@ async fn record_pages_show_the_buy_box_and_the_header_shows_the_cart(app: Applic
         .assert_see_html("max=\"4\"")
         .assert_see("2 in your cart")
         .assert_see_html("aria-label=\"Cart (2)\"");
+}
+
+#[laravel::test]
+async fn without_a_contact_address_the_owner_copy_goes_to_the_sender_and_replies_go_nowhere(_app: Application) {
+    connect_stripe().await;
+    configure_mail().await;
+    let mail = mail::fake();
+    let _http = fake_stripe(vec![(
+        "GET",
+        "/v1/checkout/sessions/cs_alone",
+        200,
+        checkout_session("cs_alone", json!({})),
+    )]);
+    order_with(json!({ "stripe_session_id": "cs_alone" })).await;
+
+    orders::fulfil("cs_alone").await.unwrap();
+
+    mail.assert_queued_where::<OrderReceived>(|email| email.has_to(laravel::config().mail.from.email()));
+    mail.assert_queued_times::<OrderConfirmation>(1);
+    mail.assert_queued_where::<OrderConfirmation>(|email| {
+        email.has_to("buyer@example.com") && email.reply_to().is_empty()
+    });
+}
+
+#[laravel::test]
+async fn shipping_rates_carry_no_tax_behaviour_when_stripe_does_not_calculate_tax(app: Application) {
+    connect_stripe().await;
+    save(json!({
+        "shop_shipping_countries": ["CA"],
+        "shop_shipping_rates": [{ "name": "Standard delivery", "amount": "5.00" }],
+    }))
+    .await;
+    let http = fake_stripe(vec![created_session()]);
+    let record = sellable(json!({ "current_price": "20", "shippable": true }), None).await;
+
+    app.post("/checkout")
+        .with_session(cart(&[(&record, 1)]))
+        .await
+        .assert_redirect();
+
+    let params = &sent(&http, "POST", "/v1/checkout/sessions")[0];
+    assert_eq!(
+        params["shipping_options[0][shipping_rate_data][display_name]"],
+        "Standard delivery"
+    );
+    assert!(
+        params
+            .get("shipping_options[0][shipping_rate_data][tax_behavior]")
+            .is_none()
+    );
+    assert!(params.get("automatic_tax[enabled]").is_none());
+}
+
+#[laravel::test]
+async fn a_late_payment_for_a_deleted_product_is_simply_marked_paid(_app: Application) {
+    connect_stripe().await;
+    let _http = fake_stripe(vec![(
+        "GET",
+        "/v1/checkout/sessions/*",
+        200,
+        checkout_session("cs_removed", json!({})),
+    )]);
+    let removed = lamp("5", Some(3)).await;
+    let order = order_with(json!({ "stripe_session_id": "cs_removed", "status": "cancelled" })).await;
+    item_for(&order, Some(&removed), 1, 0).await;
+    Record::query()
+        .filter(Record::id.eq(removed.id))
+        .delete()
+        .await
+        .unwrap();
+
+    orders::fulfil("cs_removed").await.unwrap();
+
+    let order = reload(&order).await;
+    assert_eq!((order.status, order.oversold), (OrderStatus::Paid, false));
+}
+
+#[laravel::test]
+async fn returning_to_the_cart_leaves_paid_orders_and_unreachable_checkouts_alone(app: Application) {
+    connect_stripe().await;
+    let http = fake_stripe(vec![
+        (
+            "POST",
+            "/v1/checkout/sessions/cs_down/expire",
+            500,
+            json!({ "error": { "message": "Stripe is down" } }),
+        ),
+        (
+            "GET",
+            "/v1/checkout/sessions/cs_down",
+            500,
+            json!({ "error": { "message": "Stripe is down" } }),
+        ),
+    ]);
+    let paid = order_with(json!({ "stripe_session_id": "cs_paid", "status": "paid" })).await;
+    let unreachable = order_with(json!({ "stripe_session_id": "cs_down" })).await;
+
+    app.get("/cart")
+        .with_session(json!({ orders::LAST_ORDER_KEY: paid.id }))
+        .await
+        .assert_ok();
+    http.assert_nothing_sent();
+    assert_eq!(reload(&paid).await.status, OrderStatus::Paid);
+
+    app.get("/cart")
+        .with_session(json!({ orders::LAST_ORDER_KEY: unreachable.id }))
+        .await
+        .assert_ok();
+    assert_eq!(sent(&http, "POST", "/v1/checkout/sessions/cs_down/expire").len(), 1);
+    assert_eq!(reload(&unreachable).await.status, OrderStatus::Pending);
 }

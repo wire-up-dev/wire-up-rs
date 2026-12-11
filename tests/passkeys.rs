@@ -449,3 +449,112 @@ async fn the_login_page_offers_a_passkey(app: Application) {
         .await
         .assert_redirect_to("/login");
 }
+
+#[laravel::test]
+async fn a_challenge_answered_with_garbage_is_refused(app: Application) {
+    let member = user_with("member").await;
+
+    let registration = app
+        .post("/user/passkeys/options")
+        .acting_as(&member)
+        .form([("password", "password")])
+        .await;
+    app.post("/user/passkeys")
+        .acting_as(&member)
+        .with_cookies_from(&registration)
+        .from("/account")
+        .form([("credential", "{}")])
+        .await
+        .assert_invalid_messages(&[("credential", FAILED)]);
+
+    let sign_in_options = app.post("/passkeys/sign-in/options").await;
+    app.post("/passkeys/sign-in")
+        .with_cookies_from(&sign_in_options)
+        .from("/login")
+        .form([("credential", "{}")])
+        .await
+        .assert_invalid_messages(&[("credential", FAILED)])
+        .assert_guest();
+    assert_eq!(Passkey::query().count().await.unwrap(), 0);
+}
+
+#[laravel::test]
+async fn one_authenticator_cannot_be_registered_by_two_people(app: Application) {
+    let first = user_with("member").await;
+    let second = user_with("member").await;
+    add_passkey(&app, &first, &mut FakeAuthenticator::new(21), "Shared")
+        .await
+        .assert_redirect();
+
+    add_passkey(&app, &second, &mut FakeAuthenticator::new(21), "Shared")
+        .await
+        .assert_invalid_messages(&[("credential", FAILED)]);
+
+    let passkeys = Passkey::query().get().await.unwrap();
+    assert_eq!(passkeys.len(), 1);
+    assert_eq!(passkeys[0].user_id, first.id);
+}
+
+#[laravel::test]
+async fn a_stored_passkey_that_cannot_be_read_is_skipped_and_refused(app: Application) {
+    let member = user_with("member").await;
+    let mut authenticator = FakeAuthenticator::new(23);
+    add_passkey(&app, &member, &mut authenticator, "Phone")
+        .await
+        .assert_redirect();
+    update!(Passkey::query() { credential: json!({ "broken": true }) })
+        .await
+        .unwrap();
+
+    app.post("/user/passkeys/options")
+        .acting_as(&member)
+        .form([("password", "password")])
+        .await
+        .assert_ok()
+        .assert_json_path("excludeCredentials", json!([]));
+    sign_in(&app, &mut authenticator)
+        .await
+        .assert_invalid_messages(&[("credential", FAILED)])
+        .assert_guest();
+}
+
+#[laravel::test]
+async fn a_passkey_presented_for_another_account_or_never_saved_is_refused(app: Application) {
+    let member = user_with("member").await;
+    let mut authenticator = FakeAuthenticator::new(25);
+    add_passkey(&app, &member, &mut authenticator, "Phone")
+        .await
+        .assert_redirect();
+
+    let mut borrowed = FakeAuthenticator::new(25);
+    borrowed.user_handle = vec![0; 15].into_iter().chain([255]).collect();
+    sign_in(&app, &mut borrowed)
+        .await
+        .assert_invalid_messages(&[("credential", FAILED)])
+        .assert_guest();
+
+    let mut unsaved = FakeAuthenticator::new(27);
+    unsaved.user_handle = authenticator.user_handle.clone();
+    sign_in(&app, &mut unsaved)
+        .await
+        .assert_invalid_messages(&[("credential", FAILED)])
+        .assert_guest();
+}
+
+fn hostless_app() -> Application {
+    app::testing::configure()
+        .with_env("APP_URL", "file:///srv/site")
+        .create()
+}
+
+#[laravel::test(app = hostless_app)]
+async fn passkeys_need_a_site_address_with_a_host(app: Application) {
+    let response = app.post("/passkeys/sign-in/options").await;
+
+    response.assert_status(500);
+    assert!(
+        response
+            .text()
+            .contains("Passkeys are not configured for APP_URL: no host")
+    );
+}

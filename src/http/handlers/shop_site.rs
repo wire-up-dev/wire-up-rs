@@ -68,7 +68,7 @@ pub async fn add(
     if quantity > i64::from(max) {
         invalid!("quantity" => t_with("Only :count left in stock.", &[("count", &max.to_string())]).await);
     }
-    shop::add(&session, &record, &record_type, u32::try_from(quantity).unwrap_or(max)).await?;
+    shop::add(&session, &record, u32::try_from(quantity).unwrap_or(max));
 
     Ok(Redirect::back().with("cart_status", t("Added to your cart.").await))
 }

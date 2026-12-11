@@ -1,11 +1,11 @@
 use std::fs::{File, TryLockError};
 use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime};
+use std::time::Duration;
 
 use laravel::http::client;
 use laravel::mail::{self, Address, Mailable, Message};
 use laravel::stream::StreamExt as _;
-use laravel::time::ToSpan;
+use laravel::time::{SignedDuration, ToSpan};
 use laravel::view::view;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -30,7 +30,7 @@ const OUTPUT_LIMIT: usize = 2000;
 
 pub const MINIMUM_FREE_BYTES: u64 = 500 * 1024 * 1024;
 
-const LOCK_WAIT: Duration = Duration::from_secs(2 * 60 * 60);
+const LOCK_WAIT: SignedDuration = SignedDuration::from_hours(2);
 
 #[derive(Deserialize)]
 struct Release {
@@ -69,7 +69,7 @@ fn base_relative(value: Option<String>, default: impl FnOnce() -> PathBuf) -> Pa
 
 pub fn binary_path() -> PathBuf {
     base_relative(section().binary, || {
-        std::env::current_exe().unwrap_or_else(|_| PathBuf::from("wireup"))
+        std::env::current_exe().unwrap_or(PathBuf::from("wireup"))
     })
 }
 
@@ -110,6 +110,10 @@ fn tail(output: &str) -> String {
         .collect::<String>()
         .trim()
         .to_owned()
+}
+
+fn error_text(error: impl std::fmt::Display) -> String {
+    error.to_string()
 }
 
 pub struct ServerLock(File);
@@ -160,18 +164,13 @@ pub async fn verify_signature(tag: &str, checksums: &str, signature: &str) -> Re
     }
 
     let folder = work_path();
-    tokio::fs::create_dir_all(&folder)
-        .await
-        .map_err(|error| error.to_string())?;
+    tokio::fs::create_dir_all(&folder).await.map_err(error_text)?;
     let stamp = laravel::str::random(16);
     let signers_file = folder.join(format!("signers-{stamp}"));
     let signature_file = folder.join(format!("signature-{stamp}.sig"));
-    tokio::fs::write(&signers_file, signers())
-        .await
-        .map_err(|error| error.to_string())?;
-    tokio::fs::write(&signature_file, signature)
-        .await
-        .map_err(|error| error.to_string())?;
+    for (file, contents) in [(&signers_file, signers()), (&signature_file, signature.to_owned())] {
+        tokio::fs::write(file, contents).await.map_err(error_text)?;
+    }
 
     let verified = async {
         let mut child = tokio::process::Command::new("ssh-keygen")
@@ -215,7 +214,7 @@ async fn fetch_text(url: &str) -> Result<String, String> {
         .timeout(60.seconds())
         .send()
         .await
-        .map_err(|error| error.to_string())?;
+        .map_err(error_text)?;
 
     if response.successful() {
         Ok(response.text().into_owned())
@@ -231,25 +230,23 @@ async fn download(url: &str, target: &Path) -> Result<String, String> {
         .timeout(30.minutes())
         .stream()
         .await
-        .map_err(|error| error.to_string())?;
+        .map_err(error_text)?;
 
     if !response.successful() {
         return Err(format!("{url} answered {}.", response.status()));
     }
 
-    let mut file = tokio::fs::File::create(target)
-        .await
-        .map_err(|error| error.to_string())?;
+    let mut file = tokio::fs::File::create(target).await.map_err(error_text)?;
     let mut hasher = Sha256::new();
     let mut chunks = response.chunks();
 
     while let Some(chunk) = chunks.next().await {
-        let chunk = chunk.map_err(|error| error.to_string())?;
+        let chunk = chunk.map_err(error_text)?;
         hasher.update(&chunk);
-        file.write_all(&chunk).await.map_err(|error| error.to_string())?;
+        file.write_all(&chunk).await.map_err(error_text)?;
     }
 
-    file.flush().await.map_err(|error| error.to_string())?;
+    file.flush().await.map_err(error_text)?;
 
     Ok(hex::encode(hasher.finalize()))
 }
@@ -337,7 +334,7 @@ fn replace_dir(source: &Path, target: &Path) -> std::io::Result<()> {
 }
 
 pub async fn run(tag: &str) -> laravel::Result<()> {
-    let started = SystemTime::now();
+    let started = laravel::now().timestamp();
     let lock = loop {
         match ServerLock::try_acquire() {
             Some(lock) => break lock,
@@ -352,7 +349,7 @@ pub async fn run(tag: &str) -> laravel::Result<()> {
                 )
                 .await?;
 
-                if started.elapsed().unwrap_or_default() > LOCK_WAIT {
+                if laravel::now().timestamp().duration_since(started) > LOCK_WAIT {
                     finish_failed(
                         tag,
                         failure(
@@ -366,7 +363,7 @@ pub async fn run(tag: &str) -> laravel::Result<()> {
                     return Ok(());
                 }
 
-                tokio::time::sleep(Duration::from_secs(15)).await;
+                tokio::time::sleep(Duration::from_secs(section().lock_poll_seconds)).await;
             }
         }
     };
@@ -408,7 +405,7 @@ async fn install(tag: &str) -> Result<(), (Failure, Option<String>)> {
     let current = updates::current_version();
 
     let label = step(tag, "Checking free disk space").await;
-    if let Some(free) = backups::free_bytes()
+    if let Some(free) = backups::free_bytes().await
         && free < MINIMUM_FREE_BYTES
     {
         return Err((
@@ -437,7 +434,7 @@ async fn install(tag: &str) -> Result<(), (Failure, Option<String>)> {
     );
     let release = fetch_text(&url)
         .await
-        .and_then(|text| serde_json::from_str::<Release>(&text).map_err(|error| error.to_string()))
+        .and_then(|text| serde_json::from_str::<Release>(&text).map_err(error_text))
         .map_err(|output| (failure(&label, output), None))?;
     let archive_name = updates::archive_name();
     let asset = |name: &str| {
@@ -509,17 +506,19 @@ async fn install(tag: &str) -> Result<(), (Failure, Option<String>)> {
     }
 
     let label = step(tag, "Backing up the database").await;
-    let extension = backups::dump_extension().map_err(|error| (failure(&label, error.to_string()), None))?;
-    let dump = backups::directory().join(format!(
-        "db-backup-{}-before-{current}.{extension}",
-        backups::stamp(laravel::now().timestamp())
-    ));
-    tokio::fs::create_dir_all(backups::directory())
-        .await
-        .map_err(|error| (failure(&label, error.to_string()), None))?;
-    backups::dump_database(&dump)
-        .await
-        .map_err(|error| (failure(&label, error.to_string()), None))?;
+    let dump = async {
+        let dump = backups::directory().join(format!(
+            "db-backup-{}-before-{current}.{}",
+            backups::stamp(laravel::now().timestamp()),
+            backups::dump_extension()?
+        ));
+        tokio::fs::create_dir_all(backups::directory()).await?;
+        backups::dump_database(&dump).await?;
+
+        Ok::<_, laravel::Error>(dump)
+    }
+    .await
+    .map_err(|error| (failure(&label, error.to_string()), None))?;
     backups::prune_database_dumps();
 
     let migrations_before = applied_migrations().await;
@@ -653,9 +652,7 @@ impl Mailable for UpdateCompletedEmail {
 }
 
 async fn notify(tag: &str, failed: Option<(&str, &str)>, rolled_back_to: Option<&str>) {
-    let Ok(settings) = SiteSettings::current().await else {
-        return;
-    };
+    let settings = SiteSettings::current_or_empty().await;
     let email = settings.contact_email().trim().to_owned();
 
     if email.is_empty() {
@@ -730,37 +727,42 @@ async fn notify(tag: &str, failed: Option<(&str, &str)>, rolled_back_to: Option<
 }
 
 pub fn watch_binary() {
-    let Ok(binary) = std::env::current_exe() else {
-        return;
-    };
+    if let Ok(binary) = std::env::current_exe() {
+        watch_file(binary, Duration::from_secs(5), || {
+            tracing::info!(
+                "the Wire Up binary changed, so this process is stopping for its process manager to restart it"
+            );
+            let _ = std::process::Command::new("kill")
+                .args(["-TERM", &std::process::id().to_string()])
+                .status();
+        });
+    }
+}
+
+pub fn watch_file(path: PathBuf, every: Duration, on_change: impl FnOnce() + Send + 'static) -> bool {
     let fingerprint = |path: &Path| {
         std::fs::metadata(path)
             .ok()
             .map(|metadata| (metadata.len(), metadata.modified().ok()))
     };
-    let Some(started_as) = fingerprint(&binary) else {
-        return;
+    let Some(started_as) = fingerprint(&path) else {
+        return false;
     };
 
-    let _ = std::thread::Builder::new()
+    std::thread::Builder::new()
         .name("wireup-binary-watch".to_owned())
         .spawn(move || {
             loop {
-                std::thread::sleep(Duration::from_secs(5));
+                std::thread::sleep(every);
 
-                match fingerprint(&binary) {
-                    Some(now) if now != started_as => {
-                        tracing::info!("the Wire Up binary changed, so this process is stopping for its process manager to restart it");
-                        let _ = std::process::Command::new("kill")
-                            .args(["-TERM", &std::process::id().to_string()])
-                            .status();
+                if fingerprint(&path).is_some_and(|now| now != started_as) {
+                    on_change();
 
-                        return;
-                    }
-                    _ => {}
+                    return;
                 }
             }
-        });
+        })
+        .is_ok()
 }
 
 pub fn restarts_on_update(arguments: &[String]) -> bool {

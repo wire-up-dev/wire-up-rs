@@ -89,7 +89,7 @@ fn offsite_props(settings: &SiteSettings) -> Value {
 }
 
 async fn disk() -> laravel::Result<Value> {
-    Ok(json!({ "used": backups::total_bytes(), "free": backups::free_bytes() }))
+    Ok(json!({ "used": backups::total_bytes(), "free": backups::free_bytes().await }))
 }
 
 pub async fn update(auth: Auth<User>, form: ValidRequest<BackupSettings>) -> laravel::Result<Redirect> {

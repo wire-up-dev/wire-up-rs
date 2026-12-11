@@ -160,9 +160,7 @@ pub async fn send(dsn: &Dsn, event: &Value) -> Result<String, String> {
 }
 
 pub async fn report(captured: &CapturedError) {
-    let Ok(settings) = SiteSettings::current().await else {
-        return;
-    };
+    let settings = SiteSettings::current_or_empty().await;
     if let Some(dsn) = configured(&settings)
         && let Err(reason) = send(&dsn, &error_event(captured)).await
     {

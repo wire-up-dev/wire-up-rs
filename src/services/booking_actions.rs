@@ -285,14 +285,10 @@ pub async fn release_previous_hold(session: &Session) {
     let Some(booking_id) = session.pull::<i64>(HOLD_SESSION_KEY) else {
         return;
     };
-    let order = match Booking::find(booking_id).await {
-        Ok(Some(booking)) if booking.status == BookingStatus::PendingPayment => match booking.order_id {
-            Some(order_id) => Order::find(order_id).await.ok().flatten(),
-            None => None,
-        },
-        _ => None,
-    };
-    if let Some(order) = order
+    if let Ok(Some(booking)) = Booking::find(booking_id).await
+        && booking.status == BookingStatus::PendingPayment
+        && let Some(order_id) = booking.order_id
+        && let Ok(Some(order)) = Order::find(order_id).await
         && let Err(error) = orders::cancel(&order).await
     {
         laravel::report(error);
@@ -408,9 +404,7 @@ pub async fn cancel(booking: &Booking, by: BookingActor) -> laravel::Result<bool
         return Ok(false);
     }
 
-    let Some(booking) = Booking::find(booking.id).await? else {
-        return Ok(true);
-    };
+    let booking = Booking::query().find_or_fail(booking.id).await?;
     booking_messages::customer(&booking, Update::Cancelled).await?;
     booking_messages::webhook(&booking, WebhookEvent::BookingCancelled).await?;
     if by == BookingActor::Owner {
@@ -452,12 +446,10 @@ pub async fn reschedule(booking: &Booking, start: Timestamp, by: BookingActor) -
             .filter(BookingClaim::booking_id.eq(booking.id))
             .delete()
             .await?;
-        let moved = Booking::find(booking.id).await?;
-        if let Some(moved) = &moved {
-            insert_claims(moved).await?;
-        }
+        let moved = Booking::query().find_or_fail(booking.id).await?;
+        insert_claims(&moved).await?;
 
-        Ok(moved)
+        Ok(Some(moved))
     })
     .await;
     let booking = match moved {
@@ -543,9 +535,7 @@ pub async fn send_due_reminders() -> laravel::Result<usize> {
         .await?;
     let mut sent = 0;
     for booking in &due {
-        if send_reminder(booking).await? {
-            sent += 1;
-        }
+        sent += usize::from(send_reminder(booking).await?);
     }
 
     Ok(sent)

@@ -39,20 +39,11 @@ async fn month_slots(
     request: &MonthRequest<'_>,
     month: civil::Date,
     zone: &str,
-    site_zone: &str,
-) -> laravel::Result<BTreeMap<String, Vec<laravel::time::Timestamp>>> {
-    let visitor = bookings::zone(zone);
-    let site = bookings::zone(site_zone);
-    let Ok(start) = month.at(0, 0, 0, 0).to_zoned_datetime(visitor.clone()) else {
-        return Ok(BTreeMap::new());
-    };
-    let Ok(end) = month.last_of_month().at(23, 59, 59, 0).to_zoned_datetime(visitor) else {
-        return Ok(BTreeMap::new());
-    };
-    let from = start.timestamp().to_zoned_datetime(site.clone()).date().to_string();
-    let until = end.timestamp().to_zoned_datetime(site).date().to_string();
+) -> laravel::Result<BTreeMap<civil::Date, Vec<laravel::time::Timestamp>>> {
+    let from = month.saturating_sub(2.days()).to_string();
+    let until = month.last_of_month().saturating_add(2.days()).to_string();
     let key = month_key(month);
-    let mut grouped: BTreeMap<String, Vec<laravel::time::Timestamp>> = BTreeMap::new();
+    let mut grouped: BTreeMap<civil::Date, Vec<laravel::time::Timestamp>> = BTreeMap::new();
 
     for slot in bookings::slots(
         request.duration,
@@ -65,7 +56,7 @@ async fn month_slots(
     {
         let local = bookings::local_date(slot, zone);
         if month_key(local) == key {
-            grouped.entry(local.to_string()).or_default().push(slot);
+            grouped.entry(local).or_default().push(slot);
         }
     }
 
@@ -85,24 +76,18 @@ pub async fn month(request: MonthRequest<'_>) -> laravel::Result<Value> {
         .first_of_month();
     let asked = request.month.and_then(month_start);
     let mut month = asked.unwrap_or(first).clamp(first, last);
-    let mut slots = month_slots(&request, month, &zone, &rules.timezone()).await?;
+    let mut slots = month_slots(&request, month, &zone).await?;
 
     if asked.is_none() {
         while slots.is_empty() && month < last {
-            let Ok(next) = month.checked_add(1.month()) else {
-                break;
-            };
-            month = next;
-            slots = month_slots(&request, month, &zone, &rules.timezone()).await?;
+            month = month.checked_add(1.month()).unwrap_or(last);
+            slots = month_slots(&request, month, &zone).await?;
         }
     }
 
     let locale = localization::current_locale();
     let mut days = Vec::new();
-    for (date, times) in slots {
-        let Ok(day) = date.parse::<civil::Date>() else {
-            continue;
-        };
+    for (day, times) in slots {
         let times: Vec<Value> = times
             .into_iter()
             .map(|slot| {
@@ -113,7 +98,7 @@ pub async fn month(request: MonthRequest<'_>) -> laravel::Result<Value> {
             })
             .collect();
         days.push(json!({
-            "date": date,
+            "date": day.to_string(),
             "label": bookings::format_short_day(day).await,
             "times": times,
         }));

@@ -46,18 +46,6 @@ impl TokenAccess {
             Self::Full => "Also publish and delete.",
         }
     }
-
-    const fn rank(self) -> u8 {
-        match self {
-            Self::Read => 1,
-            Self::Edit => 2,
-            Self::Full => 3,
-        }
-    }
-
-    pub const fn allows(self, needed: Self) -> bool {
-        self.rank() >= needed.rank()
-    }
 }
 
 impl AccessToken {

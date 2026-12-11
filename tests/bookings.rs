@@ -9,6 +9,7 @@ use app::models::{
 use app::services::booking_actions::{self, BookingDetails};
 use app::services::booking_calendar;
 use app::services::booking_messages::{self, Alert, BookingAlert, BookingUpdate, Update};
+use app::services::booking_picker::{self, MonthRequest};
 use app::services::bookings::{self, BookingSettings, Closed, Range, Rules};
 use app::services::settings;
 use app::services::site_settings::SiteSettings;
@@ -1116,4 +1117,171 @@ async fn posts_to_slack_and_skips_email_while_email_is_not_set_up(_app: Applicat
             && serde_json::from_slice::<Value>(request.body()).unwrap()["text"] == "New booking from Ada Lovelace"
     });
     assert_eq!(WebhookEvent::BookingRescheduled.label(), "Booking moved");
+}
+
+#[laravel::test]
+async fn reads_weekly_hours_saved_as_a_list_by_day_number(_app: Application) {
+    settings::set([(
+        "booking_hours".to_owned(),
+        json!([[{ "start": "07:00", "end": "08:00" }], [{ "start": "09:00", "end": "12:00" }]]),
+    )])
+    .await
+    .unwrap();
+    let current = SiteSettings::current().await.unwrap();
+
+    assert_eq!(
+        BookingSettings(&current).hours(),
+        BTreeMap::from([(1, vec![range("09:00", "12:00")])])
+    );
+}
+
+#[laravel::test]
+async fn offers_nothing_for_dates_it_cannot_read_or_reach(_app: Application) {
+    open_booking_hours(json!({})).await;
+
+    assert!(compute(&rules(), 60, "soon", "2026-11-20", "2026-11-16 08:00").is_empty());
+    assert!(
+        bookings::slots(60, "2026-11-17", "later", None, 0)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    let every_day = Rules {
+        hours: (1..=7)
+            .map(|weekday| (weekday, vec![range("00:00", "24:00")]))
+            .collect(),
+        ..rules()
+    };
+    assert!(
+        bookings::compute(
+            &every_day,
+            60,
+            "9999-12-31",
+            "9999-12-31",
+            &HashSet::new(),
+            Timestamp::MAX
+        )
+        .is_empty()
+    );
+}
+
+#[laravel::test]
+async fn reads_numbers_and_switches_however_they_were_saved(_app: Application) {
+    settings::set([
+        ("stripe_publishable_key".to_owned(), json!("pk_test_book")),
+        ("stripe_secret_key".to_owned(), json!("sk_test_book")),
+        ("stripe_webhook_secret".to_owned(), json!("whsec_book")),
+        ("booking_interval".to_owned(), json!(true)),
+    ])
+    .await
+    .unwrap();
+    let current = SiteSettings::current().await.unwrap();
+    assert_eq!(BookingSettings(&current).interval(), 30);
+
+    let numbered = bookable_service(json!({ "current_price": 80, "charge_when_booking": 1 })).await;
+    assert_eq!(bookings::price(&numbered).as_deref(), Some("80"));
+    assert!(bookings::charges_on_booking(&numbered, &current));
+    for (switch, charges) in [(json!(" Yes "), true), (json!("off"), false), (json!(2), false)] {
+        let record = bookable_service(json!({ "current_price": "80", "charge_when_booking": switch })).await;
+        assert_eq!(bookings::charges_on_booking(&record, &current), charges);
+    }
+
+    let mut unmeasured = bookable_service(json!({})).await;
+    unmeasured.data = Some(json!({}));
+    assert_eq!(bookings::duration(&unmeasured), 0);
+    let mut orphan = bookable_service(json!({})).await;
+    orphan.record_type_id = i64::MAX;
+    assert!(!bookings::is_bookable(&orphan).await.unwrap());
+}
+
+#[laravel::test]
+async fn writes_noon_as_twelve_and_escapes_link_parameters(_app: Application) {
+    let booking = Booking::factory().create().await.unwrap();
+
+    assert_eq!(bookings::format_clock(at("2026-11-20 12:30"), "UTC", "en"), "12:30 PM");
+    assert_eq!(
+        bookings::format_clock(at("2026-11-20 00:15"), "UTC", "en-GB"),
+        "12:15 AM"
+    );
+    assert!(
+        bookings::manage_url(&booking, &[("note", "a b&c")])
+            .await
+            .ends_with("?note=a%20b%26c")
+    );
+}
+
+#[laravel::test]
+async fn the_owner_feed_names_bookings_without_a_name_by_their_service(_app: Application) {
+    let anonymous = create!(Booking::factory() { name: None::<String>, service_name: "Intro call" })
+        .await
+        .unwrap();
+
+    let feed = booking_calendar::feed(&[anonymous], "Calm Coaching");
+
+    assert!(feed.contains("SUMMARY:Intro call\r\n"));
+}
+
+fn hostless_app() -> Application {
+    app::testing::configure()
+        .with_env("APP_URL", "file:///srv/site")
+        .create()
+}
+
+#[laravel::test(app = hostless_app)]
+async fn calendar_ids_fall_back_to_a_fixed_host_when_the_site_has_none(_app: Application) {
+    let booking = create!(Booking::factory() { reference: "HOST0001" }).await.unwrap();
+
+    let ics = booking_calendar::for_customer(&booking, "Calm Coaching", "");
+
+    assert!(ics.contains("UID:booking-HOST0001@wire-up\r\n"));
+}
+
+#[laravel::test]
+async fn a_claim_for_a_booking_that_no_longer_exists_is_not_called_taken(_app: Application) {
+    let booking = booking_at("2026-11-18 10:00", 60).await;
+    Booking::query()
+        .filter(Booking::id.eq(booking.id))
+        .delete()
+        .await
+        .unwrap();
+
+    let error = booking_actions::claim(&booking).await.unwrap_err();
+
+    assert_eq!(time_error(&error), "");
+    assert_eq!(
+        BookingClaim::query()
+            .filter(BookingClaim::booking_id.eq(booking.id))
+            .count()
+            .await
+            .unwrap(),
+        0
+    );
+}
+
+fn month_of(month: Option<&str>) -> MonthRequest<'_> {
+    MonthRequest {
+        duration: 60,
+        month,
+        timezone: Some("UTC"),
+        ignore_booking_id: None,
+        minimum_notice: 0,
+    }
+}
+
+#[laravel::test]
+async fn the_month_picker_ignores_months_written_the_wrong_way(app: Application) {
+    open_booking_hours(json!({})).await;
+    app.travel_to(at("2026-11-16 08:00"));
+    let shown = booking_picker::month(month_of(Some("2026-1"))).await.unwrap();
+    assert_eq!(shown["month"], "2026-11");
+}
+
+#[laravel::test]
+async fn offers_times_after_a_night_whose_midnight_was_skipped(app: Application) {
+    app.travel_to(at("2026-09-01 12:00"));
+    open_booking_hours(json!({ "booking_timezone": "America/Santiago" })).await;
+
+    let slots = bookings::slots(60, "2026-09-07", "2026-09-07", None, 0).await.unwrap();
+
+    assert_eq!(clock(&slots)[0], "2026-09-07 12:00");
 }

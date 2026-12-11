@@ -8,10 +8,13 @@ use app::services::mailer::{self, Encryption, Smtp, format_address, replace_from
 use app::services::settings;
 use app::services::site_settings::SiteSettings;
 use laravel::db::Json;
+use laravel::http::client;
 use laravel::mail::{self, Address, Message};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
+
+mod support;
 
 fn smtp_server() -> (u16, mpsc::Receiver<String>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -183,10 +186,17 @@ async fn the_site_mailer_logs_until_smtp_is_saved_then_never_hides_failures(_: A
     assert!(!mailer::has_fallback_transport());
     assert!(!SiteSettings::current().await.unwrap().mail_configured());
 
+    let logs = support::capture_logs();
     mail::to("ada@example.com")
+        .cc("grace@example.com")
         .send(Message::new().subject("Logged").text("Body"))
         .await
         .unwrap();
+    let logged = logs.lines_containing("Mail logged");
+    assert_eq!(logged.len(), 1);
+    assert!(logged[0].contains("to=\"ada@example.com\""), "{}", logged[0]);
+    assert!(logged[0].contains("cc=\"grace@example.com\""), "{}", logged[0]);
+    assert!(logged[0].contains("subject=\"Logged\""), "{}", logged[0]);
 
     save_smtp(closed_port()).await;
 
@@ -341,4 +351,151 @@ async fn the_from_address_must_be_on_a_domain_that_can_receive_mail(_app: Applic
         assert!(!domain_receives_mail(address).await, "{address}");
     }
     assert!(domain_receives_mail("hello@example.com").await);
+}
+
+fn resend_app() -> Application {
+    app::testing::configure()
+        .with_env("MAIL_MAILER", "resend")
+        .with_env("RESEND_API_KEY", "re_test_key")
+        .create()
+}
+
+#[laravel::test(app = resend_app)]
+async fn a_server_mailer_takes_over_until_smtp_is_saved(_: Application) {
+    let http = client::fake().with(
+        "https://api.resend.com/*",
+        client::response().json(json!({ "id": "sent-1" })),
+    );
+
+    assert_ne!(laravel::config().mail.default, mailer::MAILER);
+    assert!(mailer::has_fallback_transport());
+    assert!(SiteSettings::current().await.unwrap().mail_configured());
+
+    mail::to("ada@example.com")
+        .send(Message::new().subject("Through Resend").text("Body"))
+        .await
+        .unwrap();
+
+    http.assert_sent(|request| request.url().starts_with("https://api.resend.com/"));
+}
+
+#[laravel::test]
+async fn saved_smtp_settings_fill_in_sensible_defaults(_: Application) {
+    settings::set([
+        ("mail_host".to_owned(), json!("smtp.acme.test")),
+        ("mail_port".to_owned(), json!(" 2525 ")),
+        ("mail_username".to_owned(), json!("postmaster")),
+        ("mail_password".to_owned(), json!("secret-12345678")),
+        ("mail_encryption".to_owned(), json!("ssl")),
+        ("mail_from_address".to_owned(), json!("owner@acme.test")),
+        ("mail_from_name".to_owned(), json!("")),
+    ])
+    .await
+    .unwrap();
+
+    let smtp = Smtp::from_settings(&SiteSettings::current().await.unwrap()).unwrap();
+    assert_eq!(smtp.port, 2525);
+    assert_eq!(smtp.encryption, Encryption::Tls);
+    assert_eq!(smtp.sender.name(), Some(laravel::config().app.name.as_str()));
+
+    settings::set([("mail_port".to_owned(), json!(true))]).await.unwrap();
+    let smtp = Smtp::from_settings(&SiteSettings::current().await.unwrap()).unwrap();
+    assert_eq!(smtp.port, 587);
+}
+
+fn smtp_to(port: u16, encryption: Encryption, sender: Address) -> Smtp {
+    Smtp {
+        host: "127.0.0.1".to_owned(),
+        port,
+        encryption,
+        username: String::new(),
+        password: String::new(),
+        sender,
+        timeout: Duration::from_secs(5),
+    }
+}
+
+#[laravel::test]
+async fn smtp_over_ssl_reports_a_server_that_does_not_answer(_: Application) {
+    let email = mail::render(Message::new().to("ada@example.com").subject("Hello").text("Body")).unwrap();
+
+    let error = smtp_to(closed_port(), Encryption::Tls, Address::new("owner@acme.test"))
+        .send(&email)
+        .await
+        .unwrap_err();
+
+    assert!(!mailer::reason(&error).is_empty());
+}
+
+#[laravel::test]
+async fn a_sender_without_a_name_is_sent_as_a_bare_address(_: Application) {
+    let (port, transcript) = smtp_server();
+    let email = mail::render(Message::new().to("ada@example.com").subject("Hello").text("Body")).unwrap();
+
+    smtp_to(port, Encryption::None, Address::new("owner@acme.test"))
+        .send(&email)
+        .await
+        .unwrap();
+    let transcript = transcript.recv_timeout(Duration::from_secs(5)).unwrap();
+
+    assert!(transcript.contains("MAIL FROM:<owner@acme.test>"), "{transcript}");
+    assert!(transcript.contains("From: <owner@acme.test>\r\n"), "{transcript}");
+}
+
+#[laravel::test]
+async fn smtp_refuses_a_recipient_it_cannot_address(_: Application) {
+    let email = mail::render(
+        Message::new()
+            .to("\"ana\u{a0}lee\"@example.com")
+            .subject("Hello")
+            .text("Body"),
+    )
+    .unwrap();
+
+    let error = smtp_to(closed_port(), Encryption::None, Address::new("owner@acme.test"))
+        .send(&email)
+        .await
+        .unwrap_err();
+
+    assert!(error.to_string().to_lowercase().contains("user"), "{error}");
+}
+
+fn hostless_app() -> Application {
+    app::testing::configure()
+        .with_env("APP_URL", "file:///srv/site")
+        .create()
+}
+
+#[laravel::test(app = hostless_app)]
+async fn smtp_greets_with_its_default_name_when_the_site_has_no_host(_: Application) {
+    let (port, transcript) = smtp_server();
+    let email = mail::render(Message::new().to("ada@example.com").subject("Hello").text("Body")).unwrap();
+
+    smtp_to(
+        port,
+        Encryption::None,
+        Address::new("owner@acme.test").with_name("Acme"),
+    )
+    .send(&email)
+    .await
+    .unwrap();
+    let transcript = transcript.recv_timeout(Duration::from_secs(5)).unwrap();
+
+    assert!(transcript.starts_with("EHLO "), "{transcript}");
+    assert!(!transcript.lines().next().unwrap().contains("srv"), "{transcript}");
+}
+
+#[test]
+fn long_failure_reasons_are_shortened_and_mail_without_a_from_header_is_left_alone() {
+    let reason = mailer::reason(&laravel::Error::msg(format!("  {}  ", "x".repeat(300))));
+    assert_eq!(reason.chars().count(), 201);
+    assert!(reason.ends_with("x…"));
+    assert_eq!(mailer::reason(&laravel::Error::msg(" short ")), "short");
+
+    let sender = Address::new("owner@acme.test");
+    assert_eq!(replace_from(b"Subject: Hi".to_vec(), &sender), b"Subject: Hi".to_vec());
+    assert_eq!(
+        replace_from(b"Subject: Hi\r\n\r\nFrom: body".to_vec(), &sender),
+        b"Subject: Hi\r\n\r\nFrom: body".to_vec()
+    );
 }

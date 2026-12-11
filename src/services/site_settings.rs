@@ -383,6 +383,12 @@ impl SiteSettings {
         })
     }
 
+    pub async fn current_or_empty() -> Self {
+        Self {
+            values: settings::cached().await.unwrap_or_default(),
+        }
+    }
+
     pub fn from_map(values: SettingsMap) -> Self {
         Self {
             values: Arc::new(values),

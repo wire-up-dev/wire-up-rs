@@ -306,7 +306,7 @@ pub async fn fulfil(session_id: &str) -> laravel::Result<Option<Order>> {
         page_cache::flush().await?;
     }
     if newly_paid {
-        status_webhook(&order).await?;
+        status_webhook(&order, WebhookEvent::OrderPaid).await?;
         if !booking_actions::confirm_payment(&order).await? {
             notify(&order).await?;
         }
@@ -394,14 +394,14 @@ pub async fn release(order: &Order) -> laravel::Result<()> {
             .filter(!OrderItem::record_id.is_null())
             .get()
             .await?;
-        for item in &items {
-            let Some(record_id) = item.record_id else {
-                continue;
-            };
+        for (record_id, reserved_stock) in items
+            .iter()
+            .filter_map(|item| Some((item.record_id?, item.reserved_stock)))
+        {
             Record::query()
                 .filter(Record::id.eq(record_id))
                 .filter(!Record::stock.is_null())
-                .update_values(values! { stock: col("stock") + i64::from(item.reserved_stock) })
+                .update_values(values! { stock: col("stock") + i64::from(reserved_stock) })
                 .await?;
             restocked.push(record_id);
         }
@@ -427,24 +427,20 @@ pub async fn release(order: &Order) -> laravel::Result<()> {
         page_cache::flush().await?;
     }
 
-    status_webhook(&released).await
+    status_webhook(&released, WebhookEvent::OrderCancelled).await
 }
 
 pub async fn cancel(order: &Order) -> laravel::Result<bool> {
     if order.status != OrderStatus::Pending {
         return Ok(false);
     }
-    if let Some(session_id) = &order.stripe_session_id {
-        match stripe::expire_checkout_session(session_id).await {
-            Ok(_) => {}
-            Err(error) if stripe::is_stripe_error(&error) => {
-                fulfil(session_id).await?;
-                let status = Order::query().find_or_fail(order.id).await?.status;
+    if let Some(session_id) = &order.stripe_session_id
+        && stripe::expire_checkout_session(session_id).await.is_err()
+    {
+        fulfil(session_id).await?;
+        let status = Order::query().find_or_fail(order.id).await?.status;
 
-                return Ok(status == OrderStatus::Cancelled);
-            }
-            Err(error) => return Err(error),
-        }
+        return Ok(status == OrderStatus::Cancelled);
     }
     release(order).await?;
     activity_log::entry(ActivityEvent::OrderCancelled)
@@ -469,7 +465,7 @@ pub async fn mark_fulfilled(order: &Order) -> laravel::Result<bool> {
         .subject("order", fulfilled.id, &fulfilled.reference)
         .record()
         .await;
-    status_webhook(&fulfilled).await?;
+    status_webhook(&fulfilled, WebhookEvent::OrderFulfilled).await?;
 
     Ok(true)
 }
@@ -491,12 +487,7 @@ pub async fn issue_refund(order: &Order, amount: i64, restock: bool) -> laravel:
 
     let mut restocked = false;
     let refunded = db::transaction(async |_| {
-        let mut locked = Order::query()
-            .filter(Order::id.eq(order.id))
-            .lock_for_update()
-            .first()
-            .await?
-            .ok_or_else(|| laravel::abort(404))?;
+        let mut locked = Order::query().lock_for_update().find_or_fail(order.id).await?;
         let restocking = restock && locked.restocked_at.is_none();
         if restocking {
             for item in locked.line_items().await? {
@@ -541,7 +532,7 @@ pub async fn issue_refund(order: &Order, amount: i64, restock: bool) -> laravel:
         .record()
         .await;
     if refunded.status != order.status {
-        status_webhook(&refunded).await?;
+        status_webhook(&refunded, WebhookEvent::OrderRefunded).await?;
     }
     cancel_refunded_booking(&refunded).await?;
 
@@ -584,7 +575,7 @@ pub async fn record_refund(
             .await;
     }
     if order.status != previous_status {
-        status_webhook(&order).await?;
+        status_webhook(&order, WebhookEvent::OrderRefunded).await?;
     }
     cancel_refunded_booking(&order).await?;
 
@@ -702,15 +693,7 @@ pub async fn prune_abandoned() -> laravel::Result<u64> {
     Ok(deleted)
 }
 
-async fn status_webhook(order: &Order) -> laravel::Result<()> {
-    let event = match order.status {
-        OrderStatus::Paid => WebhookEvent::OrderPaid,
-        OrderStatus::Fulfilled => WebhookEvent::OrderFulfilled,
-        OrderStatus::Refunded => WebhookEvent::OrderRefunded,
-        OrderStatus::Cancelled => WebhookEvent::OrderCancelled,
-        OrderStatus::Pending | OrderStatus::Processing => return Ok(()),
-    };
-
+async fn status_webhook(order: &Order, event: WebhookEvent) -> laravel::Result<()> {
     webhooks::dispatch(event, order_data(order).await?).await
 }
 
@@ -790,7 +773,7 @@ async fn received_subject(order: &Order) -> String {
     t_with("New order :reference", &[("reference", &order.reference)]).await
 }
 
-async fn mail_details(order: &Order, settings: &SiteSettings) -> laravel::Result<Value> {
+async fn mail_details(order: &Order, settings: &SiteSettings, with_total: bool) -> laravel::Result<Value> {
     let currency = &order.currency;
     let items: Vec<Value> = order
         .line_items()
@@ -810,6 +793,9 @@ async fn mail_details(order: &Order, settings: &SiteSettings) -> laravel::Result
     }
     if order.tax_amount > 0 {
         totals.push(json!({ "label": t("Tax").await, "amount": shop::format_minor(order.tax_amount, currency), "strong": false }));
+    }
+    if with_total {
+        totals.push(json!({ "label": t("Total").await, "amount": shop::format_minor(order.total_amount, currency), "strong": true }));
     }
     let address = order.shipping_address.as_ref().map(|address| {
         let lines: Vec<String> = address["address"]
@@ -838,8 +824,8 @@ async fn mail_details(order: &Order, settings: &SiteSettings) -> laravel::Result
 }
 
 fn merge(mut details: Value, extra: Value) -> Value {
-    if let (Some(details), Value::Object(extra)) = (details.as_object_mut(), extra) {
-        details.extend(extra);
+    for (key, value) in extra.as_object().into_iter().flatten() {
+        details[key] = value.clone();
     }
 
     details
@@ -858,10 +844,7 @@ impl OrderConfirmation {
     pub async fn new(order: &Order, settings: &SiteSettings) -> laravel::Result<Self> {
         let brand = settings.brand_name();
         let contact = settings.contact_email();
-        let mut details = mail_details(order, settings).await?;
-        if let Some(totals) = details["totals"].as_array_mut() {
-            totals.push(json!({ "label": t("Total").await, "amount": shop::format_minor(order.total_amount, &order.currency), "strong": true }));
-        }
+        let details = mail_details(order, settings, true).await?;
 
         Ok(Self {
             frame: mail_frame::current().await,
@@ -928,7 +911,7 @@ impl OrderReceived {
             reply_to: order.email.clone().filter(|email| !email.is_empty()),
             subject: received_subject(order).await,
             data: merge(
-                mail_details(order, settings).await?,
+                mail_details(order, settings, false).await?,
                 json!({
                     "heading": received_subject(order).await,
                     "intro": t_with(":customer paid :total.", &[("customer", &customer_label(order).await), ("total", &total)]).await,

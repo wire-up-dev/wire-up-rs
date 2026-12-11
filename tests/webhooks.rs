@@ -1,5 +1,5 @@
 use app::jobs::DeliverWebhook;
-use app::models::{Activity, Role, Submission, User, Webhook, WebhookDelivery};
+use app::models::{Activity, HasSlugs, HasTranslations, Page, Role, Submission, User, Webhook, WebhookDelivery};
 use app::services::site_settings::SiteSettings;
 use app::services::submissions::{self, NewSubmission};
 use app::services::webhooks::{self, WebhookEvent};
@@ -10,6 +10,8 @@ use laravel::queue;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
+
+mod support;
 
 const ENDPOINT: &str = "https://93.184.216.34/hooks/wire-up";
 
@@ -404,4 +406,81 @@ async fn only_the_latest_fifty_deliveries_are_kept(_: Application) {
     let kept = deliveries_of(&hook).await;
     assert_eq!(kept.len(), 50);
     assert_eq!(WebhookDelivery::query().count().await.unwrap(), 50);
+}
+
+#[laravel::test]
+async fn event_labels_fall_back_to_the_stored_value(_: Application) {
+    assert_eq!(webhooks::label_of("ping").await, "Test");
+    assert_eq!(webhooks::label_of("order.lost").await, "order.lost");
+}
+
+#[laravel::test]
+async fn a_secret_longer_than_a_block_is_hashed_first(_: Application) {
+    assert_eq!(
+        webhooks::sign(&"k".repeat(100), "payload"),
+        "d1f7df739bab9a7fe462c212b3057053056af9cc307e5f9d64122aaaf148e9fe"
+    );
+}
+
+#[laravel::test]
+async fn a_test_that_cannot_be_delivered_is_logged_and_recorded(_: Application) {
+    let logs = support::capture_logs();
+    let http = client::fake();
+    let hook = create!(Webhook::factory() {
+        url: "https://127.0.0.1/hook",
+        secret: webhooks::encrypted_secret("whsec_test").unwrap(),
+    })
+    .await
+    .unwrap();
+
+    let delivery = webhooks::test(&hook).await.unwrap();
+
+    http.assert_nothing_sent();
+    assert_eq!(delivery.event, "ping");
+    assert_eq!(
+        delivery.error.as_deref(),
+        Some("The address points to a private network, so it was not called.")
+    );
+    assert_eq!(logs.lines_containing("webhook test did not go through").len(), 1);
+}
+
+async fn titled_page(title: &str) -> Page {
+    let page = Page::factory().published().create().await.unwrap();
+    page.store_translations(&std::collections::BTreeMap::from([(
+        "title".to_owned(),
+        std::collections::BTreeMap::from([("en".to_owned(), title.to_owned())]),
+    )]))
+    .await
+    .unwrap();
+
+    page
+}
+
+async fn page_payload(page_id: i64) -> Value {
+    let mut submission = Submission::factory().create().await.unwrap();
+    submission.page_id = Some(page_id);
+    submission.locale = Some("en".to_owned());
+
+    webhooks::submission_data(&submission).await.unwrap()["page"].clone()
+}
+
+#[laravel::test]
+async fn a_submission_names_the_page_it_came_from(_: Application) {
+    let home = titled_page("Welcome").await;
+    home.set_slugs().await.unwrap();
+    app::services::settings::set([("home_page_id".to_owned(), json!(home.id))])
+        .await
+        .unwrap();
+    let draft = titled_page("Unlinked").await;
+    let site = laravel::config().app.url.trim_end_matches('/').to_owned();
+
+    assert_eq!(
+        page_payload(home.id).await,
+        json!({ "id": home.id, "title": "Welcome", "url": format!("{site}/") })
+    );
+    assert_eq!(
+        page_payload(draft.id).await,
+        json!({ "id": draft.id, "title": "Unlinked", "url": null })
+    );
+    assert_eq!(page_payload(i64::MAX).await, Value::Null);
 }

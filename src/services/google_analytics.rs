@@ -173,10 +173,6 @@ impl Analytics {
             .await
             .map_err(|error| error.to_string())?;
 
-        if !response.successful() {
-            return Err(format!("Google refused the service account: {}", response.status()));
-        }
-
         let token = response
             .json::<Value>()
             .ok()
@@ -206,10 +202,6 @@ impl Analytics {
                     .send()
                     .await
                     .map_err(|error| error.to_string())?;
-
-                if !response.successful() {
-                    return Err(format!("Google Analytics answered {}.", response.status()));
-                }
 
                 let body = response.json::<Value>().map_err(|error| error.to_string())?;
                 let _ = laravel::cache::put(&key, &body, 30.minutes()).await;

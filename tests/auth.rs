@@ -498,6 +498,52 @@ async fn an_invitation_link_sets_the_first_password(app: Application) {
 }
 
 #[laravel::test]
+async fn an_invitation_for_an_unknown_address_is_not_valid(_: Application) {
+    let invitee = invitee().await;
+    let token = invitations::create(&invitee).await.unwrap().unwrap();
+
+    assert!(
+        invitations::validate("someone.else@example.com", &token)
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert_eq!(
+        invitations::validate(&invitee.email, &token)
+            .await
+            .unwrap()
+            .map(|user| user.id),
+        Some(invitee.id)
+    );
+}
+
+#[laravel::test]
+async fn an_invitation_that_cannot_be_emailed_can_be_sent_again_straight_away(_: Application) {
+    let closed_port = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    settings::set([
+        ("mail_host".to_owned(), json!("127.0.0.1")),
+        ("mail_port".to_owned(), json!(closed_port)),
+        ("mail_username".to_owned(), json!("postmaster")),
+        ("mail_password".to_owned(), json!("secret-12345678")),
+        ("mail_from_address".to_owned(), json!("owner@acme.test")),
+    ])
+    .await
+    .unwrap();
+    let inviter = create!(User::factory() { name: "Olive" }).await.unwrap();
+    let mut invitee = invitee().await;
+    let invited_at = User::find(invitee.id).await.unwrap().unwrap().invited_at;
+
+    assert!(invitations::send(&inviter, &mut invitee).await.is_err());
+
+    assert_eq!(User::find(invitee.id).await.unwrap().unwrap().invited_at, invited_at);
+    assert!(invitations::create(&invitee).await.unwrap().is_some());
+}
+
+#[laravel::test]
 async fn an_expired_invitation_says_who_to_ask(app: Application) {
     let invitee = invitee().await;
 

@@ -117,22 +117,20 @@ fn schedule(schedule: &mut Schedule, config: &Config) {
 
 pub async fn run_self(args: &[&str]) -> Result<(), String> {
     let binary = std::env::current_exe().map_err(|error| error.to_string())?;
-    let output = tokio::process::Command::new(binary)
-        .args(args)
-        .current_dir(&laravel::config().app.base_path)
-        .output()
+    let command =
+        std::iter::once(binary.to_string_lossy().into_owned()).chain(args.iter().map(|arg| (*arg).to_owned()));
+    let output = laravel::process::Process::new(command)
+        .path(&laravel::config().app.base_path)
+        .forever()
+        .run()
         .await
         .map_err(|error| error.to_string())?;
 
-    if output.status.success() {
+    if output.successful() {
         Ok(())
     } else {
-        Err(format!(
-            "{}\n{}",
-            String::from_utf8_lossy(&output.stdout),
-            String::from_utf8_lossy(&output.stderr)
-        )
-        .trim()
-        .to_owned())
+        Err(format!("{}\n{}", output.output(), output.error_output())
+            .trim()
+            .to_owned())
     }
 }

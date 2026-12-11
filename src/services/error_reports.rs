@@ -144,8 +144,11 @@ fn frames(backtrace: &str) -> Vec<String> {
                 let location = path.rsplit_once(':').map_or(path, |(file_line, _)| file_line);
                 frames.push(format!("{location} {name}()"));
             }
-        } else if let Some((_, name)) = line.split_once(": ") {
-            function = Some(name.split("::{{closure}}").next().unwrap_or(name));
+        } else {
+            function = line
+                .split_once(": ")
+                .map(|(_, name)| name.split("::{{closure}}").next().unwrap_or(name))
+                .or(function);
         }
     }
 
@@ -205,10 +208,7 @@ pub async fn record(captured: CapturedError) -> laravel::Result<ErrorLog> {
 }
 
 async fn report_if_due(report: &Report, fingerprint: &str, reopened: bool) {
-    let Ok(settings) = SiteSettings::current().await else {
-        return;
-    };
-    let routes = routes(&settings);
+    let routes = routes(&SiteSettings::current_or_empty().await);
 
     if !routes.is_empty() && !updates::updating().await && (reopened || first_in_an_hour(fingerprint).await) {
         deliver(report, &routes).await;
@@ -334,10 +334,7 @@ pub async fn send_test(routes: &Routes) -> Vec<String> {
 }
 
 async fn deliver(report: &Report, routes: &Routes) -> Vec<String> {
-    let brand = match SiteSettings::current().await {
-        Ok(settings) => settings.brand_name(),
-        Err(_) => laravel::config().app.name.clone(),
-    };
+    let brand = SiteSettings::current_or_empty().await.brand_name();
     let subject = t_with(
         "Error on :site: :type",
         &[("site", &brand), ("type", short_type(&report.r#type))],

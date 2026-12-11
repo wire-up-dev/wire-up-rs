@@ -202,11 +202,7 @@ impl BookingSettings<'_> {
 }
 
 fn numeric(value: &Value) -> Option<f64> {
-    match value {
-        Value::Number(number) => number.as_f64(),
-        Value::String(text) => text.trim().parse().ok(),
-        _ => None,
-    }
+    value.as_f64().or_else(|| value.as_str()?.trim().parse().ok())
 }
 
 fn clock(value: &Value) -> Option<String> {

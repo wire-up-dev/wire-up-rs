@@ -291,3 +291,30 @@ async fn the_held_back_wait_starts_again_after_the_release_is_signed(app: Applic
     assert_eq!(updates::cached().await.held_back.as_deref(), Some("v99.0.0"));
     assert!(reported_alerts().await.is_empty());
 }
+
+fn forked_repository_app() -> Application {
+    app::testing::configure()
+        .with_env("WIREUP_RELEASES_REPO", " /acme/wire-up-fork/ ")
+        .create()
+}
+
+#[laravel::test(app = forked_repository_app)]
+async fn releases_can_come_from_another_repository(_: Application) {
+    assert_eq!(updates::repository(), "acme/wire-up-fork");
+}
+
+#[laravel::test]
+async fn an_update_state_without_a_time_is_never_called_stalled(_: Application) {
+    laravel::cache::put(
+        updates::STATE_KEY,
+        &json!({ "status": "pending", "tag": "v99.0.0" }),
+        1.hours(),
+    )
+    .await
+    .unwrap();
+
+    let state = updates::state().await;
+
+    assert_eq!(state.status, "pending");
+    assert_eq!(state.tag.as_deref(), Some("v99.0.0"));
+}

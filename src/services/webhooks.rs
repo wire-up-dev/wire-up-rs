@@ -143,9 +143,7 @@ pub async fn test(webhook: &Webhook) -> laravel::Result<WebhookDelivery> {
         tracing::info!(%error, "webhook test did not go through");
     }
 
-    WebhookDelivery::find(delivery.id)
-        .await?
-        .ok_or_else(|| laravel::abort(404))
+    WebhookDelivery::query().find_or_fail(delivery.id).await
 }
 
 pub async fn redeliver(delivery: &WebhookDelivery) -> laravel::Result<()> {

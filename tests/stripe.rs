@@ -476,3 +476,78 @@ async fn webhook_signatures_follow_stripes_scheme(_app: Application) {
         ]
     );
 }
+
+#[laravel::test]
+async fn malformed_signatures_and_payloads_are_refused(_app: Application) {
+    let expected = image_service::signature(b"whsec_test", "1700000000.x");
+
+    assert!(!stripe::verify_signature(
+        &[0xff, 0xfe],
+        &format!("t=1700000000,v1={expected}"),
+        "whsec_test",
+        1_700_000_000,
+    ));
+    assert!(!stripe::verify_signature(
+        b"x",
+        &format!("v1={expected}"),
+        "whsec_test",
+        1_700_000_000,
+    ));
+}
+
+#[laravel::test]
+async fn the_account_is_named_by_the_best_label_stripe_has(_app: Application) {
+    for (account, expected) in [
+        (
+            json!({ "id": "acct_1", "settings": { "dashboard": { "display_name": "Acme Dash" } } }),
+            "Acme Dash",
+        ),
+        (
+            json!({ "id": "acct_1", "business_profile": { "name": "" }, "email": "owner@acme.test" }),
+            "owner@acme.test",
+        ),
+        (json!({ "id": "acct_1" }), "acct_1"),
+    ] {
+        let _http = fake_stripe(vec![("GET", "/v1/account", 200, account)]);
+
+        assert_eq!(stripe::account_name("sk_test_123").await.unwrap(), expected);
+    }
+}
+
+#[laravel::test]
+async fn an_unreachable_stripe_is_an_error_without_a_status(_app: Application) {
+    let _http = client::fake()
+        .with("https://api.stripe.com/*", client::failed_connection())
+        .prevent_stray_requests();
+
+    let error = stripe::call("sk_test_123", "GET", "/v1/account", &json!({}))
+        .await
+        .unwrap_err();
+
+    assert_eq!(error.status, None);
+    assert!(!error.message.is_empty());
+
+    let _http = fake_stripe(vec![("GET", "/v1/account", 502, json!({}))]);
+    let error = stripe::call("sk_test_123", "GET", "/v1/account", &json!({}))
+        .await
+        .unwrap_err();
+
+    assert_eq!(error.status, Some(502));
+    assert_eq!(error.message, "Stripe answered with status 502.");
+}
+
+#[laravel::test]
+async fn events_without_the_ids_they_need_are_ignored(_app: Application) {
+    let http = fake_stripe(vec![]);
+
+    for event in [
+        json!({ "type": "checkout.session.completed", "data": { "object": {} } }),
+        json!({ "type": "checkout.session.async_payment_succeeded", "data": { "object": {} } }),
+        json!({ "type": "checkout.session.expired", "data": { "object": {} } }),
+        json!({ "type": "charge.refunded", "data": { "object": { "amount_refunded": 500 } } }),
+    ] {
+        stripe::handle_event(&event).await.unwrap();
+    }
+
+    http.assert_nothing_sent();
+}

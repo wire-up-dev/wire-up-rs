@@ -152,6 +152,17 @@ async fn the_booking_block_mounts_the_island_with_its_services(app: Application)
         .unwrap();
     assert_eq!(prefilled["props"]["name"], json!("Grace Hopper"));
     assert_eq!(prefilled["props"]["email"], json!("grace@example.com"));
+
+    let worded = booking_block::data(
+        block.id,
+        &json!({ "recordIds": [massage.id.to_string(), "x", null], "successMessage": { "en": "<p>See you soon</p>" } }),
+        None,
+    )
+    .await
+    .unwrap();
+    assert_eq!(worded["props"]["services"][0]["id"], json!(massage.id));
+    assert_eq!(worded["props"]["services"].as_array().unwrap().len(), 1);
+    assert_eq!(worded["props"]["success"], json!("<p>See you soon</p>"));
 }
 
 #[laravel::test]

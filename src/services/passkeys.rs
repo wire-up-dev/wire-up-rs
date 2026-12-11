@@ -122,9 +122,7 @@ pub async fn sign_in_options(session: &Session) -> laravel::Result<Value> {
     session.put(SIGN_IN_OPTIONS, &state);
 
     let mut options = public_key_options(options)?;
-    if let Some(options) = options.as_object_mut() {
-        options.remove("mediation");
-    }
+    options.as_object_mut().map(|options| options.remove("mediation"));
 
     Ok(options)
 }

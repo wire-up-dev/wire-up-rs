@@ -6,6 +6,7 @@ use laravel::config::database::Source;
 use laravel::config::filesystems::DiskConfig;
 use laravel::db::{self, Driver};
 use laravel::mail::{self, Address, Mailable, Message};
+use laravel::process::Process;
 use laravel::storage;
 use laravel::stream::TryStreamExt as _;
 use laravel::time::{Timestamp, ToSpan, civil};
@@ -287,18 +288,21 @@ pub fn total_bytes() -> u64 {
     all().iter().map(|backup| backup.bytes).sum()
 }
 
-pub fn free_bytes() -> Option<u64> {
+pub async fn free_bytes() -> Option<u64> {
     let directory = directory();
     let target = if directory.is_dir() {
         directory
     } else {
         laravel::config().app.base_path.clone()
     };
-    let output = std::process::Command::new("df").arg("-Pk").arg(&target).output().ok()?;
+    let output = Process::new(["df".to_owned(), "-Pk".to_owned(), target.to_string_lossy().into_owned()])
+        .run()
+        .await
+        .ok()?;
 
-    output.status.success().then_some(())?;
+    output.successful().then_some(())?;
 
-    let text = String::from_utf8_lossy(&output.stdout);
+    let text = output.output();
     let available = text.lines().nth(1)?.split_whitespace().nth(3)?;
 
     available.parse::<u64>().ok().map(|kilobytes| kilobytes * 1024)
@@ -364,7 +368,7 @@ async fn ensure_room(directory: &Path) -> laravel::Result<()> {
     let last = all_in(directory)
         .into_iter()
         .find(|backup| backup.kind != BEFORE_UPDATE);
-    let free = free_bytes();
+    let free = free_bytes().await;
 
     if let (Some(last), Some(free)) = (last, free)
         && (free as f64) < last.bytes as f64 * 1.2
@@ -396,11 +400,15 @@ async fn prune() -> laravel::Result<()> {
 }
 
 pub fn driver_name() -> laravel::Result<&'static str> {
-    Ok(match db::default_connection()?.driver() {
+    Ok(driver_label(db::default_connection()?.driver()))
+}
+
+pub const fn driver_label(driver: Driver) -> &'static str {
+    match driver {
         Driver::Sqlite => "sqlite",
         Driver::Postgres => "pgsql",
         _ => "unknown",
-    })
+    }
 }
 
 pub fn dump_extension() -> laravel::Result<&'static str> {
@@ -408,7 +416,11 @@ pub fn dump_extension() -> laravel::Result<&'static str> {
 }
 
 pub async fn dump_database(path: &Path) -> laravel::Result<()> {
-    match driver_name()? {
+    dump_database_for(driver_name()?, path).await
+}
+
+pub async fn dump_database_for(driver: &str, path: &Path) -> laravel::Result<()> {
+    match driver {
         "sqlite" => {
             let target = path.to_string_lossy().replace('\'', "''");
 
@@ -433,7 +445,12 @@ pub fn postgres_url() -> Option<String> {
     let Source::Url(url) = &connection.source else {
         return None;
     };
-    let (base, query) = url.split_once('?').unwrap_or((url.as_str(), ""));
+
+    Some(dump_url(url))
+}
+
+pub fn dump_url(url: &str) -> String {
+    let (base, query) = url.split_once('?').unwrap_or((url, ""));
     let kept = query
         .split('&')
         .filter(|pair| {
@@ -452,26 +469,29 @@ pub fn postgres_url() -> Option<String> {
         .collect::<Vec<_>>()
         .join("&");
 
-    Some(if kept.is_empty() {
+    if kept.is_empty() {
         base.to_owned()
     } else {
         format!("{base}?{kept}")
-    })
+    }
 }
 
 async fn dump_postgres(path: &Path) -> laravel::Result<()> {
     let url = postgres_url()
         .ok_or_else(|| laravel::Error::msg("Backups need the PostgreSQL connection given as DATABASE_URL."))?;
     let existed = path.exists();
-    let output = tokio::process::Command::new("pg_dump")
-        .arg("--no-owner")
-        .arg(format!("--file={}", path.display()))
-        .arg(format!("--dbname={url}"))
-        .output()
-        .await
-        .map_err(|error| laravel::Error::msg(format!("pg_dump could not start: {error}")))?;
+    let output = Process::new([
+        "pg_dump".to_owned(),
+        "--no-owner".to_owned(),
+        format!("--file={}", path.display()),
+        format!("--dbname={url}"),
+    ])
+    .forever()
+    .run()
+    .await
+    .map_err(|error| laravel::Error::msg(format!("pg_dump could not start: {error}")))?;
 
-    if output.status.success() {
+    if output.successful() {
         return Ok(());
     }
 
@@ -480,13 +500,9 @@ async fn dump_postgres(path: &Path) -> laravel::Result<()> {
     }
 
     Err(laravel::Error::msg(
-        format!(
-            "{}\n{}",
-            String::from_utf8_lossy(&output.stdout),
-            String::from_utf8_lossy(&output.stderr)
-        )
-        .trim()
-        .to_owned(),
+        format!("{}\n{}", output.output(), output.error_output())
+            .trim()
+            .to_owned(),
     ))
 }
 
@@ -497,7 +513,7 @@ fn local_disk(name: &str) -> bool {
     )
 }
 
-async fn write_archive(archive: &Path, dump: &Path, extension: &str, kind: &str) -> laravel::Result<()> {
+pub async fn write_archive(archive: &Path, dump: &Path, extension: &str, kind: &str) -> laravel::Result<()> {
     if !dump.is_file() {
         return Err(laravel::Error::msg(
             t("The database dump came out empty, so the backup was stopped.").await,
@@ -687,7 +703,7 @@ pub async fn plan_restore(file: &str) -> Result<RestorePlan, String> {
         ));
     };
     let manifest = read_manifest(&archive).ok_or_else(|| format!("{name} is not a Wire Up backup."))?;
-    let driver = driver_name().map_err(|error| error.to_string())?;
+    let driver = driver_name().map_err(error_text)?;
 
     if manifest["database"].as_str() != Some(driver) {
         return Err(format!(
@@ -696,9 +712,7 @@ pub async fn plan_restore(file: &str) -> Result<RestorePlan, String> {
         ));
     }
 
-    let applied = site_bundle::applied_migrations()
-        .await
-        .map_err(|error| error.to_string())?;
+    let applied = site_bundle::applied_migrations().await.map_err(error_text)?;
 
     if manifest["migrations"]
         .as_i64()
@@ -709,7 +723,7 @@ pub async fn plan_restore(file: &str) -> Result<RestorePlan, String> {
         );
     }
 
-    if entry_size(&archive, &database_entry().map_err(|error| error.to_string())?).is_none() {
+    if entry_size(&archive, &database_entry().map_err(error_text)?).is_none() {
         return Err("This backup has no database in it.".to_owned());
     }
 
@@ -734,38 +748,41 @@ fn database_entry() -> laravel::Result<String> {
 }
 
 pub fn extract_database(archive: &Path, target: &Path) -> Result<(), String> {
-    let entry = database_entry().map_err(|error| error.to_string())?;
+    let entry = database_entry().map_err(error_text)?;
     let expected = entry_size(archive, &entry).unwrap_or(0);
 
     if expected == 0 {
         return Err("The database in this backup is empty or cannot be read, so nothing was restored.".to_owned());
     }
 
-    let unpacked = (|| -> Result<u64, String> {
-        let file = std::fs::File::open(archive).map_err(|error| error.to_string())?;
-        let mut zip = zip::ZipArchive::new(file).map_err(|error| error.to_string())?;
-        let mut source = zip.by_name(&entry).map_err(|error| error.to_string())?;
-        let mut output = std::fs::File::create(target).map_err(|error| error.to_string())?;
+    (|| -> Result<u64, String> {
+        let file = std::fs::File::open(archive).map_err(error_text)?;
+        let mut zip = zip::ZipArchive::new(file).map_err(error_text)?;
+        let mut source = zip.by_name(&entry).map_err(error_text)?;
+        let mut output = std::fs::File::create(target).map_err(error_text)?;
 
-        std::io::copy(&mut source, &mut output).map_err(|error| error.to_string())
+        std::io::copy(&mut source, &mut output).map_err(error_text)
     })()
-    .map_err(|error| format!("The database in this backup could not be unpacked, so nothing was restored: {error}"))?;
-
-    if unpacked == expected {
-        Ok(())
-    } else {
-        Err("The database in this backup is damaged, so nothing was restored.".to_owned())
-    }
+    .map(|_| ())
+    .map_err(|error| format!("The database in this backup could not be unpacked, so nothing was restored: {error}"))
 }
 
 pub async fn load_database(path: &Path) -> Result<(), String> {
-    match driver_name().map_err(|error| error.to_string())? {
-        "sqlite" => load_sqlite(path).await.map_err(|error| error.to_string()),
+    load_database_for(driver_name().map_err(error_text)?, path).await
+}
+
+pub async fn load_database_for(driver: &str, path: &Path) -> Result<(), String> {
+    match driver {
+        "sqlite" => load_sqlite(path).await.map_err(error_text),
         "pgsql" => load_postgres(path).await,
         other => Err(format!(
             "Restoring supports PostgreSQL and SQLite — not \"{other}\". Restore the database manually."
         )),
     }
+}
+
+fn error_text(error: impl std::fmt::Display) -> String {
+    error.to_string()
 }
 
 fn quoted(name: &str) -> String {
@@ -782,13 +799,8 @@ async fn load_sqlite(path: &Path) -> laravel::Result<()> {
             "SELECT type, name, sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' ORDER BY CASE type WHEN 'table' THEN 0 WHEN 'index' THEN 1 ELSE 2 END, rowid"
                 .to_owned(),
         ))
-        .select()
-        .await?
-        .iter()
-        .map(|row| -> laravel::Result<(String, String, String)> {
-            Ok((row.try_get("type")?, row.try_get("name")?, row.try_get("sql")?))
-        })
-        .collect::<laravel::Result<Vec<_>>>()?;
+        .select_as::<(String, String, String)>()
+        .await?;
     let has_sequence = source
         .query(db::AssertSqlSafe(
             "SELECT COUNT(*) FROM sqlite_master WHERE name = 'sqlite_sequence'".to_owned(),
@@ -805,11 +817,8 @@ async fn load_sqlite(path: &Path) -> laravel::Result<()> {
             "SELECT type, name FROM sqlite_master WHERE type IN ('table', 'view') AND name NOT LIKE 'sqlite_%'"
                 .to_owned(),
         ))
-        .select()
-        .await?
-        .iter()
-        .map(|row| -> laravel::Result<(String, String)> { Ok((row.try_get("type")?, row.try_get("name")?)) })
-        .collect::<laravel::Result<Vec<_>>>()?;
+        .select_as::<(String, String)>()
+        .await?;
 
     let mut script = vec![
         "PRAGMA foreign_keys = OFF".to_owned(),
@@ -851,27 +860,26 @@ async fn load_sqlite(path: &Path) -> laravel::Result<()> {
 
 async fn load_postgres(path: &Path) -> Result<(), String> {
     let url = postgres_url().ok_or("Restoring needs the PostgreSQL connection given as DATABASE_URL.")?;
-    let output = tokio::process::Command::new("psql")
-        .arg("--quiet")
-        .arg("--single-transaction")
-        .arg("--set=ON_ERROR_STOP=1")
-        .arg("--command=DROP SCHEMA public CASCADE; CREATE SCHEMA public;")
-        .arg(format!("--file={}", path.display()))
-        .arg(format!("--dbname={url}"))
-        .output()
-        .await
-        .map_err(|error| format!("Restoring the database needs the psql command on the server: {error}"))?;
+    let output = Process::new([
+        "psql".to_owned(),
+        "--quiet".to_owned(),
+        "--single-transaction".to_owned(),
+        "--set=ON_ERROR_STOP=1".to_owned(),
+        "--command=DROP SCHEMA public CASCADE; CREATE SCHEMA public;".to_owned(),
+        format!("--file={}", path.display()),
+        format!("--dbname={url}"),
+    ])
+    .forever()
+    .run()
+    .await
+    .map_err(|error| format!("Restoring the database needs the psql command on the server: {error}"))?;
 
-    if output.status.success() {
+    if output.successful() {
         Ok(())
     } else {
-        Err(format!(
-            "{}\n{}",
-            String::from_utf8_lossy(&output.stdout),
-            String::from_utf8_lossy(&output.stderr)
-        )
-        .trim()
-        .to_owned())
+        Err(format!("{}\n{}", output.output(), output.error_output())
+            .trim()
+            .to_owned())
     }
 }
 

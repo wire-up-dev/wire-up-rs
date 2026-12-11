@@ -1,7 +1,7 @@
 use std::process::Command;
 
 use app::models::{Order, OrderStatus, Role, Setting, User};
-use app::services::google_analytics::{self, Credentials, DATA_BASE, TOKEN_URL};
+use app::services::google_analytics::{self, Analytics, Credentials, DATA_BASE, TOKEN_URL};
 use app::services::{admin_shell, settings};
 use laravel::http::client::{self, HttpFake, Request};
 use laravel::model::create;
@@ -407,4 +407,84 @@ async fn the_default_period_ends_on_the_viewers_local_day(app: Application) {
         utc.assert_inertia().page().props["period"],
         json!({ "start": "2026-11-11", "end": "2026-12-11" })
     );
+}
+
+fn analytics_for(credentials: &str) -> Analytics {
+    Analytics::new(PROPERTY.to_owned(), credentials.to_owned())
+}
+
+#[laravel::test]
+async fn the_google_analytics_test_reads_a_report_with_the_typed_key(app: Application) {
+    let owner = staff("owner").await;
+    let _http = google();
+
+    let response = app
+        .post("/admin/settings/integrations/google-analytics/test")
+        .json(json!({
+            "google_analytics_id": "G-ABC123",
+            "google_analytics_property_id": PROPERTY,
+            "google_analytics_credentials": key_file(&private_key()),
+        }))
+        .acting_as(&owner)
+        .await;
+
+    assert_eq!(
+        response.session("toast").unwrap()["text"],
+        "Google Analytics answered for property 123456789."
+    );
+}
+
+#[laravel::test]
+async fn google_analytics_failures_say_which_step_went_wrong(_: Application) {
+    let today = laravel::now().date();
+    assert_eq!(
+        analytics_for("{}").totals(today, today).await.unwrap_err(),
+        "The Google Analytics service account credentials are incomplete."
+    );
+
+    let analytics = analytics_for(&key_file(&private_key()));
+    let _refused = client::fake()
+        .with(TOKEN_URL, client::response().status(401))
+        .prevent_stray_requests();
+    let refused = analytics.totals(today, today).await.unwrap_err();
+    assert!(refused.contains("401"), "{refused}");
+
+    let _tokenless = client::fake()
+        .with(TOKEN_URL, client::response().json(json!({ "expires_in": 3599 })))
+        .prevent_stray_requests();
+    assert_eq!(
+        analytics.totals(today, today).await.unwrap_err(),
+        "Google sent no access token."
+    );
+
+    let _unreachable = client::fake()
+        .with(TOKEN_URL, client::response().json(json!({ "access_token": "token-1" })))
+        .with(&report_url(), client::failed_connection())
+        .prevent_stray_requests();
+    assert!(!analytics.totals(today, today).await.unwrap_err().is_empty());
+
+    let _garbled = client::fake()
+        .with(&report_url(), client::response().body("<html>"))
+        .prevent_stray_requests();
+    assert!(!analytics.totals(today, today).await.unwrap_err().is_empty());
+
+    let _failing = client::fake()
+        .with(&report_url(), client::response().status(500))
+        .prevent_stray_requests();
+    let failing = analytics.totals(today, today).await.unwrap_err();
+    assert!(failing.contains("500"), "{failing}");
+}
+
+#[laravel::test]
+async fn the_daily_series_stops_at_the_last_representable_day(_: Application) {
+    let _http = google();
+    let last = laravel::time::civil::Date::MAX;
+
+    let series = analytics_for(&key_file(&private_key()))
+        .users_over_time(last, last)
+        .await
+        .unwrap();
+
+    assert_eq!(series.len(), 1);
+    assert_eq!(series[0].date, last.to_string());
 }

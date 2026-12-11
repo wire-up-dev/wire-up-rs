@@ -349,3 +349,189 @@ async fn pexels_imports_keep_attribution_and_are_not_repeated(app: Application) 
         .assert_invalid_messages(&[("id", "Only files from Pexels can be imported this way.")]);
     http.assert_not_sent(|request| request.url().contains("example.com"));
 }
+
+fn mp4() -> Vec<u8> {
+    let mut bytes = b"\0\0\0\x18ftypmp42\0\0\0\0mp42isom".to_vec();
+    bytes.extend_from_slice(&[0; 64]);
+
+    bytes
+}
+
+fn video(id: i64, preview: &str) -> serde_json::Value {
+    json!({
+        "id": id,
+        "width": 1920,
+        "height": 1080,
+        "duration": 12,
+        "url": format!("https://www.pexels.com/video/{id}/"),
+        "image": preview,
+        "user": { "name": "Sam Lee", "url": "https://www.pexels.com/@sam" },
+        "video_files": [
+            { "file_type": "video/mp4", "width": 1920, "height": 1080, "link": format!("https://videos.pexels.com/{id}.mp4") },
+        ],
+    })
+}
+
+async fn with_pexels_key() {
+    settings::set([("pexels_api_key".to_owned(), json!("test-pexels-key"))])
+        .await
+        .unwrap();
+}
+
+#[laravel::test]
+async fn pexels_searches_are_cached_and_failures_are_told_apart(_: Application) {
+    use app::services::pexels::{self, Kind, PexelsError};
+
+    with_pexels_key().await;
+    let http = client::fake()
+        .with(
+            "api.pexels.com/videos/search*",
+            client::response().json(json!({
+                "videos": [{
+                    "id": 23,
+                    "width": 1280,
+                    "video_files": [{ "file_type": "video/webm", "link": "https://videos.pexels.com/23.webm" }],
+                    "video_pictures": [{ "picture": "https://images.pexels.com/videos/23/frame.jpeg" }],
+                }],
+            })),
+        )
+        .with(
+            "api.pexels.com/v1/search*",
+            client::response().json(json!({
+                "photos": [
+                    { "id": 12, "src": { "original": "https://images.pexels.com/photos/12/original.jpeg", "tiny": "https://images.pexels.com/photos/12/tiny.jpeg" } },
+                    { "id": 13, "src": { "original": "https://images.pexels.com/photos/13/original.jpeg" } },
+                ],
+            })),
+        )
+        .with("api.pexels.com/v1/photos/404", client::response().status(404))
+        .with("api.pexels.com/v1/photos/500", client::response().status(500));
+
+    let videos = pexels::search(Kind::Video, "ocean", 1).await.unwrap();
+    assert_eq!(videos.results[0]["download_url"], "https://videos.pexels.com/23.webm");
+    assert_eq!(
+        videos.results[0]["thumb"],
+        "https://images.pexels.com/videos/23/frame.jpeg"
+    );
+    assert_eq!(videos.results[0]["width"], 1280);
+    pexels::search(Kind::Video, "ocean", 1).await.unwrap();
+    assert_eq!(
+        http.sent()
+            .iter()
+            .filter(|request| request.url().contains("/videos/search"))
+            .count(),
+        1
+    );
+
+    let photos = pexels::search(Kind::Photo, "forest", 1).await.unwrap();
+    assert_eq!(
+        photos.results[0]["thumb"],
+        "https://images.pexels.com/photos/12/tiny.jpeg"
+    );
+    assert_eq!(
+        photos.results[1]["thumb"],
+        "https://images.pexels.com/photos/13/original.jpeg"
+    );
+    assert_eq!(
+        photos.results[1]["preview"],
+        "https://images.pexels.com/photos/13/original.jpeg"
+    );
+
+    assert!(matches!(
+        pexels::find(Kind::Photo, 404).await,
+        Err(PexelsError::NotFound)
+    ));
+    assert!(matches!(
+        pexels::find(Kind::Photo, 500).await,
+        Err(PexelsError::Unavailable)
+    ));
+}
+
+#[laravel::test]
+async fn pexels_videos_are_imported_with_a_poster_when_one_can_be_read(app: Application) {
+    let _public = storage::fake("public");
+    let editor = staff().await;
+    with_pexels_key().await;
+    let _http = client::fake()
+        .with(
+            "api.pexels.com/videos/videos/41",
+            client::response().json(video(41, "https://images.pexels.com/videos/41/poster.jpeg")),
+        )
+        .with(
+            "api.pexels.com/videos/videos/42",
+            client::response().json(video(42, "https://images.pexels.com/videos/42/poster.jpeg")),
+        )
+        .with(
+            "api.pexels.com/videos/videos/43",
+            client::response().json(video(43, "https://images.pexels.com/videos/43/poster.jpeg")),
+        )
+        .with("videos.pexels.com/41.mp4", client::response().body(mp4()))
+        .with(
+            "videos.pexels.com/42.mp4",
+            client::response().body({
+                let mut bytes = mp4();
+                bytes.push(42);
+                bytes
+            }),
+        )
+        .with(
+            "videos.pexels.com/43.mp4",
+            client::response().body({
+                let mut bytes = mp4();
+                bytes.push(43);
+                bytes
+            }),
+        )
+        .with("images.pexels.com/videos/41/*", client::response().body(jpeg(41)))
+        .with("images.pexels.com/videos/42/*", client::response().body("not an image"))
+        .with("images.pexels.com/videos/43/*", client::response().status(500));
+
+    let mut imported = Vec::new();
+    for id in [41, 42, 43] {
+        let response = app
+            .post("/admin/media/pexels")
+            .acting_as(&editor)
+            .json(json!({ "kind": "video", "id": id }))
+            .await
+            .assert_ok()
+            .json();
+        imported.push(
+            Media::find(response["media"]["id"].as_i64().unwrap())
+                .await
+                .unwrap()
+                .unwrap(),
+        );
+    }
+
+    assert!(imported.iter().all(|media| media.r#type == "video"));
+    assert_eq!(imported[0].alt_text.as_deref(), Some("Photo by Sam Lee"));
+    assert!(imported[0].thumbnail.is_some());
+    assert!(imported[1].thumbnail.is_none());
+    assert!(imported[2].thumbnail.is_none());
+}
+
+#[laravel::test]
+async fn a_pexels_photo_keeps_its_own_description(app: Application) {
+    let _public = storage::fake("public");
+    let editor = staff().await;
+    with_pexels_key().await;
+    let mut described = photo(33, "https://images.pexels.com/photos/33/original.jpeg");
+    described["alt"] = json!("Pine forest at dawn");
+    let _http = client::fake()
+        .with("api.pexels.com/v1/photos/33", client::response().json(described))
+        .with("images.pexels.com/*", client::response().body(jpeg(33)));
+
+    let imported = app
+        .post("/admin/media/pexels")
+        .acting_as(&editor)
+        .json(json!({ "kind": "image", "id": 33 }))
+        .await
+        .assert_ok()
+        .json();
+
+    let media = Media::find(imported["media"]["id"].as_i64().unwrap())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(media.alt_text.as_deref(), Some("Pine forest at dawn"));
+}

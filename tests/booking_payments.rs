@@ -561,3 +561,190 @@ async fn staff_bookings_and_free_services_never_take_payment(app: Application) {
     }
     assert_eq!(Order::query().count().await.unwrap(), 0);
 }
+
+async fn unaddressed_hold() -> Booking {
+    let booking = booking_actions::create(
+        Some(&service(true).await),
+        at("2026-11-19 10:00"),
+        BookingDetails::default(),
+        None,
+        BookingActor::Customer,
+    )
+    .await
+    .unwrap();
+    Order::query()
+        .filter(Order::id.eq(booking.order_id.unwrap()))
+        .update()
+        .expires_at(None::<Timestamp>)
+        .await
+        .unwrap();
+
+    booking
+}
+
+#[laravel::test]
+async fn a_checkout_for_a_hold_follows_the_shops_tax_settings(app: Application) {
+    setup(&app);
+    open_booking_hours().await;
+    connect_stripe().await;
+    set(json!({ "shop_automatic_tax": true, "shop_prices_include_tax": true })).await;
+    let http = fake_stripe(vec![(
+        "POST",
+        "/v1/checkout/sessions",
+        200,
+        json!({ "id": "cs_tax", "object": "checkout.session", "url": "https://checkout.stripe.com/c/pay/cs_tax" }),
+    )]);
+    let booking = unaddressed_hold().await;
+
+    let url = booking_actions::start_checkout(&booking, None).await.unwrap();
+    set(json!({ "shop_prices_include_tax": false })).await;
+    booking_actions::start_checkout(&booking, None).await.unwrap();
+
+    assert_eq!(url, "https://checkout.stripe.com/c/pay/cs_tax");
+    assert_eq!(order_of(&booking).await.stripe_session_id.as_deref(), Some("cs_tax"));
+    let sessions = sent(&http, "POST", "/v1/checkout/sessions");
+    assert_eq!(sessions[0]["line_items[0][price_data][tax_behavior]"], "inclusive");
+    assert_eq!(sessions[1]["line_items[0][price_data][tax_behavior]"], "exclusive");
+    assert_eq!(sessions[0]["automatic_tax[enabled]"], "true");
+    assert!(sessions[0].get("customer_email").is_none());
+    assert!(sessions[0].get("expires_at").is_none());
+}
+
+#[laravel::test]
+async fn a_booking_without_an_order_has_no_checkout(app: Application) {
+    setup(&app);
+    open_booking_hours().await;
+    connect_stripe().await;
+    let http = fake_stripe(vec![]);
+    let _mail = mail::fake();
+    let free = booking_actions::create(
+        Some(&service(false).await),
+        at("2026-11-18 10:00"),
+        BookingDetails::default(),
+        None,
+        BookingActor::Customer,
+    )
+    .await
+    .unwrap();
+
+    let error = booking_actions::start_checkout(&free, None).await.unwrap_err();
+
+    assert!(!stripe::is_stripe_error(&error));
+    http.assert_nothing_sent();
+}
+
+#[laravel::test]
+async fn booking_again_lets_go_of_the_visitors_previous_unpaid_hold(app: Application) {
+    setup(&app);
+    open_booking_hours().await;
+    connect_stripe().await;
+    let massage = service(true).await;
+    let block = booking_block(&[&massage]).await;
+    let earlier = held_booking("cs_earlier").await;
+    let stuck = held_booking_at("cs_stuck", "2026-11-20 10:00").await;
+    let down = || {
+        client::response()
+            .status(500)
+            .json(json!({ "error": { "message": "Stripe is down" } }))
+    };
+    let http = client::fake()
+        .with(
+            &format!("{}/v1/checkout/sessions/cs_earlier/expire", stripe::API),
+            client::response().json(json!({ "id": "cs_earlier", "status": "expired" })),
+        )
+        .with(&format!("{}/v1/checkout/sessions/cs_stuck/expire", stripe::API), down())
+        .with(&format!("{}/v1/checkout/sessions/cs_stuck*", stripe::API), down())
+        .with(
+            &format!("{}/v1/checkout/sessions", stripe::API),
+            client::sequence()
+                .push(
+                    client::response()
+                        .json(json!({ "id": "cs_next_1", "url": "https://checkout.stripe.com/c/pay/cs_next_1" })),
+                )
+                .push(
+                    client::response()
+                        .json(json!({ "id": "cs_next_2", "url": "https://checkout.stripe.com/c/pay/cs_next_2" })),
+                ),
+        )
+        .prevent_stray_requests();
+    let started = site_forms::started_token();
+    app.travel(5.seconds());
+    let book = |start: &str| {
+        json!({
+            "service": massage.id,
+            "start": start,
+            "name": "Ada",
+            "email": "ada@example.com",
+            "timezone": "UTC",
+            "website": "",
+            "started": started,
+        })
+    };
+
+    app.post(format!("/booking/{}", block.id))
+        .with_session(json!({ booking_actions::HOLD_SESSION_KEY: earlier.id }))
+        .json(book("2026-11-21T10:00:00Z"))
+        .await
+        .assert_ok();
+    app.post(format!("/booking/{}", block.id))
+        .with_session(json!({ booking_actions::HOLD_SESSION_KEY: stuck.id }))
+        .json(book("2026-11-22T10:00:00Z"))
+        .await
+        .assert_ok();
+
+    assert_eq!(reload(&earlier).await.status, BookingStatus::Expired);
+    assert_eq!(order_of(&earlier).await.status, OrderStatus::Cancelled);
+    assert_eq!(reload(&stuck).await.status, BookingStatus::PendingPayment);
+    assert_eq!(sent(&http, "POST", "/v1/checkout/sessions").len(), 2);
+}
+
+async fn held_booking_at(session_id: &str, start: &str) -> Booking {
+    let booking = booking_actions::create(
+        Some(&service(true).await),
+        at(start),
+        BookingDetails::default(),
+        None,
+        BookingActor::Customer,
+    )
+    .await
+    .unwrap();
+    Order::query()
+        .filter(Order::id.eq(booking.order_id.unwrap()))
+        .update()
+        .stripe_session_id(Some(session_id.to_owned()))
+        .await
+        .unwrap();
+
+    booking
+}
+
+#[laravel::test]
+async fn a_payment_confirmed_twice_at_once_is_announced_once(app: Application) {
+    setup(&app);
+    open_booking_hours().await;
+    connect_stripe().await;
+    let booking = held_booking("cs_twice").await;
+    let order = order_of(&booking).await;
+    let mail = mail::fake();
+
+    let (first, second) = tokio::join!(
+        booking_actions::confirm_payment(&order),
+        booking_actions::confirm_payment(&order)
+    );
+
+    assert!(first.unwrap() && second.unwrap());
+    assert_eq!(reload(&booking).await.status, BookingStatus::Confirmed);
+    mail.assert_queued_times::<BookingUpdate>(1);
+}
+
+#[laravel::test]
+async fn lapsed_holds_are_left_to_stripe_while_it_is_connected(app: Application) {
+    setup(&app);
+    open_booking_hours().await;
+    connect_stripe().await;
+    let booking = held_booking("cs_lapsed").await;
+    app.travel(41.minutes());
+
+    assert_eq!(booking_actions::release_lapsed_holds().await.unwrap(), 0);
+    assert_eq!(reload(&booking).await.status, BookingStatus::PendingPayment);
+}

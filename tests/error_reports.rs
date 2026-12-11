@@ -8,6 +8,8 @@ use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
+mod support;
+
 const SLACK: &str = "https://93.184.216.34/services/T/B/x";
 
 async fn developer() -> User {
@@ -400,4 +402,98 @@ async fn the_error_log_tab_counts_unresolved_errors(app: Application) {
 
     assert_eq!(tab["badge"], 2);
     assert_eq!(section["badge"], 2);
+}
+
+#[laravel::test]
+async fn captured_errors_keep_their_causes_and_long_messages_are_cut(_: Application) {
+    let io = std::io::Error::other("disk full");
+    let wrapped = laravel::Error::from(io).context("Saving the upload");
+    let report = error_reports::capture(&wrapped);
+    assert_eq!(report.trace, ["Caused by: disk full"]);
+
+    let long = error_reports::capture(&laravel::Error::msg("x".repeat(6000)));
+    assert_eq!(long.message.chars().count(), 5000);
+    assert!(long.message.ends_with("x…"));
+
+    let dependency = error_reports::capture(&laravel::Error::msg(
+        "panic at /home/deploy/.cargo/registry/src/index.crates.io-0000/serde-1.0.0/src/de.rs:7:3: oops",
+    ));
+    assert_eq!(
+        (dependency.file.as_str(), dependency.line),
+        ("serde-1.0.0/src/de.rs", 7)
+    );
+}
+
+#[laravel::test]
+async fn a_panic_with_no_known_location_is_recorded_as_unknown(_: Application) {
+    laravel::task::background(async {
+        if laravel::now().year() > 0 {
+            std::panic::resume_unwind(Box::new("lost track".to_owned()));
+        }
+        Ok(())
+    })
+    .unwrap();
+
+    let mut recorded = None;
+    for _ in 0..50 {
+        recorded = ErrorLog::query().first().await.unwrap();
+        if recorded.is_some() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    let recorded = recorded.expect("the panic was recorded");
+    assert_eq!((recorded.file.as_str(), recorded.line), ("unknown", 0));
+    assert_eq!(recorded.message, "panic: lost track");
+}
+
+#[laravel::test]
+async fn a_report_that_cannot_be_recorded_is_logged(_: Application) {
+    let logs = support::capture_logs();
+    laravel::db::query!("DROP TABLE error_logs").statement().await.unwrap();
+
+    laravel::report(laravel::Error::msg("The cache went away"));
+
+    for _ in 0..50 {
+        if !logs.lines_containing("could not record an error").is_empty() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    assert_eq!(
+        logs.lines_containing("the error log could not record an error").len(),
+        1
+    );
+}
+
+#[laravel::test]
+async fn a_test_report_lists_every_route_that_failed(_: Application) {
+    let closed_port = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    save(json!({
+        "mail_host": "127.0.0.1",
+        "mail_port": closed_port,
+        "mail_username": "postmaster",
+        "mail_password": "secret-12345678",
+        "mail_from_address": "owner@acme.test",
+    }))
+    .await;
+    let http = client::fake().with(SLACK, client::response().status(500).body("no"));
+
+    let failures = error_reports::send_test(&error_reports::Routes {
+        email: Some("dev@example.com".to_owned()),
+        slack: Some(SLACK.to_owned()),
+    })
+    .await;
+
+    assert_eq!(failures.len(), 2, "{failures:?}");
+    http.assert_sent(|request| {
+        let payload: Value = serde_json::from_slice(request.body()).unwrap();
+        let blocks = payload["blocks"].as_array().unwrap();
+
+        blocks.len() == 3 && !payload.to_string().contains("Open the error log")
+    });
 }
