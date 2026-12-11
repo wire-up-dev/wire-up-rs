@@ -34,7 +34,15 @@ impl Window {
         }
     }
 
-    fn series<N>(&self, moments: impl IntoIterator<Item = (Timestamp, N)>) -> Vec<Value>
+    pub const fn from(&self) -> Timestamp {
+        self.from
+    }
+
+    pub const fn until(&self) -> Timestamp {
+        self.until
+    }
+
+    pub fn series<N>(&self, moments: impl IntoIterator<Item = (Timestamp, N)>) -> Vec<Value>
     where
         N: Default + Copy + std::ops::AddAssign + Into<Value>,
     {

@@ -7,6 +7,7 @@ export interface ToastOptions {
     text: string;
     variant?: ToastVariant;
     duration?: number;
+    action?: { label: string; run: () => void };
 }
 
 export interface ToastItem extends ToastOptions {

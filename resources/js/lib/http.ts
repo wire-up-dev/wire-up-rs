@@ -30,9 +30,15 @@ function settle<T>(status: number, statusText: string, payload: T & ErrorPayload
     return payload;
 }
 
-export async function sendJson<T>(method: string, url: string, body?: Record<string, unknown>): Promise<T> {
+export async function sendJson<T>(
+    method: string,
+    url: string,
+    body?: Record<string, unknown>,
+    keepalive = false,
+): Promise<T> {
     const response = await fetch(url, {
         method,
+        keepalive,
         headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-XSRF-TOKEN': xsrfToken() },
         body: body === undefined ? undefined : JSON.stringify(body),
     });
@@ -45,8 +51,8 @@ export function getJson<T>(url: string): Promise<T> {
     return sendJson<T>('GET', url);
 }
 
-export function postJson<T>(url: string, body: Record<string, unknown>): Promise<T> {
-    return sendJson<T>('POST', url, body);
+export function postJson<T>(url: string, body: Record<string, unknown>, keepalive = false): Promise<T> {
+    return sendJson<T>('POST', url, body, keepalive);
 }
 
 export function uploadForm<T>(url: string, form: FormData, onProgress?: (fraction: number) => void): Promise<T> {

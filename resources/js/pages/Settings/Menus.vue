@@ -5,7 +5,6 @@ import { computed, ref } from 'vue';
 import SettingsTabs from '@/components/admin/SettingsTabs.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { warnWhenDirty } from '@/lib/dirty';
-import { modal } from '@/lib/modals';
 import {
     Badge,
     Breadcrumbs,
@@ -18,8 +17,6 @@ import {
     Input,
     Label,
     Link,
-    Modal,
-    ModalClose,
     Select,
     SelectOption,
     Switch,
@@ -27,6 +24,7 @@ import {
     Tooltip,
 } from '@/components/ui';
 import type { IconName } from '@/components/ui/icons';
+import { toast } from '@/lib/toast';
 
 type ItemType = 'page' | 'link' | 'heading' | 'account';
 
@@ -142,36 +140,30 @@ function addMenu(): void {
     });
 }
 
-const removing = ref<{ menu: Menu; item: MenuItem } | null>(null);
-const removingMenu = ref<Menu | null>(null);
+function removeItem(menu: Menu, item: MenuItem): void {
+    const items = menu.items[locale.value] ?? [];
+    const index = items.indexOf(item);
+    items.splice(index, 1);
 
-function confirmRemoveItem(menu: Menu, item: MenuItem): void {
-    removing.value = { menu, item };
-    modal('remove-item').show();
+    toast({
+        text: `${itemTitle(item)} removed.`,
+        duration: 6000,
+        action: { label: 'Undo', run: () => items.splice(Math.min(index, items.length), 0, item) },
+    });
 }
 
-function removeItem(): void {
-    if (removing.value) {
-        const items = removing.value.menu.items[locale.value] ?? [];
-        items.splice(items.indexOf(removing.value.item), 1);
+function removeMenu(menu: Menu): void {
+    if (menu.builtin) {
+        return;
     }
+    const index = indexOf(menu);
+    form.menus.splice(index, 1);
 
-    removing.value = null;
-    modal('remove-item').close();
-}
-
-function confirmRemoveMenu(menu: Menu): void {
-    removingMenu.value = menu;
-    modal('remove-menu').show();
-}
-
-function removeMenu(): void {
-    if (removingMenu.value && !removingMenu.value.builtin) {
-        form.menus.splice(indexOf(removingMenu.value), 1);
-    }
-
-    removingMenu.value = null;
-    modal('remove-menu').close();
+    toast({
+        text: `${menu.name !== '' ? menu.name : 'Menu'} deleted.`,
+        duration: 6000,
+        action: { label: 'Undo', run: () => form.menus.splice(Math.min(index, form.menus.length), 0, menu) },
+    });
 }
 
 const itemTitle = (item: MenuItem): string =>
@@ -307,7 +299,7 @@ function update(): void {
                                     variant="subtle"
                                     icon="trash"
                                     tooltip="Delete menu"
-                                    @click="confirmRemoveMenu(menu)"
+                                    @click="removeMenu(menu)"
                                 />
                             </template>
                         </div>
@@ -379,7 +371,7 @@ function update(): void {
                                         square
                                         icon="x-mark"
                                         tooltip="Remove"
-                                        @click="confirmRemoveItem(menu, item)"
+                                        @click="removeItem(menu, item)"
                                     />
                                 </div>
 
@@ -571,37 +563,5 @@ function update(): void {
                 </div>
             </div>
         </form>
-
-        <Modal name="remove-item" heading="Remove menu item?" class="min-w-sm">
-            <Text>
-                {{
-                    removing && removing.item.label !== ''
-                        ? `“${removing.item.label}” will be removed from this menu.`
-                        : 'This item will be removed from this menu.'
-                }}
-            </Text>
-            <div class="mt-6 flex justify-end gap-2">
-                <ModalClose>
-                    <Button variant="ghost">Cancel</Button>
-                </ModalClose>
-                <Button variant="danger" @click="removeItem">Remove</Button>
-            </div>
-        </Modal>
-
-        <Modal name="remove-menu" heading="Delete menu?" class="min-w-sm">
-            <Text>
-                {{
-                    removingMenu && removingMenu.name !== ''
-                        ? `“${removingMenu.name}” and all of its items will be deleted.`
-                        : 'This menu and all of its items will be deleted.'
-                }}
-            </Text>
-            <div class="mt-6 flex justify-end gap-2">
-                <ModalClose>
-                    <Button variant="ghost">Cancel</Button>
-                </ModalClose>
-                <Button variant="danger" @click="removeMenu">Delete</Button>
-            </div>
-        </Modal>
     </AdminLayout>
 </template>

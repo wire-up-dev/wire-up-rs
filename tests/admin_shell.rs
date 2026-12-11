@@ -115,7 +115,14 @@ async fn search_finds_what_the_user_may_open(app: Application) {
     assert!(group(&places, "Go to").is_none());
 
     let everything = app.get("/admin/search").acting_as(&editor).await.json();
-    assert_eq!(everything["groups"].as_array().unwrap().len(), 1);
+    assert_eq!(everything["groups"].as_array().unwrap().len(), 2);
+    let actions = group(&everything, "Actions").unwrap();
+    assert!(actions.iter().any(|action| action["url"] == "/admin/pages#add-new"));
+    assert!(actions.iter().any(|action| action["url"] == "#media"));
+    assert!(!actions.iter().any(|action| action["url"] == "/admin/users#add-new"));
+
+    let for_owner = app.get("/admin/search?q=new%20user").acting_as(&owner).await.json();
+    assert_eq!(labels(group(&for_owner, "Actions").unwrap()), ["New user"]);
 }
 
 #[laravel::test]

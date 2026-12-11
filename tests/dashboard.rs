@@ -1,6 +1,6 @@
-use app::models::{Booking, Order, OrderStatus, Page, Record, RecordType, Role, Submission, User};
+use app::models::{Booking, Media, Order, OrderStatus, Page, PageView, Record, RecordType, Role, Submission, User};
 use app::services::{settings, system_health, visitor_counter};
-use laravel::db::{self, values};
+use laravel::db::{self, Json, values};
 use laravel::model::create;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
@@ -115,6 +115,37 @@ async fn the_dashboard_counts_live_content_and_lists_each_content_type(app: Appl
             .iter()
             .any(|stat| stat["key"] == "pages")
     );
+}
+
+#[laravel::test]
+async fn stat_cards_carry_a_seven_day_trend_ending_today(app: Application) {
+    Page::factory().published().create().await.unwrap();
+    Submission::factory().create().await.unwrap();
+    Media::factory().create().await.unwrap();
+    create!(PageView::factory() { views: 5 }).await.unwrap();
+
+    let trends = visit(&app, &user_with("owner").await).await["stats"]["trends"].clone();
+    let today = laravel::now().date().to_string();
+
+    for key in ["published", "unread", "media", "online"] {
+        let series = trends[key].as_array().unwrap();
+        assert_eq!(series.len(), 7, "{key}");
+        assert_eq!(series[6]["date"], today.as_str(), "{key}");
+    }
+    assert_eq!(trends["published"][6]["value"], 1);
+    assert_eq!(trends["unread"][6]["value"], 1);
+    assert_eq!(trends["media"][6]["value"], 1);
+    assert_eq!(trends["online"][6]["value"], 5);
+    assert_eq!(trends["online"][5]["value"], 0);
+
+    let pages_only = Role::factory()
+        .state(|role, _| role.abilities(Json(vec!["pages.view".to_owned()])))
+        .create()
+        .await
+        .unwrap();
+    let writer = create!(User::factory().role(&pages_only) {}).await.unwrap();
+    let without_inbox = visit(&app, &writer).await;
+    assert_eq!(without_inbox["stats"]["trends"]["unread"], Value::Null);
 }
 
 #[laravel::test]

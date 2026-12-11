@@ -20,9 +20,10 @@ use crate::services::bookings::{self, BookingSettings};
 use crate::services::content_actions::status_json;
 use crate::services::media_store::readable_size;
 use crate::services::role_presets::DEVELOPER;
+use crate::services::site_activity::Window;
 use crate::services::site_settings::SiteSettings;
 use crate::services::user_guard::UserGuard;
-use crate::services::{shop, stripe, system_health, viewer_clock, visitor_counter};
+use crate::services::{shop, stripe, system_health, viewer_clock, visitor_counter, visitor_stats};
 
 const LIST_SIZE: u64 = 5;
 const ACTIVITY_SIZE: u64 = 8;
@@ -289,7 +290,56 @@ async fn online_users(viewer: &User) -> laravel::Result<Vec<User>> {
     query.order_by(User::last_seen_at.desc()).limit(8).get().await
 }
 
-async fn stats(viewer: User, can_inbox: bool) -> laravel::Result<Value> {
+const TREND_DAYS: i64 = 7;
+
+async fn trends(can_inbox: bool, zone: TimeZone) -> laravel::Result<Value> {
+    let end = viewer_clock::today(&zone);
+    let start = end - (TREND_DAYS - 1).days();
+    let window = Window::new(start, end, zone);
+    let (from, until) = (window.from(), window.until());
+
+    let pages = Page::query()
+        .filter(Page::status.eq(ContentStatus::Published) & Page::published_at.ge(from) & Page::published_at.lt(until))
+        .get()
+        .await?;
+    let records = Record::query()
+        .filter(
+            Record::status.eq(ContentStatus::Published)
+                & Record::published_at.ge(from)
+                & Record::published_at.lt(until),
+        )
+        .get()
+        .await?;
+    let published = pages
+        .iter()
+        .filter_map(|page| page.published_at)
+        .chain(records.iter().filter_map(|record| record.published_at))
+        .map(|at| (at, 1_u64));
+
+    let messages = if can_inbox {
+        let rows = Submission::query()
+            .filter(Submission::created_at.ge(from) & Submission::created_at.lt(until))
+            .get()
+            .await?;
+        Some(window.series(rows.iter().map(|row| (row.created_at, 1_u64))))
+    } else {
+        None
+    };
+    let uploads = Media::query()
+        .filter(Media::created_at.ge(from) & Media::created_at.lt(until))
+        .get()
+        .await?;
+    let views = visitor_stats::report(start, end).await?;
+
+    Ok(json!({
+        "published": window.series(published),
+        "unread": messages,
+        "media": window.series(uploads.iter().map(|media| (media.created_at, 1_u64))),
+        "online": views["series"],
+    }))
+}
+
+async fn stats(viewer: User, can_inbox: bool, zone: TimeZone) -> laravel::Result<Value> {
     let published =
         Record::query().filter(live::<Record>()).count().await? + Page::query().filter(live::<Page>()).count().await?;
     let media_bytes: i64 = Media::query().sum(Media::size).await?.unwrap_or_default();
@@ -301,6 +351,7 @@ async fn stats(viewer: User, can_inbox: bool) -> laravel::Result<Value> {
         "media_count": Media::query().count().await?,
         "media_size": readable_size(u64::try_from(media_bytes).unwrap_or_default()),
         "online": online,
+        "trends": trends(can_inbox, zone).await?,
     }))
 }
 
@@ -329,6 +380,7 @@ pub async fn show(auth: Auth<User>, headers: HeaderMap) -> laravel::Result<Inert
     let viewer = auth.user().await?.ok_or_else(|| laravel::abort(403))?;
     let settings = SiteSettings::current().await?;
     let order_zone = viewer_clock::zone(&headers);
+    let stats_zone = order_zone.clone();
     let shows_inbox = Submission::inbox_in_use().await?;
     let can_inbox = shows_inbox && viewer.may("inbox.view").await?;
     let is_developer = viewer.may(DEVELOPER).await?;
@@ -367,7 +419,7 @@ pub async fn show(auth: Auth<User>, headers: HeaderMap) -> laravel::Result<Inert
                 "online_users": can_users,
             }),
             health => inertia::defer(move || when_allowed(is_developer, health())).group("summary"),
-            stats => inertia::defer(move || stats(stats_viewer, can_inbox)).group("summary"),
+            stats => inertia::defer(move || stats(stats_viewer, can_inbox, stats_zone)).group("summary"),
             content => inertia::defer(move || async move { content_stats(&content_viewer).await }).group("summary"),
             activity => inertia::defer(move || async move {
                 if can_activity {

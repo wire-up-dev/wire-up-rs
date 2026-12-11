@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3';
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import BulkBar from '@/components/admin/BulkBar.vue';
+import EmptyState from '@/components/admin/EmptyState.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { modal } from '@/lib/modals';
 import { useSelection } from '@/lib/selection';
@@ -53,6 +54,8 @@ const props = defineProps<{
     filters: Filters;
     can: { delete: boolean };
 }>();
+
+const filtered = computed(() => props.filters.q !== '' || props.filters.status !== '');
 
 const base = '/admin/inbox';
 const search = ref(props.filters.q);
@@ -265,6 +268,12 @@ function destroy(): void {
                     </TableRow>
                 </TableRows>
             </Table>
+            <EmptyState
+                v-if="submissions.data.length === 0"
+                icon="inbox"
+                :heading="filtered ? 'Nothing matches' : 'No messages yet'"
+                :text="filtered ? 'Try another search or filter.' : 'Form submissions show up here.'"
+            />
         </div>
 
         <Modal v-if="can.delete" name="bulk-delete" heading="Delete the selected messages?" class="min-w-88">

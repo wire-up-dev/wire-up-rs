@@ -6,9 +6,9 @@ use crate::http::handlers::{
     access_tokens, account, admin, admin_account, admin_placeholders, admin_search, analytics, app_integrations, auth,
     backups, block_sources, booking_settings, booking_site, bookings_admin, categories, content_types, cookie_consent,
     dashboard, design, error_reports, export_import, forms, general_settings, help, identity, images, inbox,
-    integrations, media, menus, monitoring, orders_admin, pages, passkeys, record_library, records, redirects, roles,
-    shop_settings, shop_site, site, social, stripe_integration, translations, ui, updates, users, visitor_stats,
-    webhooks,
+    integrations, media, menus, monitoring, orders_admin, pages, passkeys, presence, record_library, records,
+    redirects, roles, shop_settings, shop_site, site, social, stripe_integration, translations, ui, updates, users,
+    visitor_stats, webhooks,
 };
 use crate::http::middleware::{SECURITY_PATH, cache_public_pages, only_admins, redirect_signed_in, require_two_factor};
 
@@ -96,6 +96,7 @@ pub fn routes(route: &mut Router) {
             route.get("/admin", dashboard::show);
             route.post("/admin/dashboard/dismiss-failed-jobs", dashboard::dismiss_failed_jobs);
             route.get("/admin/search", admin_search::search);
+            route.post("/admin/presence", presence::heartbeat);
             route.get("/admin/block-sources", block_sources::index);
             route.get("/admin/block-sources/{type}/{id}", block_sources::show);
             route.get("/admin/blocks/{block}", block_sources::copy);

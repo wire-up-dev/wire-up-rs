@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { router, useForm } from '@inertiajs/vue3';
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
+import EmptyState from '@/components/admin/EmptyState.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { modal } from '@/lib/modals';
 import {
@@ -52,6 +53,8 @@ const props = defineProps<{
     mail_configured: boolean;
     can_create: boolean;
 }>();
+
+const filtered = computed(() => props.filters.q !== '' || props.filters.status !== '');
 
 const search = ref(props.filters.q);
 const status = ref(props.filters.status);
@@ -213,6 +216,12 @@ function impersonate(user: UserRow): void {
                     </TableRow>
                 </TableRows>
             </Table>
+            <EmptyState
+                v-if="users.data.length === 0"
+                icon="users"
+                :heading="filtered ? 'Nothing matches' : 'No users yet'"
+                :text="filtered ? 'Try another search or filter.' : undefined"
+            />
         </div>
 
         <Modal name="add-new" heading="Add a new user" class="md:w-96">

@@ -12,7 +12,18 @@ void createInertiaApp({
     serverHead: true,
     layout: (name) => (standalone.has(name) ? null : AdminShell),
     progress: {
-        color: '#2563eb',
+        color: '#f25a1f',
+    },
+    defaults: {
+        visitOptions: (_href, options) => ({
+            ...options,
+            viewTransition:
+                options.viewTransition ||
+                (options.method === 'get' &&
+                    !options.only?.length &&
+                    !options.except?.length &&
+                    !options.preserveState),
+        }),
     },
 });
 

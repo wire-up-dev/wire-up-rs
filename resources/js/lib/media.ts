@@ -38,6 +38,7 @@ interface LibraryRequest {
     selected: MediaItem[];
     private: boolean;
     resolve: ((media: MediaItem[] | null) => void) | null;
+    pendingFiles: File[];
 }
 
 export const mediaLibrary = reactive<LibraryRequest>({
@@ -48,6 +49,7 @@ export const mediaLibrary = reactive<LibraryRequest>({
     selected: [],
     private: false,
     resolve: null,
+    pendingFiles: [],
 });
 
 export function selectMedia(options: MediaLibraryOptions = {}): Promise<MediaItem[] | null> {
@@ -78,6 +80,14 @@ export function openMediaGallery(): void {
         private: false,
         resolve: null,
     });
+}
+
+export function uploadToLibrary(files: File[]): void {
+    if (!mediaLibrary.open) {
+        openMediaGallery();
+    }
+
+    mediaLibrary.pendingFiles = files;
 }
 
 export function closeMediaLibrary(media: MediaItem[] | null = null): void {

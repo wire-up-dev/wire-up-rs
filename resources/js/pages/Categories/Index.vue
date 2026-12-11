@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { router, useForm } from '@inertiajs/vue3';
 import { ref, watch } from 'vue';
+import EmptyState from '@/components/admin/EmptyState.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { modal } from '@/lib/modals';
 import {
@@ -164,6 +165,21 @@ function destroy(): void {
                     </TableRow>
                 </TableRows>
             </Table>
+            <EmptyState
+                v-if="categories.data.length === 0"
+                icon="tag"
+                :heading="filters.q !== '' ? 'Nothing matches' : 'No categories yet'"
+                :text="filters.q !== '' ? 'Try another search.' : 'Group pages and records by topic.'"
+            >
+                <Button
+                    v-if="filters.q === '' && can.create"
+                    variant="primary"
+                    icon="plus"
+                    @click="modal('add-new').show()"
+                >
+                    Add category
+                </Button>
+            </EmptyState>
         </div>
 
         <Modal v-if="can.create" name="add-new" heading="Add a new category" class="md:w-96">

@@ -1,8 +1,9 @@
 use laravel::auth::Auth;
 use laravel::prelude::*;
+use laravel::str::Str;
 use serde_json::{Value, json};
 
-use crate::localization::{self, t};
+use crate::localization::{self, t, t_with};
 use crate::models::{Booking, HasPublishing, HasTranslations, Page, Record, RecordType, Submission, User};
 use crate::services::admin_shell::{self, Access, settings_sections};
 use crate::services::bookings::{self, BookingSettings};
@@ -386,6 +387,60 @@ async fn places(access: &Access, record_types: &[RecordType]) -> laravel::Result
     Ok(places)
 }
 
+async fn actions(access: &Access, record_types: &[RecordType]) -> laravel::Result<Vec<Place>> {
+    let description = t("Action").await;
+    let action = |label: String, icon, keywords, url: String, allowed| Place {
+        label,
+        description: description.clone(),
+        icon,
+        keywords,
+        url,
+        allowed,
+    };
+    let mut actions = vec![action(
+        t("New page").await,
+        "plus",
+        "add create page",
+        "/admin/pages#add-new".to_owned(),
+        access.can("pages.create"),
+    )];
+    for record_type in record_types {
+        let singular = record_type.display_name().await?.singular();
+        actions.push(action(
+            t_with("New :name", &[("name", &singular.to_lowercase())]).await,
+            "plus",
+            "add create record",
+            format!("/admin/records/{}#add-new", record_type.key),
+            access.can(&format!("records.{}.create", record_type.key)),
+        ));
+    }
+    actions.extend([
+        action(
+            t("New user").await,
+            "user-plus",
+            "add invite create user",
+            "/admin/users#add-new".to_owned(),
+            access.can("users.create"),
+        ),
+        action(
+            t("Upload media").await,
+            "arrow-up-tray",
+            "add image file photo media library",
+            "#media".to_owned(),
+            true,
+        ),
+        action(
+            t("Switch light or dark mode").await,
+            "moon",
+            "appearance theme dark light",
+            "#appearance".to_owned(),
+            true,
+        ),
+    ]);
+
+    Ok(actions)
+}
+
 pub async fn search(auth: Auth<User>, Query(query): Query<SearchQuery>) -> laravel::Result<Json<Value>> {
     let user = auth.user().await?.ok_or_else(|| laravel::abort(403))?;
     let access = Access::of(&user).await?;
@@ -417,19 +472,24 @@ pub async fn search(auth: Auth<User>, Query(query): Query<SearchQuery>) -> larav
     }
 
     let needle = term.to_lowercase();
-    let destinations = places(&access, &record_types)
-        .await?
-        .into_iter()
-        .filter(|place| place.allowed)
-        .filter(|place| {
-            needle.is_empty()
-                || format!("{} {} {}", place.label, place.description, place.keywords)
-                    .to_lowercase()
-                    .contains(&needle)
-        })
-        .map(|place| result(place.label, place.description, place.icon, place.url))
-        .collect();
-    groups.extend(group(t("Go to").await, destinations));
+    let matching = |places: Vec<Place>| -> Vec<Value> {
+        places
+            .into_iter()
+            .filter(|place| place.allowed)
+            .filter(|place| {
+                needle.is_empty()
+                    || format!("{} {} {}", place.label, place.description, place.keywords)
+                        .to_lowercase()
+                        .contains(&needle)
+            })
+            .map(|place| result(place.label, place.description, place.icon, place.url))
+            .collect()
+    };
+    groups.extend(group(
+        t("Actions").await,
+        matching(actions(&access, &record_types).await?),
+    ));
+    groups.extend(group(t("Go to").await, matching(places(&access, &record_types).await?)));
 
     Ok(Json(json!({ "groups": groups })))
 }

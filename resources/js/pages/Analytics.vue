@@ -10,6 +10,7 @@ import {
     Callout,
     Card,
     Chart,
+    CountUp,
     DatePicker,
     Heading,
     Icon,
@@ -232,9 +233,7 @@ watch(range, (value) => {
                                     <Icon :name="card.icon" class="size-6" />
                                 </div>
                                 <div class="min-w-0">
-                                    <Heading size="xl" class="tabular-nums">{{
-                                        number.format(totals[card.key])
-                                    }}</Heading>
+                                    <Heading size="xl"><CountUp :value="totals[card.key]" /></Heading>
                                     <Subheading>{{ card.label }}</Subheading>
                                 </div>
                             </Card>
@@ -326,7 +325,7 @@ watch(range, (value) => {
                     <Card v-if="!google" class="space-y-4" data-page-views>
                         <div class="flex items-baseline justify-between gap-3">
                             <Heading size="lg">Page views</Heading>
-                            <Heading size="xl" class="tabular-nums">{{ number.format(visitors.views) }}</Heading>
+                            <Heading size="xl"><CountUp :value="visitors.views" /></Heading>
                         </div>
                         <Chart
                             :value="visitors.series"
@@ -416,7 +415,7 @@ watch(range, (value) => {
                                     <Icon :name="item.icon" class="size-6" />
                                 </div>
                                 <div class="min-w-0">
-                                    <Heading size="xl" class="truncate tabular-nums">{{ item.value }}</Heading>
+                                    <Heading size="xl" class="truncate"><CountUp :value="item.value" /></Heading>
                                     <Subheading class="truncate">
                                         {{ item.label }}<template v-if="item.detail"> · {{ item.detail }}</template>
                                     </Subheading>

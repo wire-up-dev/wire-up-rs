@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3';
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
+import EmptyState from '@/components/admin/EmptyState.vue';
 import StatusBadge from '@/components/admin/StatusBadge.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import {
@@ -54,6 +55,8 @@ const props = defineProps<{
 }>();
 
 const base = '/admin/orders';
+const filtered = computed(() => props.filters.q !== '' || props.filters.status !== '');
+
 const search = ref(props.filters.q);
 const status = ref(props.filters.status);
 
@@ -232,11 +235,14 @@ function cancel(row: OrderRow): void {
                             </Dropdown>
                         </TableCell>
                     </TableRow>
-                    <TableRow v-if="orders.data.length === 0">
-                        <TableCell colspan="6" class="text-center text-zinc-500">No orders yet.</TableCell>
-                    </TableRow>
                 </TableRows>
             </Table>
+            <EmptyState
+                v-if="orders.data.length === 0"
+                icon="shopping-bag"
+                :heading="filtered ? 'Nothing matches' : 'No orders yet'"
+                :text="filtered ? 'Try another search or filter.' : 'Orders from the shop show up here.'"
+            />
         </div>
     </AdminLayout>
 </template>

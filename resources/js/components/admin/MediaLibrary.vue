@@ -17,6 +17,7 @@ import {
     Switch,
     Text,
 } from '@/components/ui';
+import EmptyState from '@/components/admin/EmptyState.vue';
 import PexelsBrowser from '@/components/admin/PexelsBrowser.vue';
 import { analyzeFile, fileMd5 } from '@/lib/file-analysis';
 import { getJson, postJson, sendJson, uploadForm, ValidationFailed } from '@/lib/http';
@@ -388,6 +389,16 @@ function pick(event: Event) {
     input.value = '';
 }
 
+watch(
+    () => mediaLibrary.pendingFiles,
+    (files) => {
+        if (files.length > 0) {
+            mediaLibrary.pendingFiles = [];
+            void upload(files);
+        }
+    },
+);
+
 function drop(event: DragEvent) {
     dragging.value = false;
 
@@ -736,11 +747,17 @@ onBeforeUnmount(() => {
                         </span>
                     </button>
 
-                    <div v-if="loaded && items.length === 0" class="col-span-full py-10 text-center">
-                        <Text variant="subtle">{{
-                            usage === 'unused' ? 'Every file is in use.' : 'No media found.'
-                        }}</Text>
-                    </div>
+                    <EmptyState
+                        v-if="loaded && items.length === 0"
+                        class="col-span-full"
+                        icon="photo"
+                        :heading="usage === 'unused' ? 'Every file is in use' : 'No media found'"
+                        :text="
+                            usage === 'unused' || search !== '' || typeFilter !== ''
+                                ? undefined
+                                : 'Drop files anywhere to upload.'
+                        "
+                    />
 
                     <div v-if="hasMore" ref="sentinel" class="col-span-full h-px" />
                 </div>

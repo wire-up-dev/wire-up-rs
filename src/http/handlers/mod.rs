@@ -34,6 +34,7 @@ pub mod monitoring;
 pub mod orders_admin;
 pub mod pages;
 pub mod passkeys;
+pub mod presence;
 pub mod record_library;
 pub mod records;
 pub mod redirects;

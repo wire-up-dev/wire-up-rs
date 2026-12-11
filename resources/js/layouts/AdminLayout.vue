@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { Head, router } from '@inertiajs/vue3';
 import { computed } from 'vue';
-import logoDark from '@/../images/logo-icon-dark.svg';
-import logoLight from '@/../images/logo-icon-light.svg';
+import logo from '@/../images/logo-icon.svg';
+import EditingPresence from '@/components/admin/EditingPresence.vue';
+import { forgetRecent } from '@/components/admin/recent';
+import { modal } from '@/lib/modals';
 import {
     Dropdown,
     Header,
@@ -41,6 +43,7 @@ function select(item: AdminNavItem) {
 }
 
 function logout() {
+    forgetRecent();
     router.post('/logout');
 }
 </script>
@@ -51,7 +54,7 @@ function logout() {
     <div class="flex min-h-screen bg-white dark:bg-zinc-800">
         <Sidebar class="border-r border-zinc-200 bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900">
             <SidebarHeader>
-                <SidebarBrand name="Wire Up" href="/" :logo="logoLight" :logo-dark="logoDark" external />
+                <SidebarBrand name="Wire Up" href="/" :logo="logo" external />
                 <SidebarCollapse />
             </SidebarHeader>
             <SidebarNav v-if="admin">
@@ -107,6 +110,7 @@ function logout() {
                 <SidebarToggle />
                 <slot name="header" />
                 <Spacer />
+                <EditingPresence class="me-3" />
                 <ModalTrigger name="admin-search" shortcut="cmd.k">
                     <button
                         type="button"
@@ -138,6 +142,9 @@ function logout() {
                         <MenuSeparator />
                         <MenuItem icon="user" icon-variant="outline" href="/admin/account">Account</MenuItem>
                         <MenuItem icon="information-circle" icon-variant="outline" href="/admin/help">Help</MenuItem>
+                        <MenuItem icon="command-line" icon-variant="outline" @select="modal('shortcuts').show()">
+                            Keyboard shortcuts
+                        </MenuItem>
                         <MenuSeparator />
                         <MenuItem icon="arrow-right-start-on-rectangle" icon-variant="outline" @select="logout">
                             Log out

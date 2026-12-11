@@ -2,7 +2,7 @@
 import { usePage } from '@inertiajs/vue3';
 import { watch } from 'vue';
 import { cn } from '@/lib/cn';
-import { dismissToast, toastFlash, toasts, type FlashToast, type ToastVariant } from '@/lib/toast';
+import { dismissToast, toastFlash, toasts, type FlashToast, type ToastItem, type ToastVariant } from '@/lib/toast';
 import Icon from './Icon.vue';
 import type { IconName } from './icons';
 
@@ -30,6 +30,11 @@ const icons: Record<ToastVariant, { name: IconName; class: string }> = {
 const page = usePage<{ toast?: FlashToast | null }>();
 
 watch(() => page.props.toast, toastFlash, { immediate: true });
+
+function runAction(item: ToastItem) {
+    item.action?.run();
+    dismissToast(item.id);
+}
 </script>
 
 <template>
@@ -48,7 +53,7 @@ watch(() => page.props.toast, toastFlash, { immediate: true });
             <div
                 v-for="item in toasts"
                 :key="item.id"
-                class="pointer-events-auto flex w-full items-start gap-3 rounded-lg border border-zinc-200 bg-white p-4 shadow-lg dark:border-white/10 dark:bg-zinc-700"
+                class="pointer-events-auto relative flex w-full items-start gap-3 overflow-hidden rounded-lg border border-zinc-200 bg-white p-4 shadow-lg dark:border-white/10 dark:bg-zinc-700"
                 role="status"
             >
                 <Icon
@@ -63,6 +68,14 @@ watch(() => page.props.toast, toastFlash, { immediate: true });
                     <div class="text-sm text-zinc-600 dark:text-zinc-300">{{ item.text }}</div>
                 </div>
                 <button
+                    v-if="item.action"
+                    type="button"
+                    class="-my-1 rounded-md px-1.5 py-1 text-sm font-medium text-brand hover:bg-brand/10"
+                    @click="runAction(item)"
+                >
+                    {{ item.action.label }}
+                </button>
+                <button
                     type="button"
                     class="-m-1 rounded-md p-1 text-zinc-400 hover:text-zinc-800 dark:hover:text-white"
                     aria-label="Dismiss"
@@ -70,6 +83,11 @@ watch(() => page.props.toast, toastFlash, { immediate: true });
                 >
                     <Icon name="x-mark" variant="micro" />
                 </button>
+                <span
+                    v-if="item.action && item.duration"
+                    class="absolute inset-x-0 bottom-0 h-0.5 origin-left animate-toast-timer bg-brand/60 motion-reduce:hidden"
+                    :style="{ animationDuration: `${item.duration}ms` }"
+                />
             </div>
         </TransitionGroup>
     </div>

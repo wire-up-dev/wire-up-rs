@@ -2,6 +2,7 @@
 import { router, useForm } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import BulkBar from '@/components/admin/BulkBar.vue';
+import EmptyState from '@/components/admin/EmptyState.vue';
 import LanguageCodes, { type LocaleOption } from '@/components/admin/LanguageCodes.vue';
 import StatusBadge from '@/components/admin/StatusBadge.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
@@ -86,6 +87,13 @@ const props = defineProps<{
     categories: { id: number; name: string }[];
     can: { create: boolean; edit: boolean; delete: boolean };
 }>();
+
+const filtered = computed(
+    () =>
+        props.filters.q !== '' ||
+        props.filters.status !== '' ||
+        Object.values(props.filters.f).some((value) => value !== ''),
+);
 
 const base = computed(() => `/admin/records/${props.record_type.key}`);
 
@@ -446,6 +454,16 @@ function titleOf(row: RecordRow): string {
                     </TableRow>
                 </TableRows>
             </Table>
+            <EmptyState
+                v-if="records.data.length === 0"
+                icon="rectangle-stack"
+                :heading="filtered ? 'Nothing matches' : `No ${record_type.name.toLowerCase()} yet`"
+                :text="filtered ? 'Try another search or filter.' : 'Anything you add shows up here.'"
+            >
+                <Button v-if="!filtered && can.create" variant="primary" icon="plus" @click="modal('add-new').show()">
+                    Add {{ record_type.singular.toLowerCase() }}
+                </Button>
+            </EmptyState>
         </div>
 
         <Modal name="add-new" :heading="`Add a new ${record_type.singular}`" class="md:w-96">

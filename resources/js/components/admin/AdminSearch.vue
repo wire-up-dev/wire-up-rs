@@ -1,13 +1,30 @@
 <script setup lang="ts">
-import { router } from '@inertiajs/vue3';
-import { ref, watch } from 'vue';
+import { router, usePage } from '@inertiajs/vue3';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Command, CommandHeading, CommandInput, CommandItem, CommandItems, Modal, modal } from '@/components/ui';
+import { type Appearance, applyAppearance } from '@/lib/appearance';
+import { openMediaGallery } from '@/lib/media';
+import { type RecentItem, recentItems, rememberVisit } from './recent';
 import type { SearchGroup, SearchProvider } from './search';
 
 const props = defineProps<{ search: SearchProvider }>();
 
+const page = usePage();
 const query = ref('');
 const groups = ref<SearchGroup[]>([]);
+const recent = ref<RecentItem[]>(recentItems());
+
+const shown = computed<SearchGroup[]>(() => {
+    if (query.value.trim() !== '') {
+        return groups.value;
+    }
+
+    const items = recent.value
+        .filter((item) => item.url !== page.url)
+        .map((item) => ({ ...item, description: 'Recent', icon: 'clock' as const }));
+
+    return items.length ? [{ heading: 'Recent', items }, ...groups.value] : groups.value;
+});
 
 let timer: ReturnType<typeof setTimeout> | undefined;
 let request = 0;
@@ -30,14 +47,48 @@ watch(
     { immediate: true },
 );
 
-function open(url: string) {
+function switchAppearance() {
+    const next: Appearance = document.documentElement.classList.contains('dark') ? 'light' : 'dark';
+    applyAppearance(next);
+    router.put('/admin/account/appearance', { appearance: next }, { preserveScroll: true, preserveState: true });
+}
+
+function open(target: string) {
     modal('admin-search').close();
-    router.visit(url);
+
+    if (target === '#media') {
+        openMediaGallery();
+    } else if (target === '#appearance') {
+        switchAppearance();
+    } else if (target.endsWith('#add-new')) {
+        router.visit(target.slice(0, -'#add-new'.length), {
+            onSuccess: () => void nextTick(() => modal('add-new').show()),
+        });
+    } else {
+        router.visit(target);
+    }
 }
 
 function reset() {
     query.value = '';
+    recent.value = recentItems();
 }
+
+let stopListening: (() => void) | undefined;
+
+onMounted(() => {
+    stopListening = router.on('navigate', () => {
+        const url = location.pathname;
+        setTimeout(() => {
+            if (location.pathname === url) {
+                rememberVisit(url, document.title);
+                recent.value = recentItems();
+            }
+        }, 300);
+    });
+});
+
+onBeforeUnmount(() => stopListening?.());
 </script>
 
 <template>
@@ -45,11 +96,11 @@ function reset() {
         <Command @select="open">
             <CommandInput v-model="query" placeholder="Search pages, records, users, settings…" closable />
             <CommandItems>
-                <template v-for="group in groups" :key="group.heading">
+                <template v-for="group in shown" :key="group.heading">
                     <CommandHeading>{{ group.heading }}</CommandHeading>
                     <CommandItem
                         v-for="item in group.items"
-                        :key="item.url"
+                        :key="`${group.heading}:${item.url}`"
                         :value="item.url"
                         :icon="item.icon"
                         :description="item.description"
@@ -58,7 +109,7 @@ function reset() {
                     </CommandItem>
                 </template>
                 <div
-                    v-if="groups.length === 0"
+                    v-if="shown.length === 0"
                     class="flex h-10 items-center justify-center text-sm font-medium text-zinc-500 dark:text-zinc-400"
                 >
                     No results found

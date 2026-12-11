@@ -12,12 +12,19 @@ import {
     Button,
     Callout,
     Card,
+    CountUp,
     Heading,
     Icon,
+    Sparkline,
     Subheading,
     Text,
 } from '@/components/ui';
 import type { IconName } from '@/components/ui/icons';
+
+interface TrendPoint {
+    date: string;
+    value: number;
+}
 
 interface Health {
     shows_warnings: boolean;
@@ -62,7 +69,14 @@ const props = defineProps<{
         online_users: boolean;
     };
     health?: Health | null;
-    stats?: { published: number; unread: number | null; media_count: number; media_size: string; online: number };
+    stats?: {
+        published: number;
+        unread: number | null;
+        media_count: number;
+        media_size: string;
+        online: number;
+        trends: Record<'published' | 'media' | 'online', TrendPoint[]> & { unread: TrendPoint[] | null };
+    };
     content?: { key: string; name: string; icon: IconName; total: number; published: number | null; url: string }[];
     activity?: ActivityRow[] | Edit[];
     messages?:
@@ -134,57 +148,79 @@ function plural(count: number, one: string, many: string): string {
                         </Card>
                     </template>
                     <template v-if="stats">
-                        <Card class="flex items-center gap-4">
+                        <Card class="relative flex overflow-hidden pb-8 sm:pb-9 items-center gap-4">
                             <div
                                 class="flex size-12 shrink-0 items-center justify-center rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400"
                             >
                                 <Icon name="document-check" class="size-6" />
                             </div>
                             <div class="min-w-0">
-                                <Heading size="xl" class="tabular-nums">{{ number.format(stats.published) }}</Heading>
+                                <Heading size="xl"><CountUp :value="stats.published" /></Heading>
                                 <Subheading>Published items</Subheading>
                             </div>
+                            <Sparkline
+                                :points="stats.trends.published"
+                                label="Published"
+                                class="absolute inset-x-0 bottom-0 h-10 text-sky-500 dark:text-sky-400"
+                            />
                         </Card>
                         <InertiaLink v-if="stats.unread !== null" href="/admin/inbox" prefetch class="block">
-                            <Card class="flex h-full items-center gap-4 transition hover:shadow-md">
+                            <Card
+                                class="relative flex overflow-hidden pb-8 sm:pb-9 h-full items-center gap-4 transition hover:shadow-md"
+                            >
                                 <div
                                     class="flex size-12 shrink-0 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400"
                                 >
                                     <Icon name="envelope" class="size-6" />
                                 </div>
                                 <div class="min-w-0">
-                                    <Heading size="xl" class="tabular-nums">{{ number.format(stats.unread) }}</Heading>
+                                    <Heading size="xl"><CountUp :value="stats.unread" /></Heading>
                                     <Subheading>Unread messages</Subheading>
                                 </div>
+                                <Sparkline
+                                    :points="stats.trends.unread ?? []"
+                                    label="Messages received"
+                                    class="absolute inset-x-0 bottom-0 h-10 text-amber-500 dark:text-amber-400"
+                                />
                             </Card>
                         </InertiaLink>
-                        <Card class="flex items-center gap-4">
+                        <Card class="relative flex overflow-hidden pb-8 sm:pb-9 items-center gap-4">
                             <div
                                 class="flex size-12 shrink-0 items-center justify-center rounded-xl bg-violet-500/10 text-violet-600 dark:text-violet-400"
                             >
                                 <Icon name="photo" class="size-6" />
                             </div>
                             <div class="min-w-0">
-                                <Heading size="xl" class="tabular-nums">{{ stats.media_size }}</Heading>
+                                <Heading size="xl"><CountUp :value="stats.media_size" /></Heading>
                                 <Subheading>{{ plural(stats.media_count, ':count file', ':count files') }}</Subheading>
                             </div>
+                            <Sparkline
+                                :points="stats.trends.media"
+                                label="Uploads"
+                                class="absolute inset-x-0 bottom-0 h-10 text-violet-500 dark:text-violet-400"
+                            />
                         </Card>
-                        <Card class="flex items-center gap-4">
+                        <Card class="relative flex overflow-hidden pb-8 sm:pb-9 items-center gap-4">
                             <div
                                 class="relative flex size-12 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
                             >
                                 <Icon name="users" class="size-6" />
-                                <span
-                                    v-if="stats.online > 0"
-                                    class="absolute top-2 right-2 size-2 animate-pulse rounded-full bg-emerald-500"
-                                />
+                                <span v-if="stats.online > 0" class="absolute top-2 right-2 flex size-2">
+                                    <span
+                                        class="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75 motion-reduce:hidden"
+                                    />
+                                    <span class="relative inline-flex size-2 rounded-full bg-emerald-500" />
+                                </span>
                             </div>
                             <div class="min-w-0">
-                                <Heading size="xl" class="tabular-nums" data-online>{{
-                                    number.format(stats.online)
-                                }}</Heading>
+                                <Heading size="xl" data-online><CountUp :value="stats.online" /></Heading>
                                 <Subheading>Online now</Subheading>
                             </div>
+                            <Sparkline
+                                :points="stats.trends.online"
+                                label="Page views"
+                                class="absolute inset-x-0 bottom-0 h-10 text-emerald-500 dark:text-emerald-400"
+                            />
                         </Card>
                     </template>
                 </Deferred>
@@ -474,11 +510,24 @@ function plural(count: number, one: string, many: string): string {
                         </Card>
 
                         <Card v-if="online_users" class="grid gap-4" data-online-users>
-                            <Heading size="lg">Users online</Heading>
+                            <div class="flex items-center gap-2">
+                                <Heading size="lg">Users online</Heading>
+                                <span class="relative flex size-2" aria-hidden="true">
+                                    <span
+                                        class="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75 motion-reduce:hidden"
+                                    />
+                                    <span class="relative inline-flex size-2 rounded-full bg-emerald-500" />
+                                </span>
+                            </div>
                             <Text v-if="online_users.length === 0" variant="subtle">No one else is online.</Text>
                             <TransitionGroup v-else tag="div" name="list" class="flex flex-col gap-3">
                                 <div v-for="user in online_users" :key="user.id" class="flex items-center gap-3">
-                                    <Avatar size="sm" :name="user.name" :src="user.photo_url" />
+                                    <div class="relative shrink-0">
+                                        <Avatar size="sm" :name="user.name" :src="user.photo_url" />
+                                        <span
+                                            class="absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-zinc-700"
+                                        />
+                                    </div>
                                     <div class="min-w-0 flex-1">
                                         <Heading class="truncate">{{ user.name }}</Heading>
                                         <Text v-if="user.last_seen_at" size="sm" variant="subtle">{{

@@ -16,8 +16,6 @@ import {
     MenuItem,
     MenuSeparator,
     Modal,
-    ModalClose,
-    Spacer,
     Tab,
     TabGroup,
     TabPanel,
@@ -33,6 +31,7 @@ import {
     type BlockTypeOption,
     type EditorBlock,
 } from '@/lib/blocks';
+import { toast } from '@/lib/toast';
 
 const props = defineProps<{
     blockTypes: BlockTypeOption[];
@@ -55,7 +54,6 @@ const pickerOpen = ref(false);
 const pickerTab = ref('new');
 const insertAt = ref<number | null>(null);
 const search = ref('');
-const removing = ref<EditorBlock | null>(null);
 const sourcePicker = ref<InstanceType<typeof BlockSourcePicker> | null>(null);
 const searchInput = ref<HTMLElement | null>(null);
 
@@ -145,9 +143,22 @@ function duplicate(block: EditorBlock): void {
     blocks.value = next;
 }
 
-function remove(): void {
-    blocks.value = blocks.value.filter((block) => block !== removing.value);
-    removing.value = null;
+function remove(block: EditorBlock): void {
+    const index = blocks.value.indexOf(block);
+    blocks.value = blocks.value.filter((candidate) => candidate !== block);
+
+    toast({
+        text: `${blockTitle(block, props.locale, label(block))} removed.`,
+        duration: 6000,
+        action: {
+            label: 'Undo',
+            run: () => {
+                const next = [...blocks.value];
+                next.splice(Math.min(index, next.length), 0, block);
+                blocks.value = next;
+            },
+        },
+    });
 }
 
 function error(index: number): string | undefined {
@@ -208,7 +219,7 @@ function error(index: number): string | undefined {
                                 <MenuItem icon="arrow-down" @select="openPicker(index + 1)">Add below</MenuItem>
                                 <MenuItem icon="document-duplicate" @select="duplicate(block)">Duplicate</MenuItem>
                                 <MenuSeparator />
-                                <MenuItem icon="trash" variant="danger" @select="removing = block">Delete</MenuItem>
+                                <MenuItem icon="trash" variant="danger" @select="remove(block)">Delete</MenuItem>
                             </Menu>
                         </Dropdown>
                     </div>
@@ -286,22 +297,6 @@ function error(index: number): string | undefined {
                     </div>
                 </TabPanel>
             </TabGroup>
-        </Modal>
-
-        <Modal
-            :open="removing !== null"
-            heading="Remove block"
-            description="Are you sure you want to remove this block? This cannot be undone."
-            class="min-w-[22rem]"
-            @update:open="(value) => !value && (removing = null)"
-        >
-            <div class="flex gap-2">
-                <Spacer />
-                <ModalClose>
-                    <Button type="button" variant="ghost">Cancel</Button>
-                </ModalClose>
-                <Button type="button" variant="danger" @click="remove">Remove</Button>
-            </div>
         </Modal>
     </div>
 </template>

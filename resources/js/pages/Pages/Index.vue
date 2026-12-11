@@ -2,6 +2,7 @@
 import { router, useForm } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import BulkBar from '@/components/admin/BulkBar.vue';
+import EmptyState from '@/components/admin/EmptyState.vue';
 import LanguageCodes, { type LocaleOption } from '@/components/admin/LanguageCodes.vue';
 import StatusBadge from '@/components/admin/StatusBadge.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
@@ -68,6 +69,8 @@ const props = defineProps<{
     categories: { id: number; name: string }[];
     can: { create: boolean; edit: boolean; delete: boolean };
 }>();
+
+const filtered = computed(() => props.filters.q !== '' || props.filters.status !== '');
 
 const search = ref(props.filters.q);
 const status = ref(props.filters.status);
@@ -302,6 +305,16 @@ function deleteSelected(): void {
                     </TableRow>
                 </TableRows>
             </Table>
+            <EmptyState
+                v-if="pages.data.length === 0"
+                icon="document-text"
+                :heading="filtered ? 'Nothing matches' : 'No pages yet'"
+                :text="filtered ? 'Try another search or filter.' : 'Pages you add show up here.'"
+            >
+                <Button v-if="!filtered && can.create" variant="primary" icon="plus" @click="modal('add-new').show()">
+                    Add page
+                </Button>
+            </EmptyState>
         </div>
 
         <Modal name="add-new" heading="Add a new page" class="md:w-96">

@@ -65,7 +65,12 @@ const hasBadge = () => props.badge !== null && props.badge !== undefined && prop
             "
             @click="emit('click')"
         >
-            <Icon v-if="icon" :name="icon" variant="outline" class="size-4 shrink-0" />
+            <Icon
+                v-if="icon"
+                :name="icon"
+                variant="outline"
+                :class="cn('size-4 shrink-0 transition-colors', current && 'text-brand')"
+            />
             <span class="flex-1 truncate text-sm font-medium group-data-[collapsed]/sidebar:lg:hidden"><slot /></span>
             <span
                 v-if="hasBadge()"

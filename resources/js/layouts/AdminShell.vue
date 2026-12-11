@@ -2,6 +2,8 @@
 import { router } from '@inertiajs/vue3';
 import { onBeforeUnmount, onMounted, watch } from 'vue';
 import AdminSearch from '@/components/admin/AdminSearch.vue';
+import DropToUpload from '@/components/admin/DropToUpload.vue';
+import KeyboardShortcuts from '@/components/admin/KeyboardShortcuts.vue';
 import MediaLibrary from '@/components/admin/MediaLibrary.vue';
 import RecordLibrary from '@/components/admin/RecordLibrary.vue';
 import type { SearchGroup } from '@/components/admin/search';
@@ -9,8 +11,12 @@ import { ToastGroup } from '@/components/ui';
 import { useAdmin } from '@/lib/admin';
 import { applyAppearance } from '@/lib/appearance';
 import { UNSAVED_CHANGES, hasUnsavedChanges } from '@/lib/dirty';
+import { usePresence } from '@/lib/presence';
+import { useShortcuts } from '@/lib/shortcuts';
 
 const { admin } = useAdmin();
+const shortcuts = useShortcuts(admin);
+usePresence();
 
 watch(
     () => admin.value?.user.appearance,
@@ -59,6 +65,8 @@ onBeforeUnmount(() => {
     <slot />
     <ToastGroup />
     <AdminSearch :search="search" />
+    <KeyboardShortcuts :shortcuts="shortcuts" />
+    <DropToUpload />
     <MediaLibrary />
     <RecordLibrary />
 </template>

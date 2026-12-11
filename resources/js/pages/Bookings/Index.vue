@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { router, useForm } from '@inertiajs/vue3';
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
+import EmptyState from '@/components/admin/EmptyState.vue';
 import StatusBadge from '@/components/admin/StatusBadge.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { modal } from '@/lib/modals';
@@ -66,6 +67,8 @@ const props = defineProps<{
 }>();
 
 const base = '/admin/bookings';
+const filtered = computed(() => props.filters.q !== '' || props.filters.status !== '');
+
 const search = ref(props.filters.q);
 const status = ref(props.filters.status);
 const when = ref(props.filters.when);
@@ -280,15 +283,16 @@ function run(): void {
                             </Dropdown>
                         </TableCell>
                     </TableRow>
-                    <TableRow v-if="bookings.data.length === 0">
-                        <TableCell colspan="5" class="py-10 text-center">
-                            <Text>{{
-                                filters.when === 'past' ? 'No past bookings yet.' : 'No upcoming bookings.'
-                            }}</Text>
-                        </TableCell>
-                    </TableRow>
                 </TableRows>
             </Table>
+            <EmptyState
+                v-if="bookings.data.length === 0"
+                icon="calendar-days"
+                :heading="
+                    filtered ? 'Nothing matches' : filters.when === 'past' ? 'No past bookings' : 'No upcoming bookings'
+                "
+                :text="filtered ? 'Try another search or filter.' : 'Bookings made on the site show up here.'"
+            />
         </div>
 
         <Modal

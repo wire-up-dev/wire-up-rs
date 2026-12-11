@@ -35,6 +35,7 @@ const ROUTES: &[AdminRoute] = &[
     get("/admin", STAFF),
     write("POST", "/admin/dashboard/dismiss-failed-jobs", DEVELOPER),
     get("/admin/search", STAFF),
+    write("POST", "/admin/presence", STAFF),
     get("/admin/help", STAFF),
     get("/admin/analytics", STAFF),
     get("/admin/block-sources", STAFF),

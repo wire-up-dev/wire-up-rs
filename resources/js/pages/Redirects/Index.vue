@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { router, useForm } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
+import EmptyState from '@/components/admin/EmptyState.vue';
 import StatusBadge from '@/components/admin/StatusBadge.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { modal } from '@/lib/modals';
@@ -224,15 +225,7 @@ const summaryClean = computed(() => summary.value?.skipped.length === 0);
                             <Button size="sm" variant="ghost" @click="summary = null">Dismiss</Button>
                         </template>
                     </Callout>
-
-                    <Text v-if="redirects.data.length === 0" variant="subtle">
-                        {{
-                            filters.q === ''
-                                ? 'No redirects yet. Changing the web address of a published page adds one automatically.'
-                                : 'No redirects match your search.'
-                        }}
-                    </Text>
-                    <Table v-else :paginate="redirects" class="md:[&_table]:table-fixed">
+                    <Table :paginate="redirects" class="md:[&_table]:table-fixed">
                         <TableColumns>
                             <TableColumn>From</TableColumn>
                             <TableColumn>To</TableColumn>
@@ -282,6 +275,24 @@ const summaryClean = computed(() => summary.value?.skipped.length === 0);
                             </TableRow>
                         </TableRows>
                     </Table>
+                    <EmptyState
+                        v-if="redirects.data.length === 0"
+                        icon="arrow-uturn-right"
+                        :heading="filters.q !== '' ? 'Nothing matches' : 'No redirects yet'"
+                        :text="
+                            filters.q !== ''
+                                ? 'Try another search.'
+                                : 'Changing the web address of a published page adds one automatically.'
+                        "
+                    >
+                        <Button
+                            v-if="filters.q === '' && can_edit"
+                            variant="primary"
+                            icon="plus"
+                            @click="openForm(null, '', '', 301)"
+                            >Add redirect</Button
+                        >
+                    </EmptyState>
                 </div>
             </TabPanel>
 
@@ -289,8 +300,7 @@ const summaryClean = computed(() => summary.value?.skipped.length === 0);
                 <div class="grid gap-6">
                     <Text>Addresses visitors asked for that do not exist, most requested first.</Text>
 
-                    <Text v-if="not_found.data.length === 0" variant="subtle">Nothing yet.</Text>
-                    <Table v-else :paginate="not_found" class="md:[&_table]:table-fixed">
+                    <Table :paginate="not_found" class="md:[&_table]:table-fixed">
                         <TableColumns>
                             <TableColumn>Address</TableColumn>
                             <TableColumn class="w-20" align="end">Hits</TableColumn>
@@ -325,6 +335,7 @@ const summaryClean = computed(() => summary.value?.skipped.length === 0);
                             </TableRow>
                         </TableRows>
                     </Table>
+                    <EmptyState v-if="not_found.data.length === 0" icon="check-circle" heading="No broken links" />
                 </div>
             </TabPanel>
         </TabGroup>

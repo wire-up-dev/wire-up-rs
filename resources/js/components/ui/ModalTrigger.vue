@@ -35,7 +35,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
 </script>
 
 <template>
-    <div class="contents" @click="modal(name).show()">
+    <div class="contents" :data-modal-trigger="name" @click="modal(name).show()">
         <slot />
     </div>
 </template>
