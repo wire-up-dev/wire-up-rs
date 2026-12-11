@@ -13,8 +13,9 @@ const group = inject(accordionKey, { transition: false, variant: 'default', regi
     <AccordionContent
         :class="
             cn(
-                'overflow-hidden',
-                group.transition && 'data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down',
+                group.transition
+                    ? 'overflow-hidden data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down'
+                    : 'data-[state=closed]:overflow-hidden',
             )
         "
     >

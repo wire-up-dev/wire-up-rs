@@ -44,7 +44,7 @@ const props = withDefaults(
         size: 'base',
         indicator: 'check',
         searchPlaceholder: 'Search…',
-        empty: 'No results',
+        empty: 'No results found',
     },
 );
 
@@ -83,7 +83,6 @@ const sizes = { base: 'h-10 text-base sm:text-sm', sm: 'h-8 text-sm' };
 const control = computed(() =>
     cn(
         'w-full rounded-lg border border-zinc-200 border-b-zinc-300/80 bg-white pl-3 text-zinc-700 shadow-xs dark:border-white/10 dark:bg-white/10 dark:text-zinc-300',
-        'focus:ring-2 focus:ring-accent focus:ring-offset-2 focus:ring-offset-accent-foreground focus:outline-hidden',
         'disabled:opacity-75 disabled:shadow-none',
         props.error && 'border-red-500 dark:border-red-500',
         sizes[props.size],

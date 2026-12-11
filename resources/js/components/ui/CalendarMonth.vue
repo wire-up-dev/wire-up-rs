@@ -19,7 +19,7 @@ const years = computed(() => {
 });
 
 const selectClass =
-    'h-7 appearance-none rounded-md border-0 bg-transparent py-0 pr-5 pl-1.5 text-sm font-medium text-zinc-800 hover:bg-zinc-800/5 focus:ring-2 focus:ring-accent focus:outline-hidden dark:text-white dark:hover:bg-white/10';
+    'h-7 appearance-none rounded-md border-0 bg-transparent py-0 pr-5 pl-1.5 text-sm font-medium text-zinc-800 hover:bg-zinc-800/5 dark:text-white dark:hover:bg-white/10';
 </script>
 
 <template>

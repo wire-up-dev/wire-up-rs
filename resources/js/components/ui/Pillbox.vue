@@ -6,6 +6,7 @@ import {
     ComboboxInput,
     ComboboxPortal,
     ComboboxRoot,
+    ComboboxTrigger,
     ComboboxViewport,
     TagsInputInput,
     TagsInputItem,
@@ -35,7 +36,7 @@ const props = withDefaults(
         disabled?: boolean;
         class?: string;
     }>(),
-    { variant: 'default', empty: 'No results' },
+    { variant: 'default', empty: 'No results found' },
 );
 
 const model = defineModel<SelectValue[]>({ default: () => [] });
@@ -83,46 +84,56 @@ function display(value: SelectValue): string {
                     @add-tag="search = ''"
                     :class="
                         cn(
-                            'flex min-h-10 w-full flex-wrap items-center gap-1.5 rounded-lg border border-zinc-200 border-b-zinc-300/80 bg-white px-2 py-1.5 text-sm shadow-xs dark:border-white/10 dark:bg-white/10',
-                            'focus-within:ring-2 focus-within:ring-accent focus-within:ring-offset-2 focus-within:ring-offset-accent-foreground',
+                            'flex min-h-10 w-full cursor-text items-center rounded-lg border border-zinc-200 border-b-zinc-300/80 bg-white py-[calc(0.5rem-1px)] ps-[calc(0.5rem-1px)] pe-3 text-base shadow-xs sm:text-sm dark:border-white/10 dark:bg-white/10',
+                            'has-focus-visible:outline-default',
                             error && 'border-red-500 dark:border-red-500',
                             disabled && 'opacity-75 shadow-none',
                         )
                     "
                 >
-                    <TagsInputItem
-                        v-for="value in model"
-                        :key="String(value)"
-                        :value="value"
-                        class="inline-flex h-6 items-center gap-1 rounded-md bg-zinc-800/10 pr-1 pl-2 text-xs font-medium text-zinc-700 data-[state=active]:ring-2 data-[state=active]:ring-accent dark:bg-white/15 dark:text-zinc-200"
-                    >
-                        <TagsInputItemText />
-                        <TagsInputItemDelete
-                            class="rounded p-0.5 text-zinc-500 hover:bg-zinc-800/10 hover:text-zinc-800 dark:hover:bg-white/15 dark:hover:text-white"
+                    <div class="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+                        <TagsInputItem
+                            v-for="value in model"
+                            :key="String(value)"
+                            :value="value"
+                            class="inline-flex h-6 items-center gap-1 rounded-md bg-zinc-800/10 pr-1 pl-2 text-xs font-medium text-zinc-700 data-[state=active]:ring-2 data-[state=active]:ring-accent dark:bg-white/15 dark:text-zinc-200"
                         >
-                            <Icon name="x-mark" variant="micro" />
-                        </TagsInputItemDelete>
-                    </TagsInputItem>
-                    <ComboboxInput v-model="search" as-child>
-                        <TagsInputInput
-                            :id="id"
-                            :placeholder="model.length ? '' : placeholder"
-                            class="h-6 min-w-24 flex-1 bg-transparent text-sm text-zinc-800 placeholder:text-zinc-400 focus:outline-hidden dark:text-white"
-                        />
-                    </ComboboxInput>
+                            <TagsInputItemText />
+                            <TagsInputItemDelete
+                                class="rounded p-0.5 text-zinc-500 hover:bg-zinc-800/10 hover:text-zinc-800 dark:hover:bg-white/15 dark:hover:text-white"
+                            >
+                                <Icon name="x-mark" variant="micro" />
+                            </TagsInputItemDelete>
+                        </TagsInputItem>
+                        <ComboboxInput v-model="search" as-child>
+                            <TagsInputInput
+                                :id="id"
+                                :placeholder="model.length ? '' : placeholder"
+                                class="ms-1 h-6 min-w-12 flex-1 bg-transparent text-zinc-800 placeholder:text-zinc-400 focus:outline-hidden dark:text-white"
+                            />
+                        </ComboboxInput>
+                    </div>
+                    <ComboboxTrigger
+                        tabindex="-1"
+                        class="-my-1 -me-2 inline-flex size-8 shrink-0 items-center justify-center self-start rounded-md text-zinc-400/75 hover:bg-zinc-800/5 hover:text-zinc-800 dark:text-white/60 dark:hover:bg-white/15 dark:hover:text-white"
+                        aria-label="Show options"
+                    >
+                        <Icon name="chevron-up-down" variant="mini" />
+                    </ComboboxTrigger>
                 </TagsInputRoot>
             </ComboboxAnchor>
             <ComboboxPortal>
                 <ComboboxContent
                     position="popper"
                     :side-offset="6"
-                    class="z-50 min-w-[var(--reka-popper-anchor-width)] rounded-lg border border-zinc-200 bg-white shadow-lg dark:border-white/10 dark:bg-zinc-700"
+                    class="z-50 min-w-[var(--reka-popper-anchor-width)] rounded-lg border border-zinc-200 bg-white shadow-xs dark:border-zinc-600 dark:bg-zinc-700"
                 >
-                    <ComboboxViewport class="max-h-64 overflow-y-auto p-1">
+                    <ComboboxViewport class="max-h-80 overflow-y-auto p-[.3125rem]">
                         <slot />
-                        <ComboboxEmpty class="px-2 py-1.5 text-sm text-zinc-500 dark:text-zinc-400">{{
-                            empty
-                        }}</ComboboxEmpty>
+                        <ComboboxEmpty
+                            class="block w-full rounded-md px-2 py-1.5 text-start text-sm font-medium text-zinc-500 dark:text-zinc-300"
+                            >{{ empty }}</ComboboxEmpty
+                        >
                     </ComboboxViewport>
                 </ComboboxContent>
             </ComboboxPortal>

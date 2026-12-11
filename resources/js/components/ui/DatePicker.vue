@@ -142,7 +142,7 @@ const sizes = { base: 'h-10 text-base sm:text-sm', sm: 'h-8 text-sm' };
 const field = computed(() =>
     cn(
         'flex w-full items-center gap-0.5 rounded-lg border border-zinc-200 border-b-zinc-300/80 bg-white pl-3 text-zinc-700 shadow-xs select-none dark:border-white/10 dark:bg-white/10 dark:text-zinc-300',
-        'focus-within:ring-2 focus-within:ring-accent focus-within:ring-offset-2 focus-within:ring-offset-accent-foreground',
+        'has-focus-visible:outline-default',
         'data-[disabled]:opacity-75 data-[disabled]:shadow-none',
         props.error && 'border-red-500 dark:border-red-500',
         sizes[props.size],

@@ -93,7 +93,7 @@ const hasTrailing = computed(() => props.clearable || props.copyable);
                     :class="
                         cn(
                             'flex w-full items-center gap-2 border border-zinc-200 border-b-zinc-300/80 bg-white text-zinc-700 shadow-xs dark:border-white/10 dark:bg-white/10 dark:text-zinc-300',
-                            'focus-within:ring-2 focus-within:ring-accent focus-within:ring-offset-2 focus-within:ring-offset-accent-foreground',
+                            'has-focus-visible:outline-default',
                             error && 'border-red-500 dark:border-red-500',
                             disabled && 'opacity-75 shadow-none',
                             hasTrailing ? 'pr-[3px]' : 'pr-3',

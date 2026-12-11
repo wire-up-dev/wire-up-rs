@@ -104,7 +104,6 @@ const sizes = {
                 :class="
                     cn(
                         'w-full rounded-lg border border-zinc-200 border-b-zinc-300/80 bg-white px-3 text-zinc-700 shadow-xs placeholder:text-zinc-400 dark:border-white/10 dark:bg-white/10 dark:text-zinc-300 dark:placeholder:text-zinc-500',
-                        'focus:ring-2 focus:ring-accent focus:ring-offset-2 focus:ring-offset-accent-foreground focus:outline-hidden',
                         'disabled:opacity-75 disabled:shadow-none',
                         error && 'border-red-500 dark:border-red-500',
                         sizes[size],
@@ -188,7 +187,6 @@ const sizes = {
             :class="
                 cn(
                     'w-full rounded-lg border border-zinc-200 border-b-zinc-300/80 bg-white px-3 text-zinc-700 shadow-xs placeholder:text-zinc-400 dark:border-white/10 dark:bg-white/10 dark:text-zinc-300 dark:placeholder:text-zinc-500',
-                    'focus:ring-2 focus:ring-accent focus:ring-offset-2 focus:ring-offset-accent-foreground focus:outline-hidden',
                     'disabled:opacity-75 disabled:shadow-none',
                     sizes[size],
                     icon && 'pl-10',

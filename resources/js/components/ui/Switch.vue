@@ -39,7 +39,7 @@ const id = useId();
                 cn(
                     'relative inline-flex h-5 w-8 shrink-0 items-center rounded-full border border-transparent bg-zinc-300 transition dark:bg-white/20',
                     'data-[state=checked]:bg-accent',
-                    'focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-accent-foreground focus:outline-hidden disabled:opacity-75',
+                    'disabled:opacity-75',
                 )
             "
         >

@@ -55,7 +55,7 @@ function update(next: boolean | 'indeterminate') {
                 cn(
                     'mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-md border border-zinc-300 bg-white shadow-xs dark:border-white/10 dark:bg-white/10',
                     'data-[state=checked]:border-accent data-[state=checked]:bg-accent data-[state=checked]:text-accent-foreground data-[state=indeterminate]:border-accent data-[state=indeterminate]:bg-accent data-[state=indeterminate]:text-accent-foreground',
-                    'focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-accent-foreground focus:outline-hidden disabled:opacity-75',
+                    'disabled:opacity-75',
                 )
             "
             @update:model-value="update"

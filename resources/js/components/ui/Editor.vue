@@ -182,7 +182,7 @@ const popoverCard = 'grid gap-3';
             :class="
                 cn(
                     'rounded-lg border border-zinc-200 border-b-zinc-300/80 bg-white shadow-xs dark:border-white/10 dark:bg-white/10',
-                    'focus-within:ring-2 focus-within:ring-accent focus-within:ring-offset-2 focus-within:ring-offset-accent-foreground',
+                    'has-focus-visible:outline-default',
                     error && 'border-red-500 dark:border-red-500',
                     disabled && 'opacity-75',
                 )
@@ -311,7 +311,7 @@ const popoverCard = 'grid gap-3';
                                 v-model="linkUrl"
                                 type="url"
                                 :placeholder="'https://'"
-                                class="h-8 w-full rounded-md border border-zinc-200 bg-white px-2 text-sm text-zinc-800 focus:ring-2 focus:ring-accent focus:outline-hidden dark:border-white/10 dark:bg-white/10 dark:text-white"
+                                class="h-8 w-full rounded-md border border-zinc-200 bg-white px-2 text-sm text-zinc-800 dark:border-white/10 dark:bg-white/10 dark:text-white"
                             />
                             <div class="flex items-center justify-between gap-2">
                                 <button

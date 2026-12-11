@@ -59,7 +59,7 @@ const iconClass = computed(() =>
 const classes = computed(() =>
     cn(
         'relative inline-flex items-center justify-center gap-2 rounded-lg font-medium whitespace-nowrap select-none',
-        'disabled:pointer-events-none disabled:opacity-75 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-accent-foreground',
+        'disabled:pointer-events-none disabled:opacity-75',
         variants[props.variant],
         sizes[props.size].base,
         props.square && sizes[props.size].square,

@@ -19,12 +19,7 @@ const props = withDefaults(
 <template>
     <button
         type="button"
-        :class="
-            cn(
-                'group flex items-center rounded-lg p-1 hover:bg-zinc-800/5 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-hidden dark:hover:bg-white/15',
-                props.class,
-            )
-        "
+        :class="cn('group flex items-center rounded-lg p-1 hover:bg-zinc-800/5 dark:hover:bg-white/15', props.class)"
     >
         <Avatar :src="avatar" :name="name" :initials="initials" size="sm" />
         <span

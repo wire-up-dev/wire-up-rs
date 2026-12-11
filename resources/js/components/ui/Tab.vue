@@ -40,7 +40,7 @@ const sizes = {
         :disabled="disabled"
         :class="
             cn(
-                'inline-flex shrink-0 items-center gap-2 font-medium whitespace-nowrap outline-hidden focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 data-[disabled]:opacity-50',
+                'inline-flex shrink-0 items-center gap-2 font-medium whitespace-nowrap data-[disabled]:opacity-50',
                 variants[style.variant],
                 sizes[style.variant][style.size],
                 props.class,

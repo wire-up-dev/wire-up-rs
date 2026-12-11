@@ -41,7 +41,6 @@ function open(): void {
                 :class="
                     cn(
                         'h-10 w-full rounded-r-lg border border-zinc-200 border-b-zinc-300/80 bg-white py-2 pr-10 pl-3 text-base text-zinc-700 sm:text-sm dark:border-white/10 dark:bg-white/10 dark:text-zinc-300',
-                        'focus:ring-2 focus:ring-accent focus:ring-offset-2 focus:ring-offset-accent-foreground focus:outline-hidden',
                         readonly && 'bg-zinc-50 text-zinc-500 dark:bg-white/5 dark:text-zinc-400',
                         error && 'border-red-500 dark:border-red-500',
                     )
