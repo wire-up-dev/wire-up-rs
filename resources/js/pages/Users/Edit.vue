@@ -198,11 +198,18 @@ function impersonate(): void {
                         </AccordionItem>
                     </Accordion>
 
-                    <div class="flex gap-4">
-                        <Button href="/admin/users" variant="ghost" icon="arrow-left">Back</Button>
-                        <Button type="submit" variant="primary" icon="check" :loading="form.processing" class="flex-1"
-                            >Update</Button
-                        >
+                    <div class="flex flex-col gap-2">
+                        <div class="flex gap-4">
+                            <Button
+                                type="submit"
+                                variant="primary"
+                                icon="check"
+                                :loading="form.processing"
+                                class="flex-1"
+                                >Update</Button
+                            >
+                        </div>
+                        <Button href="/admin/users" variant="ghost" icon="arrow-left" class="w-full">Back</Button>
                     </div>
 
                     <Button
