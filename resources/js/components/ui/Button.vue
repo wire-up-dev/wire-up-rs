@@ -29,7 +29,7 @@ const props = withDefaults(
         tooltipPosition?: 'top' | 'bottom' | 'left' | 'right';
         class?: string;
     }>(),
-    { variant: 'outline', size: 'base', type: 'button', iconVariant: 'mini' },
+    { variant: 'outline', size: 'base', type: 'button', iconVariant: undefined },
 );
 
 const variants: Record<ButtonVariant, string> = {
@@ -48,7 +48,13 @@ const sizes: Record<ButtonSize, { base: string; square: string; inset: string }>
     xs: { base: 'h-6 px-2 text-xs', square: 'w-6 px-0', inset: '-my-0.5 -mx-2' },
 };
 
-const iconSize = computed<IconVariant>(() => (props.size === 'xs' ? 'micro' : props.iconVariant));
+const iconSize = computed<IconVariant>(
+    () => props.iconVariant ?? (props.size !== 'xs' && props.square ? 'mini' : 'micro'),
+);
+
+const iconClass = computed(() =>
+    iconSize.value === 'outline' ? (props.square && props.size !== 'xs' ? 'size-5' : 'size-4') : undefined,
+);
 
 const classes = computed(() =>
     cn(
@@ -77,10 +83,10 @@ const tag = computed(() => (props.href ? (props.external ? 'a' : Link) : 'button
             :data-loading="loading || undefined"
             v-bind="$attrs"
         >
-            <Icon v-if="loading" name="arrow-path" :variant="iconSize" class="animate-spin" />
-            <Icon v-else-if="icon" :name="icon" :variant="iconSize" />
+            <Icon v-if="loading" name="arrow-path" :variant="iconSize" :class="cn('animate-spin', iconClass)" />
+            <Icon v-else-if="icon" :name="icon" :variant="iconSize" :class="iconClass" />
             <slot />
-            <Icon v-if="iconTrailing" :name="iconTrailing" :variant="iconSize" />
+            <Icon v-if="iconTrailing" :name="iconTrailing" :variant="iconSize" :class="iconClass" />
         </component>
     </Tooltip>
     <component
@@ -93,9 +99,9 @@ const tag = computed(() => (props.href ? (props.external ? 'a' : Link) : 'button
         :data-loading="loading || undefined"
         v-bind="$attrs"
     >
-        <Icon v-if="loading" name="arrow-path" :variant="iconSize" class="animate-spin" />
-        <Icon v-else-if="icon" :name="icon" :variant="iconSize" />
+        <Icon v-if="loading" name="arrow-path" :variant="iconSize" :class="cn('animate-spin', iconClass)" />
+        <Icon v-else-if="icon" :name="icon" :variant="iconSize" :class="iconClass" />
         <slot />
-        <Icon v-if="iconTrailing" :name="iconTrailing" :variant="iconSize" />
+        <Icon v-if="iconTrailing" :name="iconTrailing" :variant="iconSize" :class="iconClass" />
     </component>
 </template>
