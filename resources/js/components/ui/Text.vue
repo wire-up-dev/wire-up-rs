@@ -3,7 +3,7 @@ import { cn } from '@/lib/cn';
 
 const props = withDefaults(
     defineProps<{
-        size?: 'base' | 'sm' | 'xs';
+        size?: 'base' | 'xs' | 'sm' | 'lg' | 'xl';
         variant?: 'default' | 'subtle' | 'strong';
         as?: 'div' | 'p' | 'span';
         class?: string;
@@ -11,7 +11,7 @@ const props = withDefaults(
     { size: 'base', variant: 'default', as: 'div' },
 );
 
-const sizes = { base: 'text-base', sm: 'text-sm', xs: 'text-xs' };
+const sizes = { base: 'text-sm', xs: 'text-xs', sm: 'text-xs', lg: 'text-base', xl: 'text-lg' };
 
 const variants = {
     default: 'text-zinc-500 dark:text-white/70',
@@ -21,7 +21,7 @@ const variants = {
 </script>
 
 <template>
-    <component :is="as" :class="cn(sizes[size], variants[variant], props.class)">
+    <component :is="as" :class="cn('font-normal', sizes[size], variants[variant], props.class)">
         <slot />
     </component>
 </template>

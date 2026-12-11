@@ -13,10 +13,10 @@ const props = defineProps<{
 </script>
 
 <template>
-    <li :class="cn('flex min-w-0 items-center gap-1.5', props.class)">
-        <span class="hidden text-zinc-400 [li+li>&]:inline-flex" aria-hidden="true">
+    <li :class="cn('group/breadcrumb flex min-w-0 items-center text-sm font-medium', props.class)">
+        <span class="mx-1 hidden text-zinc-300 dark:text-white/80 [li+li>&]:inline-flex" aria-hidden="true">
             <template v-if="separator === 'slash'">/</template>
-            <Icon v-else name="chevron-right" variant="micro" />
+            <Icon v-else name="chevron-right" variant="mini" class="rtl:rotate-180" />
         </span>
         <component
             :is="href ? Link : 'span'"
@@ -26,8 +26,8 @@ const props = defineProps<{
                 cn(
                     'inline-flex min-w-0 items-center gap-1.5 truncate',
                     href
-                        ? 'text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-white'
-                        : 'font-medium text-zinc-800 dark:text-white',
+                        ? 'text-zinc-800 decoration-zinc-800/20 underline-offset-4 hover:underline dark:text-white'
+                        : 'text-gray-500 dark:text-white/80',
                 )
             "
         >

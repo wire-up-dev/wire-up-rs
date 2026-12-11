@@ -6,7 +6,7 @@ const props = defineProps<{ class?: string }>();
 
 <template>
     <nav aria-label="Breadcrumb" :class="cn('min-w-0', props.class)">
-        <ol class="flex min-w-0 items-center gap-1.5 text-sm">
+        <ol class="flex min-w-0 items-center">
             <slot />
         </ol>
     </nav>
