@@ -164,22 +164,20 @@ onBeforeUnmount(() => {
     <div class="grid gap-6 md:grid-cols-7">
         <div class="md:col-span-5">
             <div class="mb-6 flex flex-col justify-between gap-4 md:flex-row md:items-center md:gap-6">
-                <Heading size="lg" class="me-1">Search Pexels</Heading>
+                <Heading class="me-1 text-lg">Search Pexels</Heading>
                 <div class="flex items-center gap-3">
-                    <Select v-if="kinds.length > 1" v-model="kind" size="sm" class="md:w-36">
+                    <Select v-if="kinds.length > 1" v-model="kind" class="w-full sm:shrink-0 md:w-40">
                         <option value="image">Photos</option>
                         <option value="video">Videos</option>
                     </Select>
                     <Input
                         v-model="query"
                         icon="magnifying-glass"
-                        size="sm"
                         placeholder="Search Pexels..."
                         clearable
-                        class="md:max-w-64"
+                        class="w-full sm:shrink-0 md:w-52"
                     />
                     <Button
-                        size="sm"
                         square
                         variant="filled"
                         icon="x-mark"
@@ -265,7 +263,9 @@ onBeforeUnmount(() => {
             </div>
         </div>
 
-        <div class="flex flex-col md:col-span-2">
+        <div
+            class="relative flex h-full flex-col gap-4 md:col-span-2 md:border-l md:border-zinc-200 md:pl-6 md:dark:border-zinc-700"
+        >
             <template v-if="preview">
                 <div
                     class="overflow-hidden rounded-sm border border-zinc-300 bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-700"

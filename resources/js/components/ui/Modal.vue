@@ -47,33 +47,32 @@ function setOpen(value: boolean) {
 }
 
 const flyoutPositions = {
-    right: 'inset-y-0 right-0 h-full w-full max-w-md data-[state=open]:slide-in-from-right',
-    left: 'inset-y-0 left-0 h-full w-full max-w-md data-[state=open]:slide-in-from-left',
-    bottom: 'inset-x-0 bottom-0 w-full max-h-[85vh] data-[state=open]:slide-in-from-bottom',
+    right: 'inset-y-0 right-0 h-full w-full max-w-md border-s data-[state=open]:slide-in-from-right',
+    left: 'inset-y-0 left-0 h-full w-full max-w-md border-e data-[state=open]:slide-in-from-left',
+    bottom: 'inset-x-0 bottom-0 w-full max-h-[85vh] border-t data-[state=open]:slide-in-from-bottom',
 };
 </script>
 
 <template>
     <DialogRoot :open="isOpen" @update:open="setOpen">
         <DialogPortal>
-            <DialogOverlay class="fixed inset-0 z-40 bg-zinc-900/30 backdrop-blur-[1px] dark:bg-black/50" />
+            <DialogOverlay class="fixed inset-0 z-40 bg-black/10" />
             <DialogContent
                 :class="
                     cn(
                         'fixed z-50 focus:outline-hidden',
                         variant === 'flyout' &&
                             cn(
-                                'flex flex-col overflow-y-auto bg-white p-6 shadow-xl dark:bg-zinc-800',
+                                'flex flex-col overflow-y-auto border-transparent bg-white p-8 dark:border-zinc-700 dark:bg-zinc-800',
                                 flyoutPositions[position],
                             ),
                         variant === 'default' &&
-                            'top-1/2 left-1/2 max-h-[calc(100vh-2rem)] w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-zinc-200 bg-white p-6 shadow-xl sm:w-auto sm:min-w-[22rem] dark:border-white/10 dark:bg-zinc-800',
+                            'top-1/2 left-1/2 max-h-[calc(100vh-2rem)] w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl bg-white p-6 shadow-lg ring ring-black/5 sm:w-auto sm:min-w-[22rem] dark:bg-zinc-800 dark:ring-zinc-700',
                         variant === 'bare' &&
                             'top-1/2 left-1/2 w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 sm:w-auto',
                         props.class,
                     )
                 "
-                @escape-key-down="(event) => !dismissible && event.preventDefault()"
                 @pointer-down-outside="(event) => !dismissible && event.preventDefault()"
                 @interact-outside="(event) => !dismissible && event.preventDefault()"
             >

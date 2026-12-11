@@ -558,10 +558,10 @@ onBeforeUnmount(() => {
             <div class="md:col-span-5">
                 <div class="mb-6 flex flex-col justify-between gap-4 md:flex-row md:items-center md:gap-6">
                     <div class="flex flex-wrap items-center gap-3">
-                        <Heading size="lg" class="me-1">Media library</Heading>
+                        <Heading class="me-1 text-lg">Media library</Heading>
                         <Dropdown v-if="showFilters">
                             <template #trigger>
-                                <Button size="sm" icon="funnel" icon-variant="outline" class="shrink-0">Filter</Button>
+                                <Button icon="funnel" icon-variant="outline" class="shrink-0">Filter</Button>
                             </template>
                             <Menu>
                                 <MenuRadioGroup v-if="singleKind === null" v-model="typeFilter" heading="Type">
@@ -600,14 +600,12 @@ onBeforeUnmount(() => {
                         <Input
                             v-model="search"
                             icon="magnifying-glass"
-                            size="sm"
                             placeholder="Search..."
                             clearable
-                            class="md:max-w-64"
+                            class="w-full sm:shrink-0 md:w-52"
                         />
                         <Button
                             v-if="pexelsConfigured && pexelsKinds.length > 0"
-                            size="sm"
                             square
                             variant="filled"
                             tooltip="Search in Pexels"
@@ -629,11 +627,12 @@ onBeforeUnmount(() => {
                 </div>
 
                 <label
+                    :data-dragging="dragging || undefined"
                     :class="[
-                        'relative flex cursor-pointer flex-col items-center justify-center gap-1 overflow-hidden rounded-lg border border-dashed px-6 py-5 text-center transition',
+                        'group/dropzone relative flex w-full items-center justify-center rounded-lg border border-dashed p-4 ps-4 pe-6 transition-colors sm:ps-5 sm:pe-8',
                         dragging
-                            ? 'border-sky-500 bg-sky-50 dark:bg-sky-500/10'
-                            : 'border-zinc-300 hover:bg-zinc-50 dark:border-white/20 dark:hover:bg-white/5',
+                            ? 'border-zinc-300 bg-zinc-100 dark:border-white/20 dark:bg-white/15'
+                            : 'border-zinc-200 bg-zinc-50 dark:border-white/10 dark:bg-white/10',
                     ]"
                     @dragover.prevent="dragging = true"
                     @dragleave.prevent="dragging = false"
@@ -649,18 +648,33 @@ onBeforeUnmount(() => {
                         @change="pick"
                     />
                     <Icon
-                        :name="uploading ? 'arrow-path' : 'cloud-arrow-up'"
-                        :class="uploading ? 'size-6 animate-spin text-zinc-400' : 'size-6 text-zinc-400'"
+                        name="cloud-arrow-up"
+                        variant="solid"
+                        :class="
+                            dragging
+                                ? 'me-4 text-zinc-800 transition dark:text-white'
+                                : 'me-4 text-zinc-400 transition group-hover/dropzone:text-zinc-800 dark:text-white/60 dark:group-hover/dropzone:text-white'
+                        "
                     />
-                    <Text variant="strong" size="sm">{{
-                        uploading ? `Uploading… ${progress}%` : 'Drop files or click to browse'
-                    }}</Text>
-                    <Text size="xs" variant="subtle">{{ dropzoneText }}</Text>
-                    <div
-                        v-if="uploading"
-                        class="absolute bottom-0 left-0 h-0.5 bg-sky-500 transition-all"
-                        :style="{ width: `${progress}%` }"
-                    />
+                    <div class="flex flex-col gap-1">
+                        <div class="text-sm font-medium text-zinc-800 dark:text-white">
+                            Drop files or click to browse
+                        </div>
+                        <div class="relative text-xs text-zinc-500 dark:text-white/60">
+                            <div v-if="uploading" class="absolute inset-x-0 top-0 flex items-center gap-3">
+                                <div class="h-1 flex-1 rounded-full bg-zinc-200 dark:bg-white/10">
+                                    <div
+                                        class="h-full rounded-full bg-zinc-500 dark:bg-white"
+                                        :style="{ width: `${progress}%` }"
+                                    />
+                                </div>
+                                <div class="font-medium text-zinc-500 tabular-nums dark:text-white/70">
+                                    {{ progress }}%
+                                </div>
+                            </div>
+                            <span :class="uploading && 'opacity-0'">{{ dropzoneText }}</span>
+                        </div>
+                    </div>
                 </label>
 
                 <div
@@ -732,7 +746,9 @@ onBeforeUnmount(() => {
                 </div>
             </div>
 
-            <div class="flex flex-col md:col-span-2">
+            <div
+                class="relative flex h-full flex-col gap-4 md:col-span-2 md:border-l md:border-zinc-200 md:pl-6 md:dark:border-zinc-700"
+            >
                 <template v-if="first">
                     <div class="relative">
                         <div
