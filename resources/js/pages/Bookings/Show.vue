@@ -180,7 +180,7 @@ onMounted(() => {
                         >Email</Button
                     >
                     <div class="grid grid-cols-2 gap-4">
-                        <Button href="/admin/bookings" variant="ghost" icon="arrow-left">Back</Button>
+                        <Button href="/admin/bookings" variant="filled" icon="arrow-left">Back</Button>
                         <ModalTrigger v-if="canCancel && can.edit" name="cancel-booking">
                             <Button variant="danger" icon="x-mark" class="w-full">Cancel</Button>
                         </ModalTrigger>

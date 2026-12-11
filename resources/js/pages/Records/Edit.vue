@@ -579,28 +579,20 @@ function restoreRevision(id: number): void {
                         </AccordionItem>
                     </Accordion>
 
-                    <div class="flex flex-col gap-2">
-                        <div class="flex gap-4">
-                            <Button
-                                v-if="!record_type.admin_only"
-                                type="button"
-                                variant="filled"
-                                icon="eye"
-                                :loading="previewing"
-                                class="flex-1"
-                                @click="preview"
-                                >Preview</Button
-                            >
-                            <Button
-                                type="submit"
-                                variant="primary"
-                                icon="check"
-                                :loading="form.processing"
-                                class="flex-1"
-                                >Update</Button
-                            >
-                        </div>
-                        <Button :href="base" variant="ghost" icon="arrow-left" class="w-full">Back</Button>
+                    <Button
+                        v-if="!record_type.admin_only"
+                        type="button"
+                        variant="filled"
+                        icon="eye"
+                        :loading="previewing"
+                        class="w-full"
+                        @click="preview"
+                        >Preview</Button
+                    >
+
+                    <div class="grid grid-cols-2 gap-4">
+                        <Button type="submit" variant="primary" icon="check" :loading="form.processing">Update</Button>
+                        <Button :href="base" variant="filled" icon="arrow-left">Back</Button>
                     </div>
 
                     <div class="flex items-center justify-between gap-2">

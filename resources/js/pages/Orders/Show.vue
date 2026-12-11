@@ -213,7 +213,7 @@ onMounted(() => {
                     >
 
                     <div class="grid grid-cols-2 gap-4">
-                        <Button href="/admin/orders" variant="ghost" icon="arrow-left">Back</Button>
+                        <Button href="/admin/orders" variant="filled" icon="arrow-left">Back</Button>
                         <Button
                             v-if="order.stripe_url"
                             :href="order.stripe_url"
