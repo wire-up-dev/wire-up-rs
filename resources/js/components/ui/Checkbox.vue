@@ -53,9 +53,9 @@ function update(next: boolean | 'indeterminate') {
             :disabled="disabled"
             :class="
                 cn(
-                    'mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-md border border-zinc-300 bg-white shadow-xs dark:border-white/10 dark:bg-white/10',
-                    'data-[state=checked]:border-accent data-[state=checked]:bg-accent data-[state=checked]:text-accent-foreground data-[state=indeterminate]:border-accent data-[state=indeterminate]:bg-accent data-[state=indeterminate]:text-accent-foreground',
-                    'disabled:opacity-75',
+                    'mt-px flex size-[1.125rem] shrink-0 items-center justify-center rounded-[.3rem] border border-zinc-300 bg-white shadow-xs outline-offset-2 [print-color-adjust:exact] dark:border-white/10 dark:bg-white/10',
+                    'data-[state=checked]:border-transparent data-[state=checked]:bg-accent data-[state=checked]:text-accent-foreground data-[state=checked]:shadow-none data-[state=indeterminate]:border-transparent data-[state=indeterminate]:bg-accent data-[state=indeterminate]:text-accent-foreground data-[state=indeterminate]:shadow-none',
+                    'disabled:border-zinc-200 disabled:opacity-75 disabled:shadow-none data-[state=checked]:disabled:opacity-50 data-[state=indeterminate]:disabled:opacity-50 dark:disabled:border-white/5',
                 )
             "
             @update:model-value="update"
@@ -65,11 +65,12 @@ function update(next: boolean | 'indeterminate') {
                 <Icon v-else name="check" variant="micro" />
             </CheckboxIndicator>
         </CheckboxRoot>
-        <div v-if="label || description" class="grid gap-1">
+        <div v-if="label || description" class="grid gap-1.5">
             <label
                 v-if="label"
                 :for="id"
-                class="text-sm leading-5 font-medium text-zinc-800 select-none dark:text-white"
+                :class="cn('text-sm font-medium', disabled && 'opacity-50')"
+                class="inline-flex items-center text-zinc-800 select-none dark:text-white"
                 >{{ label }}</label
             >
             <Description v-if="description">{{ description }}</Description>
