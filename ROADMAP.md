@@ -618,7 +618,7 @@ Gate: install on a clean Ubuntu VM with systemd and nginx, update from one tagge
     - `TRUSTED_PROXIES` adds proxies to loopback (`*` or a list of networks).
     - Turnstile protects sign-in, sign-up and password reset.
   - Done 2026-12-10 (install and update gaps):
-    - `wireup:install` adds the published Welcome page as the homepage (noindex, no header or footer) and draft Home, About and Contact pages, but only when the site has no pages.
+    - `wireup:install` adds draft Home, About and Contact pages, with Home as the homepage, but only when the site has no pages. Until Home is published, the root shows the built-in welcome screen.
     - The update job only runs for the pending tag. Its `failed()` handler keeps an existing failure and stays quiet while another run holds the lock or once the tag is installed. Otherwise it records the failed step and emails the owner.
     - With no release on GitHub or no connection, `wireup:update` fails with "No release tag to install." and `wireup:check` warns "No release tags found."
     - A long update that still holds the server lock is not shown as stalled.
