@@ -27,30 +27,11 @@ use crate::services::{shop, stripe, system_health, viewer_clock, visitor_counter
 const LIST_SIZE: u64 = 5;
 const ACTIVITY_SIZE: u64 = 8;
 const ONLINE_MINUTES: i64 = 15;
-const DEFAULT_DAYS: i64 = 29;
-
-#[laravel::query]
-pub struct DashboardFilters {
-    #[default]
-    start: String,
-    #[default]
-    end: String,
-}
 
 const PAID: [OrderStatus; 3] = [OrderStatus::Paid, OrderStatus::Fulfilled, OrderStatus::Refunded];
 
 fn iso(instant: Timestamp) -> String {
     instant.to_string()
-}
-
-fn period(filters: &DashboardFilters, today: civil::Date) -> (civil::Date, civil::Date) {
-    let end = filters.end.parse::<civil::Date>().unwrap_or(today);
-    let start = filters
-        .start
-        .parse::<civil::Date>()
-        .unwrap_or_else(|_| today - DEFAULT_DAYS.days());
-
-    if start > end { (end, start) } else { (start, end) }
 }
 
 fn day_start(day: civil::Date, zone: &TimeZone) -> Timestamp {
@@ -308,18 +289,6 @@ async fn online_users(viewer: &User) -> laravel::Result<Vec<User>> {
     query.order_by(User::last_seen_at.desc()).limit(8).get().await
 }
 
-async fn new_in_period(start: civil::Date, end: civil::Date, zone: TimeZone) -> laravel::Result<Value> {
-    let from = day_start(start, &zone);
-    let until = day_start(end.tomorrow().unwrap_or(end), &zone);
-
-    Ok(json!({
-        "records": Record::query().filter(Record::created_at.ge(from) & Record::created_at.lt(until)).count().await?,
-        "pages": Page::query().filter(Page::created_at.ge(from) & Page::created_at.lt(until)).count().await?,
-        "messages": Submission::query().filter(Submission::created_at.ge(from) & Submission::created_at.lt(until)).count().await?,
-        "users": User::query().filter(User::created_at.ge(from) & User::created_at.lt(until)).count().await?,
-    }))
-}
-
 async fn stats(viewer: User, can_inbox: bool) -> laravel::Result<Value> {
     let published =
         Record::query().filter(live::<Record>()).count().await? + Page::query().filter(live::<Page>()).count().await?;
@@ -356,16 +325,10 @@ where
     if allowed { load.await.map(Some) } else { Ok(None) }
 }
 
-pub async fn show(
-    auth: Auth<User>,
-    headers: HeaderMap,
-    Query(filters): Query<DashboardFilters>,
-) -> laravel::Result<InertiaPage> {
+pub async fn show(auth: Auth<User>, headers: HeaderMap) -> laravel::Result<InertiaPage> {
     let viewer = auth.user().await?.ok_or_else(|| laravel::abort(403))?;
     let settings = SiteSettings::current().await?;
-    let zone = viewer_clock::zone(&headers);
-    let (start, end) = period(&filters, viewer_clock::today(&zone));
-    let (order_zone, period_zone) = (zone.clone(), zone);
+    let order_zone = viewer_clock::zone(&headers);
     let shows_inbox = Submission::inbox_in_use().await?;
     let can_inbox = shows_inbox && viewer.may("inbox.view").await?;
     let is_developer = viewer.may(DEVELOPER).await?;
@@ -403,7 +366,6 @@ pub async fn show(
                 "orders": shows_orders,
                 "online_users": can_users,
             }),
-            period => json!({ "start": start.to_string(), "end": end.to_string() }),
             health => inertia::defer(move || when_allowed(is_developer, health())).group("summary"),
             stats => inertia::defer(move || stats(stats_viewer, can_inbox)).group("summary"),
             content => inertia::defer(move || async move { content_stats(&content_viewer).await }).group("summary"),
@@ -423,7 +385,6 @@ pub async fn show(
             orders => inertia::defer(move || async move { when_allowed(shows_orders, orders(&order_settings, &order_zone)).await })
                 .group("panels"),
             online_users => inertia::defer(move || when_allowed(can_users, online_rows(online_viewer))).group("panels"),
-            new_in_period => inertia::defer(move || new_in_period(start, end, period_zone.clone())).group("period"),
         },
     ))
 }

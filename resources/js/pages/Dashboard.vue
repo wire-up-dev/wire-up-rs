@@ -12,13 +12,11 @@ import {
     Button,
     Callout,
     Card,
-    DatePicker,
     Heading,
     Icon,
     Subheading,
     Text,
 } from '@/components/ui';
-import { todayValue } from '@/components/ui/date';
 import type { IconName } from '@/components/ui/icons';
 
 interface Health {
@@ -63,7 +61,6 @@ const props = defineProps<{
         orders: boolean;
         online_users: boolean;
     };
-    period: { start: string; end: string };
     health?: Health | null;
     stats?: { published: number; unread: number | null; media_count: number; media_size: string; online: number };
     content?: { key: string; name: string; icon: IconName; total: number; published: number | null; url: string }[];
@@ -77,33 +74,10 @@ const props = defineProps<{
         latest: { id: number; customer: string; status: string; total: string; url: string }[];
     } | null;
     online_users?: { id: number; name: string; photo_url: string | null; last_seen_at: string | null }[] | null;
-    new_in_period?: { records: number; pages: number; messages: number; users: number };
 }>();
 
 const number = new Intl.NumberFormat();
-const range = ref<{ start: string; end: string } | null>({ ...props.period });
-const today = todayValue().toString();
-const loadingPeriod = ref(false);
-
 usePoll(30_000, { only: ['stats', 'online_users', 'health'] });
-
-watch(range, (value) => {
-    if (!value || (value.start === props.period.start && value.end === props.period.end)) {
-        return;
-    }
-    router.get(
-        '/admin',
-        { start: value.start, end: value.end },
-        {
-            preserveState: true,
-            preserveScroll: true,
-            replace: true,
-            only: ['new_in_period', 'period'],
-            onStart: () => (loadingPeriod.value = true),
-            onFinish: () => (loadingPeriod.value = false),
-        },
-    );
-});
 
 const activityRows = computed(() =>
     props.shows.activity_log ? (props.activity as ActivityRow[] | undefined) : undefined,
@@ -222,19 +196,9 @@ function plural(count: number, one: string, many: string): string {
                 </div>
             </Deferred>
 
-            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                    <Heading size="xl" :level="1">Welcome back, {{ name }}</Heading>
-                    <Subheading>Here's what's happening across your site.</Subheading>
-                </div>
-                <div class="w-full sm:w-64">
-                    <DatePicker
-                        v-model="range"
-                        mode="range"
-                        :max="today"
-                        presets="today yesterday thisWeek last7Days thisMonth last30Days last3Months last6Months yearToDate allTime"
-                    />
-                </div>
+            <div>
+                <Heading size="xl" :level="1">Welcome back, {{ name }}</Heading>
+                <Subheading>Here's what's happening across your site.</Subheading>
             </div>
 
             <div :class="['grid gap-4 sm:grid-cols-2', statColumns]" data-stats>
@@ -525,46 +489,6 @@ function plural(count: number, one: string, many: string): string {
                             </TransitionGroup>
                         </Card>
                     </Deferred>
-
-                    <Card class="grid gap-4" data-new-in-period>
-                        <Heading size="lg">New this period</Heading>
-                        <Deferred data="new_in_period">
-                            <template #fallback>
-                                <div class="grid grid-cols-2 gap-3">
-                                    <Skeleton v-for="index in 4" :key="index" class="h-12" />
-                                </div>
-                            </template>
-                            <div
-                                v-if="new_in_period"
-                                :class="['grid grid-cols-2 gap-3 transition-opacity', loadingPeriod && 'opacity-50']"
-                            >
-                                <div>
-                                    <Heading size="lg" class="tabular-nums">{{
-                                        number.format(new_in_period.records)
-                                    }}</Heading>
-                                    <Subheading>Records</Subheading>
-                                </div>
-                                <div>
-                                    <Heading size="lg" class="tabular-nums">{{
-                                        number.format(new_in_period.pages)
-                                    }}</Heading>
-                                    <Subheading>Pages</Subheading>
-                                </div>
-                                <div v-if="shows.messages_count">
-                                    <Heading size="lg" class="tabular-nums">{{
-                                        number.format(new_in_period.messages)
-                                    }}</Heading>
-                                    <Subheading>Messages</Subheading>
-                                </div>
-                                <div>
-                                    <Heading size="lg" class="tabular-nums">{{
-                                        number.format(new_in_period.users)
-                                    }}</Heading>
-                                    <Subheading>Users</Subheading>
-                                </div>
-                            </div>
-                        </Deferred>
-                    </Card>
                 </div>
             </div>
         </div>

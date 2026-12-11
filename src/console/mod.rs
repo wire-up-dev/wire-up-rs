@@ -23,7 +23,7 @@ use laravel::schedule::{self, Schedule};
 use laravel::time::ToSpan;
 
 use crate::models::Booking;
-use crate::services::{activity_log, error_reports, redirects};
+use crate::services::{activity_log, error_reports, redirects, visitor_stats};
 
 const FAILED_JOB_DAYS: i64 = 30;
 
@@ -100,6 +100,9 @@ fn schedule(schedule: &mut Schedule, config: &Config) {
         .daily_at(&nightly);
     schedule
         .call(|| async { Booking::prune().await.map(|_| ()) })
+        .daily_at(&nightly);
+    schedule
+        .call(|| async { visitor_stats::prune().await.map(|_| ()) })
         .daily_at(&nightly);
     schedule.call(prune_failed_jobs).daily_at(&nightly);
     schedule

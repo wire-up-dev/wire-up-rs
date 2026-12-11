@@ -176,7 +176,7 @@ async fn places(access: &Access, record_types: &[RecordType]) -> laravel::Result
             "chart-pie",
             "stats reports visitors traffic",
             "/admin/analytics",
-            crate::http::handlers::analytics::configured().await?,
+            true,
         ),
         place(
             t("Inbox").await,

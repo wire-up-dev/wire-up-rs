@@ -20,7 +20,7 @@ pub const NOT_FOUND_DAYS_KEPT: i64 = 30;
 
 const MAX_HOPS: usize = 10;
 
-const SYSTEM_SEGMENTS: [&str; 19] = [
+const SYSTEM_SEGMENTS: [&str; 20] = [
     "admin",
     "livewire",
     "img",
@@ -40,6 +40,7 @@ const SYSTEM_SEGMENTS: [&str; 19] = [
     "account",
     "cart",
     "checkout",
+    "pan",
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

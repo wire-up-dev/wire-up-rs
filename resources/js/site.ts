@@ -1,4 +1,5 @@
 import './consent';
+import './pan';
 
 const openers = (dialog: HTMLDialogElement): NodeListOf<HTMLElement> =>
     document.querySelectorAll<HTMLElement>(`[data-dialog-open="${dialog.id}"]`);

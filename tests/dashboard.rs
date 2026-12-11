@@ -62,8 +62,7 @@ async fn staff_land_on_the_dashboard_and_members_do_not(app: Application) {
         .deferred(
             "panels",
             &["activity", "messages", "bookings", "orders", "online_users"],
-        )
-        .deferred("period", &["new_in_period"]);
+        );
     let dashboard = visit(&app, &owner).await;
     assert_eq!(dashboard["name"], owner.name.as_str());
     assert_eq!(dashboard["stats"]["published"], 0);
@@ -258,47 +257,4 @@ async fn bookings_orders_and_messages_appear_for_staff_who_can_see_them(app: App
     assert_eq!(editor["messages"].as_array().unwrap().len(), 1);
     assert_eq!(editor["shows"]["activity_log"], false);
     assert!(editor["activity"].is_array());
-}
-
-#[laravel::test]
-async fn new_this_period_follows_the_chosen_dates(app: Application) {
-    let owner = user_with("owner").await;
-    app.travel_to("2026-11-01T12:00:00Z".parse::<Timestamp>().unwrap());
-    Page::factory().create().await.unwrap();
-    app.travel_to("2026-12-10T12:00:00Z".parse::<Timestamp>().unwrap());
-    Page::factory().create().await.unwrap();
-
-    let recent = visit(&app, &owner).await;
-    assert_eq!(recent["new_in_period"]["pages"], 1);
-    assert_eq!(recent["period"], json!({ "start": "2026-11-11", "end": "2026-12-10" }));
-
-    let autumn = props(
-        &app.get("/admin?start=2026-10-01&end=2026-11-30")
-            .acting_as(&owner)
-            .await,
-    )
-    .await;
-    assert_eq!(autumn["new_in_period"]["pages"], 1);
-}
-
-#[laravel::test]
-async fn the_default_period_ends_on_the_viewers_local_day(app: Application) {
-    let owner = user_with("owner").await;
-    app.travel_to("2026-12-11T02:00:00Z".parse::<Timestamp>().unwrap());
-
-    let toronto = app
-        .get("/admin")
-        .acting_as(&owner)
-        .cookie("admin_timezone", "America/Toronto")
-        .await;
-    assert_eq!(
-        toronto.assert_inertia().page().props["period"],
-        json!({ "start": "2026-11-11", "end": "2026-12-10" })
-    );
-
-    let utc = app.get("/admin").acting_as(&owner).await;
-    assert_eq!(
-        utc.assert_inertia().page().props["period"],
-        json!({ "start": "2026-11-12", "end": "2026-12-11" })
-    );
 }

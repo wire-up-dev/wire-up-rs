@@ -20,9 +20,26 @@ import { todayValue } from '@/components/ui/date';
 import type { IconName } from '@/components/ui/icons';
 
 type Totals = { active_users: number; new_users: number; sessions: number; page_views: number };
+type Point = { date: string; value: number };
+type Ranked = { name: string; count: number }[];
+type Activity = {
+    bookings?: { total: number; cancelled: number; series: Point[]; by_service: Ranked };
+    orders?: { total: number; revenue: string; series: Point[] };
+    members?: { total: number; series: Point[] };
+};
+type Metric = 'bookings' | 'orders' | 'members';
+type Visitors = {
+    views: number;
+    series: Point[];
+    pages: { path: string; views: number }[];
+    elements: { path: string; name: string; impressions: number; hovers: number; clicks: number }[];
+};
 
 const props = defineProps<{
     period: { start: string; end: string };
+    google: boolean;
+    activity?: Activity;
+    visitors?: Visitors;
     totals?: Totals | null;
     timeseries?: { date: string; users: number }[] | null;
     countries?: { country: string; users: number }[] | null;
@@ -35,7 +52,9 @@ const range = ref<{ start: string; end: string } | null>({ ...props.period });
 const loading = ref(false);
 
 const unavailable = computed(
-    () => props.totals === null || props.timeseries === null || props.countries === null || props.pages === null,
+    () =>
+        props.google &&
+        (props.totals === null || props.timeseries === null || props.countries === null || props.pages === null),
 );
 
 const cards = computed<{ key: keyof Totals; label: string; icon: IconName; tone: string }[]>(() => [
@@ -55,6 +74,70 @@ const cards = computed<{ key: keyof Totals; label: string; icon: IconName; tone:
     { key: 'page_views', label: 'Page views', icon: 'eye', tone: 'bg-amber-500/10 text-amber-600 dark:text-amber-400' },
 ]);
 
+const metrics = computed(() => {
+    const activity = props.activity ?? {};
+    const list: {
+        key: Metric;
+        label: string;
+        value: string;
+        detail?: string;
+        icon: IconName;
+        tone: string;
+        series: Point[];
+    }[] = [];
+
+    if (activity.bookings) {
+        list.push({
+            key: 'bookings',
+            label: 'Bookings',
+            value: number.format(activity.bookings.total),
+            detail: activity.bookings.cancelled ? `${number.format(activity.bookings.cancelled)} cancelled` : undefined,
+            icon: 'calendar-days',
+            tone: 'bg-violet-500/10 text-violet-600 dark:text-violet-400',
+            series: activity.bookings.series,
+        });
+    }
+    if (activity.orders) {
+        list.push({
+            key: 'orders',
+            label: 'Revenue',
+            value: activity.orders.revenue,
+            detail: `${number.format(activity.orders.total)} ${activity.orders.total === 1 ? 'order' : 'orders'}`,
+            icon: 'banknotes',
+            tone: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
+            series: activity.orders.series,
+        });
+    }
+    if (activity.members) {
+        list.push({
+            key: 'members',
+            label: 'New members',
+            value: number.format(activity.members.total),
+            icon: 'user-plus',
+            tone: 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
+            series: activity.members.series,
+        });
+    }
+
+    return list;
+});
+
+const chosen = ref<Metric | null>(null);
+const metric = computed(() => metrics.value.find((item) => item.key === chosen.value) ?? metrics.value[0]);
+const chartTones: Record<Metric, string> = {
+    bookings: 'text-violet-500',
+    orders: 'text-emerald-500',
+    members: 'text-amber-500',
+};
+const label = (name: string): string => {
+    const words = name.replace(/[-_]+/g, ' ').trim();
+
+    return words.charAt(0).toUpperCase() + words.slice(1);
+};
+
+const clickRate = (clicks: number, impressions: number): string =>
+    impressions > 0 ? `${Math.round((clicks / impressions) * 100)}%` : '—';
+
 watch(range, (value) => {
     if (!value || (value.start === props.period.start && value.end === props.period.end)) {
         return;
@@ -66,7 +149,7 @@ watch(range, (value) => {
             preserveState: true,
             preserveScroll: true,
             replace: true,
-            only: ['period', 'totals', 'timeseries', 'countries', 'pages'],
+            only: ['period', 'activity', 'visitors', 'totals', 'timeseries', 'countries', 'pages'],
             onStart: () => (loading.value = true),
             onFinish: () => (loading.value = false),
         },
@@ -86,7 +169,7 @@ watch(range, (value) => {
             <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                     <Heading size="xl" :level="1">Analytics</Heading>
-                    <Subheading>Visitor stats from Google Analytics.</Subheading>
+                    <Subheading>Visitors and site activity.</Subheading>
                 </div>
                 <div class="flex w-full items-center gap-3 sm:w-auto">
                     <Icon v-if="loading" name="arrow-path" class="size-5 shrink-0 animate-spin text-zinc-400" />
@@ -114,7 +197,7 @@ watch(range, (value) => {
                 </template>
             </Callout>
 
-            <template v-else>
+            <template v-if="google && !unavailable">
                 <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" data-totals>
                     <Deferred data="totals">
                         <template #fallback>
@@ -219,6 +302,147 @@ watch(range, (value) => {
                     </Card>
                 </div>
             </template>
+
+            <Deferred data="visitors">
+                <template #fallback>
+                    <Skeleton class="aspect-[3/1] w-full rounded-xl" />
+                </template>
+                <div v-if="visitors" :class="['space-y-6 transition-opacity', loading && 'opacity-50']" data-visitors>
+                    <Card v-if="!google" class="space-y-4" data-page-views>
+                        <div class="flex items-baseline justify-between gap-3">
+                            <Heading size="lg">Page views</Heading>
+                            <Heading size="xl" class="tabular-nums">{{ number.format(visitors.views) }}</Heading>
+                        </div>
+                        <Chart
+                            :value="visitors.series"
+                            x="date"
+                            y="value"
+                            label="Page views"
+                            class="aspect-[3/1] text-sky-500"
+                        />
+                    </Card>
+
+                    <div class="grid gap-6 lg:grid-cols-2">
+                        <Card v-if="!google" class="space-y-4" data-top-pages>
+                            <Heading size="lg">Top pages</Heading>
+                            <Text v-if="visitors.pages.length === 0" class="text-zinc-500 dark:text-zinc-400"
+                                >No page views in this period.</Text
+                            >
+                            <div v-else class="divide-y divide-zinc-100 dark:divide-white/10">
+                                <div
+                                    v-for="row in visitors.pages"
+                                    :key="row.path"
+                                    class="flex items-center justify-between gap-3 py-2.5"
+                                >
+                                    <Text class="truncate">{{ row.path }}</Text>
+                                    <Text class="font-medium tabular-nums">{{ number.format(row.views) }}</Text>
+                                </div>
+                            </div>
+                        </Card>
+
+                        <Card class="space-y-4" data-clicks>
+                            <Heading size="lg">Button clicks</Heading>
+                            <Text v-if="visitors.elements.length === 0" class="text-zinc-500 dark:text-zinc-400"
+                                >No button clicks in this period.</Text
+                            >
+                            <div v-else class="divide-y divide-zinc-100 dark:divide-white/10">
+                                <div
+                                    v-for="row in visitors.elements"
+                                    :key="`${row.path} ${row.name}`"
+                                    class="flex items-center justify-between gap-3 py-2.5"
+                                >
+                                    <div class="min-w-0 flex-1">
+                                        <Heading class="truncate">{{ label(row.name) }}</Heading>
+                                        <Text size="sm" class="truncate text-zinc-500 dark:text-zinc-400">{{
+                                            row.path
+                                        }}</Text>
+                                    </div>
+                                    <div class="text-end">
+                                        <Text class="font-medium tabular-nums">{{ number.format(row.clicks) }}</Text>
+                                        <Text size="sm" class="tabular-nums text-zinc-500 dark:text-zinc-400">{{
+                                            clickRate(row.clicks, row.impressions)
+                                        }}</Text>
+                                    </div>
+                                </div>
+                            </div>
+                        </Card>
+                    </div>
+                </div>
+            </Deferred>
+
+            <div class="space-y-6" data-site-activity>
+                <Deferred data="activity">
+                    <template #fallback><span class="sr-only">Loading</span></template>
+                    <template v-if="metrics.length">
+                        <div
+                            v-if="metrics.length"
+                            :class="[
+                                'grid gap-4 transition-opacity sm:grid-cols-2 xl:grid-cols-4',
+                                loading && 'opacity-50',
+                            ]"
+                            data-activity-totals
+                        >
+                            <button
+                                v-for="item in metrics"
+                                :key="item.key"
+                                type="button"
+                                :aria-pressed="metric?.key === item.key"
+                                :class="[
+                                    'flex items-center gap-4 rounded-xl border bg-white p-6 text-start shadow-xs dark:bg-white/10',
+                                    metric?.key === item.key
+                                        ? 'border-zinc-800 dark:border-white'
+                                        : 'border-zinc-200 hover:border-zinc-300 dark:border-white/10 dark:hover:border-white/20',
+                                ]"
+                                @click="chosen = item.key"
+                            >
+                                <div
+                                    :class="['flex size-12 shrink-0 items-center justify-center rounded-xl', item.tone]"
+                                >
+                                    <Icon :name="item.icon" class="size-6" />
+                                </div>
+                                <div class="min-w-0">
+                                    <Heading size="xl" class="truncate tabular-nums">{{ item.value }}</Heading>
+                                    <Subheading class="truncate">
+                                        {{ item.label }}<template v-if="item.detail"> · {{ item.detail }}</template>
+                                    </Subheading>
+                                </div>
+                            </button>
+                        </div>
+
+                        <Card v-if="metric" class="space-y-4" data-activity-chart>
+                            <Heading size="lg">{{ metric.label }} over time</Heading>
+                            <Chart
+                                :value="metric.series"
+                                x="date"
+                                y="value"
+                                :label="metric.label"
+                                :class="`aspect-[3/1] ${chartTones[metric.key]}`"
+                            />
+                        </Card>
+
+                        <div class="grid gap-6 lg:grid-cols-2">
+                            <Card v-if="activity?.bookings" class="space-y-4" data-bookings-by-service>
+                                <Heading size="lg">Bookings by service</Heading>
+                                <Text
+                                    v-if="activity.bookings.by_service.length === 0"
+                                    class="text-zinc-500 dark:text-zinc-400"
+                                    >No bookings in this period.</Text
+                                >
+                                <div v-else class="divide-y divide-zinc-100 dark:divide-white/10">
+                                    <div
+                                        v-for="row in activity.bookings.by_service"
+                                        :key="row.name"
+                                        class="flex items-center justify-between gap-3 py-2.5"
+                                    >
+                                        <Text class="truncate">{{ row.name }}</Text>
+                                        <Text class="font-medium tabular-nums">{{ number.format(row.count) }}</Text>
+                                    </div>
+                                </div>
+                            </Card>
+                        </div>
+                    </template>
+                </Deferred>
+            </div>
         </div>
     </AdminLayout>
 </template>

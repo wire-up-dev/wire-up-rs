@@ -24,6 +24,7 @@
                     <a
                         href="{{ button.url }}"
                         {% if button.new_tab %}target="_blank" rel="noopener noreferrer"{% endif %}
+                        data-pan="{{ pan_name(button.text) }}"
                         class="wire-btn inline-flex items-center justify-center rounded-(--wire-btn-radius) px-6 py-3 text-base font-medium transition hover:opacity-90 {{ variant_classes[button.variant] if button.variant in variant_classes else "bg-(--wire-primary-bg) text-(--wire-primary-text) [--wire-btn-border:var(--wire-primary-border)]" }}"
                     >{{ button.text }}</a>
                 {% endfor %}

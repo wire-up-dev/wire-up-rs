@@ -1,3 +1,4 @@
+use laravel::str::Str;
 use laravel::view::minijinja::value::{Kwargs, Value, ValueKind};
 use laravel::view::minijinja::{Environment, Error};
 
@@ -20,6 +21,7 @@ pub fn register(env: &mut Environment<'static>) {
     env.add_function("file_url", file_url);
     env.add_function("cta_url", cta_url);
     env.add_function("cta_new_tab", cta_new_tab);
+    env.add_function("pan_name", pan_name);
     env.add_function("heading", heading_html);
     env.add_function("heading_level", heading_level);
     env.add_function("safe_color", safe_color);
@@ -503,6 +505,16 @@ fn cta_url_for(block: &Value, path: &str) -> Option<String> {
 
 fn cta_url(block: Value, path: String) -> Value {
     cta_url_for(&block, &path).map_or(Value::from(()), Value::from)
+}
+
+fn pan_name(text: String) -> String {
+    let name = strip_tags(&text).as_str().ascii().slug();
+
+    name.chars()
+        .take(64)
+        .collect::<String>()
+        .trim_end_matches('-')
+        .to_owned()
 }
 
 fn cta_new_tab(block: Value, path: String) -> bool {

@@ -1,8 +1,8 @@
 export type ChartPoint = { x: number; y: number };
 
 export function niceMax(max: number): number {
-    if (max <= 0) {
-        return 1;
+    if (max <= 4) {
+        return 4;
     }
 
     const magnitude = 10 ** Math.floor(Math.log10(max));

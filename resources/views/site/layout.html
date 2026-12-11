@@ -13,6 +13,7 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon.png">
     {% endif %}
     <meta name="apple-mobile-web-app-title" content="{{ site.site_name }}">
+    {% if not (notice is defined and notice) and code is not defined and not site.impersonating %}<meta name="pan" content="{{ csrf_token() }}">{% endif %}
     {{ vite("resources/css/site.css", "resources/js/site.ts") }}
     {% if content is defined and content.has_code %}{{ vite("resources/js/code.ts") }}{% endif %}
     {% if site.consent %}<template data-consent="head">{% include "site.head-scripts" %}</template>{% else %}{% include "site.head-scripts" %}{% endif %}

@@ -1,12 +1,13 @@
 use std::process::Command;
 
-use app::models::{Role, Setting, User};
+use app::models::{Order, OrderStatus, Role, Setting, User};
 use app::services::google_analytics::{self, Credentials, DATA_BASE, TOKEN_URL};
 use app::services::{admin_shell, settings};
 use laravel::http::client::{self, HttpFake, Request};
 use laravel::model::create;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
+use laravel::time::Timestamp;
 use rsa::pkcs1v15::{Signature, VerifyingKey};
 use rsa::pkcs8::DecodePrivateKey as _;
 use rsa::sha2::Sha256;
@@ -157,16 +158,54 @@ fn decode(text: &str) -> Vec<u8> {
 }
 
 #[laravel::test]
-async fn the_page_and_its_menu_item_appear_only_once_reports_are_connected(app: Application) {
+async fn site_activity_shows_without_google_for_the_areas_staff_can_see(app: Application) {
+    settings::set([("currency".to_owned(), json!("USD"))]).await.unwrap();
+    app.travel_to("2026-10-01T12:00:00Z".parse::<Timestamp>().unwrap());
+    create!(Order::factory() {
+        reference: "OLD00001",
+        status: OrderStatus::Paid,
+        currency: "USD",
+        total_amount: 9900,
+        paid_at: Some(laravel::now().timestamp()),
+    })
+    .await
+    .unwrap();
+    app.travel_to("2026-12-09T12:00:00Z".parse::<Timestamp>().unwrap());
+    create!(Order::factory() {
+        reference: "PAID0001",
+        status: OrderStatus::Paid,
+        currency: "USD",
+        total_amount: 2500,
+        refunded_amount: 500,
+        paid_at: Some(laravel::now().timestamp()),
+    })
+    .await
+    .unwrap();
+    app.travel_to("2026-12-10T12:00:00Z".parse::<Timestamp>().unwrap());
+
+    let owner = staff("owner").await;
+    let props = analytics_props(&app.get("/admin/analytics").acting_as(&owner).await).await;
+    assert_eq!(props["google"], false);
+    assert!(props.get("totals").is_none());
+    let activity = &props["activity"];
+    assert_eq!(activity["orders"]["total"], 1);
+    assert_eq!(activity["orders"]["revenue"], "$20.00");
+    assert_eq!(activity["orders"]["series"].as_array().unwrap().len(), 31);
+    assert_eq!(
+        activity["orders"]["series"][29],
+        json!({ "date": "2026-12-09", "value": 20.0 })
+    );
+    assert!(
+        admin_shell::navigation(&owner, None)
+            .await
+            .unwrap()
+            .to_string()
+            .contains("/admin/analytics")
+    );
+
     let editor = staff("editor").await;
-
-    app.get("/admin/analytics").acting_as(&editor).await.assert_not_found();
-    let navigation = admin_shell::navigation(&editor, None).await.unwrap();
-    assert!(!navigation.to_string().contains("/admin/analytics"));
-
-    connect_reports().await;
-    let navigation = admin_shell::navigation(&editor, None).await.unwrap();
-    assert!(navigation.to_string().contains("/admin/analytics"));
+    let props = analytics_props(&app.get("/admin/analytics").acting_as(&editor).await).await;
+    assert_eq!(props["activity"], json!({}));
 }
 
 #[laravel::test]
@@ -342,4 +381,28 @@ async fn reports_can_be_connected_through_the_environment(app: Application) {
     app.get("/admin/analytics").acting_as(&editor).await.assert_ok();
     let navigation = admin_shell::navigation(&editor, None).await.unwrap();
     assert!(navigation.to_string().contains("/admin/analytics"));
+}
+
+#[laravel::test]
+async fn the_default_period_ends_on_the_viewers_local_day(app: Application) {
+    connect_reports().await;
+    let editor = staff("editor").await;
+    let _http = google();
+    app.travel_to("2026-12-11T02:00:00Z".parse::<Timestamp>().unwrap());
+
+    let toronto = app
+        .get("/admin/analytics")
+        .acting_as(&editor)
+        .cookie("admin_timezone", "America/Toronto")
+        .await;
+    assert_eq!(
+        toronto.assert_inertia().page().props["period"],
+        json!({ "start": "2026-11-10", "end": "2026-12-10" })
+    );
+
+    let utc = app.get("/admin/analytics").acting_as(&editor).await;
+    assert_eq!(
+        utc.assert_inertia().page().props["period"],
+        json!({ "start": "2026-11-11", "end": "2026-12-11" })
+    );
 }

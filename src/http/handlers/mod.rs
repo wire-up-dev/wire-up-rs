@@ -49,4 +49,5 @@ pub mod translations;
 pub mod ui;
 pub mod updates;
 pub mod users;
+pub mod visitor_stats;
 pub mod webhooks;
