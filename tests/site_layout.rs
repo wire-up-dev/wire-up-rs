@@ -254,7 +254,6 @@ async fn page_css_stays_inside_its_style_tag_when_the_closing_tag_is_split(app: 
 
 #[laravel::test]
 async fn unknown_and_unpublished_pages_are_not_found(app: Application) {
-    app.get("/").await.assert_status(404);
     app.get("/missing").await.assert_status(404);
 
     let draft = Page::factory().create().await.unwrap();

@@ -18,6 +18,7 @@ use crate::services::seo::Seo;
 use crate::services::shop;
 use crate::services::site_settings::SiteSettings;
 use crate::services::site_view::{self, CurrentRequest};
+use crate::services::updates;
 
 const INDEX_PER_PAGE: u64 = 12;
 
@@ -303,7 +304,7 @@ pub async fn home(auth: Auth<User>, request: Request) -> laravel::Result<Respons
     let privileged = is_privileged(&auth, &request).await?;
     let settings = SiteSettings::current().await?;
     let Some(home) = settings.home_page(!privileged).await? else {
-        return Err(laravel::abort(404));
+        return welcome(&auth, &settings).await;
     };
 
     if privileged {
@@ -321,6 +322,20 @@ pub async fn home(auth: Auth<User>, request: Request) -> laravel::Result<Respons
     };
 
     render_page(page, None, auth, request).await
+}
+
+async fn welcome(auth: &Auth<User>, settings: &SiteSettings) -> laravel::Result<Response> {
+    page_cache::skip();
+
+    Ok(view(
+        "site.welcome",
+        data! {
+            version => updates::current_version(),
+            signed_in => auth.check().await?,
+            favicon => settings.favicon_url("default").map(|favicon| favicon.url()),
+        },
+    )
+    .into_response())
 }
 
 pub async fn page(Params(slug): Params<String>, auth: Auth<User>, request: Request) -> laravel::Result<Response> {

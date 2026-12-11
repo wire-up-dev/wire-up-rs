@@ -661,6 +661,10 @@ Gate: install on a clean Ubuntu VM with systemd and nginx, update from one tagge
     - The dashboard's visitor counter shows 0 unless sessions are stored in the database.
     - The mail integration refuses a From address whose domain is reserved or doesn't resolve.
     - Nightly pruning of failed jobs uses the app clock, which also fixes a schedule test that failed after 2026-12-10.
+  - Done 2026-12-10 (welcome screen, first UI divergence from PHP):
+    - The seeded Welcome page is gone. The site root shows a built-in welcome screen (`site/welcome.html`) until a home page is published, modelled on the Laravel Rust starter: logo and next steps on one side, an animated circuit around the Wire Up mark on the other.
+    - A fresh install seeds draft Home, About and Contact pages and sets Home as the home page, so publishing Home replaces the welcome screen.
+    - The welcome screen skips the guest page cache. Sites that already have a Welcome page keep it.
 - Coverage gate at 100% line coverage, matching the PHP project's rule.
 - Release pipeline: tag, build binaries for Linux x86_64 and aarch64 and the assets tarball, draft release, local `release:sign` step, publish.
 - Documentation on wireup.rs: install, update, differences from the PHP app.

@@ -47,7 +47,7 @@ async fn install(console: &mut Console) -> laravel::Result<()> {
     console.success("Set up the roles");
 
     if default_content::seed_if_empty().await? {
-        console.success("Added the welcome page and draft Home, About and Contact pages");
+        console.success("Added draft Home, About and Contact pages");
     }
 
     if base.join("public/build/manifest.json").is_file() {

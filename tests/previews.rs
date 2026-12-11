@@ -201,7 +201,7 @@ async fn the_unpublished_home_page_previews_at_the_root(app: Application) {
         .await
         .unwrap();
 
-    app.get("/").await.assert_not_found();
+    app.get("/").await.assert_ok().assert_see_html("data-welcome");
 
     let url = page_preview_url(&home, None).await.unwrap();
     assert!(url.starts_with("http://localhost/?expires="));
@@ -209,7 +209,11 @@ async fn the_unpublished_home_page_previews_at_the_root(app: Application) {
         .await
         .assert_ok()
         .assert_see("This page is not published");
-    app.get("/").acting_as(&staff().await).await.assert_ok();
+    app.get("/")
+        .acting_as(&staff().await)
+        .await
+        .assert_ok()
+        .assert_dont_see_html("data-welcome");
 }
 
 #[laravel::test]

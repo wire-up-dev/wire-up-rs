@@ -111,7 +111,7 @@ async fn auth_pages_keep_the_theme_but_not_the_site_custom_css(app: Application)
             .assert_dont_see_html("background-image: none");
     }
 
-    app.get("/").await.assert_see_html("background-image: none");
+    app.get("/missing").await.assert_see_html("background-image: none");
 }
 
 #[laravel::test]
