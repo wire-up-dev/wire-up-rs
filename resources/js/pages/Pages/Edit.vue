@@ -463,19 +463,15 @@ function restoreRevision(id: number): void {
                         </AccordionItem>
                     </Accordion>
 
-                    <Button
-                        type="button"
-                        variant="filled"
-                        icon="eye"
-                        :loading="previewing"
-                        class="w-full"
-                        @click="preview"
+                    <Button type="button" icon="eye" :loading="previewing" class="w-full" @click="preview"
                         >Preview</Button
                     >
 
-                    <div class="grid grid-cols-2 gap-4">
+                    <div class="flex gap-4">
                         <Button href="/admin/pages" variant="ghost" icon="arrow-left">Back</Button>
-                        <Button type="submit" variant="primary" icon="check" :loading="form.processing">Update</Button>
+                        <Button type="submit" variant="primary" icon="check" :loading="form.processing" class="flex-1"
+                            >Update</Button
+                        >
                     </div>
 
                     <div class="flex items-center justify-between gap-2">

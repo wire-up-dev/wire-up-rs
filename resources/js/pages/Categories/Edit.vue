@@ -70,9 +70,11 @@ const lastEdited = computed(() => relativeTime(props.category.updated_at));
 
             <div class="mb-10 md:col-span-2 md:mb-0">
                 <Card class="flex flex-col gap-6 md:sticky md:top-24">
-                    <div class="grid grid-cols-2 gap-4">
+                    <div class="flex gap-4">
                         <Button href="/admin/categories" variant="ghost" icon="arrow-left">Back</Button>
-                        <Button type="submit" variant="primary" icon="check" :loading="form.processing">Update</Button>
+                        <Button type="submit" variant="primary" icon="check" :loading="form.processing" class="flex-1"
+                            >Update</Button
+                        >
                     </div>
 
                     <Text size="sm">Last edited {{ lastEdited }}</Text>
