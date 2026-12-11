@@ -82,5 +82,6 @@ pub mod ui_strings;
 pub mod updater;
 pub mod updates;
 pub mod user_guard;
+pub mod viewer_clock;
 pub mod visitor_counter;
 pub mod webhooks;

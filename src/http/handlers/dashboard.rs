@@ -1,7 +1,9 @@
 use laravel::auth::Auth;
+use laravel::axum::http::HeaderMap;
 use laravel::db::Condition;
 use laravel::inertia::{self, Page as InertiaPage, props};
 use laravel::prelude::*;
+use laravel::time::tz::TimeZone;
 use laravel::time::{Timestamp, civil};
 use serde_json::{Value, json};
 
@@ -20,7 +22,7 @@ use crate::services::media_store::readable_size;
 use crate::services::role_presets::DEVELOPER;
 use crate::services::site_settings::SiteSettings;
 use crate::services::user_guard::UserGuard;
-use crate::services::{shop, stripe, system_health, visitor_counter};
+use crate::services::{shop, stripe, system_health, viewer_clock, visitor_counter};
 
 const LIST_SIZE: u64 = 5;
 const ACTIVITY_SIZE: u64 = 8;
@@ -41,8 +43,7 @@ fn iso(instant: Timestamp) -> String {
     instant.to_string()
 }
 
-fn period(filters: &DashboardFilters) -> (civil::Date, civil::Date) {
-    let today = laravel::now().date();
+fn period(filters: &DashboardFilters, today: civil::Date) -> (civil::Date, civil::Date) {
     let end = filters.end.parse::<civil::Date>().unwrap_or(today);
     let start = filters
         .start
@@ -52,8 +53,8 @@ fn period(filters: &DashboardFilters) -> (civil::Date, civil::Date) {
     if start > end { (end, start) } else { (start, end) }
 }
 
-fn day_start(day: civil::Date) -> Timestamp {
-    bookings::instant(day, 0, &bookings::zone("UTC")).unwrap_or_else(|| laravel::now().timestamp())
+fn day_start(day: civil::Date, zone: &TimeZone) -> Timestamp {
+    bookings::instant(day, 0, zone).unwrap_or_else(|| laravel::now().timestamp())
 }
 
 fn live<C: HasPublishing>() -> Condition {
@@ -257,10 +258,9 @@ async fn upcoming_bookings(settings: &SiteSettings) -> laravel::Result<Vec<Value
     Ok(rows)
 }
 
-async fn orders(settings: &SiteSettings) -> laravel::Result<Value> {
+async fn orders(settings: &SiteSettings, zone: &TimeZone) -> laravel::Result<Value> {
     let currency = settings.currency().await?;
-    let today = laravel::now().date();
-    let month_start = day_start(today.first_of_month());
+    let month_start = day_start(viewer_clock::today(zone).first_of_month(), zone);
     let revenue: i64 = Order::query()
         .filter(
             Order::status.is_in(PAID.to_vec()) & Order::currency.eq(currency.clone()) & Order::paid_at.ge(month_start),
@@ -308,9 +308,9 @@ async fn online_users(viewer: &User) -> laravel::Result<Vec<User>> {
     query.order_by(User::last_seen_at.desc()).limit(8).get().await
 }
 
-async fn new_in_period(start: civil::Date, end: civil::Date) -> laravel::Result<Value> {
-    let from = day_start(start);
-    let until = day_start(end.tomorrow().unwrap_or(end));
+async fn new_in_period(start: civil::Date, end: civil::Date, zone: TimeZone) -> laravel::Result<Value> {
+    let from = day_start(start, &zone);
+    let until = day_start(end.tomorrow().unwrap_or(end), &zone);
 
     Ok(json!({
         "records": Record::query().filter(Record::created_at.ge(from) & Record::created_at.lt(until)).count().await?,
@@ -356,10 +356,16 @@ where
     if allowed { load.await.map(Some) } else { Ok(None) }
 }
 
-pub async fn show(auth: Auth<User>, Query(filters): Query<DashboardFilters>) -> laravel::Result<InertiaPage> {
+pub async fn show(
+    auth: Auth<User>,
+    headers: HeaderMap,
+    Query(filters): Query<DashboardFilters>,
+) -> laravel::Result<InertiaPage> {
     let viewer = auth.user().await?.ok_or_else(|| laravel::abort(403))?;
     let settings = SiteSettings::current().await?;
-    let (start, end) = period(&filters);
+    let zone = viewer_clock::zone(&headers);
+    let (start, end) = period(&filters, viewer_clock::today(&zone));
+    let (order_zone, period_zone) = (zone.clone(), zone);
     let shows_inbox = Submission::inbox_in_use().await?;
     let can_inbox = shows_inbox && viewer.may("inbox.view").await?;
     let is_developer = viewer.may(DEVELOPER).await?;
@@ -414,10 +420,10 @@ pub async fn show(auth: Auth<User>, Query(filters): Query<DashboardFilters>) -> 
                 when_allowed(shows_bookings, upcoming_bookings(&booking_settings)).await
             })
             .group("panels"),
-            orders => inertia::defer(move || async move { when_allowed(shows_orders, orders(&order_settings)).await })
+            orders => inertia::defer(move || async move { when_allowed(shows_orders, orders(&order_settings, &order_zone)).await })
                 .group("panels"),
             online_users => inertia::defer(move || when_allowed(can_users, online_rows(online_viewer))).group("panels"),
-            new_in_period => inertia::defer(move || new_in_period(start, end)).group("period"),
+            new_in_period => inertia::defer(move || new_in_period(start, end, period_zone.clone())).group("period"),
         },
     ))
 }

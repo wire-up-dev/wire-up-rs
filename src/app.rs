@@ -1,3 +1,4 @@
+use laravel::cookie::EncryptCookies;
 use laravel::foundation::ApplicationBuilder;
 use laravel::{Application, inertia, model};
 
@@ -10,6 +11,7 @@ use crate::http::middleware::{
 use crate::localization;
 use crate::models::User;
 use crate::routes;
+use crate::services::viewer_clock;
 
 laravel::db::migrations!(fn migrations = "database/migrations");
 
@@ -62,6 +64,7 @@ pub fn configure() -> ApplicationBuilder {
             middleware.append(serve_redirects);
             middleware.append(block_bots);
             middleware.append(set_locale);
+            middleware.replace(EncryptCookies::except([viewer_clock::COOKIE_NAME]));
             middleware.web(|web| {
                 web.append(trace_requests)
                     .append(remember_activity_context)

@@ -280,3 +280,25 @@ async fn new_this_period_follows_the_chosen_dates(app: Application) {
     .await;
     assert_eq!(autumn["new_in_period"]["pages"], 1);
 }
+
+#[laravel::test]
+async fn the_default_period_ends_on_the_viewers_local_day(app: Application) {
+    let owner = user_with("owner").await;
+    app.travel_to("2026-12-11T02:00:00Z".parse::<Timestamp>().unwrap());
+
+    let toronto = app
+        .get("/admin")
+        .acting_as(&owner)
+        .cookie("admin_timezone", "America/Toronto")
+        .await;
+    assert_eq!(
+        toronto.assert_inertia().page().props["period"],
+        json!({ "start": "2026-11-11", "end": "2026-12-10" })
+    );
+
+    let utc = app.get("/admin").acting_as(&owner).await;
+    assert_eq!(
+        utc.assert_inertia().page().props["period"],
+        json!({ "start": "2026-11-12", "end": "2026-12-11" })
+    );
+}

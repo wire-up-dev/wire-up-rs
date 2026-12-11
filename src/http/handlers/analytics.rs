@@ -1,4 +1,5 @@
 use laravel::auth::Auth;
+use laravel::axum::http::HeaderMap;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use laravel::time::{ToSpan, civil};
@@ -7,6 +8,7 @@ use serde_json::json;
 use crate::models::User;
 use crate::services::google_analytics::Analytics;
 use crate::services::site_settings::SiteSettings;
+use crate::services::viewer_clock;
 
 const DEFAULT_DAYS: i64 = 30;
 
@@ -18,8 +20,7 @@ pub struct AnalyticsFilters {
     end: String,
 }
 
-fn period(filters: &AnalyticsFilters) -> (civil::Date, civil::Date) {
-    let today = laravel::now().date();
+fn period(filters: &AnalyticsFilters, today: civil::Date) -> (civil::Date, civil::Date) {
     let end = filters.end.parse::<civil::Date>().unwrap_or(today).min(today);
     let start = filters
         .start
@@ -33,10 +34,14 @@ pub async fn configured() -> laravel::Result<bool> {
     Ok(Analytics::from_settings(&SiteSettings::current().await?).is_some())
 }
 
-pub async fn show(auth: Auth<User>, Query(filters): Query<AnalyticsFilters>) -> laravel::Result<Page> {
+pub async fn show(
+    auth: Auth<User>,
+    headers: HeaderMap,
+    Query(filters): Query<AnalyticsFilters>,
+) -> laravel::Result<Page> {
     auth.user().await?.ok_or_else(|| laravel::abort(403))?;
     let analytics = Analytics::from_settings(&SiteSettings::current().await?).ok_or_else(|| laravel::abort(404))?;
-    let (start, end) = period(&filters);
+    let (start, end) = period(&filters, viewer_clock::today(&viewer_clock::zone(&headers)));
     let (for_timeseries, for_countries, for_pages) = (analytics.clone(), analytics.clone(), analytics.clone());
 
     Ok(inertia::render(

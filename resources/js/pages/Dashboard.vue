@@ -18,6 +18,7 @@ import {
     Subheading,
     Text,
 } from '@/components/ui';
+import { todayValue } from '@/components/ui/date';
 import type { IconName } from '@/components/ui/icons';
 
 interface Health {
@@ -81,7 +82,7 @@ const props = defineProps<{
 
 const number = new Intl.NumberFormat();
 const range = ref<{ start: string; end: string } | null>({ ...props.period });
-const today = new Date().toISOString().slice(0, 10);
+const today = todayValue().toString();
 const loadingPeriod = ref(false);
 
 usePoll(30_000, { only: ['stats', 'online_users', 'health'] });
@@ -226,7 +227,7 @@ function plural(count: number, one: string, many: string): string {
                     <Heading size="xl" :level="1">Welcome back, {{ name }}</Heading>
                     <Subheading>Here's what's happening across your site.</Subheading>
                 </div>
-                <div class="w-full sm:w-auto">
+                <div class="w-full sm:w-64">
                     <DatePicker
                         v-model="range"
                         mode="range"

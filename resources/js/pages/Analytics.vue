@@ -16,6 +16,7 @@ import {
     Subheading,
     Text,
 } from '@/components/ui';
+import { todayValue } from '@/components/ui/date';
 import type { IconName } from '@/components/ui/icons';
 
 type Totals = { active_users: number; new_users: number; sessions: number; page_views: number };
@@ -29,7 +30,7 @@ const props = defineProps<{
 }>();
 
 const number = new Intl.NumberFormat();
-const today = new Date().toISOString().slice(0, 10);
+const today = todayValue().toString();
 const range = ref<{ start: string; end: string } | null>({ ...props.period });
 const loading = ref(false);
 
