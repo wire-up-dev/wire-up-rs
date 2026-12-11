@@ -32,6 +32,7 @@ import {
     TableRows,
     Text,
     Textarea,
+    TimePicker,
 } from '@/components/ui';
 import type { Paginator } from '@/components/ui/pagination';
 
@@ -322,7 +323,7 @@ function run(): void {
 
                 <div class="grid gap-4 sm:grid-cols-2">
                     <DatePicker v-model="adding.day" label="Day" :error="adding.errors.day" />
-                    <Input v-model="adding.time" type="time" step="300" label="Time" :error="adding.errors.time" />
+                    <TimePicker v-model="adding.time" :interval="15" label="Time" :error="adding.errors.time" />
                 </div>
 
                 <Input

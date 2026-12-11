@@ -73,6 +73,7 @@ export { default as TableRows } from './TableRows.vue';
 export { default as Tabs } from './Tabs.vue';
 export { default as Text } from './Text.vue';
 export { default as Textarea } from './Textarea.vue';
+export { default as TimePicker } from './TimePicker.vue';
 export { default as ToastGroup } from './ToastGroup.vue';
 export { default as Tooltip } from './Tooltip.vue';
 

@@ -21,6 +21,7 @@ import {
     Separator,
     Spacer,
     Text,
+    TimePicker,
 } from '@/components/ui';
 
 interface Booking {
@@ -233,7 +234,7 @@ onMounted(() => {
             <form class="space-y-6" data-move-booking @submit.prevent="move">
                 <div class="grid gap-4 sm:grid-cols-2">
                     <DatePicker v-model="moving.day" label="Day" :error="moving.errors.day" />
-                    <Input v-model="moving.time" type="time" step="300" label="Time" :error="moving.errors.time" />
+                    <TimePicker v-model="moving.time" :interval="15" label="Time" :error="moving.errors.time" />
                 </div>
                 <Text>Times are in {{ booking.timezone }}.</Text>
                 <div class="flex gap-2">

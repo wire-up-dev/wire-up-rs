@@ -1,0 +1,217 @@
+<script setup lang="ts">
+import {
+    ListboxContent,
+    ListboxItem,
+    ListboxItemIndicator,
+    ListboxRoot,
+    PopoverContent,
+    PopoverPortal,
+    PopoverRoot,
+    PopoverTrigger,
+} from 'reka-ui';
+import { computed, ref, useId, useTemplateRef } from 'vue';
+import { cn } from '@/lib/cn';
+import { pickerTrigger } from './calendar';
+import Description from './Description.vue';
+import Field from './Field.vue';
+import FieldError from './FieldError.vue';
+import Icon from './Icon.vue';
+import Label from './Label.vue';
+
+defineOptions({ inheritAttrs: false });
+
+const props = withDefaults(
+    defineProps<{
+        label?: string;
+        description?: string;
+        badge?: string;
+        error?: string;
+        placeholder?: string;
+        interval?: number;
+        min?: string;
+        max?: string;
+        locale?: string;
+        size?: 'base' | 'sm';
+        clearable?: boolean;
+        disabled?: boolean;
+        class?: string;
+    }>(),
+    { placeholder: 'Select a time', interval: 30, size: 'base' },
+);
+
+const model = defineModel<string | null>({ default: null });
+
+const id = useId();
+
+const open = ref(false);
+
+const list = useTemplateRef<InstanceType<typeof ListboxContent>>('list');
+
+const listbox = useTemplateRef<{ highlightItem: (value: string) => void }>('listbox');
+
+const locale = computed(() => props.locale ?? navigator.language);
+
+function minutes(value: string): number {
+    const [hours, mins] = value.split(':').map(Number);
+
+    return hours * 60 + mins;
+}
+
+function format(value: string): string {
+    const [hours, mins] = value.split(':').map(Number);
+
+    return new Intl.DateTimeFormat(locale.value, { hour: 'numeric', minute: 'numeric' }).format(
+        new Date(2024, 0, 1, hours, mins),
+    );
+}
+
+const selected = computed(() => (model.value ? model.value.slice(0, 5) : null));
+
+const options = computed(() => {
+    const from = props.min ? minutes(props.min) : 0;
+    const until = props.max ? minutes(props.max) : 24 * 60 - 1;
+    const step = Math.max(1, props.interval);
+    const values: string[] = [];
+
+    for (let total = from; total <= until; total += step) {
+        values.push(`${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`);
+    }
+
+    return values.map((value) => ({ value, label: format(value) }));
+});
+
+const display = computed(() => (selected.value ? format(selected.value) : null));
+
+function nearestToNow(): string | undefined {
+    const now = new Date();
+    const current = now.getHours() * 60 + now.getMinutes();
+
+    return options.value.find((option) => minutes(option.value) >= current)?.value ?? options.value.at(-1)?.value;
+}
+
+function onOpen(value: boolean) {
+    open.value = value;
+}
+
+function focusSelected(event: Event) {
+    event.preventDefault();
+
+    const target = selected.value ?? nearestToNow();
+    const element = list.value?.$el as HTMLElement | undefined;
+    const item = element?.querySelector<HTMLElement>(`[data-value="${target}"]`);
+
+    item?.scrollIntoView({ block: 'center' });
+
+    if (target) {
+        requestAnimationFrame(() => listbox.value?.highlightItem(target));
+    }
+}
+
+function select(value: unknown) {
+    if (typeof value === 'string') {
+        model.value = value;
+        open.value = false;
+    }
+}
+
+function clear() {
+    model.value = null;
+}
+</script>
+
+<template>
+    <Field :class="props.class">
+        <Label v-if="label" :for="id" :badge="badge">{{ label }}</Label>
+        <Description v-if="description">{{ description }}</Description>
+
+        <PopoverRoot :open="open" @update:open="onOpen">
+            <PopoverTrigger as-child>
+                <button
+                    :id="id"
+                    v-bind="$attrs"
+                    type="button"
+                    :class="pickerTrigger(size, Boolean(error))"
+                    :disabled="disabled"
+                    :aria-label="display ?? placeholder"
+                >
+                    <Icon
+                        name="clock"
+                        variant="mini"
+                        :class="
+                            disabled ? 'me-2 text-zinc-200 dark:text-white/40' : 'me-2 text-zinc-300 dark:text-white/60'
+                        "
+                    />
+                    <span
+                        v-if="display"
+                        class="flex-1 truncate text-start text-zinc-700 tabular-nums dark:text-zinc-300"
+                        :class="disabled && 'text-zinc-500 dark:text-zinc-400'"
+                        >{{ display }}</span
+                    >
+                    <span v-else class="flex-1 truncate text-start text-zinc-400">{{ placeholder }}</span>
+                    <span
+                        v-if="clearable && display && !disabled"
+                        role="button"
+                        tabindex="-1"
+                        aria-label="Clear time"
+                        :class="
+                            cn(
+                                'ms-2 inline-flex shrink-0 items-center justify-center rounded-md text-zinc-400 hover:bg-zinc-800/5 hover:text-zinc-800 dark:hover:bg-white/15 dark:hover:text-white',
+                                size === 'sm' ? '-me-1 size-6' : '-me-2 size-8',
+                            )
+                        "
+                        @click.prevent.stop="clear"
+                    >
+                        <Icon name="x-mark" variant="micro" />
+                    </span>
+                    <Icon
+                        name="chevron-down"
+                        variant="mini"
+                        :class="
+                            disabled
+                                ? 'ms-2 -me-1 text-zinc-200 dark:text-white/40'
+                                : 'ms-2 -me-1 text-zinc-300 group-hover/date-picker:text-zinc-800 dark:text-white/60 dark:group-hover/date-picker:text-white'
+                        "
+                    />
+                </button>
+            </PopoverTrigger>
+            <PopoverPortal>
+                <PopoverContent
+                    align="start"
+                    :side-offset="6"
+                    :collision-padding="8"
+                    class="z-50 outline-hidden"
+                    @open-auto-focus="focusSelected"
+                >
+                    <ListboxRoot
+                        ref="listbox"
+                        :model-value="selected ?? undefined"
+                        highlight-on-hover
+                        @update:model-value="select"
+                    >
+                        <ListboxContent
+                            ref="list"
+                            class="max-h-[20rem] min-w-[max(12rem,var(--reka-popover-trigger-width))] scroll-py-[.3125rem] overflow-y-auto overscroll-y-none rounded-lg border border-zinc-200 bg-white p-[.3125rem] shadow-xs outline-hidden dark:border-zinc-600 dark:bg-zinc-700"
+                        >
+                            <ListboxItem
+                                v-for="option in options"
+                                :key="option.value"
+                                :value="option.value"
+                                :data-value="option.value"
+                                class="flex w-full items-center justify-start gap-2 rounded-lg px-1 py-1.5 text-sm text-zinc-800 outline-hidden select-none data-[disabled]:pointer-events-none data-[disabled]:text-zinc-400 data-[highlighted]:bg-zinc-100 dark:text-white dark:data-[highlighted]:bg-zinc-600"
+                            >
+                                <span class="w-6 shrink-0">
+                                    <ListboxItemIndicator>
+                                        <Icon name="check" variant="mini" />
+                                    </ListboxItemIndicator>
+                                </span>
+                                <span dir="ltr" class="tabular-nums">{{ option.label }}</span>
+                            </ListboxItem>
+                        </ListboxContent>
+                    </ListboxRoot>
+                </PopoverContent>
+            </PopoverPortal>
+        </PopoverRoot>
+
+        <FieldError :message="error" />
+    </Field>
+</template>
