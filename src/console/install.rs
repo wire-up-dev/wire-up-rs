@@ -56,12 +56,12 @@ async fn install(console: &mut Console) -> laravel::Result<()> {
         step(
             console,
             "Install frontend dependencies",
-            run(&base, "npm", &["ci"]).await,
+            run(&base, "bun", &["install", "--frozen-lockfile"]).await,
         )?;
         step(
             console,
             "Build frontend assets",
-            run(&base, "npm", &["run", "build"]).await,
+            run(&base, "bun", &["run", "build"]).await,
         )?;
     }
 

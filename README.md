@@ -48,7 +48,7 @@ The port is close to complete but has no release yet.
 For development:
 
 - Rust 1.99 or newer
-- Node.js 22.18+ or 24.11+, with npm
+- [Bun](https://bun.sh) 1.4 or newer, and Node.js 22.18+ or 24.11+ to run the frontend tools
 - SQLite (built in) or PostgreSQL
 
 On a server:
@@ -65,12 +65,12 @@ On a server:
 git clone https://github.com/wire-up-dev/wire-up-rs.git
 cd wire-up-rs
 cp .env.example .env
-npm install
+bun install
 cargo run -- wireup:install
-npm run dev
+bun run dev
 ```
 
-`wireup:install` generates the app key, asks for the default language, creates the SQLite database, runs the migrations, adds the default roles and creates the first admin. `npm run dev` runs the app server, a queue worker and Vite together and restarts the server when Rust files change.
+`wireup:install` generates the app key, asks for the default language, creates the SQLite database, runs the migrations, adds the default roles and creates the first admin. `bun run dev` runs the app server, a queue worker and Vite together and restarts the server when Rust files change.
 
 ## Testing
 
@@ -82,9 +82,9 @@ cargo coverage
 `cargo coverage` runs the whole suite under [cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov) and fails below the line coverage set in `.cargo/config.toml`. CI runs it on every push, together with `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, and the frontend checks:
 
 ```bash
-npm run types:check
-npm run check
-npm run build
+bun run types:check
+bun run check
+bun run build
 ```
 
 Install the coverage tool once with `rustup component add llvm-tools-preview` and `cargo install cargo-llvm-cov`.
