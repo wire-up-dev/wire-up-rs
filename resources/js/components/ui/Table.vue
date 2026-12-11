@@ -8,7 +8,7 @@ const props = defineProps<{ paginate?: Paginator; class?: string }>();
 
 <template>
     <div :class="cn('grid gap-4', props.class)">
-        <div class="overflow-x-auto">
+        <div class="-m-1 overflow-x-auto p-1">
             <table class="w-full table-auto text-sm">
                 <slot />
             </table>
