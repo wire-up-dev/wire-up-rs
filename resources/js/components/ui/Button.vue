@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { computed, useSlots } from 'vue';
 import { cn } from '@/lib/cn';
 import Icon from './Icon.vue';
 import Tooltip from './Tooltip.vue';
@@ -29,7 +29,7 @@ const props = withDefaults(
         tooltipPosition?: 'top' | 'bottom' | 'left' | 'right';
         class?: string;
     }>(),
-    { variant: 'outline', size: 'base', type: 'button', iconVariant: undefined },
+    { variant: 'outline', size: 'base', type: 'button', iconVariant: undefined, square: undefined },
 );
 
 const variants: Record<ButtonVariant, string> = {
@@ -38,7 +38,7 @@ const variants: Record<ButtonVariant, string> = {
     primary: 'bg-accent hover:bg-accent/90 text-accent-foreground border border-black/10 dark:border-0 shadow-xs',
     filled: 'bg-zinc-800/5 hover:bg-zinc-800/10 dark:bg-white/10 dark:hover:bg-white/20 text-zinc-800 dark:text-white',
     ghost: 'bg-transparent hover:bg-zinc-800/5 dark:hover:bg-white/15 text-zinc-800 dark:text-white',
-    subtle: 'bg-transparent hover:bg-zinc-800/5 dark:hover:bg-white/15 text-zinc-400 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-white',
+    subtle: 'bg-transparent hover:bg-zinc-800/5 dark:hover:bg-white/15 text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-white',
     danger: 'bg-red-500 hover:bg-red-600 text-white border border-red-600 shadow-xs',
 };
 
@@ -48,12 +48,16 @@ const sizes: Record<ButtonSize, { base: string; square: string; inset: string }>
     xs: { base: 'h-6 px-2 text-xs', square: 'w-6 px-0', inset: '-my-0.5 -mx-2' },
 };
 
+const slots = useSlots();
+
+const isSquare = computed(() => props.square ?? (!slots.default && !(props.icon && props.iconTrailing)));
+
 const iconSize = computed<IconVariant>(
-    () => props.iconVariant ?? (props.size !== 'xs' && props.square ? 'mini' : 'micro'),
+    () => props.iconVariant ?? (props.size !== 'xs' && isSquare.value ? 'mini' : 'micro'),
 );
 
 const iconClass = computed(() =>
-    iconSize.value === 'outline' ? (props.square && props.size !== 'xs' ? 'size-5' : 'size-4') : undefined,
+    iconSize.value === 'outline' ? (isSquare.value && props.size !== 'xs' ? 'size-5' : 'size-4') : undefined,
 );
 
 const classes = computed(() =>
@@ -62,7 +66,7 @@ const classes = computed(() =>
         'disabled:pointer-events-none disabled:opacity-75',
         variants[props.variant],
         sizes[props.size].base,
-        props.square && sizes[props.size].square,
+        isSquare.value && sizes[props.size].square,
         props.inset && sizes[props.size].inset,
         props.class,
     ),
@@ -79,7 +83,7 @@ const tag = computed(() => (props.href ? (props.external ? 'a' : Link) : 'button
             :type="href ? undefined : type"
             :disabled="disabled || loading"
             :class="classes"
-            :aria-label="square && tooltip ? tooltip : undefined"
+            :aria-label="isSquare && tooltip ? tooltip : undefined"
             :data-loading="loading || undefined"
             v-bind="$attrs"
         >

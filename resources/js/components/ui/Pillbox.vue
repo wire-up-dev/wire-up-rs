@@ -72,7 +72,7 @@ function display(value: SelectValue): string {
             :reset-search-term-on-select="true"
             open-on-focus
             open-on-click
-            class="relative"
+            class="group/pillbox relative"
         >
             <ComboboxAnchor as-child>
                 <TagsInputRoot
@@ -115,7 +115,7 @@ function display(value: SelectValue): string {
                     </div>
                     <ComboboxTrigger
                         tabindex="-1"
-                        class="-my-1 -me-2 inline-flex size-8 shrink-0 items-center justify-center self-start rounded-md text-zinc-400/75 hover:bg-zinc-800/5 hover:text-zinc-800 dark:text-white/60 dark:hover:bg-white/15 dark:hover:text-white"
+                        class="-my-1 -me-2 inline-flex size-8 shrink-0 items-center justify-center self-start rounded-md text-zinc-400/75 group-hover/pillbox:text-zinc-800 hover:bg-zinc-800/5 dark:text-white/60 dark:group-hover/pillbox:text-white dark:hover:bg-white/15"
                         aria-label="Show options"
                     >
                         <Icon name="chevron-up-down" variant="mini" />

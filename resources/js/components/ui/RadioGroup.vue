@@ -37,7 +37,10 @@ provide(radioSizeKey, props.size);
             :class="
                 cn(
                     variant === 'segmented'
-                        ? 'inline-flex w-fit max-w-full gap-0.5 overflow-x-auto rounded-lg bg-zinc-800/5 p-1 dark:bg-white/10'
+                        ? cn(
+                              'flex max-w-full overflow-x-auto rounded-lg bg-zinc-800/5 dark:bg-white/10',
+                              size === 'sm' ? '-my-px h-[calc(2rem+2px)] p-[3px]' : 'h-10 p-1',
+                          )
                         : 'grid gap-3',
                 )
             "

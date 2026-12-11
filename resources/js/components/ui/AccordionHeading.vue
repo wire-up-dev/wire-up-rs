@@ -29,25 +29,37 @@ const item = inject(accordionItemKey, null);
             <template v-if="group.variant === 'reverse'">
                 <Icon
                     name="chevron-down"
-                    variant="micro"
+                    variant="mini"
                     class="me-2 hidden text-zinc-800 group-data-[state=open]/accordion-heading:block dark:text-white"
                 />
                 <Icon
                     name="chevron-right"
-                    variant="micro"
-                    class="me-2 block text-zinc-400 group-data-[state=open]/accordion-heading:hidden"
+                    variant="mini"
+                    :class="
+                        cn(
+                            'me-2 block text-zinc-300 group-data-[state=open]/accordion-heading:hidden dark:text-zinc-400',
+                            !item?.disabled.value &&
+                                'group-hover/accordion-heading:text-zinc-800 dark:group-hover/accordion-heading:text-white',
+                        )
+                    "
                 />
             </template>
             <template v-else>
                 <Icon
                     name="chevron-up"
-                    variant="micro"
+                    variant="mini"
                     class="ms-6 hidden text-zinc-800 group-data-[state=open]/accordion-heading:block dark:text-white"
                 />
                 <Icon
                     name="chevron-down"
-                    variant="micro"
-                    class="ms-6 block text-zinc-400 group-data-[state=open]/accordion-heading:hidden"
+                    variant="mini"
+                    :class="
+                        cn(
+                            'ms-6 block text-zinc-300 group-data-[state=open]/accordion-heading:hidden dark:text-zinc-400',
+                            !item?.disabled.value &&
+                                'group-hover/accordion-heading:text-zinc-800 dark:group-hover/accordion-heading:text-white',
+                        )
+                    "
                 />
             </template>
         </AccordionTrigger>

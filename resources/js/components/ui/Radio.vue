@@ -28,11 +28,11 @@ const id = useId();
         :disabled="disabled"
         :class="
             cn(
-                'inline-flex shrink-0 items-center justify-center gap-2 rounded-md px-3 font-medium whitespace-nowrap text-zinc-500 transition select-none dark:text-zinc-400',
-                size === 'sm' ? 'h-6 text-xs' : 'h-8 text-sm',
+                'flex flex-1 items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap text-zinc-600 select-none dark:text-white/70',
+                size === 'sm' ? 'px-3' : 'px-4',
                 'hover:text-zinc-800 dark:hover:text-white',
-                'data-[state=checked]:bg-white data-[state=checked]:text-zinc-800 data-[state=checked]:shadow-xs dark:data-[state=checked]:bg-zinc-700 dark:data-[state=checked]:text-white',
-                'disabled:opacity-75',
+                'data-[state=checked]:bg-white data-[state=checked]:text-zinc-800 data-[state=checked]:shadow-xs dark:data-[state=checked]:bg-white/20 dark:data-[state=checked]:text-white',
+                'disabled:pointer-events-none disabled:cursor-default disabled:opacity-50 dark:disabled:opacity-75',
                 props.class,
             )
         "
@@ -48,19 +48,24 @@ const id = useId();
             :disabled="disabled"
             :class="
                 cn(
-                    'mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border border-zinc-300 bg-white shadow-xs dark:border-white/10 dark:bg-white/10',
-                    'data-[state=checked]:border-accent data-[state=checked]:bg-accent',
-                    'disabled:opacity-75',
+                    'mt-px flex size-[1.125rem] shrink-0 items-center justify-center rounded-full border border-zinc-300 bg-white shadow-xs outline-offset-2 [print-color-adjust:exact] dark:border-white/10 dark:bg-white/10',
+                    'data-[state=checked]:border-transparent data-[state=checked]:bg-accent data-[state=checked]:shadow-none',
+                    'disabled:border-zinc-200 disabled:opacity-75 disabled:shadow-none data-[state=checked]:disabled:opacity-50 dark:disabled:border-white/5',
                 )
             "
         >
             <RadioGroupIndicator class="block size-2 rounded-full bg-accent-foreground" />
         </RadioGroupItem>
-        <div v-if="label || description" class="grid gap-1">
+        <div v-if="label || description" class="grid gap-1.5">
             <label
                 v-if="label"
                 :for="id"
-                class="text-sm leading-5 font-medium text-zinc-800 select-none dark:text-white"
+                :class="
+                    cn(
+                        'inline-flex items-center text-sm font-medium text-zinc-800 select-none dark:text-white',
+                        disabled && 'opacity-50',
+                    )
+                "
                 >{{ label }}</label
             >
             <Description v-if="description">{{ description }}</Description>

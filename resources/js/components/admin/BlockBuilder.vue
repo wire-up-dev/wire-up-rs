@@ -180,7 +180,7 @@ function error(index: number): string | undefined {
                             size="sm"
                             variant="subtle"
                             :icon="open.has(key(block)) ? 'chevron-up' : 'chevron-down'"
-                            aria-label="Toggle"
+                            tooltip="Toggle"
                             @click="toggle(block)"
                         />
                         <Dropdown align="end">
@@ -190,7 +190,7 @@ function error(index: number): string | undefined {
                                     size="sm"
                                     variant="subtle"
                                     icon="ellipsis-horizontal"
-                                    aria-label="Options"
+                                    tooltip="Options"
                                 />
                             </template>
                             <Menu>

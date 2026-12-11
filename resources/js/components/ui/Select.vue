@@ -95,7 +95,7 @@ const control = computed(() =>
         <Label v-if="label" :for="id" :badge="badge">{{ label }}</Label>
         <Description v-if="description">{{ description }}</Description>
 
-        <div v-if="variant === 'default'" class="relative">
+        <div v-if="variant === 'default'" class="group/select relative">
             <select
                 v-bind="$attrs"
                 :id="id"
@@ -111,7 +111,14 @@ const control = computed(() =>
             <Icon
                 name="chevron-up-down"
                 variant="mini"
-                class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-zinc-400"
+                :class="
+                    cn(
+                        'pointer-events-none absolute top-1/2 right-3 -translate-y-1/2',
+                        disabled
+                            ? 'text-zinc-200 dark:text-white/40'
+                            : 'text-zinc-400/75 group-hover/select:text-zinc-800 dark:text-white/60 dark:group-hover/select:text-white',
+                    )
+                "
             />
         </div>
 
@@ -124,7 +131,7 @@ const control = computed(() =>
             :ignore-filter="!searchable"
             :unmount-on-hide="false"
             :reset-search-term-on-select="!multiple"
-            class="relative"
+            class="group/select relative"
         >
             <ComboboxAnchor as-child>
                 <ComboboxTrigger
@@ -146,7 +153,14 @@ const control = computed(() =>
             <Icon
                 name="chevron-up-down"
                 variant="mini"
-                class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-zinc-400"
+                :class="
+                    cn(
+                        'pointer-events-none absolute top-1/2 right-3 -translate-y-1/2',
+                        disabled
+                            ? 'text-zinc-200 dark:text-white/40'
+                            : 'text-zinc-400/75 group-hover/select:text-zinc-800 dark:text-white/60 dark:group-hover/select:text-white',
+                    )
+                "
             />
             <button
                 v-if="clearable && selected.length && !disabled"
