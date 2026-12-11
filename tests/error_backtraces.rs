@@ -14,7 +14,7 @@ async fn a_captured_backtrace_lists_the_application_frames() {
             .trace
             .iter()
             .any(|frame| frame.starts_with("tests/error_backtraces.rs:")
-                && frame.ends_with(" a_captured_backtrace_lists_the_application_frames()")),
+                && frame.ends_with("a_captured_backtrace_lists_the_application_frames()")),
         "{:?}",
         report.trace
     );
