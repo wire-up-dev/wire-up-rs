@@ -38,6 +38,7 @@ type Visitors = {
 const props = defineProps<{
     period: { start: string; end: string };
     google: boolean;
+    can_connect: boolean;
     activity?: Activity;
     visitors?: Visitors;
     totals?: Totals | null;
@@ -194,6 +195,20 @@ watch(range, (value) => {
                 Google Analytics did not respond. Check the connection in Settings → Integrations.
                 <template #actions>
                     <Button size="sm" href="/admin/settings/integrations">Open integrations</Button>
+                </template>
+            </Callout>
+
+            <Callout
+                v-if="can_connect"
+                color="blue"
+                icon="chart-bar"
+                inline
+                heading="Get more detail from Google Analytics"
+                data-analytics-connect
+            >
+                Add visitors, new users, sessions, top countries and page titles to this page.
+                <template #actions>
+                    <Button href="/admin/settings/integrations" icon-trailing="arrow-right">Connect Google</Button>
                 </template>
             </Callout>
 

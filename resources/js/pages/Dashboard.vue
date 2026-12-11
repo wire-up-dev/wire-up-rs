@@ -117,85 +117,6 @@ function plural(count: number, one: string, many: string): string {
         </template>
 
         <div class="grid gap-6 md:gap-8">
-            <Callout
-                v-if="mail_missing"
-                variant="warning"
-                icon="exclamation-triangle"
-                inline
-                heading="No email provider is set up"
-                data-mail-warning
-            >
-                Nothing your site sends will reach anyone. Invitations, contact form notifications and password resets
-                are written to a log file instead.
-                <template #actions>
-                    <Button size="sm" href="/admin/settings/integrations">Set up email</Button>
-                </template>
-            </Callout>
-
-            <Callout
-                v-if="update_available"
-                icon="arrow-down-tray"
-                inline
-                :heading="`Update available: ${update_available}`"
-                data-update-available
-            >
-                <template #actions>
-                    <Button size="sm" href="/admin/settings/updates">Review and update</Button>
-                </template>
-            </Callout>
-
-            <Deferred v-if="shows.health" data="health">
-                <template #fallback />
-                <div v-if="health" class="grid gap-4 empty:hidden">
-                    <Callout
-                        v-if="health.shows_warnings && !health.scheduler_running"
-                        variant="warning"
-                        icon="clock"
-                        heading="The scheduler isn’t running"
-                        data-scheduler-warning
-                    >
-                        Backups, update checks and releasing stock from abandoned checkouts need a cron entry that runs
-                        wireup schedule:run every minute. {{ scheduler }}
-                    </Callout>
-                    <Callout
-                        v-if="health.shows_warnings && health.waiting_jobs > 0"
-                        variant="warning"
-                        icon="inbox-stack"
-                        :heading="
-                            plural(
-                                health.waiting_jobs,
-                                ':count email or webhook is waiting',
-                                ':count emails and webhooks are waiting',
-                            )
-                        "
-                        data-waiting-jobs
-                    >
-                        They have waited over 15 minutes. Start a queue worker with wireup queue:work.
-                    </Callout>
-                    <Callout
-                        v-if="health.failed_jobs > 0"
-                        variant="danger"
-                        icon="exclamation-triangle"
-                        inline
-                        :heading="
-                            plural(
-                                health.failed_jobs,
-                                ':count background task failed this week',
-                                ':count background tasks failed this week',
-                            )
-                        "
-                        data-failed-jobs
-                    >
-                        <template #actions>
-                            <Button v-if="can_dismiss" size="sm" variant="ghost" @click="dismissFailedJobs"
-                                >Dismiss</Button
-                            >
-                            <Button size="sm" href="/admin/settings/errors">See errors</Button>
-                        </template>
-                    </Callout>
-                </div>
-            </Deferred>
-
             <div>
                 <Heading size="xl" :level="1">Welcome back, {{ name }}</Heading>
                 <Subheading>Here's what's happening across your site.</Subheading>
@@ -268,6 +189,85 @@ function plural(count: number, one: string, many: string): string {
                     </template>
                 </Deferred>
             </div>
+
+            <Callout
+                v-if="mail_missing"
+                variant="warning"
+                color="orange"
+                icon="exclamation-triangle"
+                heading="No email provider is set up"
+                data-mail-warning
+            >
+                Nothing your site sends will reach anyone. Invitations, contact form notifications and password resets
+                are written to a log file instead.
+                <template #actions>
+                    <Button href="/admin/settings/integrations">Set up email</Button>
+                </template>
+            </Callout>
+
+            <Callout
+                v-if="update_available"
+                icon="arrow-down-tray"
+                inline
+                :heading="`Update available: ${update_available}`"
+                data-update-available
+            >
+                <template #actions>
+                    <Button size="sm" href="/admin/settings/updates">Review and update</Button>
+                </template>
+            </Callout>
+
+            <Deferred v-if="shows.health" data="health">
+                <template #fallback />
+                <div v-if="health" class="grid gap-4 empty:hidden">
+                    <Callout
+                        v-if="health.shows_warnings && !health.scheduler_running"
+                        variant="warning"
+                        icon="clock"
+                        heading="The scheduler isn’t running"
+                        data-scheduler-warning
+                    >
+                        Backups, update checks and releasing stock from abandoned checkouts need a cron entry that runs
+                        wireup schedule:run every minute. {{ scheduler }}
+                    </Callout>
+                    <Callout
+                        v-if="health.shows_warnings && health.waiting_jobs > 0"
+                        variant="warning"
+                        icon="inbox-stack"
+                        :heading="
+                            plural(
+                                health.waiting_jobs,
+                                ':count email or webhook is waiting',
+                                ':count emails and webhooks are waiting',
+                            )
+                        "
+                        data-waiting-jobs
+                    >
+                        They have waited over 15 minutes. Start a queue worker with wireup queue:work.
+                    </Callout>
+                    <Callout
+                        v-if="health.failed_jobs > 0"
+                        variant="danger"
+                        icon="exclamation-triangle"
+                        inline
+                        :heading="
+                            plural(
+                                health.failed_jobs,
+                                ':count background task failed this week',
+                                ':count background tasks failed this week',
+                            )
+                        "
+                        data-failed-jobs
+                    >
+                        <template #actions>
+                            <Button v-if="can_dismiss" size="sm" variant="ghost" @click="dismissFailedJobs"
+                                >Dismiss</Button
+                            >
+                            <Button size="sm" href="/admin/settings/errors">See errors</Button>
+                        </template>
+                    </Callout>
+                </div>
+            </Deferred>
 
             <div class="grid items-start gap-6 lg:grid-cols-3">
                 <div class="grid gap-6 lg:col-span-2">

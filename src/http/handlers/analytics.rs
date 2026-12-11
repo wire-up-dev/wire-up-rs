@@ -41,12 +41,14 @@ pub async fn show(
     let (start, end) = period(&filters, viewer_clock::today(&zone));
     let window = Window::new(start, end, zone);
     let google = Analytics::from_settings(&SiteSettings::current().await?);
+    let can_connect = google.is_none() && viewer.may("settings.edit").await?;
 
     let mut page = inertia::render(
         "Analytics",
         props! {
             period => json!({ "start": start.to_string(), "end": end.to_string() }),
             google => google.is_some(),
+            can_connect => can_connect,
             activity => inertia::defer(move || async move { site_activity::report(&viewer, &window).await }).group("activity"),
             visitors => inertia::defer(move || visitor_stats::report(start, end)).group("activity"),
         },

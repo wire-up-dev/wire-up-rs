@@ -186,6 +186,7 @@ async fn site_activity_shows_without_google_for_the_areas_staff_can_see(app: App
     let owner = staff("owner").await;
     let props = analytics_props(&app.get("/admin/analytics").acting_as(&owner).await).await;
     assert_eq!(props["google"], false);
+    assert_eq!(props["can_connect"], true);
     assert!(props.get("totals").is_none());
     let activity = &props["activity"];
     assert_eq!(activity["orders"]["total"], 1);
@@ -205,6 +206,7 @@ async fn site_activity_shows_without_google_for_the_areas_staff_can_see(app: App
 
     let editor = staff("editor").await;
     let props = analytics_props(&app.get("/admin/analytics").acting_as(&editor).await).await;
+    assert_eq!(props["can_connect"], false);
     assert_eq!(props["activity"], json!({}));
 }
 
