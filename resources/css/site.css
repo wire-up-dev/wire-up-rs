@@ -25,6 +25,21 @@
     }
 }
 
+@media (prefers-reduced-motion: no-preference) {
+    @view-transition {
+        navigation: auto;
+    }
+}
+
+[data-site-header] {
+    view-transition-name: site-header;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+    animation-duration: 180ms;
+}
+
 .wire-btn {
     box-shadow: inset 0 0 0 var(--wire-border-width, 1px) var(--wire-btn-border, transparent);
 }
