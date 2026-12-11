@@ -666,6 +666,7 @@ Gate: install on a clean Ubuntu VM with systemd and nginx, update from one tagge
     - A fresh install seeds draft Home, About and Contact pages and sets Home as the home page, so publishing Home replaces the welcome screen.
     - The welcome screen skips the guest page cache. Sites that already have a Welcome page keep it.
     - Staff see the welcome screen too while no home page is published. A signed preview link still opens the draft home page at `/`.
+  - Done 2026-12-10 (admin sidebar matches Flux): 16px icons on 32px rows, the white or 7% current pill, the Settings group with a guide line and turning chevron, and Flux's panel toggle with a "Toggle sidebar" tooltip. Collapsed, the bar is 56px wide and shows the logo, which swaps for the toggle on hover. Clicking empty space expands it, items show tooltips, and Settings opens as a hover flyout.
 - Coverage gate at 100% line coverage, matching the PHP project's rule.
 - Release pipeline: tag, build binaries for Linux x86_64 and aarch64 and the assets tarball, draft release, local `release:sign` step, publish.
 - Documentation on wire-up.dev: install, update, differences from the PHP app.

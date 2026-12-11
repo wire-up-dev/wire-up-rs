@@ -76,7 +76,7 @@ function logout() {
                 >
                     <template #icon>
                         <span class="relative inline-flex shrink-0">
-                            <Icon name="cog-6-tooth" variant="outline" class="size-5" />
+                            <Icon name="cog-6-tooth" variant="outline" class="size-4" />
                             <span
                                 v-if="admin.update_available"
                                 class="absolute -end-0.5 -top-0.5 size-2 animate-pulse rounded-full bg-red-500"

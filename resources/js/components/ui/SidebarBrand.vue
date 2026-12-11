@@ -15,12 +15,16 @@ defineProps<{
         :is="href ? (external ? 'a' : Link) : 'div'"
         :href="href"
         :target="external ? '_blank' : undefined"
-        class="flex min-w-0 items-center gap-2.5 rounded-lg px-2 py-1 text-zinc-800 dark:text-white"
+        class="flex h-10 min-w-0 items-center gap-2 px-2 group-data-[collapsed]/sidebar:lg:w-10 group-data-[collapsed]/sidebar:lg:justify-center group-data-[collapsed]/sidebar:lg:px-0 group-data-[peek]/sidebar:lg:absolute group-data-[peek]/sidebar:lg:opacity-0"
     >
-        <template v-if="logo">
-            <img :src="logo" :alt="name" :class="['size-7 shrink-0', logoDark && 'dark:hidden']" />
-            <img v-if="logoDark" :src="logoDark" :alt="name" class="hidden size-7 shrink-0 dark:block" />
-        </template>
-        <span class="truncate text-sm font-semibold group-data-[collapsed]/sidebar:lg:hidden">{{ name }}</span>
+        <span v-if="logo" class="flex h-6 min-w-6 shrink-0 items-center justify-center overflow-hidden rounded-sm">
+            <img :src="logo" :alt="name" :class="['h-6 min-w-6', logoDark && 'dark:hidden']" />
+            <img v-if="logoDark" :src="logoDark" :alt="name" class="hidden h-6 min-w-6 dark:block" />
+        </span>
+        <span
+            class="min-w-0 truncate text-sm font-medium text-zinc-800 group-data-[collapsed]/sidebar:lg:hidden dark:text-zinc-100"
+        >
+            {{ name }}
+        </span>
     </component>
 </template>

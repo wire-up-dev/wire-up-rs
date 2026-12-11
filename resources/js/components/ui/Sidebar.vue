@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3';
-import { onBeforeUnmount, onMounted } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { cn } from '@/lib/cn';
-import { closeSidebar, sidebar } from '@/lib/sidebar';
+import { closeSidebar, isDesktop, sidebar, toggleSidebarCollapsed } from '@/lib/sidebar';
 
 const props = withDefaults(
     defineProps<{
@@ -12,6 +12,17 @@ const props = withDefaults(
     }>(),
     { sticky: true, collapsible: true },
 );
+
+const hovered = ref(false);
+const collapsed = computed(() => props.collapsible && sidebar.collapsed);
+
+function expandFromBar(event: MouseEvent) {
+    const target = event.target as HTMLElement | null;
+
+    if (collapsed.value && isDesktop() && !target?.closest('a, button, input, [role="menu"]')) {
+        toggleSidebarCollapsed();
+    }
+}
 
 let stopListening: (() => void) | undefined;
 
@@ -36,16 +47,20 @@ onBeforeUnmount(() => stopListening?.());
         />
     </Transition>
     <aside
-        :data-collapsed="collapsible && sidebar.collapsed ? '' : undefined"
+        :data-collapsed="collapsed ? '' : undefined"
+        :data-peek="collapsed && hovered ? '' : undefined"
         :class="
             cn(
-                'group/sidebar fixed inset-y-0 left-0 z-50 flex w-64 shrink-0 flex-col gap-4 overflow-y-auto p-4 transition-transform duration-200 lg:static lg:z-auto lg:translate-x-0',
+                'group/sidebar fixed inset-y-0 start-0 z-50 flex w-64 shrink-0 flex-col gap-4 overflow-y-auto overscroll-contain p-4 transition-transform duration-200 lg:static lg:z-auto lg:translate-x-0',
                 sidebar.mobileOpen ? 'translate-x-0' : '-translate-x-full',
-                sticky && 'lg:sticky lg:top-0 lg:h-screen',
-                collapsible && sidebar.collapsed && 'lg:w-16 lg:px-2',
+                sticky && 'lg:sticky lg:top-0 lg:h-dvh',
+                collapsed && 'lg:w-14 lg:cursor-e-resize lg:px-2',
                 props.class,
             )
         "
+        @mouseenter="hovered = true"
+        @mouseleave="hovered = false"
+        @click="expandFromBar"
     >
         <slot />
     </aside>
