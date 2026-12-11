@@ -1,6 +1,8 @@
 use std::collections::BTreeMap;
 
 use app::models::{HasTranslations, Page, Role, User};
+use app::services::categories;
+use laravel::db::Json;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
@@ -114,4 +116,30 @@ async fn search_finds_what_the_user_may_open(app: Application) {
 
     let everything = app.get("/admin/search").acting_as(&editor).await.json();
     assert_eq!(everything["groups"].as_array().unwrap().len(), 1);
+}
+
+#[laravel::test]
+async fn search_finds_categories_by_name(app: Application) {
+    let category = categories::create(&BTreeMap::from([("en".to_owned(), "Sourdough breads".to_owned())]))
+        .await
+        .unwrap();
+    categories::create(&BTreeMap::from([("en".to_owned(), "Pastries".to_owned())]))
+        .await
+        .unwrap();
+    let editor = user_with("editor").await;
+    let pages_only = Role::factory()
+        .state(|role, _| role.abilities(Json(vec!["pages.view".to_owned()])))
+        .create()
+        .await
+        .unwrap();
+    let writer = create!(User::factory().role(&pages_only) {}).await.unwrap();
+
+    let found = app.get("/admin/search?q=sourdough").acting_as(&editor).await.json();
+    let items = group(&found, "Categories").unwrap();
+    assert_eq!(labels(items), ["Sourdough breads"]);
+    assert_eq!(items[0]["description"], "Category");
+    assert_eq!(items[0]["url"], format!("/admin/categories/{}/edit", category.id));
+
+    let hidden = app.get("/admin/search?q=sourdough").acting_as(&writer).await.json();
+    assert!(group(&hidden, "Categories").is_none());
 }

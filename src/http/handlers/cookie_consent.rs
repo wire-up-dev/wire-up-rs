@@ -8,7 +8,7 @@ use crate::http::handlers::users::{authorize, toast};
 use crate::localization::{self, t, t_with, translate, ui_lines};
 use crate::models::User;
 use crate::models::behaviours::strip_tags;
-use crate::services::content_editor::editor_locales;
+use crate::services::content_editor::{LocaleQuery, editor_locales, requested_or_current_locale};
 use crate::services::site_settings::SiteSettings;
 use crate::services::{block_html_sanitizer, settings};
 
@@ -58,7 +58,8 @@ fn escape(text: &str) -> String {
         .replace('"', "&quot;")
 }
 
-pub async fn edit(auth: Auth<User>) -> laravel::Result<InertiaPage> {
+pub async fn edit(auth: Auth<User>, Query(query): Query<LocaleQuery>) -> laravel::Result<InertiaPage> {
+    let language_options = editor_locales().await?;
     let viewer = authorize(&auth, "settings.view").await?;
     let settings = SiteSettings::current().await?;
     let codes = localization::active_locale_codes().await?;
@@ -95,8 +96,8 @@ pub async fn edit(auth: Auth<User>) -> laravel::Result<InertiaPage> {
         "Settings/CookieConsent",
         props! {
             form => Value::Object(fields),
-            locale => localization::current_locale(),
-            locales => editor_locales().await?,
+            locale => requested_or_current_locale(&query.locale, &language_options),
+            locales => language_options,
             can_edit => viewer.may("settings.edit").await?,
         },
     ))

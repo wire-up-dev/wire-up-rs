@@ -93,6 +93,19 @@ async fn the_user_list_filters_by_status_and_search_and_hides_developers(app: Ap
         .await
         .assert_inertia()
         .equals("users.data.0.name", "Edna");
+    let by_email = app
+        .get("/admin/users?sort=email&direction=desc")
+        .acting_as(&owner)
+        .await;
+    by_email
+        .assert_inertia()
+        .equals("filters.sort", "email")
+        .satisfies::<Vec<serde_json::Value>>("users.data", |rows| {
+            let emails: Vec<&str> = rows.iter().filter_map(|row| row["email"].as_str()).collect();
+            let mut sorted = emails.clone();
+            sorted.sort_unstable_by(|left, right| right.cmp(left));
+            emails.len() > 1 && emails == sorted
+        });
 }
 
 #[laravel::test]

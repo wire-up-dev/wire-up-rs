@@ -148,7 +148,7 @@ impl Record {
         Ok(None)
     }
 
-    fn linked_ids(&self, field: &Field) -> Vec<i64> {
+    pub fn linked_ids(&self, field: &Field) -> Vec<i64> {
         let stored = self.data.as_ref().and_then(|data| data.get(field_key(field)));
         let items = match stored {
             Some(Value::Array(items)) => items.clone(),

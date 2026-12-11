@@ -1,4 +1,6 @@
-use app::models::{Activity, Booking, BookingActor, BookingClaim, BookingStatus, Record, RecordType, Role, User};
+use app::models::{
+    Activity, Booking, BookingActor, BookingClaim, BookingStatus, Order, OrderStatus, Record, RecordType, Role, User,
+};
 use app::services::booking_actions;
 use app::services::booking_messages::BookingUpdate;
 use app::services::settings;
@@ -665,4 +667,34 @@ async fn booking_activity_links_to_the_booking_while_it_exists(app: Application)
                 row["subject_type"] == "booking" && row["subject_url"] == format!("/admin/bookings/{}", kept.id)
             })
         });
+}
+
+#[laravel::test]
+async fn an_expired_booking_is_kept_while_its_checkout_could_still_be_paid(app: Application) {
+    let owner = owner().await;
+    let order = create!(Order::factory() {
+        status: OrderStatus::Cancelled,
+        expires_at: Some((laravel::now() + 5.minutes()).timestamp()),
+    })
+    .await
+    .unwrap();
+    let expired = create!(Booking::factory() {
+        status: BookingStatus::Expired,
+        order_id: Some(order.id),
+    })
+    .await
+    .unwrap();
+
+    app.delete(format!("/admin/bookings/{}", expired.id))
+        .acting_as(&owner)
+        .await
+        .assert_redirect();
+    assert!(reload(&expired).await.is_some());
+
+    app.travel(16.minutes());
+    app.delete(format!("/admin/bookings/{}", expired.id))
+        .acting_as(&owner)
+        .await
+        .assert_redirect();
+    assert!(reload(&expired).await.is_none());
 }

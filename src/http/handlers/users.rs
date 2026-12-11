@@ -104,12 +104,15 @@ pub async fn index(auth: Auth<User>, session: Session, Query(filters): Query<Use
     let ascending = filters.direction == "asc";
     let sort = match filters.sort.as_str() {
         "name" => "name",
+        "email" => "email",
         "last_seen_at" => "last_seen_at",
         _ => "created_at",
     };
     query = match (sort, ascending) {
         ("name", true) => query.order_by(User::name.asc()),
         ("name", false) => query.order_by(User::name.desc()),
+        ("email", true) => query.order_by(User::email.asc()),
+        ("email", false) => query.order_by(User::email.desc()),
         ("last_seen_at", true) => query.order_by(User::last_seen_at.asc()),
         ("last_seen_at", false) => query.order_by(User::last_seen_at.desc()),
         (_, true) => query.order_by(User::created_at.asc()),

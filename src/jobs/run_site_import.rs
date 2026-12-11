@@ -3,6 +3,7 @@ use std::path::Path;
 use laravel::queue::{Queueable, job};
 
 use crate::models::{Role, User};
+use crate::services::activity_log::{ActivityEvent, entry};
 use crate::services::site_importer::{self, Report};
 use crate::services::transfers;
 
@@ -39,6 +40,11 @@ impl RunSiteImport {
         let report = site_importer::import(Path::new(&self.path), self.owner_id, keep_private_settings).await?;
 
         transfers::mark_finished(&bundle, &summary(&report)).await?;
+        entry(ActivityEvent::SiteImported)
+            .label(&bundle)
+            .by(self.owner_id)
+            .record()
+            .await;
         self.clean_up();
 
         Ok(())

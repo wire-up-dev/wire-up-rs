@@ -368,3 +368,36 @@ async fn no_error_reports_go_out_while_an_update_runs(_: Application) {
     assert_eq!(recorded.occurrences, 1);
     mail.assert_nothing_sent();
 }
+
+#[laravel::test]
+async fn the_error_log_tab_counts_unresolved_errors(app: Application) {
+    let developer = developer().await;
+    let resolved = error_reports::record(captured("app::Fixed", 20)).await.unwrap();
+    update!(ErrorLog::query().filter(ErrorLog::id.eq(resolved.id)) {
+        resolved_at: Some(laravel::now()),
+    })
+    .await
+    .unwrap();
+    error_reports::record(captured("app::Broken", 10)).await.unwrap();
+    error_reports::record(captured("app::Broken", 11)).await.unwrap();
+
+    let response = app.get("/admin").acting_as(&developer).await;
+    let props = serde_json::to_value(&response.assert_inertia().page().props).unwrap();
+    let section = props["admin"]["settings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|section| section["key"] == "developer")
+        .unwrap()
+        .clone();
+    let tab = section["tabs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|tab| tab["href"] == "/admin/settings/errors")
+        .unwrap()
+        .clone();
+
+    assert_eq!(tab["badge"], 2);
+    assert_eq!(section["badge"], 2);
+}

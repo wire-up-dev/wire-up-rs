@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use app::jobs::RunSiteImport;
 use app::models::behaviours::BlockInput;
-use app::models::{HasBlocks, HasTranslations, Media, Page, RecordType, Revision, Role, Setting, User};
+use app::models::{Activity, HasBlocks, HasTranslations, Media, Page, RecordType, Revision, Role, Setting, User};
 use app::services::site_bundle::{self, MediaManifest, TABLES};
 use app::services::{settings, site_exporter, site_importer, svg_sanitizer, transfers};
 use laravel::db::Json;
@@ -901,6 +901,16 @@ async fn the_import_job_imports_and_summarizes_a_pending_import(app: Application
     );
     assert!(Page::find(500).await.unwrap().is_some());
     assert!(bundle.exists());
+    let bundle_name = bundle.file_name().unwrap().to_string_lossy().into_owned();
+    assert!(
+        Activity::query()
+            .get()
+            .await
+            .unwrap()
+            .iter()
+            .any(|activity| activity.event == "system.site_imported"
+                && activity.subject_label.as_deref() == Some(bundle_name.as_str()))
+    );
 }
 
 #[laravel::test]

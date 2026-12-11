@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use laravel::str::Str;
 use serde_json::Value;
 
@@ -11,6 +13,57 @@ use crate::services::html_markdown::decode_entities;
 use crate::services::site_settings::SiteSettings;
 
 pub const EMPTY: &str = "—";
+
+pub async fn linked_titles(records: &[Record], field: &Field) -> laravel::Result<BTreeMap<i64, String>> {
+    let mut ids: Vec<i64> = records.iter().flat_map(|record| record.linked_ids(field)).collect();
+    ids.sort_unstable();
+    ids.dedup();
+    if ids.is_empty() {
+        return Ok(BTreeMap::new());
+    }
+
+    let type_key = field.get("record_type").and_then(Value::as_str).unwrap_or_default();
+    let type_ids: Vec<i64> = RecordType::query()
+        .filter(RecordType::key.eq(type_key))
+        .get()
+        .await?
+        .into_iter()
+        .map(|record_type| record_type.id)
+        .collect();
+    if type_ids.is_empty() {
+        return Ok(BTreeMap::new());
+    }
+
+    let found: Vec<i64> = Record::query()
+        .filter(Record::id.is_in(ids) & Record::record_type_id.is_in(type_ids))
+        .get()
+        .await?
+        .into_iter()
+        .map(|record| record.id)
+        .collect();
+    let mut titles = crate::http::handlers::content_list::titles::<Record>(&found).await?;
+    for id in found {
+        titles.entry(id).or_default();
+    }
+
+    Ok(titles)
+}
+
+pub fn relationship_column(record: &Record, field: &Field, titles: &BTreeMap<i64, String>) -> String {
+    let joined = record
+        .linked_ids(field)
+        .iter()
+        .filter_map(|id| titles.get(id))
+        .cloned()
+        .collect::<Vec<_>>()
+        .join(", ");
+
+    if joined.is_empty() {
+        EMPTY.to_owned()
+    } else {
+        joined.limit(60)
+    }
+}
 
 pub async fn column(
     record: &Record,

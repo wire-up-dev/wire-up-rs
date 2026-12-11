@@ -22,6 +22,7 @@ pub const NOT_WHILE_IMPERSONATING: &str = "This is not available while you view 
 pub const DETAILS_SAVED: &str = "Your details have been saved.";
 pub const PASSWORD_UPDATED: &str = "Your password has been updated.";
 pub const VERIFICATION_SENT: &str = "A new verification link has been sent to your email address.";
+pub const ALREADY_VERIFIED: &str = "Your email address is already verified.";
 pub const TWO_FACTOR_ON: &str = "Two-factor authentication is now on.";
 pub const TWO_FACTOR_OFF: &str = "Two-factor authentication is now off.";
 pub const CODES_REGENERATED: &str = "New recovery codes generated.";
@@ -211,7 +212,7 @@ pub async fn send_verification(auth: Auth<User>, verification: EmailVerification
     let user = signed_in(&auth).await?;
 
     if user.has_verified_email() {
-        return Ok(Redirect::back());
+        return Ok(saved(ALREADY_VERIFIED).await);
     }
 
     verification.send_link(&user).await?;

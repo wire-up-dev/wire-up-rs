@@ -634,6 +634,18 @@ Gate: install on a clean Ubuntu VM with systemd and nginx, update from one tagge
     - A failed `pg_dump` only removes the file if it created it.
     - Resetting PostgreSQL sequences after an import or restore never lowers them (checked by hand on PostgreSQL 17, since CI runs SQLite only).
     - Retrying an off-site copy does nothing while a copy is still running. A stalled copy can be retried.
+  - Done 2026-12-10 (admin gaps):
+    - The activity log links pages, records, content types and inbox messages while they still exist.
+    - The Error log tab and the Developer section show the number of unresolved errors.
+    - Resending verification to a verified address says it is already verified.
+    - An expired booking can't be deleted while its checkout may still be paid (until 10 minutes after the checkout expires).
+    - Changing a call-to-action's link type clears the old link value.
+    - Identity, Cookie consent and Menus open in the language given by `?locale=`.
+    - Admin search has a Categories group (Users was already there).
+    - The users list sorts by email through `?sort=email`.
+    - The Updates screen notes when the admin stops answering during an update, instead of showing Inertia's error dialog.
+    - Site imports are written to the activity log.
+    - The records list loads linked records once per relationship column instead of once per row.
 - Coverage gate at 100% line coverage, matching the PHP project's rule.
 - Release pipeline: tag, build binaries for Linux x86_64 and aarch64 and the assets tarball, draft release, local `release:sign` step, publish.
 - Documentation on wireup.rs: install, update, differences from the PHP app.

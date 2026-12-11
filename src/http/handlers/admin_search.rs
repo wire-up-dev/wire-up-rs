@@ -6,6 +6,7 @@ use crate::localization::{self, t};
 use crate::models::{Booking, HasPublishing, HasTranslations, Page, Record, RecordType, Submission, User};
 use crate::services::admin_shell::{self, Access, settings_sections};
 use crate::services::bookings::{self, BookingSettings};
+use crate::services::categories;
 use crate::services::site_search_query::matching_search;
 use crate::services::site_settings::SiteSettings;
 
@@ -106,6 +107,22 @@ async fn users(term: &str) -> laravel::Result<Vec<Value>> {
             )
         })
         .collect())
+}
+
+async fn categories_matching(term: &str) -> laravel::Result<Vec<Value>> {
+    let label = t("Category").await;
+    let mut items = Vec::new();
+
+    for (id, name) in categories::matching(term, PER_GROUP).await? {
+        items.push(result(
+            title_or_untitled(name).await,
+            label.clone(),
+            "tag",
+            format!("/admin/categories/{id}/edit"),
+        ));
+    }
+
+    Ok(items)
 }
 
 async fn bookings_matching(term: &str) -> laravel::Result<Vec<Value>> {
@@ -387,6 +404,9 @@ pub async fn search(auth: Auth<User>, Query(query): Query<SearchQuery>) -> larav
                     records(record_type, &term).await?,
                 ));
             }
+        }
+        if access.can("categories.view") {
+            groups.extend(group(t("Categories").await, categories_matching(&term).await?));
         }
         if access.can("bookings.view") {
             groups.extend(group(t("Bookings").await, bookings_matching(&term).await?));

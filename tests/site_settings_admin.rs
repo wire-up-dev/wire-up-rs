@@ -3,7 +3,7 @@ use app::models::{Activity, Locale, Media, Page, Role, User};
 use app::services::{page_cache, settings};
 use app::theme;
 use laravel::db::Json;
-use laravel::model::create;
+use laravel::model::{create, update};
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
@@ -432,4 +432,32 @@ async fn design_saves_a_custom_theme_layout_and_logos(app: Application) {
         .equals("form.theme_dark", false)
         .equals("form.colors.primary_bg", "#ff6600")
         .equals("form.logo_header.id", logo.id);
+}
+
+#[laravel::test]
+async fn identity_cookie_consent_and_menus_open_in_the_requested_language(app: Application) {
+    let editor = editor().await;
+    update!(Locale::query().filter(Locale::code.eq("fr")) { active: true })
+        .await
+        .unwrap();
+    localization::flush_locales().await;
+
+    for screen in [
+        "/admin/settings/identity",
+        "/admin/settings/cookie-consent",
+        "/admin/settings/menus",
+    ] {
+        app.get(format!("{screen}?locale=fr"))
+            .acting_as(&editor)
+            .await
+            .assert_ok()
+            .assert_inertia()
+            .equals("locale", "fr");
+        app.get(format!("{screen}?locale=xx"))
+            .acting_as(&editor)
+            .await
+            .assert_ok()
+            .assert_inertia()
+            .equals("locale", "en");
+    }
 }

@@ -197,7 +197,7 @@ pub async fn index(auth: Auth<User>, Query(filters): Query<BookingFilters>) -> l
             "clashed": booking.clashed,
             "confirmed": booking.status == BookingStatus::Confirmed,
             "upcoming": upcoming(booking),
-            "can_delete": booking.can_be_deleted(),
+            "can_delete": booking.can_be_deleted().await,
         }));
     }
     let mut list = serde_json::to_value(paginator.map(|booking| booking.id))?;
@@ -411,7 +411,7 @@ pub async fn show(
                 "created_at": booking.created_at.to_string(),
                 "confirmed": confirmed,
                 "upcoming": upcoming(&booking),
-                "can_delete": booking.can_be_deleted(),
+                "can_delete": booking.can_be_deleted().await,
                 "order": order_link,
             }),
             move_to => json!({

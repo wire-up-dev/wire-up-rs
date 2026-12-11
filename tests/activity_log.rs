@@ -1,4 +1,4 @@
-use app::models::{Activity, Role, User};
+use app::models::{Activity, Page, Record, RecordType, Role, Submission, User};
 use app::services::activity_log::{self, ActivityArea, ActivityEvent, entry};
 use app::services::{access_tokens, two_factor};
 use laravel::model::{create, update};
@@ -246,5 +246,56 @@ async fn every_event_has_a_unique_value_and_an_area(_app: Application) {
     assert_eq!(
         ActivityArea::ALL.iter().map(|area| area.events().len()).sum::<usize>(),
         ActivityEvent::ALL.len()
+    );
+}
+
+#[laravel::test]
+async fn pages_records_content_types_and_messages_link_to_their_screens(app: Application) {
+    let admin = user_with("owner", "Ada").await;
+    let page = Page::factory().create().await.unwrap();
+    let record_type = RecordType::factory()
+        .state(|record_type, _| record_type.key("services".to_owned()))
+        .create()
+        .await
+        .unwrap();
+    let record = Record::factory()
+        .state(move |record, _| record.record_type_id(record_type.id))
+        .create()
+        .await
+        .unwrap();
+    let submission = Submission::factory().create().await.unwrap();
+    for (event, kind, id) in [
+        (ActivityEvent::PageUpdated, "page", page.id),
+        (ActivityEvent::PageDeleted, "page", page.id + 1000),
+        (ActivityEvent::RecordUpdated, "record", record.id),
+        (ActivityEvent::RecordTypeUpdated, "record_type", record_type.id),
+        (ActivityEvent::SubmissionDeleted, "submission", submission.id),
+    ] {
+        entry(event)
+            .by(Some(admin.id))
+            .subject(kind, id, "Subject")
+            .record()
+            .await;
+    }
+
+    let response = app.get("/admin/settings/activity").acting_as(&admin).await;
+    let listing = response.assert_ok().assert_inertia();
+    let links = listing
+        .prop("activities.data")
+        .and_then(serde_json::Value::as_array)
+        .unwrap()
+        .iter()
+        .map(|row| row["subject_url"].clone())
+        .collect::<Vec<_>>();
+
+    assert_eq!(
+        links,
+        vec![
+            json!(format!("/admin/inbox/{}", submission.id)),
+            json!("/admin/settings/content-types"),
+            json!(format!("/admin/records/services/{}/edit", record.id)),
+            serde_json::Value::Null,
+            json!(format!("/admin/pages/{}/edit", page.id)),
+        ]
     );
 }

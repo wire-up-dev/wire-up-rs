@@ -73,17 +73,17 @@ The 83 missing-feature cases come down to the items below. Ticked items are done
 
 ### Admin
 
-- [ ] The activity log does not link pages, records, content types or inbox messages.
-- [ ] Neither the Developer sidebar item nor the Error log tab shows the count of unresolved errors.
-- [ ] Resending verification to an address that is already verified shows no message.
-- [ ] An expired booking can be deleted while its checkout could still be paid.
-- [ ] Changing a call-to-action's link type keeps the old link value. This affects every block that uses `BlockCta.vue`.
-- [ ] Identity, Cookie consent and Menus ignore `?locale=` and always open in the default language.
-- [ ] Search has no Categories or Users result groups.
-- [ ] The users list cannot be sorted by email. PHP allows it only through the query string.
-- [ ] The Updates screen has no note for when the admin stops answering during an update.
-- [ ] Site imports are not written to the activity log.
-- [ ] The records list looks up linked records once per row.
+- [x] The activity log does not link pages, records, content types or inbox messages.
+- [x] Neither the Developer sidebar item nor the Error log tab shows the count of unresolved errors.
+- [x] Resending verification to an address that is already verified shows no message.
+- [x] An expired booking can be deleted while its checkout could still be paid.
+- [x] Changing a call-to-action's link type keeps the old link value. This affects every block that uses `BlockCta.vue`.
+- [x] Identity, Cookie consent and Menus ignore `?locale=` and always open in the default language.
+- [x] Search has no Categories or Users result groups.
+- [x] The users list cannot be sorted by email. PHP allows it only through the query string.
+- [x] The Updates screen has no note for when the admin stops answering during an update.
+- [x] Site imports are not written to the activity log.
+- [x] The records list looks up linked records once per row.
 
 ### Media
 

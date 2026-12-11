@@ -654,3 +654,27 @@ async fn only_developers_change_a_records_structured_data(app: Application) {
 
     assert_eq!(save(&editor, "").await, "{\"@type\": \"SoftwareApplication\"}");
 }
+
+#[laravel::test]
+async fn relationship_columns_list_linked_titles_in_the_stored_order(app: Application) {
+    let shop = record_type("shop", false, json!([])).await;
+    let lamp = record(&shop, "Lamp", json!({})).await;
+    let rug = record(&shop, "Rug", json!({})).await;
+    let bundles = record_type(
+        "bundles",
+        false,
+        json!([{ "key": "items", "type": "relationship", "label": { "en": "Items" }, "record_type": "shop", "multiple": true, "column": true }]),
+    )
+    .await;
+    record(&bundles, "Living room", json!({ "items": [rug.id, lamp.id, 999_999] })).await;
+    record(&bundles, "Empty", json!({ "items": [] })).await;
+    let editor = user_with("editor").await;
+
+    app.get("/admin/records/bundles?sort=title&direction=asc")
+        .acting_as(&editor)
+        .await
+        .assert_inertia()
+        .equals("records.data.0.title", "Empty")
+        .equals("records.data.0.columns.0", "—")
+        .equals("records.data.1.columns.0", "Rug, Lamp");
+}

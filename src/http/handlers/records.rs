@@ -178,12 +178,24 @@ pub async fn index(
     let titles = titles::<Record>(&ids).await?;
     let slugs = slugs::<Record>(&ids).await?;
     let locale = localization::current_locale();
+    let mut linked = BTreeMap::new();
+    for field in &column_fields {
+        if field_type(field) == Some(FieldType::Relationship) {
+            linked.insert(
+                field_key(field),
+                record_field_text::linked_titles(paginator.items(), field).await?,
+            );
+        }
+    }
     let mut rows = Vec::with_capacity(ids.len());
 
     for record in paginator.items() {
         let mut columns = Vec::with_capacity(column_fields.len());
         for field in &column_fields {
-            columns.push(record_field_text::column(record, &record_type, field, false).await?);
+            columns.push(match linked.get(&field_key(field)) {
+                Some(titles) => record_field_text::relationship_column(record, field, titles),
+                None => record_field_text::column(record, &record_type, field, false).await?,
+            });
         }
         let thumbnail = if record_type.has_image_field() {
             record

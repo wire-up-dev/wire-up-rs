@@ -775,7 +775,7 @@ async fn owner_changes_are_logged_instead_of_alerted(app: Application) {
     queue.assert_not_pushed::<PostBookingToSlack>();
 
     let cancelled = Booking::find(booking.id).await.unwrap().unwrap();
-    assert!(cancelled.can_be_deleted());
+    assert!(cancelled.can_be_deleted().await);
     assert!(booking_actions::delete(&cancelled).await.unwrap());
     assert!(Booking::find(booking.id).await.unwrap().is_none());
 }

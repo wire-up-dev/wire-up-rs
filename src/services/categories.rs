@@ -44,6 +44,36 @@ pub fn pick_name(rows: Option<&Vec<Translation>>, locale: &str) -> String {
         .unwrap_or_default()
 }
 
+pub async fn matching(term: &str, limit: u64) -> laravel::Result<Vec<(i64, String)>> {
+    let ids: Vec<i64> = Translation::query()
+        .filter(
+            Translation::translatable_type.eq(MorphType::of::<Category>())
+                & Translation::key.eq(NAME)
+                & Translation::body.like(format!("%{term}%")),
+        )
+        .order_by(Translation::translatable_id)
+        .get()
+        .await?
+        .into_iter()
+        .map(|row| row.translatable_id)
+        .fold(Vec::new(), |mut ids, id| {
+            if !ids.contains(&id) {
+                ids.push(id);
+            }
+            ids
+        })
+        .into_iter()
+        .take(usize::try_from(limit).unwrap_or(usize::MAX))
+        .collect();
+    let rows = name_rows(&ids).await?;
+    let locale = localization::current_locale();
+
+    Ok(ids
+        .into_iter()
+        .map(|id| (id, pick_name(rows.get(&id), &locale)))
+        .collect())
+}
+
 pub async fn name(category_id: i64) -> laravel::Result<String> {
     let rows = name_rows(&[category_id]).await?;
 

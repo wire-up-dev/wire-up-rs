@@ -48,7 +48,28 @@ const overflowing = ref(false);
 const notesList = ref<HTMLElement | null>(null);
 const busy = computed(() => props.state.status === 'pending' || props.state.status === 'running');
 
-const poll = usePoll(3000, { only: ['state', 'current', 'available', 'notes'] }, { autoStart: false });
+const interrupted = ref(false);
+
+const poll = usePoll(
+    3000,
+    {
+        only: ['state', 'current', 'available', 'notes'],
+        onSuccess: () => {
+            interrupted.value = false;
+        },
+        onHttpException: () => {
+            interrupted.value = true;
+
+            return false;
+        },
+        onNetworkError: () => {
+            interrupted.value = true;
+
+            return false;
+        },
+    },
+    { autoStart: false },
+);
 
 watch(
     busy,
@@ -164,6 +185,9 @@ function cancelAutoUpdate(): void {
                 data-updating
             >
                 {{ state.step ?? 'Waiting for the queue to start the update.' }}
+                <p v-if="interrupted" class="mt-2" data-update-interrupted>
+                    The admin is switching to the new version, so this page may not refresh for a moment.
+                </p>
             </Callout>
 
             <Callout

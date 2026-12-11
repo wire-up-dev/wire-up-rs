@@ -1,6 +1,6 @@
 use app::http::handlers::account::{
-    CODE_INVALID, DETAILS_SAVED, NOT_WHILE_IMPERSONATING, PASSWORD_INCORRECT, PASSWORD_UPDATED, TWO_FACTOR_OFF,
-    TWO_FACTOR_ON,
+    ALREADY_VERIFIED, CODE_INVALID, DETAILS_SAVED, NOT_WHILE_IMPERSONATING, PASSWORD_INCORRECT, PASSWORD_UPDATED,
+    TWO_FACTOR_OFF, TWO_FACTOR_ON, VERIFICATION_SENT,
 };
 use app::models::{Activity, Role, User};
 use app::services::two_factor;
@@ -211,4 +211,22 @@ async fn changes_are_refused_while_viewing_as_someone_else(app: Application) {
         .assert_session_has("warning", NOT_WHILE_IMPERSONATING);
 
     assert!(User::find(member.id).await.unwrap().is_some());
+}
+
+#[laravel::test]
+async fn resending_verification_says_when_the_address_is_already_verified(app: Application) {
+    let verified = member().await;
+    app.post("/account/verification")
+        .acting_as(&verified)
+        .await
+        .assert_redirect()
+        .assert_session_has("status", ALREADY_VERIFIED);
+
+    let role = Role::preset("member").await.unwrap();
+    let unverified = User::factory().role(&role).unverified().create().await.unwrap();
+    app.post("/account/verification")
+        .acting_as(&unverified)
+        .await
+        .assert_redirect()
+        .assert_session_has("status", VERIFICATION_SENT);
 }

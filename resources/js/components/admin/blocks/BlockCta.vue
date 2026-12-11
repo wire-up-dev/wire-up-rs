@@ -11,7 +11,7 @@ export type Cta = {
     textColor?: string | null;
 };
 
-withDefaults(
+const props = withDefaults(
     defineProps<{
         cta: Cta;
         label: string;
@@ -24,6 +24,15 @@ withDefaults(
 );
 
 defineEmits<{ switchLocale: [] }>();
+
+function changeLinkType(type: unknown): void {
+    const next = String(type ?? 'page');
+
+    if (next !== props.cta.link.type) {
+        props.cta.link.type = next;
+        props.cta.link.value = '';
+    }
+}
 </script>
 
 <template>
@@ -38,7 +47,7 @@ defineEmits<{ switchLocale: [] }>();
             :multi-locale="multiLocale"
             @switch-locale="$emit('switchLocale')"
         />
-        <Select v-model="cta.link.type" variant="listbox" label="Link to">
+        <Select :model-value="cta.link.type" variant="listbox" label="Link to" @update:model-value="changeLinkType">
             <SelectOption value="page" label="A page" />
             <SelectOption value="url" label="External URL" />
             <SelectOption value="anchor" label="Section on this page" />

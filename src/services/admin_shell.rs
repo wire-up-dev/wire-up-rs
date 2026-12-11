@@ -1,8 +1,7 @@
 use serde_json::{Value, json};
 
 use crate::localization::t;
-use crate::models::RecordType;
-use crate::models::{Booking, Order, Role, Submission, User};
+use crate::models::{Booking, ErrorLog, Order, RecordType, Role, Submission, User};
 use crate::services::bookings;
 use crate::services::site_settings::SiteSettings;
 use crate::services::stripe;
@@ -201,15 +200,25 @@ pub async fn navigation(user: &User, photo_url: Option<String>) -> laravel::Resu
         } else {
             None
         };
-        let badge = |href: &str| {
-            if href == "/admin/settings/updates" && update.is_some() {
-                json!(1)
-            } else {
-                Value::Null
-            }
+        let sections = settings_sections(&access).await?;
+        let shows_errors = sections
+            .iter()
+            .any(|section| section.tabs.iter().any(|(_, href)| *href == "/admin/settings/errors"));
+        let unresolved = if shows_errors {
+            ErrorLog::query()
+                .filter(ErrorLog::resolved_at.is_null())
+                .count()
+                .await?
+        } else {
+            0
+        };
+        let badge = |href: &str| match href {
+            "/admin/settings/updates" if update.is_some() => json!(1),
+            "/admin/settings/errors" if unresolved > 0 => json!(unresolved),
+            _ => Value::Null,
         };
 
-        for section in settings_sections(&access).await? {
+        for section in sections {
             settings.push(json!({
                 "key": section.key,
                 "label": section.label,

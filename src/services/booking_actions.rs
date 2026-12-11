@@ -478,7 +478,7 @@ pub async fn reschedule(booking: &Booking, start: Timestamp, by: BookingActor) -
 }
 
 pub async fn delete(booking: &Booking) -> laravel::Result<bool> {
-    if !booking.can_be_deleted() {
+    if !booking.can_be_deleted().await {
         return Ok(false);
     }
     BookingClaim::query()

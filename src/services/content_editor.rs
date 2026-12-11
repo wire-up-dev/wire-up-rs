@@ -613,6 +613,20 @@ pub async fn edit_redirect(path: &str, locale: Option<&str>) -> laravel::Result<
     Ok(laravel::http::Redirect::to(target))
 }
 
+#[laravel::query]
+pub struct LocaleQuery {
+    #[default]
+    pub locale: String,
+}
+
+pub fn requested_or_current_locale(requested: &str, locales: &[Value]) -> String {
+    locales
+        .iter()
+        .filter_map(|locale| locale["code"].as_str())
+        .find(|code| *code == requested)
+        .map_or_else(localization::current_locale, str::to_owned)
+}
+
 pub fn requested_locale(requested: &str, locales: &[Value]) -> String {
     locales
         .iter()

@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
 use laravel::context;
 use laravel::model::create;
@@ -8,7 +8,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::localization;
-use crate::models::{Activity, Booking, Category, Order, Role, User};
+use crate::models::{Activity, Booking, Category, Order, Page, Record, RecordType, Role, Submission, User};
 use crate::services::redirects;
 use crate::services::shop;
 use crate::services::site_settings::SiteSettings;
@@ -487,6 +487,7 @@ pub async fn rows(viewer: &User, activities: &[Activity]) -> laravel::Result<Vec
             .map(|order| order.id)
             .collect()
     };
+    let content = live_content(activities).await?;
     let mut rows = Vec::with_capacity(activities.len());
 
     for activity in activities {
@@ -522,6 +523,7 @@ pub async fn rows(viewer: &User, activities: &[Activity]) -> laravel::Result<Vec
                 &subject_categories,
                 &subject_bookings,
                 &subject_orders,
+                &content,
             ),
             details: details(event, activity.properties.as_ref()).await,
             ip: activity.ip.clone(),
@@ -533,16 +535,95 @@ pub async fn rows(viewer: &User, activities: &[Activity]) -> laravel::Result<Vec
     Ok(rows)
 }
 
+#[derive(Default)]
+struct LiveContent {
+    pages: Vec<i64>,
+    records: HashMap<i64, String>,
+    record_types: Vec<i64>,
+    submissions: Vec<i64>,
+}
+
+async fn live_content(activities: &[Activity]) -> laravel::Result<LiveContent> {
+    let ids_of = |kind: &str| -> Vec<i64> {
+        activities
+            .iter()
+            .filter(|activity| activity.subject_type.as_deref() == Some(kind))
+            .filter_map(|activity| activity.subject_id)
+            .collect()
+    };
+    let mut live = LiveContent::default();
+
+    let pages = ids_of("page");
+    if !pages.is_empty() {
+        live.pages = Page::query()
+            .filter(Page::id.is_in(pages))
+            .get()
+            .await?
+            .into_iter()
+            .map(|page| page.id)
+            .collect();
+    }
+
+    let records = ids_of("record");
+    if !records.is_empty() {
+        let found = Record::query().filter(Record::id.is_in(records)).get().await?;
+        let type_ids: Vec<i64> = found.iter().map(|record| record.record_type_id).collect();
+        let keys: HashMap<i64, String> = RecordType::query()
+            .filter(RecordType::id.is_in(type_ids))
+            .get()
+            .await?
+            .into_iter()
+            .map(|record_type| (record_type.id, record_type.key))
+            .collect();
+        live.records = found
+            .into_iter()
+            .filter_map(|record| keys.get(&record.record_type_id).map(|key| (record.id, key.clone())))
+            .collect();
+    }
+
+    let record_types = ids_of("record_type");
+    if !record_types.is_empty() {
+        live.record_types = RecordType::query()
+            .filter(RecordType::id.is_in(record_types))
+            .get()
+            .await?
+            .into_iter()
+            .map(|record_type| record_type.id)
+            .collect();
+    }
+
+    let submissions = ids_of("submission");
+    if !submissions.is_empty() {
+        live.submissions = Submission::query()
+            .filter(Submission::id.is_in(submissions))
+            .get()
+            .await?
+            .into_iter()
+            .map(|submission| submission.id)
+            .collect();
+    }
+
+    Ok(live)
+}
+
 fn subject_url(
     activity: &Activity,
     users: &[i64],
     categories: &[i64],
     bookings: &[i64],
     orders: &[i64],
+    content: &LiveContent,
 ) -> Option<String> {
     let id = activity.subject_id?;
 
     match activity.subject_type.as_deref() {
+        Some("page") if content.pages.contains(&id) => Some(format!("/admin/pages/{id}/edit")),
+        Some("record") => content
+            .records
+            .get(&id)
+            .map(|key| format!("/admin/records/{key}/{id}/edit")),
+        Some("record_type") if content.record_types.contains(&id) => Some("/admin/settings/content-types".to_owned()),
+        Some("submission") if content.submissions.contains(&id) => Some(format!("/admin/inbox/{id}")),
         Some("user") if users.contains(&id) => Some(format!("/admin/users/{id}/edit")),
         Some("category") if categories.contains(&id) => Some(format!("/admin/categories/{id}/edit")),
         Some("booking") if bookings.contains(&id) => Some(format!("/admin/bookings/{id}")),

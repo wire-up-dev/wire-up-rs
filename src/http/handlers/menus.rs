@@ -11,7 +11,7 @@ use crate::http::handlers::users::{authorize, toast};
 use crate::localization;
 use crate::models::behaviours::HasPublishing;
 use crate::models::{Page, User};
-use crate::services::content_editor::editor_locales;
+use crate::services::content_editor::{LocaleQuery, editor_locales, requested_or_current_locale};
 use crate::services::menu_resolver::{BADGE_COLORS, MENU_ICONS};
 use crate::services::site_settings::{BUILTIN_MENUS, SiteSettings, normalize_menu_display};
 use crate::services::{lucide, settings};
@@ -72,7 +72,8 @@ async fn auth_pages(settings: &SiteSettings) -> Vec<Value> {
     options
 }
 
-pub async fn edit(auth: Auth<User>) -> laravel::Result<InertiaPage> {
+pub async fn edit(auth: Auth<User>, Query(query): Query<LocaleQuery>) -> laravel::Result<InertiaPage> {
+    let language_options = editor_locales().await?;
     let viewer = authorize(&auth, "settings.view").await?;
     let settings = SiteSettings::current().await?;
     let locales = localization::active_locale_codes().await?;
@@ -127,8 +128,8 @@ pub async fn edit(auth: Auth<User>) -> laravel::Result<InertiaPage> {
             auth_pages => auth_pages(&settings).await,
             icons => MENU_ICONS.to_vec(),
             badge_colors => BADGE_COLORS.to_vec(),
-            locale => localization::current_locale(),
-            locales => editor_locales().await?,
+            locale => requested_or_current_locale(&query.locale, &language_options),
+            locales => language_options,
             can_edit => viewer.may("settings.edit").await?,
         },
     ))

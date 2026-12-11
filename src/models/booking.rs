@@ -121,14 +121,29 @@ impl Booking {
             .unwrap_or_else(|| self.service_name.clone())
     }
 
-    pub fn may_still_be_paid(&self) -> bool {
-        self.status == BookingStatus::PendingPayment
+    pub const LATE_PAYMENT_MINUTES: i64 = 10;
+
+    pub async fn may_still_be_paid(&self) -> bool {
+        if self.status == BookingStatus::PendingPayment {
+            return true;
+        }
+
+        let Some(order_id) = self.order_id.filter(|_| self.status == BookingStatus::Expired) else {
+            return false;
+        };
+
+        crate::models::Order::find(order_id)
+            .await
+            .ok()
+            .flatten()
+            .and_then(|order| order.expires_at)
+            .is_some_and(|expires_at| (expires_at + Self::LATE_PAYMENT_MINUTES.minutes()) > laravel::now().timestamp())
     }
 
-    pub fn can_be_deleted(&self) -> bool {
-        !self.may_still_be_paid()
-            && (self.ends_at < laravel::now().timestamp()
-                || matches!(self.status, BookingStatus::Cancelled | BookingStatus::Expired))
+    pub async fn can_be_deleted(&self) -> bool {
+        (self.ends_at < laravel::now().timestamp()
+            || matches!(self.status, BookingStatus::Cancelled | BookingStatus::Expired))
+            && !self.may_still_be_paid().await
     }
 
     pub async fn claim_count(&self) -> laravel::Result<u64> {
