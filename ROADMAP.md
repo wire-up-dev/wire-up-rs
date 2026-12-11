@@ -8,7 +8,7 @@ The port is two rewrites in one. The backend moves from PHP to Rust, and the adm
 
 These were settled before writing this document. Change them only on purpose.
 
-- Repo `wire-up-dev/wire-up-rs`, crate `wireup`, domain wireup.rs. The PHP repo keeps the bare `wire-up` name.
+- Repo `wire-up-dev/wire-up-rs`, crate `wireup`. The PHP repo keeps the bare `wire-up` name. Documentation for both lives on wire-up.dev.
 - Target version to port: v0.9.6. Features added to the PHP app after that date are out of scope until the port reaches parity with v0.9.6.
 - App code is Rust on Laravel Rust. Admin is Inertia with Vue 3 and TypeScript (decided 2026-12-08; the framework ships React by default and its Inertia docs are React-only, but `@inertiajs/vue3` and `@inertiajs/vite` work unchanged). Public site is MiniJinja templates, not Inertia (see "Public site rendering" below).
 - Admin components are our own Vue port of the Flux API in `resources/js/components/ui`, built on Reka UI headless primitives, Heroicons and Tailwind 4 (see "Admin component library" below). No third-party component kit; the look must match the PHP admin so owners can move between the two.
@@ -665,9 +665,10 @@ Gate: install on a clean Ubuntu VM with systemd and nginx, update from one tagge
     - The seeded Welcome page is gone. The site root shows a built-in welcome screen (`site/welcome.html`) until a home page is published, modelled on the Laravel Rust starter: logo and next steps on one side, an animated circuit around the Wire Up mark on the other.
     - A fresh install seeds draft Home, About and Contact pages and sets Home as the home page, so publishing Home replaces the welcome screen.
     - The welcome screen skips the guest page cache. Sites that already have a Welcome page keep it.
+    - Staff see the welcome screen too while no home page is published. A signed preview link still opens the draft home page at `/`.
 - Coverage gate at 100% line coverage, matching the PHP project's rule.
 - Release pipeline: tag, build binaries for Linux x86_64 and aarch64 and the assets tarball, draft release, local `release:sign` step, publish.
-- Documentation on wireup.rs: install, update, differences from the PHP app.
+- Documentation on wire-up.dev: install, update, differences from the PHP app.
 
 ## Known hard problems
 

@@ -213,7 +213,12 @@ async fn the_unpublished_home_page_previews_at_the_root(app: Application) {
         .acting_as(&staff().await)
         .await
         .assert_ok()
-        .assert_dont_see_html("data-welcome");
+        .assert_see_html("data-welcome");
+    app.get("/home")
+        .acting_as(&staff().await)
+        .await
+        .assert_ok()
+        .assert_see("This page is not published");
 }
 
 #[laravel::test]

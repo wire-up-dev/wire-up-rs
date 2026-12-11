@@ -303,7 +303,7 @@ async fn render(
 pub async fn home(auth: Auth<User>, request: Request) -> laravel::Result<Response> {
     let privileged = is_privileged(&auth, &request).await?;
     let settings = SiteSettings::current().await?;
-    let Some(home) = settings.home_page(!privileged).await? else {
+    let Some(home) = settings.home_page(!request.has_valid_signature()).await? else {
         return welcome(&auth, &settings).await;
     };
 
