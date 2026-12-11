@@ -10,6 +10,14 @@
                 document.documentElement.classList.toggle('dark', dark);
             })();
         </script>
+        {% if page.props.admin and page.props.admin.favicon %}
+        <link rel="icon" href="{{ page.props.admin.favicon }}">
+        {% else %}
+        <link rel="icon" type="image/png" href="/images/favicon-96x96.png" sizes="96x96">
+        <link rel="icon" type="image/svg+xml" href="/images/favicon.svg">
+        <link rel="shortcut icon" href="/favicon.ico">
+        <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon.png">
+        {% endif %}
         <link rel="preconnect" href="https://fonts.bunny.net">
         <link rel="stylesheet" href="https://fonts.bunny.net/css?family=inter:400,500,600,700">
 

@@ -231,8 +231,14 @@ pub async fn navigation(user: &User, photo_url: Option<String>) -> laravel::Resu
         }
     }
 
+    let favicon = SiteSettings::current()
+        .await?
+        .favicon_url("default")
+        .map(|favicon| favicon.url());
+
     Ok(json!({
         "user": { "name": user.name, "email": user.email, "photo_url": photo_url, "appearance": user.appearance() },
+        "favicon": favicon,
         "items": items,
         "settings": settings,
         "update_available": false,

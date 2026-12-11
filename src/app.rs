@@ -5,8 +5,8 @@ use laravel::{Application, inertia, model};
 use crate::config::services::Proxies;
 use crate::http::middleware::{
     HandleInertiaRequests, block_bots, example_middleware, log_out_inactive_users, remember_activity_context,
-    remember_error_address, serve_redirects, set_locale, share_locale, themed_errors, trace_requests,
-    track_user_access,
+    remember_error_address, serve_public_files, serve_redirects, set_locale, share_locale, themed_errors,
+    trace_requests, track_user_access,
 };
 use crate::localization;
 use crate::models::User;
@@ -60,6 +60,7 @@ pub fn configure() -> ApplicationBuilder {
                 tracing::warn!("TRUSTED_PROXIES is not a list of addresses or networks: {error}");
                 middleware.trust_proxies(["127.0.0.1", "::1"]);
             }
+            middleware.append(serve_public_files);
             middleware.append(remember_error_address);
             middleware.append(serve_redirects);
             middleware.append(block_bots);
