@@ -130,7 +130,7 @@ function destroy(): void {
                         >Reply</Button
                     >
                     <div class="grid grid-cols-2 gap-4">
-                        <Button href="/admin/inbox" icon="arrow-left">Back</Button>
+                        <Button href="/admin/inbox" variant="ghost" icon="arrow-left">Back</Button>
                         <ModalTrigger v-if="can.delete" name="delete-submission">
                             <Button variant="danger" icon="trash" class="w-full">Delete</Button>
                         </ModalTrigger>

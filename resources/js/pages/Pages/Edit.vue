@@ -475,7 +475,7 @@ function restoreRevision(id: number): void {
 
                     <div class="grid grid-cols-2 gap-4">
                         <Button type="submit" variant="primary" icon="check" :loading="form.processing">Update</Button>
-                        <Button href="/admin/pages" icon="arrow-left">Back</Button>
+                        <Button href="/admin/pages" variant="ghost" icon="arrow-left">Back</Button>
                     </div>
 
                     <div class="flex items-center justify-between gap-2">

@@ -72,7 +72,7 @@ const lastEdited = computed(() => relativeTime(props.category.updated_at));
                 <Card class="flex flex-col gap-6 md:sticky md:top-24">
                     <div class="grid grid-cols-2 gap-4">
                         <Button type="submit" variant="primary" icon="check" :loading="form.processing">Update</Button>
-                        <Button href="/admin/categories" icon="arrow-left">Back</Button>
+                        <Button href="/admin/categories" variant="ghost" icon="arrow-left">Back</Button>
                     </div>
 
                     <Text size="sm">Last edited {{ lastEdited }}</Text>
