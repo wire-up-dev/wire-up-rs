@@ -326,3 +326,19 @@ async fn test_sends_report_failures_and_are_rate_limited(app: Application) {
     assert_eq!(limited.session("toast").unwrap()["variant"], "warning");
     assert_eq!(stored("mail_host").await, Value::Null);
 }
+
+#[laravel::test]
+async fn the_from_address_must_be_on_a_domain_that_can_receive_mail(_app: Application) {
+    use app::http::handlers::integrations::domain_receives_mail;
+
+    for address in [
+        "hello@wire-up-no-such-domain.invalid",
+        "hello@acme.test",
+        "hello@intranet.local",
+        "hello@localhost",
+        "hello@shop.example",
+    ] {
+        assert!(!domain_receives_mail(address).await, "{address}");
+    }
+    assert!(domain_receives_mail("hello@example.com").await);
+}

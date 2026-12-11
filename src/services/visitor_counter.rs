@@ -44,6 +44,10 @@ pub fn looks_automated(user_agent: Option<&str>) -> bool {
 }
 
 pub async fn online_now(minutes: i64) -> laravel::Result<usize> {
+    if laravel::config().session.driver != laravel::config::session::Driver::Database {
+        return Ok(0);
+    }
+
     let since = laravel::now().timestamp() - minutes.minutes();
     let rows: Vec<(Option<String>, Option<String>)> = db::table("sessions")
         .select((col("ip_address"), col("user_agent")))

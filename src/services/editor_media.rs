@@ -121,6 +121,7 @@ fn parse_items(value: &Value) -> Option<Vec<MediaItemInput>> {
     };
 
     list.into_iter()
+        .filter(|item| !item.get("id").is_none_or(Value::is_null))
         .map(|item| serde_json::from_value::<MediaItemInput>(item).ok())
         .collect()
 }

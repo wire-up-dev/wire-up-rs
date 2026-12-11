@@ -189,7 +189,13 @@ async fn jobs_waiting_over_fifteen_minutes_are_counted_outside_the_system_queue(
     assert_eq!(system_health::waiting_jobs().await.unwrap(), expected);
 }
 
-#[laravel::test]
+fn database_sessions() -> Application {
+    app::testing::configure()
+        .with_env("SESSION_DRIVER", "database")
+        .create()
+}
+
+#[laravel::test(app = database_sessions)]
 async fn visitors_online_skip_bots_signed_in_people_and_old_sessions(_app: Application) {
     let now = laravel::now().timestamp();
     let browser = "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) Safari/605.1.15";
@@ -205,6 +211,14 @@ async fn visitors_online_skip_bots_signed_in_people_and_old_sessions(_app: Appli
     assert!(visitor_counter::looks_automated(None));
     assert!(visitor_counter::looks_automated(Some("curl/8.4")));
     assert!(!visitor_counter::looks_automated(Some(browser)));
+}
+
+#[laravel::test]
+async fn no_visitors_are_online_when_sessions_are_not_stored_in_the_database(_app: Application) {
+    let browser = "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) Safari/605.1.15";
+    session("a", None, browser, laravel::now().timestamp() - 2.minutes()).await;
+
+    assert_eq!(visitor_counter::online_now(15).await.unwrap(), 0);
 }
 
 #[laravel::test]

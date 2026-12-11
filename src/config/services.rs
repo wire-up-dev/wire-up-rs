@@ -29,6 +29,14 @@ pub struct Pexels {
 }
 
 #[derive(Debug, Clone, Section)]
+pub struct GoogleAnalytics {
+    #[env("GOOGLE_ANALYTICS_PROPERTY_ID")]
+    pub property_id: Option<String>,
+    #[env("GOOGLE_ANALYTICS_CREDENTIALS")]
+    pub credentials: Option<String>,
+}
+
+#[derive(Debug, Clone, Section)]
 pub struct Slack {
     #[env("SLACK_WEBHOOK_URL")]
     pub webhook_url: Option<String>,

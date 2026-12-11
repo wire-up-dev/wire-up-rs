@@ -62,8 +62,11 @@ pub fn static_resources() -> Vec<Resource> {
 
 pub async fn resources() -> laravel::Result<Vec<Resource>> {
     let mut resources = static_resources();
+    let Ok(record_types) = RecordType::query().order_by(RecordType::position).get().await else {
+        return Ok(resources);
+    };
 
-    for record_type in RecordType::query().order_by(RecordType::position).get().await? {
+    for record_type in record_types {
         resources.push(Resource {
             key: format!("records.{}", record_type.key),
             label: record_type.display_name().await?,

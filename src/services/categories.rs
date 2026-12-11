@@ -119,7 +119,10 @@ pub async fn check_names(names: &Names) -> laravel::Result<()> {
         let field = format!("name.{locale}");
 
         if locale == &default && name.trim().is_empty() {
-            errors.add(field, localization::t("The name field is required.").await);
+            errors.add(
+                field,
+                localization::t_with("The :attribute field is required.", &[("attribute", "name")]).await,
+            );
         } else if name.chars().count() > 255 {
             errors.add(
                 field,

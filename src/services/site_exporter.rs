@@ -15,7 +15,13 @@ use crate::services::site_bundle::{self, DERIVED_MEDIA_KEYS, MANIFEST_ENTRY, Med
 use crate::services::site_settings::SiteSettings;
 
 pub async fn bundle_name(timestamp: Option<&str>) -> laravel::Result<String> {
-    let slug = SiteSettings::current().await?.title().ascii().slug();
+    let title: String = SiteSettings::current()
+        .await?
+        .title()
+        .chars()
+        .filter(|character| !matches!(character, '\u{3040}'..='\u{30ff}' | '\u{3400}'..='\u{9fff}' | '\u{f900}'..='\u{faff}'))
+        .collect();
+    let slug = title.as_str().ascii().slug();
     let name = if slug.is_empty() { "site".to_owned() } else { slug };
     let timestamp = match timestamp {
         Some(timestamp) => timestamp.to_owned(),

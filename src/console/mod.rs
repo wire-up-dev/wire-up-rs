@@ -20,7 +20,7 @@ use std::path::Path;
 use laravel::config::Config;
 use laravel::db::{self, col};
 use laravel::schedule::{self, Schedule};
-use laravel::time::{Timestamp, ToSpan};
+use laravel::time::ToSpan;
 
 use crate::models::Booking;
 use crate::services::{activity_log, error_reports, redirects};
@@ -54,7 +54,7 @@ async fn system_jobs_waiting() -> laravel::Result<bool> {
 }
 
 async fn prune_failed_jobs() -> laravel::Result<()> {
-    let cutoff = Timestamp::now() - (FAILED_JOB_DAYS * 24).hours();
+    let cutoff = laravel::now().timestamp() - (FAILED_JOB_DAYS * 24).hours();
     db::table("failed_jobs")
         .filter(col("failed_at").lt(cutoff))
         .delete()

@@ -435,6 +435,28 @@ async fn paginated_collections_page_through_records(app: Application) {
 }
 
 #[laravel::test]
+async fn infinite_collections_stop_loading_more_after_twenty_pages(app: Application) {
+    let events = record_type("event", "events", "Events", json!([])).await;
+    for index in 1..=22 {
+        record_at(&events, &format!("Event {index:02}"), json!({}), index).await;
+    }
+    page("Endless")
+        .await
+        .update_blocks(&[input(
+            "collection",
+            json!({ "recordTypeId": events.id, "pagination": "infinite", "perPage": 1, "layout": "list" }),
+        )])
+        .await
+        .unwrap();
+
+    assert!(html(&app, "/endless?page=19").await.contains("/endless?page=20"));
+    let twentieth = html(&app, "/endless?page=20").await;
+    assert!(twentieth.contains("Event 20") && !twentieth.contains("data-load-more="));
+    let beyond = html(&app, "/endless?page=21").await;
+    assert!(beyond.contains("Event 20") && !beyond.contains("Event 21"));
+}
+
+#[laravel::test]
 async fn records_show_related_records_and_their_neighbours(app: Application) {
     let events = record_type("event", "events", "Events", json!([])).await;
     let category = Category::factory().create().await.unwrap();

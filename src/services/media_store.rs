@@ -225,6 +225,9 @@ pub fn local_mime(name: &str, header: &[u8]) -> Option<String> {
     if let Some(sniffed) = sniffed {
         return Some(sniffed.to_owned());
     }
+    if looks_like_svg(header) {
+        return Some("image/svg+xml".to_owned());
+    }
 
     let extension = client_extension(name);
     if extension == "svg" {
@@ -238,9 +241,48 @@ pub fn local_mime(name: &str, header: &[u8]) -> Option<String> {
         .map(str::to_owned)
 }
 
+pub fn looks_like_svg(header: &[u8]) -> bool {
+    let text = String::from_utf8_lossy(&header[..header.len().min(4096)]);
+    let mut rest = text.trim_start_matches('\u{feff}').trim_start();
+
+    loop {
+        if let Some(after) = rest.strip_prefix("<?") {
+            let Some(end) = after.find("?>") else { return false };
+            rest = after[end + 2..].trim_start();
+        } else if let Some(after) = rest.strip_prefix("<!--") {
+            let Some(end) = after.find("-->") else { return false };
+            rest = after[end + 3..].trim_start();
+        } else if rest.len() >= 9 && rest[..9].eq_ignore_ascii_case("<!doctype") {
+            let Some(end) = rest.find('>') else { return false };
+            rest = rest[end + 1..].trim_start();
+        } else {
+            break;
+        }
+    }
+
+    rest.get(..4).is_some_and(|start| start.eq_ignore_ascii_case("<svg"))
+        && rest[4..].starts_with(|next: char| next.is_whitespace() || next == '>' || next == '/')
+}
+
+fn file_header(path: &Path) -> Vec<u8> {
+    let mut header = Vec::new();
+    if let Ok(file) = std::fs::File::open(path) {
+        let _ = std::io::Read::read_to_end(&mut std::io::Read::take(file, 4096), &mut header);
+    }
+
+    header
+}
+
 pub fn detected_mime(file: &UploadedFile) -> Option<String> {
-    if let Some(sniffed) = file.content_type() {
-        return Some(normalized_mime(sniffed).to_owned());
+    let sniffed = file.content_type().map(normalized_mime);
+    if sniffed.is_none_or(|mime_type| !mime_type.starts_with("image/") || mime_type == "image/svg+xml")
+        && looks_like_svg(&file_header(file.path()))
+    {
+        return Some("image/svg+xml".to_owned());
+    }
+
+    if let Some(sniffed) = sniffed {
+        return Some(sniffed.to_owned());
     }
 
     match client_extension(file.client_name()).as_str() {
@@ -522,6 +564,8 @@ pub fn file_url(media: &Media) -> String {
     }
 }
 
+const CROP_SOURCE_OPTIONS: &str = "w=1200";
+
 pub fn media_json(media: &Media) -> serde_json::Value {
     serde_json::json!({
         "id": media.id,
@@ -541,6 +585,8 @@ pub fn media_json(media: &Media) -> serde_json::Value {
             .filter(|_| !media.is_private)
             .map(crate::blocks::template::media_url),
         "preview_url": preview_url(media),
+        "crop_url": (media.r#type == MediaKind::Image.value() && !media.is_private)
+            .then(|| image_service::url(CROP_SOURCE_OPTIONS, &media.source)),
         "credit": media
             .metadata
             .as_ref()

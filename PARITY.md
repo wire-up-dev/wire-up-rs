@@ -87,19 +87,19 @@ The 83 missing-feature cases come down to the items below. Ticked items are done
 
 ### Media
 
-- [ ] An SVG uploaded under another extension is refused. PHP detects SVG from the bytes, sanitises it and saves it as `.svg`.
+- [x] An SVG uploaded under another extension is refused. PHP detects SVG from the bytes, sanitises it and saves it as `.svg`.
 - [ ] HEIC uploads are refused. PHP converts them to JPEG and keeps rotated photos upright. This is planned as an optional feature.
-- [ ] There are no temporary signed URLs, no 1200-pixel crop source and no download URL with an attachment disposition. Videos have no download URL.
-- [ ] `image()` returns nothing instead of a placeholder.
-- [ ] Saving block media rejects the whole list when one item has no id. PHP skips that item.
+- [x] There are no temporary signed URLs, no 1200-pixel crop source and no download URL with an attachment disposition. Videos have no download URL. The cropper now loads a 1200-pixel `crop_url`. Downloads already go through `/admin/media/download` and `/admin/media/{id}/file?download=1` as attachments. Temporary URLs wait on the s3 `MEDIA_DISK` option, because local disks have nothing to sign.
+- [x] `image()` returns nothing instead of a placeholder. Not ported: no PHP caller asks for the fallback.
+- [x] Saving block media rejects the whole list when one item has no id. PHP skips that item.
 
 ### Site and settings
 
-- [ ] Infinite collections never stop offering "Load more". PHP stops after 20 pages.
-- [ ] The export bundle name transliterates non-Latin titles. PHP falls back to `site-…`.
-- [ ] Google Analytics does not fall back to `GOOGLE_ANALYTICS_PROPERTY_ID` and `GOOGLE_ANALYTICS_CREDENTIALS` from the environment.
-- [ ] The interface translations have no "Form messages" group. Validation messages and messages defined in code, such as the throttle and booking errors, cannot be translated. The categories form uses its own literal key, so translating the generic "required" message never reaches it.
-- [ ] The permission list fails when the record types table cannot be read. PHP falls back to the built-in resources.
-- [ ] The visitor counter does not return 0 when sessions are not stored in the database.
-- [ ] The mail integration does not check that the from address's domain has DNS records.
-- [ ] Slugs cannot come from enum or cast attributes, and an unknown slug attribute gives an empty slug instead of an error. No PHP model uses either.
+- [x] Infinite collections never stop offering "Load more". PHP stops after 20 pages.
+- [x] The export bundle name transliterates non-Latin titles. PHP falls back to `site-…`. Han and kana characters are now left out; other scripts such as Cyrillic are still transliterated, as PHP does.
+- [x] Google Analytics does not fall back to `GOOGLE_ANALYTICS_PROPERTY_ID` and `GOOGLE_ANALYTICS_CREDENTIALS` from the environment.
+- [x] The interface translations have no "Form messages" group. Validation messages and messages defined in code, such as the throttle and booking errors, cannot be translated. The categories form uses its own literal key, so translating the generic "required" message never reaches it. Admin fields checked by `#[validate]` keep the framework's English messages, because the framework has no hook to translate them.
+- [x] The permission list fails when the record types table cannot be read. PHP falls back to the built-in resources.
+- [x] The visitor counter does not return 0 when sessions are not stored in the database.
+- [x] The mail integration does not check that the from address's domain has DNS records. Reserved names (`.invalid`, `.test`, `.local`, `.localhost`, `.example`) are refused without a lookup.
+- [x] Slugs cannot come from enum or cast attributes, and an unknown slug attribute gives an empty slug instead of an error. No PHP model uses either. Not ported for that reason.

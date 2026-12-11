@@ -327,3 +327,19 @@ async fn the_integration_checks_ids_keeps_the_key_file_and_disconnects(app: Appl
         ""
     );
 }
+
+fn connected_through_the_environment() -> Application {
+    app::testing::configure()
+        .with_env("GOOGLE_ANALYTICS_PROPERTY_ID", PROPERTY)
+        .with_env("GOOGLE_ANALYTICS_CREDENTIALS", r#"{"type":"service_account"}"#)
+        .create()
+}
+
+#[laravel::test(app = connected_through_the_environment)]
+async fn reports_can_be_connected_through_the_environment(app: Application) {
+    let editor = staff("editor").await;
+
+    app.get("/admin/analytics").acting_as(&editor).await.assert_ok();
+    let navigation = admin_shell::navigation(&editor, None).await.unwrap();
+    assert!(navigation.to_string().contains("/admin/analytics"));
+}

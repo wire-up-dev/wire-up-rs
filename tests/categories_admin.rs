@@ -179,3 +179,22 @@ async fn editors_create_rename_and_delete_categories(app: Application) {
         vec!["category.created", "category.updated", "category.deleted"]
     );
 }
+
+#[laravel::test]
+async fn an_owner_translation_of_the_required_message_reaches_category_names(app: Application) {
+    app::services::settings::set([(
+        "ui_translations".to_owned(),
+        json!({ "en": { "The :attribute field is required.": "Please fill in the :attribute." } }),
+    )])
+    .await
+    .unwrap();
+    let editor = user_with_abilities(&["categories.view", "categories.edit"]).await;
+    let news = category("News").await;
+
+    app.put(format!("/admin/categories/{}", news.id))
+        .acting_as(&editor)
+        .from("/admin/categories")
+        .json(json!({ "name": { "en": "" } }))
+        .await
+        .assert_invalid_messages(&[("name.en", "Please fill in the name.")]);
+}

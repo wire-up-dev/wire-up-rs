@@ -43,7 +43,7 @@ fn each_install_gets_the_same_nightly_minute_as_the_php_app() {
 #[laravel::test]
 async fn the_nightly_run_prunes_failed_jobs_older_than_thirty_days(app: Application) {
     let minute = stagger_minute(&laravel::config().app.base_path);
-    let nightly: Timestamp = format!("2026-12-10T00:{minute:02}:00Z").parse().unwrap();
+    let nightly: Timestamp = format!("2030-06-15T00:{minute:02}:00Z").parse().unwrap();
     app.travel_to(nightly - 1.minutes());
     failed_job("old", nightly - (31 * 24).hours()).await;
     failed_job("recent", nightly - (29 * 24).hours()).await;

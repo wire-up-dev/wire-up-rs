@@ -646,6 +646,21 @@ Gate: install on a clean Ubuntu VM with systemd and nginx, update from one tagge
     - The Updates screen notes when the admin stops answering during an update, instead of showing Inertia's error dialog.
     - Site imports are written to the activity log.
     - The records list loads linked records once per relationship column instead of once per row.
+  - Done 2026-12-10 (media gaps):
+    - An SVG uploaded under another name (such as `promo.html`) is detected from its contents, cleaned and saved as `.svg`.
+    - Media items without an id are skipped when saving, instead of rejecting the whole list.
+    - The crop dialog loads a 1200-pixel version of the image (`crop_url`) instead of the original.
+    - Still open: HEIC conversion (optional, needs a decoder dependency) and temporary URLs (wait on the s3 `MEDIA_DISK` option).
+  - Done 2026-12-10 (site and settings gaps):
+    - Infinite collections stop offering "Load more" after 20 pages, and `?page=` is capped at 20.
+    - The export bundle falls back to `site-…` for titles written in Han or kana.
+    - Google Analytics reports fall back to `GOOGLE_ANALYTICS_PROPERTY_ID` and `GOOGLE_ANALYTICS_CREDENTIALS`.
+    - Interface translations have a "Form messages" group. It lists messages set in visitor-facing code (validation lines, throttle, booking, cart and account messages), read at build time from the handlers that send them.
+    - Category names use the generic "required" message, so an owner's translation of it applies there.
+    - The permission list keeps the built-in resources when the record types table can't be read.
+    - The dashboard's visitor counter shows 0 unless sessions are stored in the database.
+    - The mail integration refuses a From address whose domain is reserved or doesn't resolve.
+    - Nightly pruning of failed jobs uses the app clock, which also fixes a schedule test that failed after 2026-12-10.
 - Coverage gate at 100% line coverage, matching the PHP project's rule.
 - Release pipeline: tag, build binaries for Linux x86_64 and aarch64 and the assets tarball, draft release, local `release:sign` step, publish.
 - Documentation on wireup.rs: install, update, differences from the PHP app.

@@ -214,3 +214,39 @@ async fn private_documents_live_on_the_private_disk_behind_the_admin(app: Applic
     .0;
     assert!(!image.is_private);
 }
+
+#[laravel::test]
+async fn svg_content_under_another_extension_is_cleaned_and_saved_as_svg(app: Application) {
+    let disk = storage::fake("public").unwrap();
+    let editor = staff().await;
+    let svg = "<?xml version=\"1.0\"?>\n<!-- promo -->\n<svg xmlns=\"http://www.w3.org/2000/svg\"><script>alert(document.cookie)</script><rect width=\"4\" height=\"4\"/></svg>";
+
+    let media = uploaded(
+        upload(
+            &app,
+            &editor,
+            Attachment::from_data(svg.as_bytes().to_vec(), "promo.html"),
+            &[],
+        )
+        .await,
+    )
+    .await
+    .0;
+
+    assert_eq!(media.mime_type.as_deref(), Some("image/svg+xml"));
+    assert!(media.source.ends_with(".svg"));
+    assert_eq!(media.filename.as_deref(), Some("promo.svg"));
+    assert!(!String::from_utf8_lossy(&disk.get(&media.source).await.unwrap()).contains("<script"));
+}
+
+#[test]
+fn only_markup_that_opens_with_an_svg_element_counts_as_svg() {
+    use app::services::media_store::looks_like_svg;
+
+    assert!(looks_like_svg(
+        b"\xEF\xBB\xBF  <!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\" \"x\"><SVG width=\"1\"/>"
+    ));
+    assert!(!looks_like_svg(b"<svgfoo/>"));
+    assert!(!looks_like_svg(b"<html><svg/></html>"));
+    assert!(!looks_like_svg(b"<?xml version=\"1.0\""));
+}

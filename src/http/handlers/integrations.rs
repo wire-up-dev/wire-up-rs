@@ -95,6 +95,33 @@ async fn is_email(value: &str) -> bool {
         .is_ok()
 }
 
+const RESERVED_TOP_LEVEL_DOMAINS: [&str; 5] = ["example", "invalid", "local", "localhost", "test"];
+
+pub async fn domain_receives_mail(address: &str) -> bool {
+    let domain = address
+        .rsplit_once('@')
+        .map_or("", |(_, domain)| domain)
+        .trim_end_matches('.')
+        .to_lowercase();
+    let Some((_, top_level)) = domain.rsplit_once('.') else {
+        return false;
+    };
+    if RESERVED_TOP_LEVEL_DOMAINS.contains(&top_level) {
+        return false;
+    }
+
+    match tokio::time::timeout(
+        std::time::Duration::from_secs(3),
+        tokio::net::lookup_host((domain.as_str(), 25)),
+    )
+    .await
+    {
+        Ok(Ok(mut addresses)) => addresses.next().is_some(),
+        Ok(Err(_)) => false,
+        Err(_) => true,
+    }
+}
+
 async fn validate(form: &MailSettings, settings: &SiteSettings) -> laravel::Result<ValidMail> {
     let mut errors = InvalidInput::new();
     let text = |value: &Option<String>| value.as_deref().unwrap_or_default().trim().to_owned();
@@ -136,7 +163,11 @@ async fn validate(form: &MailSettings, settings: &SiteSettings) -> laravel::Resu
     if !matches!(encryption.as_str(), "tls" | "ssl") {
         errors.add("encryption", t("Encryption must be TLS or SSL.").await);
     }
-    if from_address.is_empty() || from_address.len() > 255 || !is_email(&from_address).await {
+    if from_address.is_empty()
+        || from_address.len() > 255
+        || !is_email(&from_address).await
+        || !domain_receives_mail(&from_address).await
+    {
         errors.add("from_address", t("Enter a valid From email address.").await);
     }
     if from_name.is_empty() {

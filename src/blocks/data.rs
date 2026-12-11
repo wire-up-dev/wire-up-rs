@@ -12,6 +12,8 @@ use crate::services::record_neighbour_query;
 use crate::services::record_view;
 use crate::services::site_search_query;
 
+const MAX_LOADED_PAGES: u64 = 20;
+
 pub async fn resolve(
     block_type: Option<BlockType>,
     content: &Value,
@@ -101,12 +103,22 @@ async fn collection(
         .param("page")
         .and_then(|page| page.parse::<u64>().ok())
         .unwrap_or(1)
-        .clamp(1, u64::from(u32::MAX));
+        .clamp(
+            1,
+            if pagination == "infinite" {
+                MAX_LOADED_PAGES
+            } else {
+                u64::from(u32::MAX)
+            },
+        );
     let paginator = record_collection_query::paginate(content, per_page, page, current).await?;
     let (cards, _) = record_view::cards(paginator.items(), show_image, layout == "list", &field_keys).await?;
     let mut pages = serde_json::to_value(paginator.map(|record| record.id))?;
     if let Some(pages) = pages.as_object_mut() {
         pages.remove("data");
+        if pagination == "infinite" && page >= MAX_LOADED_PAGES {
+            pages.insert("next_page_url".to_owned(), Value::Null);
+        }
     }
 
     Ok(json!({

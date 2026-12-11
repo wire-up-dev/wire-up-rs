@@ -21,7 +21,140 @@ pub struct CatalogGroup {
 pub fn catalog() -> &'static [CatalogGroup] {
     static CATALOG: OnceLock<Vec<CatalogGroup>> = OnceLock::new();
 
-    CATALOG.get_or_init(|| scan(&laravel::config().app.resource_path("views")))
+    CATALOG.get_or_init(|| {
+        with_form_messages(
+            scan(&laravel::config().app.resource_path("views")),
+            &FORM_MESSAGE_SOURCES,
+        )
+    })
+}
+
+const FORM_MESSAGES: &str = "Form messages";
+
+const FORM_MESSAGE_SOURCES: [&str; 11] = [
+    include_str!("../http/handlers/account.rs"),
+    include_str!("../http/handlers/auth.rs"),
+    include_str!("../http/handlers/booking_site.rs"),
+    include_str!("../http/handlers/forms.rs"),
+    include_str!("../http/handlers/passkeys.rs"),
+    include_str!("../http/handlers/shop_site.rs"),
+    include_str!("../services/booking_actions.rs"),
+    include_str!("../services/booking_block.rs"),
+    include_str!("../services/newsletter.rs"),
+    include_str!("../services/site_forms.rs"),
+    include_str!("../services/subscriptions.rs"),
+];
+
+const TRANSLATING_CALLS: [&str; 5] = ["t", "t_with", "invalid", "refuse", "saved"];
+
+pub fn with_form_messages(mut catalog: Vec<CatalogGroup>, sources: &[&str]) -> Vec<CatalogGroup> {
+    let seen: BTreeSet<&String> = catalog.iter().flat_map(|group| &group.strings).collect();
+    let messages: BTreeSet<String> = sources
+        .iter()
+        .flat_map(|source| code_messages(source))
+        .filter(|message| !seen.contains(message))
+        .collect();
+
+    if !messages.is_empty() {
+        catalog.push(CatalogGroup {
+            group: FORM_MESSAGES.to_owned(),
+            strings: messages.into_iter().collect(),
+        });
+    }
+
+    catalog
+}
+
+pub fn code_messages(source: &str) -> Vec<String> {
+    let constants = string_constants(source);
+    let mut messages: Vec<String> = constants
+        .iter()
+        .map(|(_, value)| value)
+        .filter(|value| value.starts_with(|character: char| character.is_uppercase()) && value.contains(' '))
+        .cloned()
+        .collect();
+
+    for (name_start, _) in source.match_indices('(') {
+        let name_begins = source[..name_start]
+            .rfind(|character: char| !(character.is_ascii_alphanumeric() || character == '_'))
+            .map_or(0, |index| index + 1);
+        let name = &source[name_begins..name_start];
+        let called_as_method = source[..name_begins].ends_with('.');
+        if called_as_method || !TRANSLATING_CALLS.contains(&name) {
+            continue;
+        }
+
+        for argument in call_arguments(&source[name_start + 1..]) {
+            let message = match argument {
+                Argument::Literal(text) => text,
+                Argument::Name(name) => match constants.iter().find(|(constant, _)| *constant == name) {
+                    Some((_, value)) => value.clone(),
+                    None => continue,
+                },
+            };
+            if is_message(&message) {
+                messages.push(message);
+            }
+        }
+    }
+
+    messages
+}
+
+fn is_message(text: &str) -> bool {
+    text.starts_with(|character: char| character.is_uppercase()) || text.contains(' ')
+}
+
+fn string_constants(source: &str) -> Vec<(&str, String)> {
+    source
+        .lines()
+        .filter_map(|line| {
+            let line = line.trim_start();
+            let line = line.strip_prefix("pub ").unwrap_or(line).strip_prefix("const ")?;
+            let (name, value) = line.split_once(": &str = \"")?;
+
+            quoted(value, '"').map(|(value, _)| (name, value))
+        })
+        .collect()
+}
+
+enum Argument<'a> {
+    Literal(String),
+    Name(&'a str),
+}
+
+fn call_arguments(rest: &str) -> Vec<Argument<'_>> {
+    let mut arguments = Vec::new();
+    let mut depth = 0usize;
+    let mut index = 0;
+
+    while let Some(character) = rest[index..].chars().next() {
+        match character {
+            '"' => {
+                let Some((text, consumed)) = quoted(&rest[index + 1..], '"') else {
+                    break;
+                };
+                arguments.push(Argument::Literal(text));
+                index += 1 + consumed;
+                continue;
+            }
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' if depth == 0 => break,
+            ')' | ']' | '}' => depth -= 1,
+            character if character.is_ascii_uppercase() => {
+                let length = rest[index..]
+                    .find(|next: char| !(next.is_ascii_uppercase() || next.is_ascii_digit() || next == '_'))
+                    .unwrap_or(rest.len() - index);
+                arguments.push(Argument::Name(&rest[index..index + length]));
+                index += length;
+                continue;
+            }
+            _ => {}
+        }
+        index += character.len_utf8();
+    }
+
+    arguments
 }
 
 pub fn strings() -> Vec<String> {

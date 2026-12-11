@@ -288,7 +288,7 @@ function apply(): void {
             </div>
 
             <div class="w-full overflow-hidden rounded-lg bg-black/10 dark:bg-black/30">
-                <img v-if="item" ref="image" :src="item.url" alt="" class="block w-full" />
+                <img v-if="item" ref="image" :src="item.crop_url ?? item.url" alt="" class="block w-full" />
             </div>
 
             <div class="flex items-center justify-between gap-2">

@@ -272,6 +272,8 @@ async fn records_save_media_fields_in_order_with_captions(app: Application) {
             "portrait": { "en": [{ "id": portrait.id }, { "id": first.id }] },
             "album": { "en": [
                 { "id": third.id, "metadata": { "caption": "  Sunset  ", "other": "x" } },
+                { "metadata": { "caption": "Upload still in progress" } },
+                { "id": null },
                 { "id": second.id },
                 { "id": first.id, "metadata": { "caption": "" } },
             ] },
@@ -346,4 +348,25 @@ async fn admin_only_types_keep_attached_documents_private(app: Application) {
     assert!(attached(&rows, "og_image").is_empty());
     assert!(Media::find(resume.id).await.unwrap().unwrap().is_private);
     assert!(!Media::find(portrait.id).await.unwrap().unwrap().is_private);
+}
+
+#[laravel::test]
+async fn only_public_images_get_a_medium_crop_source(_app: Application) {
+    let photo = media("image", "photo.jpg").await;
+    let clip = media("video", "clip.mp4").await;
+    let private = Media {
+        is_private: true,
+        ..photo.clone()
+    };
+
+    let crop_url = app::services::media_store::media_json(&photo)["crop_url"].clone();
+    assert_eq!(
+        crop_url,
+        json!(app::services::image_service::url("w=1200", &photo.source))
+    );
+    assert_eq!(app::services::media_store::media_json(&clip)["crop_url"], Value::Null);
+    assert_eq!(
+        app::services::media_store::media_json(&private)["crop_url"],
+        Value::Null
+    );
 }

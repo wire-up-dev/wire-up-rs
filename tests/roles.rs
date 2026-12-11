@@ -240,3 +240,20 @@ async fn the_last_full_access_user_cannot_be_locked_out(_app: Application) {
 
     assert!(UserGuard::is_last_full_access_user(&owner).await.unwrap());
 }
+
+#[laravel::test]
+async fn the_permission_list_keeps_the_built_in_resources_when_record_types_cannot_be_read(_app: Application) {
+    laravel::db::query!("DROP TABLE record_types")
+        .statement()
+        .await
+        .unwrap();
+
+    let resources = permissions::resources().await.unwrap();
+
+    assert!(!resources.is_empty());
+    assert!(
+        resources
+            .iter()
+            .all(|resource| resource.group != permissions::GROUP_RECORDS)
+    );
+}

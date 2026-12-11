@@ -271,3 +271,69 @@ fn extraction_reads_both_quote_styles_and_ignores_other_calls() {
         ["A", "B's", "E\nF"]
     );
 }
+
+#[test]
+fn code_messages_come_from_translating_calls_and_sentence_constants() {
+    let source = r#"
+        pub const SAVED: &str = "Your details have been saved.";
+        const SESSION_KEY: &str = "account.codes";
+        async fn submit() {
+            errors.add("form", t("Pick a time first.").await);
+            t_with("Only :count left.", &[("count", "2")]).await;
+            refuse("time", "That time is no longer available.").await;
+            saved(SAVED).await;
+            content.get("Ignored getter");
+            log("Not translated at all");
+        }
+    "#;
+
+    assert_eq!(
+        ui_strings::code_messages(source),
+        [
+            "Your details have been saved.",
+            "Pick a time first.",
+            "Only :count left.",
+            "That time is no longer available.",
+            "Your details have been saved.",
+        ]
+    );
+
+    let catalog = ui_strings::with_form_messages(
+        vec![CatalogGroup {
+            group: "Site".to_owned(),
+            strings: vec!["Pick a time first.".to_owned()],
+        }],
+        &[source],
+    );
+    assert_eq!(
+        catalog[1],
+        CatalogGroup {
+            group: "Form messages".to_owned(),
+            strings: vec![
+                "Only :count left.".to_owned(),
+                "That time is no longer available.".to_owned(),
+                "Your details have been saved.".to_owned(),
+            ],
+        }
+    );
+}
+
+#[laravel::test]
+async fn messages_set_in_code_are_listed_for_translation(_app: Application) {
+    let form_messages = ui_strings::catalog()
+        .iter()
+        .find(|group| group.group == "Form messages")
+        .unwrap();
+
+    for message in [
+        "The :attribute field is required.",
+        "Too many attempts. Please try again in :seconds seconds.",
+        "That time was just taken. Please pick another.",
+        "This link has expired or is no longer valid. Request a new one.",
+    ] {
+        assert!(
+            form_messages.strings.iter().any(|string| string == message),
+            "{message}"
+        );
+    }
+}

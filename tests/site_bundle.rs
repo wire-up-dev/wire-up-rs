@@ -1165,3 +1165,21 @@ impl BTreeMapTexts {
         )])
     }
 }
+
+#[laravel::test]
+async fn the_bundle_is_named_after_the_site_title_or_falls_back_to_site(_app: Application) {
+    for (title, expected) in [
+        ("Acme & Co", "acme-co-2026-09-01-200659.zip"),
+        ("日本語", "site-2026-09-01-200659.zip"),
+        ("!!!", "site-2026-09-01-200659.zip"),
+    ] {
+        settings::set([("title".to_owned(), json!({ "en": title }))])
+            .await
+            .unwrap();
+
+        assert_eq!(
+            site_exporter::bundle_name(Some("2026-09-01-200659")).await.unwrap(),
+            expected
+        );
+    }
+}

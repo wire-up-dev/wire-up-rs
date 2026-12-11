@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::Digest as _;
 
+use crate::config::services::GoogleAnalytics;
 use crate::services::site_settings::SiteSettings;
 
 pub const TOKEN_URL: &str = "https://oauth2.googleapis.com/token";
@@ -130,8 +131,17 @@ impl Analytics {
     }
 
     pub fn from_settings(settings: &SiteSettings) -> Option<Self> {
-        let property_id = settings.string("google_analytics_property_id").trim().to_owned();
-        let credentials = settings.string("google_analytics_credentials").trim().to_owned();
+        let environment = laravel::config().section::<GoogleAnalytics>().clone();
+        let property_id = saved_or(
+            settings,
+            "google_analytics_property_id",
+            environment.property_id.as_deref(),
+        );
+        let credentials = saved_or(
+            settings,
+            "google_analytics_credentials",
+            environment.credentials.as_deref(),
+        );
 
         (!property_id.is_empty() && !credentials.is_empty()).then_some(Self {
             property_id,
@@ -319,6 +329,17 @@ impl Analytics {
             })
             .collect())
     }
+}
+
+fn saved_or(settings: &SiteSettings, key: &str, environment: Option<&str>) -> String {
+    let saved = settings.string(key);
+    let value = if saved.trim().is_empty() {
+        environment.unwrap_or_default()
+    } else {
+        saved.as_str()
+    };
+
+    value.trim().to_owned()
 }
 
 fn date_range(start: civil::Date, end: civil::Date) -> Value {
