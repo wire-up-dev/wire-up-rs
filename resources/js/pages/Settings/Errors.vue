@@ -2,6 +2,7 @@
 import { router } from '@inertiajs/vue3';
 import { ref, watch } from 'vue';
 import BulkBar from '@/components/admin/BulkBar.vue';
+import EmptyState from '@/components/admin/EmptyState.vue';
 import SettingsTabs from '@/components/admin/SettingsTabs.vue';
 import StatusBadge from '@/components/admin/StatusBadge.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
@@ -233,13 +234,6 @@ async function copyForAi(): Promise<void> {
                     <TableColumn class="w-12" />
                 </TableColumns>
                 <TableRows>
-                    <TableRow v-if="errors.data.length === 0">
-                        <TableCell colspan="6" class="py-10 text-center">{{
-                            filters.status === '' && filters.q === ''
-                                ? 'No unresolved errors.'
-                                : 'No errors match these filters.'
-                        }}</TableCell>
-                    </TableRow>
                     <TableRow
                         v-for="row in errors.data"
                         :key="row.id"
@@ -287,6 +281,16 @@ async function copyForAi(): Promise<void> {
                     </TableRow>
                 </TableRows>
             </Table>
+            <EmptyState
+                v-if="errors.data.length === 0"
+                :icon="filters.status === '' && filters.q === '' ? 'check-circle' : 'bug-ant'"
+                :heading="filters.status === '' && filters.q === '' ? 'No unresolved errors' : 'Nothing matches'"
+                :text="
+                    filters.status === '' && filters.q === ''
+                        ? 'Errors the site runs into show up here.'
+                        : 'Try another search or filter.'
+                "
+            />
         </div>
 
         <Modal name="error-details" class="w-full md:max-w-3xl" @close="closeDetails">

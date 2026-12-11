@@ -2,6 +2,7 @@
 import { router, useForm } from '@inertiajs/vue3';
 import { VueDraggable } from 'vue-draggable-plus';
 import { computed, ref } from 'vue';
+import EmptyState from '@/components/admin/EmptyState.vue';
 import SettingsTabs from '@/components/admin/SettingsTabs.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { warnWhenDirty } from '@/lib/dirty';
@@ -362,9 +363,12 @@ const recordsInUse = (count: number): string =>
 
                 <form class="grid gap-10" @submit.prevent="update">
                     <div class="grid gap-4">
-                        <Text v-if="form.types.length === 0" variant="subtle"
-                            >No content types yet. Add a preset or a custom type below.</Text
-                        >
+                        <EmptyState
+                            v-if="form.types.length === 0"
+                            icon="rectangle-stack"
+                            heading="No content types yet"
+                            text="Add a preset or a custom type below."
+                        />
                         <VueDraggable
                             v-else
                             v-model="form.types"

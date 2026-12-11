@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { router, useForm } from '@inertiajs/vue3';
 import { ref, watch } from 'vue';
+import EmptyState from '@/components/admin/EmptyState.vue';
 import SettingsTabs from '@/components/admin/SettingsTabs.vue';
 import StatusBadge from '@/components/admin/StatusBadge.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
@@ -202,7 +203,14 @@ function destroy(): void {
                 >
             </div>
 
-            <Text v-if="webhooks.length === 0" variant="subtle">No webhooks yet.</Text>
+            <EmptyState
+                v-if="webhooks.length === 0"
+                icon="bolt"
+                heading="No webhooks yet"
+                text="Send site events to other services as they happen."
+            >
+                <Button v-if="can_edit" variant="primary" icon="plus" @click="add">Add webhook</Button>
+            </EmptyState>
 
             <Table v-else class="md:[&_table]:table-fixed">
                 <TableColumns>

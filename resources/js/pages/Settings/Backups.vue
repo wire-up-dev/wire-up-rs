@@ -2,6 +2,7 @@
 import { Deferred, router, useForm, usePoll } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import Skeleton from '@/components/admin/Skeleton.vue';
+import EmptyState from '@/components/admin/EmptyState.vue';
 import SettingsTabs from '@/components/admin/SettingsTabs.vue';
 import StatusBadge from '@/components/admin/StatusBadge.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
@@ -429,7 +430,12 @@ function destroy(): void {
                         </div>
                     </template>
 
-                    <Text v-if="backups && rows.length === 0" variant="subtle">No backups yet.</Text>
+                    <EmptyState
+                        v-if="backups && rows.length === 0"
+                        icon="circle-stack"
+                        heading="No backups yet"
+                        text="Scheduled and manual backups show up here."
+                    />
 
                     <Table v-else-if="backups" data-backups>
                         <TableColumns>

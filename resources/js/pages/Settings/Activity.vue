@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
+import EmptyState from '@/components/admin/EmptyState.vue';
 import SettingsTabs from '@/components/admin/SettingsTabs.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import {
@@ -130,11 +131,7 @@ function clearFilters(): void {
                 />
             </div>
 
-            <Text v-if="activities.data.length === 0" variant="subtle">
-                {{ filtered ? 'No activity matches these filters.' : 'Nothing yet.' }}
-            </Text>
-
-            <Table v-else :paginate="activities" class="md:[&_table]:table-fixed">
+            <Table :paginate="activities" class="md:[&_table]:table-fixed">
                 <TableColumns>
                     <TableColumn class="w-40">When</TableColumn>
                     <TableColumn class="w-48">Who</TableColumn>
@@ -185,6 +182,12 @@ function clearFilters(): void {
                     </TableRow>
                 </TableRows>
             </Table>
+            <EmptyState
+                v-if="activities.data.length === 0"
+                icon="clock"
+                :heading="filtered ? 'Nothing matches' : 'No activity yet'"
+                :text="filtered ? 'Try another search or filter.' : 'Changes made in the admin show up here.'"
+            />
 
             <Text size="sm">Entries are kept for {{ days }} days.</Text>
         </div>
