@@ -40,11 +40,14 @@ pub fn html(heading: &str, level: &str) -> String {
     let mut run = String::new();
 
     for node in children(heading) {
-        let tag = match &node {
-            Node::Element { tag, .. }
-                if AUTHORED_LEVELS.contains(&tag.as_str()) || PROMOTED_ELEMENTS.contains(&tag.as_str()) =>
-            {
-                tag.clone()
+        let (tag, attributes, inner, outer) = match node {
+            Node::Element {
+                tag,
+                attributes,
+                inner,
+                outer,
+            } if AUTHORED_LEVELS.contains(&tag.as_str()) || PROMOTED_ELEMENTS.contains(&tag.as_str()) => {
+                (tag, attributes, inner, outer)
             }
             Node::Element { outer, .. } => {
                 run.push_str(outer);
@@ -59,15 +62,6 @@ pub fn html(heading: &str, level: &str) -> String {
         html.push_str(&flushed(&run, level, &mut promoted));
         run.clear();
 
-        let Node::Element {
-            attributes,
-            inner,
-            outer,
-            ..
-        } = node
-        else {
-            continue;
-        };
         let is_promoted_element = PROMOTED_ELEMENTS.contains(&tag.as_str());
         let promotable = is_promoted_element && !inner.trim().is_empty() && !promoted;
 
@@ -98,11 +92,7 @@ fn flushed(inner: &str, level: &str, promoted: &mut bool) -> String {
 }
 
 fn wrapped(inner: &str, level: &str) -> String {
-    if inner.trim().is_empty() {
-        String::new()
-    } else {
-        format!("<{level}>{inner}</{level}>")
-    }
+    format!("<{level}>{inner}</{level}>")
 }
 
 fn children(html: &str) -> Vec<Node<'_>> {

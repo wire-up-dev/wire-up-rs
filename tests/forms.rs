@@ -1012,3 +1012,56 @@ async fn only_form_blocks_take_submissions_and_newsletter_details_are_checked(ap
         .assert_not_found();
     assert_eq!(Submission::query().count().await.unwrap(), 0);
 }
+
+#[laravel::test]
+async fn submission_alerts_skip_slack_without_a_webhook_and_report_a_refusal(app: Application) {
+    let slack_url = "https://93.184.216.34/services/T/B/forms";
+    let submission = Submission::factory().create().await.unwrap();
+    let http = client::fake().with(slack_url, client::response().status(500));
+
+    app.job(PostSubmissionToSlack {
+        submission_id: submission.id,
+    })
+    .await
+    .assert_succeeded();
+    http.assert_nothing_sent();
+
+    save(json!({ "slack_webhook_url": slack_url })).await;
+    let error = PostSubmissionToSlack::dispatch_sync(PostSubmissionToSlack {
+        submission_id: submission.id,
+    })
+    .await
+    .unwrap_err();
+
+    assert!(error.to_string().starts_with("Slack webhook failed: "));
+    http.assert_sent_count(1);
+}
+
+#[laravel::test]
+async fn the_newsletter_job_leaves_missing_addressless_and_synced_submissions_alone(app: Application) {
+    save(json!({ "newsletter_provider": "buttondown", "newsletter_api_key": "key-1234" })).await;
+    let http = client::fake().prevent_stray_requests();
+    let addressless = Submission::factory()
+        .state(|submission, _| submission.r#type("newsletter").email(None::<String>))
+        .create()
+        .await
+        .unwrap();
+    let synced = Submission::factory()
+        .state(|submission, _| {
+            submission.r#type("newsletter").metadata(Some(
+                json!({ "newsletter": { "provider": "buttondown", "status": "synced" } }),
+            ))
+        })
+        .create()
+        .await
+        .unwrap();
+
+    for submission_id in [999_999, addressless.id, synced.id] {
+        app.job(SubscribeToNewsletter { submission_id })
+            .await
+            .assert_succeeded();
+    }
+
+    http.assert_nothing_sent();
+    assert_eq!(Submission::find(addressless.id).await.unwrap().unwrap().metadata, None);
+}

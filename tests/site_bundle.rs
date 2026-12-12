@@ -1044,7 +1044,13 @@ async fn only_an_owner_replaces_private_settings_through_the_job(app: Applicatio
         .await
         .unwrap();
 
-    for (user, expected) in [(editor.id, "smtp.keep.test"), (owner.id, "smtp.bundle.test")] {
+    let member = User::factory().create().await.unwrap();
+
+    for (user, expected) in [
+        (editor.id, "smtp.keep.test"),
+        (member.id, "smtp.keep.test"),
+        (owner.id, "smtp.bundle.test"),
+    ] {
         settings::set([("mail_host".to_owned(), json!("smtp.keep.test"))])
             .await
             .unwrap();
@@ -1394,4 +1400,87 @@ async fn rows_in_other_shapes_still_import(_app: Application) {
         .unwrap()
         .unwrap();
     assert!(kept.id > 5);
+}
+
+fn default_export_app() -> Application {
+    app::testing::configure()
+        .with_env(
+            "WIREUP_TRANSFER_PATH",
+            format!(
+                "storage/framework/testing/transfers/default-{}",
+                laravel::str::random(12)
+            ),
+        )
+        .create()
+}
+
+#[laravel::test(app = default_export_app)]
+async fn the_export_command_names_the_bundle_and_lists_missing_media(app: Application) {
+    let public = storage::fake("public").unwrap();
+    public.put("media/large.jpg", vec![0_u8; 1_572_864]).await.unwrap();
+    for source in ["media/large.jpg", "media/gone.jpg", ""] {
+        create!(Media::factory() { source: source }).await.unwrap();
+    }
+    let root = app::http::handlers::export_import::transfer_root();
+
+    app.command("wireup:export")
+        .await
+        .assert_successful()
+        .assert_output_contains("media files    1 (1.5 MB)")
+        .assert_error_output_contains("2 media file(s) are recorded but missing on disk:")
+        .assert_output_contains("  • media/gone.jpg")
+        .assert_output_contains("  • (blank source)");
+
+    let bundles = std::fs::read_dir(&root).unwrap().count();
+    std::fs::remove_dir_all(&root).unwrap();
+    assert_eq!(bundles, 1);
+}
+
+#[laravel::test]
+async fn the_export_command_sizes_small_media_in_kilobytes(app: Application) {
+    let public = storage::fake("public").unwrap();
+    public.put("media/small.jpg", vec![0_u8; 2048]).await.unwrap();
+    create!(Media::factory() { source: "media/small.jpg" }).await.unwrap();
+    let path = scratch_dir().join("small.zip");
+
+    app.command(&format!("wireup:export --path={}", path.display()))
+        .await
+        .assert_successful()
+        .assert_output_contains("media files    1 (2 KB)")
+        .assert_error_output_missing("missing on disk");
+}
+
+#[laravel::test]
+async fn the_import_command_can_be_declined_and_defaults_to_the_first_user(app: Application) {
+    let bundle = make_bundle(json!({ "pages": [page_row(500, Some(77))] }), &[], json!({})).await;
+    let first = create!(User::factory() {}).await.unwrap();
+
+    app.command(&format!("wireup:import {}", bundle.display()))
+        .expects_confirmation(
+            "This replaces every page, record, media item and setting on this site. Continue?",
+            false,
+        )
+        .await
+        .assert_successful()
+        .assert_error_output_contains("Import cancelled.");
+    assert!(Page::find(500).await.unwrap().is_none());
+
+    app.command(&format!("wireup:import {}", bundle.display()))
+        .expects_confirmation(
+            "This replaces every page, record, media item and setting on this site. Continue?",
+            true,
+        )
+        .await
+        .assert_successful();
+    assert_eq!(Page::find(500).await.unwrap().unwrap().created_by, Some(first.id));
+
+    let chosen = create!(User::factory() {}).await.unwrap();
+    app.command(&format!(
+        "wireup:import {} --force --owner={}",
+        bundle.display(),
+        chosen.id
+    ))
+    .await
+    .assert_successful();
+    assert_eq!(Page::find(500).await.unwrap().unwrap().created_by, Some(chosen.id));
 }

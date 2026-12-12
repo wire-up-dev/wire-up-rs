@@ -714,3 +714,32 @@ async fn signing_in_works_once_cloudflare_accepts_the_token(app: Application) {
         .assert_redirect_to("/")
         .assert_authenticated_as(&member);
 }
+
+fn unreadable_proxies() -> Application {
+    app::testing::configure()
+        .with_env("TRUSTED_PROXIES", "not a network")
+        .create()
+}
+
+#[laravel::test(app = unreadable_proxies)]
+async fn an_unreadable_proxy_list_trusts_only_this_machine(app: Application) {
+    assert_eq!(address_seen_behind_a_proxy(&app).await, "172.70.1.1");
+
+    let member = member().await;
+    app.get("/robots.txt")
+        .acting_as(&member)
+        .with_ip([127, 0, 0, 1])
+        .header("x-forwarded-for", "203.0.113.9")
+        .await
+        .assert_ok();
+
+    assert_eq!(
+        User::find(member.id)
+            .await
+            .unwrap()
+            .unwrap()
+            .last_ip
+            .map(|ip| ip.to_string()),
+        Some("203.0.113.9".to_owned())
+    );
+}

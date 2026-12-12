@@ -338,3 +338,65 @@ async fn one_address_gets_sixty_share_images_a_minute(app: Application) {
         .await
         .assert_not_found();
 }
+
+#[laravel::test]
+async fn the_generate_command_covers_records_and_counts_what_it_skips(app: Application) {
+    let untitled_id = unique_id();
+    Page::factory()
+        .state(move |page, _| {
+            page.id(untitled_id)
+                .status(ContentStatus::Published)
+                .published_at(laravel::now() - 1.hours())
+                .metadata(Some(published()))
+        })
+        .create()
+        .await
+        .unwrap();
+    let record_type = RecordType::factory().create().await.unwrap();
+    let untitled_record_id = unique_id();
+    Record::factory()
+        .for_(Record::record_type, &record_type)
+        .state(move |record, _| {
+            record
+                .id(untitled_record_id)
+                .status(ContentStatus::Published)
+                .published_at(laravel::now() - 1.hours())
+                .metadata(Some(published()))
+        })
+        .create()
+        .await
+        .unwrap();
+    let id = unique_id();
+    let record = Record::factory()
+        .for_(Record::record_type, &record_type)
+        .state(move |record, _| {
+            record
+                .id(id)
+                .status(ContentStatus::Published)
+                .published_at(laravel::now() - 1.hours())
+                .metadata(Some(published()))
+        })
+        .create()
+        .await
+        .unwrap();
+    record
+        .store_translations(&BTreeMap::from([(
+            "title".to_owned(),
+            BTreeMap::from([("en".to_owned(), "Command record".to_owned())]),
+        )]))
+        .await
+        .unwrap();
+
+    app.command("wireup:og:generate --force")
+        .await
+        .assert_successful()
+        .assert_error_output_contains("Skipped 2 without a usable title");
+
+    assert!(
+        share_images::file(Crumbable::Record(&record), "en")
+            .await
+            .unwrap()
+            .is_some()
+    );
+    share_images::forget("record", record.id);
+}

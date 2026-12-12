@@ -537,3 +537,98 @@ async fn deleting_a_webhook_that_is_already_gone_changes_nothing(app: Applicatio
     assert_eq!(toast(&deleted)["text"], "Webhook deleted.");
     assert_eq!(Activity::query().count().await.unwrap(), 0);
 }
+
+async fn pending_delivery(hook: &Webhook) -> WebhookDelivery {
+    create!(WebhookDelivery {
+        uuid: laravel::str::uuid().to_string(),
+        webhook_id: hook.id,
+        event: "submission.created",
+        attempts: 0,
+        payload: json!({}),
+    })
+    .await
+    .unwrap()
+}
+
+#[laravel::test]
+async fn the_last_delivery_attempt_gives_up(app: Application) {
+    let http = client::fake().with(ENDPOINT, client::response().status(502));
+    let hook = webhook("CRM", &["submission.created"], true).await;
+    let delivery = pending_delivery(&hook).await;
+
+    app.job(DeliverWebhook {
+        delivery_id: delivery.id,
+    })
+    .attempt(5)
+    .await
+    .assert_failed();
+
+    http.assert_sent_count(1);
+    let recorded = WebhookDelivery::find(delivery.id).await.unwrap().unwrap();
+    assert_eq!(recorded.status_code, Some(502));
+    assert_eq!(recorded.error.as_deref(), Some("The endpoint answered with HTTP 502."));
+}
+
+#[laravel::test]
+async fn deliveries_that_are_gone_done_or_unaddressable_are_not_sent(app: Application) {
+    let http = client::fake().with(ENDPOINT, client::response().status(200));
+    let hook = webhook("CRM", &["submission.created"], true).await;
+
+    app.job(DeliverWebhook { delivery_id: 999_999 })
+        .await
+        .assert_succeeded();
+
+    let delivered = pending_delivery(&hook).await;
+    app.job(DeliverWebhook {
+        delivery_id: delivered.id,
+    })
+    .await
+    .assert_succeeded();
+    app.job(DeliverWebhook {
+        delivery_id: delivered.id,
+    })
+    .await
+    .assert_succeeded();
+    http.assert_sent_count(1);
+    assert_eq!(WebhookDelivery::find(delivered.id).await.unwrap().unwrap().attempts, 1);
+
+    let broken = create!(Webhook::factory() {
+        url: "not a url",
+        secret: webhooks::encrypted_secret("whsec_test").unwrap(),
+    })
+    .await
+    .unwrap();
+    let delivery = pending_delivery(&broken).await;
+    app.job(DeliverWebhook {
+        delivery_id: delivery.id,
+    })
+    .await
+    .assert_failed();
+    assert_eq!(
+        WebhookDelivery::find(delivery.id)
+            .await
+            .unwrap()
+            .unwrap()
+            .error
+            .as_deref(),
+        Some("The URL is not valid.")
+    );
+}
+
+#[laravel::test]
+async fn an_unreachable_endpoint_is_retried_later(app: Application) {
+    let _http = client::fake().with(ENDPOINT, client::failed_connection());
+    let hook = webhook("CRM", &["submission.created"], true).await;
+    let delivery = pending_delivery(&hook).await;
+
+    app.job(DeliverWebhook {
+        delivery_id: delivery.id,
+    })
+    .await
+    .assert_released_after(60.seconds());
+
+    let recorded = WebhookDelivery::find(delivery.id).await.unwrap().unwrap();
+    assert_eq!(recorded.status_code, None);
+    assert!(recorded.error.is_some_and(|error| !error.is_empty()));
+    assert!(reload(&hook).await.last_error.is_some());
+}

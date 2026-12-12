@@ -80,10 +80,6 @@ impl ErrorLog {
 
         lines.join("\n")
     }
-
-    pub async fn unresolved_count() -> laravel::Result<u64> {
-        Self::query().filter(Self::resolved_at.is_null()).count().await
-    }
 }
 
 pub fn short_type(name: &str) -> &str {

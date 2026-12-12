@@ -75,13 +75,6 @@ impl User {
         Ok(self.assigned_role().await?.is_some_and(|role| role.can_access_admin()))
     }
 
-    pub async fn has_ability(&self, ability: &str) -> laravel::Result<bool> {
-        Ok(self
-            .assigned_role()
-            .await?
-            .is_some_and(|role| role.has_ability(ability)))
-    }
-
     pub async fn is_developer(&self) -> laravel::Result<bool> {
         Ok(self.assigned_role().await?.is_some_and(|role| role.is_developer()))
     }

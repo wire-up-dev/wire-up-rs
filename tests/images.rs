@@ -459,3 +459,35 @@ async fn cropped_media_urls_and_srcsets_follow_the_saved_crop(_: Application) {
         format!("{} 400w, {} 500w", at(400), at(500))
     );
 }
+
+fn pruning_app() -> Application {
+    let base = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("storage/framework/testing/prune")
+        .join(laravel::str::random(12));
+    std::fs::create_dir_all(&base).unwrap();
+
+    app::testing::configure()
+        .with_env("APP_BASE_PATH", base.to_string_lossy().into_owned())
+        .with_env("MEDIA_TRANSFORM_CACHE_MAX_MEGABYTES", "0")
+        .create()
+}
+
+#[laravel::test(app = pruning_app)]
+async fn the_prune_command_reports_what_it_removed(app: Application) {
+    let variant = image_service::source_cache_dir("media/photo.jpg").join("w-100.webp");
+    std::fs::create_dir_all(variant.parent().unwrap()).unwrap();
+    std::fs::write(&variant, b"webp").unwrap();
+
+    app.command("wireup:prune-image-cache")
+        .await
+        .assert_successful()
+        .assert_output_contains("Pruned 1 cached image variants.");
+    assert!(!variant.exists());
+
+    app.command("wireup:prune-image-cache")
+        .await
+        .assert_successful()
+        .assert_output_contains("Image cache is within its size cap.");
+
+    std::fs::remove_dir_all(&laravel::config().app.base_path).unwrap();
+}

@@ -12,12 +12,6 @@ pub fn svg(name: &str, variant: &str, class: &str) -> Option<String> {
         .map(|(_, _, svg)| svg.replace("{class}", &escape_attribute(class)))
 }
 
-pub fn exists(name: &str, variant: &str) -> bool {
-    ICONS
-        .iter()
-        .any(|(icon, icon_variant, _)| *icon == name && *icon_variant == variant)
-}
-
 pub fn template_icon(name: String, options: Kwargs) -> Result<TemplateValue, TemplateError> {
     let variant: Option<String> = options.get("variant")?;
     let class: Option<String> = options.get("class")?;

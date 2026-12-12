@@ -189,16 +189,6 @@ pub trait HasMedia: Content {
         }
     }
 
-    fn image_alt_text(&self, role: &str) -> impl Future<Output = laravel::Result<String>> + Send {
-        async move {
-            Ok(self
-                .find_image(role, "default")
-                .await?
-                .and_then(|item| item.media.alt_text.clone())
-                .unwrap_or_default())
-        }
-    }
-
     fn image_caption(&self, role: &str) -> impl Future<Output = laravel::Result<String>> + Send {
         async move {
             Ok(self

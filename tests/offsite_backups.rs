@@ -612,3 +612,77 @@ async fn a_finished_copy_notice_can_be_dismissed_and_retry_needs_a_file(app: App
         .assert_redirect();
     assert!(offsite_backups::state().await.is_none());
 }
+
+fn job_app() -> Application {
+    app_named("job")
+}
+
+#[laravel::test(app = job_app)]
+async fn the_copy_job_marks_missing_backups_and_missing_storage(app: Application) {
+    let (_, local) = fresh("job");
+    let file = "backup-2026-12-10-031500-manual.zip";
+
+    app.job(app::jobs::CopyBackupOffsite { file: file.to_owned() })
+        .await
+        .assert_succeeded();
+    let missing = offsite_backups::state().await.unwrap();
+    assert_eq!(missing["status"], "failed");
+    assert_eq!(missing["file"], file);
+    assert_eq!(missing["output"], "That backup is no longer on this server.");
+
+    std::fs::write(local.join(file), "zip").unwrap();
+    app.job(app::jobs::CopyBackupOffsite { file: file.to_owned() })
+        .await
+        .assert_succeeded();
+    assert_eq!(
+        offsite_backups::state().await.unwrap()["output"],
+        "Off-site storage is not connected."
+    );
+    assert!(names_in(&bucket_of("job")).is_empty());
+}
+
+fn command_copy_app() -> Application {
+    app_named("command-copy")
+}
+
+fn command_failure_app() -> Application {
+    app_named("command-failure")
+}
+
+#[laravel::test(app = command_copy_app)]
+async fn the_backup_command_reports_the_off_site_copy(app: Application) {
+    let (bucket, _) = fresh("command-copy");
+    connect("site", 14).await;
+    settings::update([("backup_include_files".to_owned(), json!(false))])
+        .await
+        .unwrap();
+
+    app.command("wireup:backup:create")
+        .await
+        .assert_successful()
+        .assert_error_output_contains("Copied off-site to ");
+
+    assert_eq!(names_in(&bucket.join("site")).len(), 1);
+}
+
+#[laravel::test(app = command_failure_app)]
+async fn a_manual_backup_warns_about_a_failed_copy_without_emailing(app: Application) {
+    let (bucket, local) = fresh("command-failure");
+    std::fs::write(bucket.join("blocked"), b"not a folder").unwrap();
+    connect("blocked", 14).await;
+    settings::update([
+        ("backup_include_files".to_owned(), json!(false)),
+        ("contact_email".to_owned(), json!("owner@example.com")),
+    ])
+    .await
+    .unwrap();
+    let mail = mail::fake();
+
+    app.command("wireup:backup:create")
+        .await
+        .assert_successful()
+        .assert_error_output_contains("The off-site copy failed: ");
+
+    assert_eq!(names_in(&local).len(), 1);
+    mail.assert_nothing_sent();
+}

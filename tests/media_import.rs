@@ -245,3 +245,18 @@ async fn the_import_command_stores_each_file_and_reports_failures(app: Applicati
 
     std::fs::remove_dir_all(root).unwrap();
 }
+
+#[laravel::test]
+async fn the_import_command_names_files_it_refuses(app: Application) {
+    storage::fake("public").unwrap();
+    let root = folder();
+    let disguised = write(&root, "page.jpg", b"<html><script>alert(1)</script></html>");
+
+    app.command(&format!("wireup:media:import {}", disguised.display()))
+        .await
+        .assert_exit_code(1)
+        .assert_error_output_contains("page.jpg: ");
+    assert_eq!(Media::query().count().await.unwrap(), 0);
+
+    std::fs::remove_dir_all(root).unwrap();
+}

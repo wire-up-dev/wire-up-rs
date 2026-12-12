@@ -1108,3 +1108,73 @@ fn a_watched_file_reports_its_first_change_and_a_missing_file_is_not_watched() {
     ));
     let _ = std::fs::remove_dir_all(folder);
 }
+
+fn job_run_app() -> Application {
+    app_in("job-run")
+}
+
+#[laravel::test(app = job_run_app)]
+async fn the_update_job_runs_the_pending_tag(_: Application) {
+    let mail = prepare().await;
+    let _http = github_answering(404, 404, 404, 404);
+
+    RunSystemUpdate::dispatch_sync(RunSystemUpdate { tag: TAG.to_owned() })
+        .await
+        .unwrap();
+
+    let state = updates::state().await;
+    assert_eq!(state.status, "failed");
+    assert_eq!(state.tag.as_deref(), Some(TAG));
+    assert_eq!(std::fs::read_to_string(updater::binary_path()).unwrap(), "old binary");
+    mail.assert_sent_where::<UpdateCompletedEmail>(|sent| sent.subject().contains("update to v99.0.0 failed"));
+}
+
+fn refused_command_app() -> Application {
+    app_in("refused-command")
+}
+
+fn rolled_back_command_app() -> Application {
+    app_in("rolled-back-command")
+}
+
+#[laravel::test(app = refused_command_app)]
+async fn the_update_command_installs_the_newest_tag_and_explains_a_refusal(app: Application) {
+    let _mail = prepare().await;
+    updates::clear_state().await.unwrap();
+    let assets =
+        [updates::archive_name(), CHECKSUMS.to_owned(), SIGNATURE.to_owned()].map(|name| json!({ "name": name }));
+    let _http = github(release(0, false)).with(
+        "https://api.github.com/repos/wire-up-dev/wire-up-rs/releases*",
+        client::response().status(200).json(json!([{
+            "tag_name": TAG,
+            "body": "",
+            "draft": false,
+            "prerelease": false,
+            "assets": assets,
+        }])),
+    );
+
+    app.command("wireup:update")
+        .await
+        .assert_exit_code(1)
+        .assert_error_output_contains("Update Wire Up to v99.0.0")
+        .assert_error_output_contains("The update stopped at the step \"Checking the signature\".")
+        .assert_output_contains("not signed by a trusted key")
+        .assert_error_output_contains("The site is still live on the version it had.");
+    assert_eq!(std::fs::read_to_string(updater::binary_path()).unwrap(), "old binary");
+}
+
+#[laravel::test(app = rolled_back_command_app)]
+async fn the_update_command_says_when_a_failed_update_was_rolled_back(app: Application) {
+    let _mail = prepare().await;
+    updates::clear_state().await.unwrap();
+    let _http = github(release(1, true));
+
+    app.command(&format!("wireup:update --tag {TAG}"))
+        .await
+        .assert_exit_code(1)
+        .assert_error_output_contains(&format!(
+            "The update failed, so Wire Up was put back on {}. The site is live again.",
+            updates::current_version()
+        ));
+}

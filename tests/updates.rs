@@ -349,3 +349,25 @@ async fn switching_automatic_updates_off_says_so(app: Application) {
     assert_eq!(response.session("toast").unwrap()["text"], "Automatic updates are off.");
     assert!(!SiteSettings::current().await.unwrap().flag("auto_update", true));
 }
+
+#[laravel::test]
+async fn the_check_says_up_to_date_on_the_newest_release(app: Application) {
+    let current = updates::current_version();
+    let assets = [updates::archive_name(), CHECKSUMS.to_owned(), SIGNATURE.to_owned()];
+    let listing = json!([release(
+        &current,
+        "",
+        &assets.iter().map(String::as_str).collect::<Vec<_>>()
+    )]);
+    let _http = client::fake()
+        .with(RELEASES, move |_: &Request| {
+            client::response().status(200).json(listing.clone())
+        })
+        .prevent_stray_requests();
+
+    app.command("wireup:check")
+        .await
+        .assert_successful()
+        .assert_output_contains(&format!("Latest version   {current}"))
+        .assert_error_output_contains("Up to date.");
+}

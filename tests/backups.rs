@@ -9,6 +9,7 @@ use laravel::mail;
 use laravel::model::create;
 use laravel::storage;
 use laravel::testing::prelude::*;
+use laravel::time::ToSpan;
 use serde_json::{Value, json};
 
 fn app_with_folder(folder: &str) -> Application {
@@ -1086,4 +1087,200 @@ async fn backup_settings_take_a_typed_number_and_a_finished_state_can_be_dismiss
         .await
         .assert_redirect();
     assert_eq!(backups::state().await.status, "idle");
+}
+
+fn job_app() -> Application {
+    app_with_folder("job")
+}
+
+#[laravel::test(app = job_app)]
+async fn the_backup_job_only_runs_a_requested_backup(app: Application) {
+    fresh_folder();
+
+    app.job(app::jobs::RunBackup { user_id: None }).await.assert_succeeded();
+
+    assert!(backups::all().is_empty());
+    assert_eq!(backups::state().await.status, "idle");
+}
+
+#[laravel::test(app = failing_app)]
+async fn a_backup_job_that_fails_is_marked_failed_and_logged(_: Application) {
+    backups::mark_pending().await.unwrap();
+
+    app::jobs::RunBackup { user_id: None }.dispatch().await.ok();
+
+    let state = backups::state().await;
+    assert_eq!(state.status, "failed");
+    assert!(state.output.is_some_and(|output| !output.is_empty()));
+    assert!(logged("system.backup_failed").await);
+}
+
+fn restore_choices_app() -> Application {
+    app_with_folder("restore-choices")
+}
+
+fn restore_damaged_app() -> Application {
+    app_with_folder("restore-damaged")
+}
+
+fn restore_behind_app() -> Application {
+    app_with_folder("restore-behind")
+}
+
+fn restore_blocked_app() -> Application {
+    app_with_folder("restore-blocked")
+}
+
+async fn brand_name() -> Value {
+    settings::uncached(&["brand_name"]).await.unwrap()["brand_name"].clone()
+}
+
+#[laravel::test(app = restore_choices_app)]
+async fn a_restore_can_be_declined(app: Application) {
+    fresh_folder();
+    let archive = backups::create(false).await.unwrap();
+    let file = archive.file_name().unwrap().to_string_lossy().into_owned();
+    settings::update([("brand_name".to_owned(), json!("Kept"))])
+        .await
+        .unwrap();
+
+    app.command(&format!("wireup:backup:restore {file}"))
+        .expects_confirmation(
+            format!("Replace this site's database and uploaded files with {file}?"),
+            false,
+        )
+        .await
+        .assert_successful()
+        .assert_error_output_contains("Nothing was restored.");
+
+    assert_eq!(brand_name().await, "Kept");
+}
+
+#[laravel::test(app = restore_damaged_app)]
+async fn a_damaged_database_in_a_backup_is_rolled_back(app: Application) {
+    let folder = fresh_folder();
+    settings::update([("brand_name".to_owned(), json!("Kept"))])
+        .await
+        .unwrap();
+    let migrations = app::services::site_bundle::applied_migrations().await.unwrap();
+    zip_of(
+        &folder.join("backup-2026-12-10-031500-manual.zip"),
+        &[
+            (
+                "manifest.json",
+                json!({ "database": "sqlite", "migrations": migrations })
+                    .to_string()
+                    .as_bytes(),
+            ),
+            (
+                "database.sqlite",
+                &[b"SQLite format 3\0".as_slice(), &[7_u8; 4096]].concat(),
+            ),
+        ],
+    );
+
+    app.command("wireup:backup:restore backup-2026-12-10-031500-manual.zip --force")
+        .await
+        .assert_failed()
+        .assert_error_output_contains("The backup could not be restored, so the database was put back as it was.");
+
+    assert_eq!(brand_name().await, "Kept");
+    assert!(!folder.join(".restore.sqlite").exists());
+}
+
+#[laravel::test(app = restore_behind_app)]
+async fn restoring_an_older_backup_runs_the_newer_migrations(app: Application) {
+    fresh_folder();
+    let processes = laravel::process::fake();
+    let archive = backups::create(false).await.unwrap();
+    let file = archive.file_name().unwrap().to_string_lossy().into_owned();
+    laravel::db::table("migrations")
+        .insert(laravel::db::values! { migration: "2099_01_01_000000_from_the_future", batch: 99 })
+        .await
+        .unwrap();
+
+    app.command(&format!("wireup:backup:restore {file} --force"))
+        .await
+        .assert_successful();
+
+    processes.assert_ran_where(|process| process.arguments() == ["migrate", "--force"]);
+}
+
+#[laravel::test(app = restore_blocked_app)]
+async fn a_restore_stops_before_touching_the_database_when_it_cannot_unpack(app: Application) {
+    let folder = fresh_folder();
+    let archive = backups::create(false).await.unwrap();
+    let file = archive.file_name().unwrap().to_string_lossy().into_owned();
+    settings::update([("brand_name".to_owned(), json!("Kept"))])
+        .await
+        .unwrap();
+    app.freeze_time();
+    std::fs::create_dir_all(folder.join(".restore.sqlite")).unwrap();
+    std::fs::create_dir_all(folder.join(format!(
+        "db-backup-{}.sqlite",
+        backups::stamp(laravel::now().timestamp())
+    )))
+    .unwrap();
+
+    app.command(&format!("wireup:backup:restore {file} --force"))
+        .await
+        .assert_failed();
+
+    assert_eq!(brand_name().await, "Kept");
+}
+
+fn damaged_dump_app() -> Application {
+    app_with_folder("damaged-dump")
+}
+
+#[laravel::test(app = damaged_dump_app)]
+async fn a_damaged_database_dump_is_not_restored(app: Application) {
+    let folder = fresh_folder();
+    let name = "db-backup-2026-12-11-120000-before-v0.1.0.sqlite";
+    std::fs::write(folder.join(name), [7_u8; 4096]).unwrap();
+
+    app.command(&format!("wireup:backup:restore-database {name} --force"))
+        .await
+        .assert_exit_code(1)
+        .assert_error_output_missing("There is no sqlite database backup")
+        .assert_error_output_missing("Restored the database");
+}
+
+fn weekly_app() -> Application {
+    app_with_folder("weekly")
+}
+
+#[laravel::test(app = weekly_app)]
+async fn a_weekly_backup_waits_until_six_days_have_passed(app: Application) {
+    let folder = fresh_folder();
+    settings::update([
+        ("backups_enabled".to_owned(), json!(true)),
+        ("backup_frequency".to_owned(), json!("weekly")),
+    ])
+    .await
+    .unwrap();
+    let recent = format!(
+        "backup-{}-automatic.zip",
+        backups::stamp(laravel::now().timestamp() - 48.hours())
+    );
+    std::fs::write(folder.join(&recent), b"recent").unwrap();
+
+    app.command("wireup:backup:create --scheduled")
+        .await
+        .assert_successful();
+
+    assert_eq!(backups::all().len(), 1);
+}
+
+#[laravel::test(app = failing_app)]
+async fn a_failed_manual_backup_is_logged_without_an_email(app: Application) {
+    settings::update([("contact_email".to_owned(), json!("owner@example.com"))])
+        .await
+        .unwrap();
+    let mail = mail::fake();
+
+    app.command("wireup:backup:create").await.assert_failed();
+
+    mail.assert_nothing_sent();
+    assert!(logged("system.backup_failed").await);
 }

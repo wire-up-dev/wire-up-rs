@@ -94,23 +94,20 @@ fn step(console: &mut Console, label: &str, result: Result<(), String>) -> larav
 }
 
 async fn run(base: &Path, program: &str, args: &[&str]) -> Result<(), String> {
-    let output = tokio::process::Command::new(program)
-        .args(args)
-        .current_dir(base)
-        .output()
+    let command = std::iter::once(program.to_owned()).chain(args.iter().map(|arg| (*arg).to_owned()));
+    let output = laravel::process::Process::new(command)
+        .path(base)
+        .forever()
+        .run()
         .await
         .map_err(|error| format!("{program} could not start: {error}"))?;
 
-    if output.status.success() {
+    if output.successful() {
         Ok(())
     } else {
-        Err(format!(
-            "{}\n{}",
-            String::from_utf8_lossy(&output.stdout),
-            String::from_utf8_lossy(&output.stderr)
-        )
-        .trim()
-        .to_owned())
+        Err(format!("{}\n{}", output.output(), output.error_output())
+            .trim()
+            .to_owned())
     }
 }
 
@@ -185,21 +182,23 @@ fn ensure_sqlite_folder(console: &mut Console) {
     let Ok(url) = std::env::var("DATABASE_URL") else {
         return;
     };
+
+    if create_sqlite_folder(&url, &laravel::config().app.base_path) {
+        console.success("Create the SQLite database folder");
+    }
+}
+
+pub fn create_sqlite_folder(url: &str, base: &Path) -> bool {
     let Some(path) = url.strip_prefix("sqlite://").or_else(|| url.strip_prefix("sqlite:")) else {
-        return;
+        return false;
     };
     let path = path.split('?').next().unwrap_or_default();
 
     if path.is_empty() || path == ":memory:" {
-        return;
+        return false;
     }
 
-    let file = laravel::config().app.base_path.join(path);
-
-    if let Some(folder) = file.parent()
-        && !folder.is_dir()
-        && std::fs::create_dir_all(folder).is_ok()
-    {
-        console.success("Create the SQLite database folder");
-    }
+    base.join(path)
+        .parent()
+        .is_some_and(|folder| !folder.is_dir() && std::fs::create_dir_all(folder).is_ok())
 }

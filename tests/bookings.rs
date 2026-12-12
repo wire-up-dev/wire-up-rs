@@ -1285,3 +1285,31 @@ async fn offers_times_after_a_night_whose_midnight_was_skipped(app: Application)
 
     assert_eq!(clock(&slots)[0], "2026-09-07 12:00");
 }
+
+#[laravel::test]
+async fn booking_alerts_skip_slack_without_a_webhook_and_report_a_refusal(app: Application) {
+    let slack_url = "https://93.184.216.34/services/T/B/bookings";
+    let booking = Booking::factory().create().await.unwrap();
+    let http = client::fake().with(slack_url, client::response().status(500));
+
+    app.job(PostBookingToSlack {
+        booking_id: booking.id,
+        kind: Alert::New,
+    })
+    .await
+    .assert_succeeded();
+    http.assert_nothing_sent();
+
+    settings::set([("slack_webhook_url".to_owned(), json!(slack_url))])
+        .await
+        .unwrap();
+    let error = PostBookingToSlack::dispatch_sync(PostBookingToSlack {
+        booking_id: booking.id,
+        kind: Alert::New,
+    })
+    .await
+    .unwrap_err();
+
+    assert!(error.to_string().starts_with("Slack webhook failed: "));
+    http.assert_sent_count(1);
+}

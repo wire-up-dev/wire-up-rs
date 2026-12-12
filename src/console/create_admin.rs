@@ -37,6 +37,20 @@ pub async fn email_problem(email: &str) -> laravel::Result<Option<&'static str>>
     })
 }
 
+pub fn name_problem(name: &str) -> Option<&'static str> {
+    if name.trim().is_empty() {
+        Some("Enter a name.")
+    } else if name.chars().count() > 255 {
+        Some("The name cannot be longer than 255 characters.")
+    } else {
+        None
+    }
+}
+
+pub fn password_problem(password: &str) -> Option<&'static str> {
+    (password.chars().count() < 8).then_some("The password must be at least 8 characters.")
+}
+
 pub async fn create_admin_user(
     name: Option<String>,
     email: Option<String>,
@@ -53,16 +67,16 @@ pub async fn create_admin_user(
     let (name, email, password) = (filled(name), filled(email), password.filter(|value| !value.is_empty()));
     let mut problems = Vec::new();
 
-    if name.as_ref().is_some_and(|name| name.chars().count() > 255) {
-        problems.push("The name cannot be longer than 255 characters.");
+    if let Some(problem) = name.as_deref().and_then(name_problem) {
+        problems.push(problem);
     }
     if let Some(email) = &email
         && let Some(problem) = email_problem(email).await?
     {
         problems.push(problem);
     }
-    if password.as_ref().is_some_and(|password| password.chars().count() < 8) {
-        problems.push("The password must be at least 8 characters.");
+    if let Some(problem) = password.as_deref().and_then(password_problem) {
+        problems.push(problem);
     }
 
     if !problems.is_empty() {
@@ -78,15 +92,7 @@ pub async fn create_admin_user(
         None => console
             .ask("Enter name")
             .placeholder("Admin full name")
-            .validate(|name: &String| {
-                if name.trim().is_empty() {
-                    Err("Enter a name.")
-                } else if name.chars().count() > 255 {
-                    Err("The name cannot be longer than 255 characters.")
-                } else {
-                    Ok(())
-                }
-            })
+            .validate(|name: &String| name_problem(name).map_or(Ok(()), Err))
             .await?
             .trim()
             .to_owned(),
@@ -114,13 +120,7 @@ pub async fn create_admin_user(
         None => loop {
             let password = console
                 .password("Please enter your desired password")
-                .validate(|password: &String| {
-                    if password.chars().count() < 8 {
-                        Err("The password must be at least 8 characters.")
-                    } else {
-                        Ok(())
-                    }
-                })
+                .validate(|password: &String| password_problem(password).map_or(Ok(()), Err))
                 .await?;
             let confirmation = console.password("Please confirm your password").await?;
 

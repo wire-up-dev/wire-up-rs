@@ -1274,3 +1274,42 @@ async fn the_success_page_without_a_known_checkout_just_says_thanks(app: Applica
 
     http.assert_nothing_sent();
 }
+
+#[laravel::test]
+async fn new_orders_are_posted_to_slack_when_a_webhook_is_saved(app: Application) {
+    let slack_url = "https://93.184.216.34/services/T/B/orders";
+    let order = order_with(json!({ "reference": "SLACK001" })).await;
+    let http = client::fake().with(
+        slack_url,
+        client::sequence()
+            .push(client::response().status(200))
+            .push(client::response().status(500)),
+    );
+
+    app.job(PostOrderToSlack { order_id: order.id })
+        .await
+        .assert_succeeded();
+    http.assert_nothing_sent();
+
+    settings::set([("slack_webhook_url".to_owned(), json!(slack_url))])
+        .await
+        .unwrap();
+    app.job(PostOrderToSlack { order_id: 999_999 }).await.assert_succeeded();
+    app.job(PostOrderToSlack { order_id: order.id })
+        .await
+        .assert_succeeded();
+    http.assert_sent(|request| {
+        request.url() == slack_url
+            && serde_json::from_slice::<Value>(request.body()).unwrap()["text"]
+                .as_str()
+                .is_some_and(|text| text.contains("SLACK001"))
+    });
+
+    assert!(
+        PostOrderToSlack::dispatch_sync(PostOrderToSlack { order_id: order.id })
+            .await
+            .unwrap_err()
+            .to_string()
+            .starts_with("Slack webhook failed: ")
+    );
+}

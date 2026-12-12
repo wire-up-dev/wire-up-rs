@@ -78,17 +78,9 @@ pub fn scalar(value: &Value) -> Option<String> {
         ValueKind::Bool => Some(if value.is_true() { "1".to_owned() } else { String::new() }),
         ValueKind::Number => Some(match value.as_i64() {
             Some(integer) => integer.to_string(),
-            None => f64::try_from(value.clone()).map_or_else(|_| value.to_string(), format_float),
+            None => f64::try_from(value.clone()).map_or_else(|_| value.to_string(), |number| number.to_string()),
         }),
         _ => None,
-    }
-}
-
-fn format_float(number: f64) -> String {
-    if number.fract() == 0.0 && number.abs() < 1e15 {
-        format!("{number:.0}")
-    } else {
-        number.to_string()
     }
 }
 

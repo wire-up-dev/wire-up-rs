@@ -55,3 +55,28 @@ async fn the_nightly_run_prunes_failed_jobs_older_than_thirty_days(app: Applicat
     app.command("schedule:run").await.assert_successful();
     assert_eq!(failed_job_ids().await, ["recent"]);
 }
+
+fn database_queue_app() -> Application {
+    app::testing::configure()
+        .with_env("QUEUE_CONNECTION", "database")
+        .create()
+}
+
+async fn system_jobs() -> u64 {
+    db::table("jobs")
+        .filter(db::col("queue").eq("system"))
+        .count()
+        .await
+        .unwrap()
+}
+
+#[laravel::test(app = database_queue_app)]
+async fn the_scheduler_works_off_system_jobs_from_the_database_queue(app: Application) {
+    app.command("schedule:run").await.assert_successful();
+
+    app::jobs::RunBackup { user_id: None }.dispatch().await.unwrap();
+    assert_eq!(system_jobs().await, 1);
+
+    app.command("schedule:run").await.assert_successful();
+    assert_eq!(system_jobs().await, 0);
+}

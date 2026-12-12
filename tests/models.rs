@@ -1,6 +1,14 @@
-use app::models::{Block, Blockable, Category, Locale, Mediable, Page, Record, RecordType, Slug, Translation};
-use laravel::model::{MorphType, create};
+use app::localization;
+use app::models::behaviours::{block_plain_text, crop_string, normalize_layout, userstamps};
+use app::models::{
+    Block, Blockable, Booking, BookingStatus, Category, Field, HasSeo, Locale, Mediable, OrderStatus, Page, Record,
+    RecordType, RevisionSource, Role, Slug, Subscription, Translation, User, field_key, field_type,
+};
+use app::theme::is_dark_surface;
+use laravel::model::{MorphType, create, update};
 use laravel::testing::prelude::*;
+use laravel::time::ToSpan;
+use serde_json::{Map, Value, json};
 
 #[laravel::test]
 async fn the_locales_are_seeded_by_the_migration(_: Application) {
@@ -131,4 +139,225 @@ async fn the_morph_names_match_the_php_app(_: Application) {
 
     assert_eq!(slug.sluggable_type.name(), "page");
     assert_eq!(translation.translatable_type.name(), "record_type");
+}
+
+#[laravel::test]
+async fn booking_and_order_statuses_have_colours_and_bookings_fall_back_to_the_service_name(_: Application) {
+    assert_eq!(BookingStatus::PendingPayment.color(), "amber");
+    assert_eq!(OrderStatus::Cancelled.color(), "zinc");
+    assert_eq!(OrderStatus::Refunded.color(), "red");
+
+    let unnamed = Booking::factory()
+        .state(|booking, _| booking.name(Some(String::new())).status(BookingStatus::PendingPayment))
+        .create()
+        .await
+        .unwrap();
+
+    assert_eq!(unnamed.label(), "Coaching session");
+    assert!(unnamed.may_still_be_paid().await);
+}
+
+#[laravel::test]
+async fn a_subscription_on_trial_stays_valid_while_its_payment_is_incomplete(_: Application) {
+    let member_id = User::factory().create().await.unwrap().id;
+    let trialing = Subscription::factory()
+        .state(move |subscription, _| {
+            subscription
+                .user_id(member_id)
+                .stripe_status("incomplete")
+                .trial_ends_at(Some(laravel::now().timestamp() + 72.hours()))
+        })
+        .create()
+        .await
+        .unwrap();
+    let lapsed = Subscription::factory()
+        .state(move |subscription, _| {
+            subscription
+                .user_id(member_id)
+                .stripe_status("incomplete")
+                .trial_ends_at(Some(laravel::now().timestamp() - 1.hours()))
+        })
+        .create()
+        .await
+        .unwrap();
+
+    assert!(trialing.is_valid());
+    assert!(!lapsed.is_valid());
+}
+
+#[laravel::test]
+async fn a_deleted_role_preset_is_created_again(_: Application) {
+    Role::query().filter(Role::key.eq("editor")).delete().await.unwrap();
+
+    let editor = Role::preset("editor").await.unwrap();
+    let preset = app::services::role_presets::find("editor").await.unwrap().unwrap();
+
+    assert_eq!(editor.name, preset.name);
+    assert_eq!(editor.abilities.0, preset.abilities);
+    assert_eq!(editor.is_protected, preset.is_protected);
+    assert_eq!(Role::query().filter(Role::key.eq("editor")).count().await.unwrap(), 1);
+}
+
+#[laravel::test]
+async fn record_type_names_and_record_excerpts_prefer_the_current_language(_: Application) {
+    let record_type = RecordType::factory()
+        .state(|record_type, _| record_type.name("Projects"))
+        .create()
+        .await
+        .unwrap();
+    assert_eq!(record_type.display_name().await.unwrap(), "Projects");
+
+    create!(record_type.translations() { key: "name", body: "Projets", locale: "en" })
+        .await
+        .unwrap();
+    assert_eq!(record_type.display_name().await.unwrap(), "Projets");
+
+    let record = Record::factory()
+        .for_(Record::record_type, &record_type)
+        .state(|record, _| record.data(Some(json!({ "overview": { "en": "<p>An   overview</p>" } }))))
+        .create()
+        .await
+        .unwrap();
+    assert_eq!(record.display_excerpt(50).await.unwrap(), "An overview");
+}
+
+#[laravel::test]
+async fn linked_ids_read_numbers_text_and_flags(_: Application) {
+    let record = Record::factory()
+        .state(|record, _| record.data(Some(json!({ "related": [4, 5.9, " 6 ", true, false, null, "x"] }))))
+        .create()
+        .await
+        .unwrap();
+    let field: Field = serde_json::from_value(json!({ "key": "related", "type": "records" })).unwrap();
+
+    assert_eq!(record.linked_ids(&field), [4, 5, 6, 1]);
+}
+
+#[test]
+fn field_settings_accept_numbers_and_flags() {
+    let numbered: Field = serde_json::from_value(json!({ "key": 7, "type": false })).unwrap();
+    let flagged: Field = serde_json::from_value(json!({ "key": true, "type": null })).unwrap();
+
+    assert_eq!(field_key(&numbered), "7");
+    assert_eq!(field_key(&flagged), "1");
+    assert_eq!(field_type(&numbered), None);
+}
+
+#[laravel::test]
+async fn layouts_read_numbers_and_flags_as_text(_: Application) {
+    let layout = normalize_layout(&json!({
+        "backgroundColor": 123,
+        "backgroundImage": { "source": true },
+    }));
+
+    assert_eq!(layout.background_color.as_deref(), Some("123"));
+    assert!(layout.background_image.is_some_and(|url| url.contains('1')));
+}
+
+#[test]
+fn revision_sources_round_trip_through_their_names() {
+    for source in [
+        RevisionSource::Editor,
+        RevisionSource::Assistant,
+        RevisionSource::Agent,
+        RevisionSource::System,
+    ] {
+        assert_eq!(RevisionSource::parse(source.as_str()), Some(source));
+    }
+    assert_eq!(RevisionSource::parse("robot"), None);
+}
+
+#[laravel::test]
+async fn crop_strings_ignore_unknown_keys_and_read_text_and_flags(_: Application) {
+    let params = serde_json::from_value::<Map<String, Value>>(json!({
+        "w": "640.7",
+        "h": true,
+        "q": ["high"],
+        "blur": 5,
+    }))
+    .unwrap();
+
+    assert_eq!(
+        crop_string(Some(&json!({ "crop_w": 300.5 })), &params),
+        "w=640,h=1,crop=300-800-0-0,q=0,fm=jpg"
+    );
+}
+
+#[laravel::test]
+async fn plain_text_skips_scalars_and_empty_blocks(_: Application) {
+    assert_eq!(block_plain_text(&json!("loose"), "en"), "");
+
+    let page = Page::factory().create().await.unwrap();
+    create!(page.blocks() { r#type: "text" }).await.unwrap();
+    create!(page.blocks() { r#type: "text", content: json!({ "body": { "en": "<p>Kept</p>" } }) })
+        .await
+        .unwrap();
+
+    assert_eq!(page.plain_text(Some("en")).await.unwrap(), "Kept");
+}
+
+#[laravel::test]
+async fn paused_userstamps_leave_the_last_editor_on_updates(_: Application) {
+    let author = User::factory().create().await.unwrap();
+    let robot = User::factory().create().await.unwrap();
+    userstamps::act_as(Some(author.id));
+    let mut page = Page::factory().create().await.unwrap();
+
+    userstamps::act_as(Some(robot.id));
+    userstamps::without_userstamps(update!(page {
+        metadata: Some(json!({ "noindex": true }))
+    }))
+    .await
+    .unwrap();
+    userstamps::act_as(None);
+
+    assert_eq!(Page::find_or_fail(page.id).await.unwrap().updated_by, Some(author.id));
+}
+
+#[laravel::test]
+async fn deleting_a_language_drops_it_from_the_active_list(_: Application) {
+    let mut french = Locale::query()
+        .filter(Locale::code.eq("fr"))
+        .first()
+        .await
+        .unwrap()
+        .unwrap();
+    update!(french { active: true }).await.unwrap();
+    assert!(
+        localization::active_locale_codes()
+            .await
+            .unwrap()
+            .contains(&"fr".to_owned())
+    );
+
+    Locale::query()
+        .filter(Locale::code.eq("fr"))
+        .first()
+        .await
+        .unwrap()
+        .unwrap()
+        .delete()
+        .await
+        .unwrap();
+
+    assert!(
+        !localization::active_locale_codes()
+            .await
+            .unwrap()
+            .contains(&"fr".to_owned())
+    );
+}
+
+#[test]
+fn short_or_odd_colours_are_never_dark_surfaces() {
+    let palette = vec![
+        ("short".to_owned(), "#000".to_owned()),
+        ("odd".to_owned(), "#zz0000".to_owned()),
+        ("dark".to_owned(), "#101010".to_owned()),
+    ];
+
+    assert!(!is_dark_surface(&palette, "short"));
+    assert!(!is_dark_surface(&palette, "odd"));
+    assert!(!is_dark_surface(&palette, "missing"));
+    assert!(is_dark_surface(&palette, "dark"));
 }
