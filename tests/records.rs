@@ -550,6 +550,28 @@ async fn breadcrumb_blocks_trail_back_to_home(app: Application) {
 }
 
 #[laravel::test]
+async fn a_breadcrumb_block_on_a_record_trails_through_its_landing_page(app: Application) {
+    let news = record_type("news", "news", "News", json!([])).await;
+    let story = record(&news, "Launch day", json!({})).await;
+    page("News").await;
+    story
+        .update_blocks(&[input(
+            "breadcrumb",
+            json!({ "homeLabel": { "en": "Start" }, "separator": "/" }),
+        )])
+        .await
+        .unwrap();
+
+    let html = html(&app, "/news/launch-day").await;
+    let crumbs = chunks(&html, "breadcrumb");
+
+    assert_eq!(crumbs.len(), 1);
+    assert!(crumbs[0].contains(r#"<a href="/" class="hover:underline">Start</a>"#));
+    assert!(crumbs[0].contains(r#"<a href="/news" class="hover:underline">News</a>"#));
+    assert!(crumbs[0].contains(r#"<span aria-current="page">Launch day</span>"#));
+}
+
+#[laravel::test]
 async fn relationship_fields_link_published_records(app: Application) {
     let people = RecordType::factory()
         .state(|record_type, _| record_type.key("people").slug_prefix("people").has_detail_page(false))

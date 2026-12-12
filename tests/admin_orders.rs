@@ -605,6 +605,23 @@ async fn staff_see_what_stripe_said_when_a_refund_fails(app: Application) {
 }
 
 #[laravel::test]
+async fn a_refund_stripe_took_but_the_shop_cannot_record_is_a_server_error(app: Application) {
+    connect_stripe().await;
+    let http = fake_stripe(vec![refunds_ok()]);
+    let order = refundable(Some(&stocked(0).await)).await;
+    laravel::db::query!("DROP TABLE order_items").statement().await.unwrap();
+
+    app.post(format!("/admin/orders/{}/refund", order.id))
+        .acting_as(&owner().await)
+        .json(json!({ "amount": "10", "restock": true }))
+        .await
+        .assert_status(500);
+
+    assert_eq!(sent(&http, "POST", "/v1/refunds").len(), 1);
+    assert_eq!(reload(&order).await.refunded_amount, 0);
+}
+
+#[laravel::test]
 async fn staff_cancel_unpaid_orders_unless_they_were_just_paid(app: Application) {
     connect_stripe().await;
     let owner = owner().await;

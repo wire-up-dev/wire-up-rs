@@ -861,6 +861,34 @@ async fn a_paid_order_tells_the_owner_thanks_the_customer_and_fires_webhooks(_ap
     queue.assert_pushed_times::<DeliverWebhook>(1);
 }
 
+fn app_without_a_sender() -> Application {
+    app::testing::configure()
+        .with_config(|config, _| config.mail.from = mail::Address::new(""))
+        .create()
+}
+
+#[laravel::test(app = app_without_a_sender)]
+async fn an_order_with_no_owner_address_skips_the_owner_email_and_still_posts_to_slack(_app: Application) {
+    connect_stripe().await;
+    save(json!({ "slack_webhook_url": "https://93.184.216.34/services/T/B/x" })).await;
+    let mail = mail::fake();
+    let queue = queue::fake();
+    let _http = fake_stripe(vec![(
+        "GET",
+        "/v1/checkout/sessions/cs_ownerless",
+        200,
+        checkout_session("cs_ownerless", json!({})),
+    )]);
+    let order = order_with(json!({ "stripe_session_id": "cs_ownerless" })).await;
+
+    orders::fulfil("cs_ownerless").await.unwrap();
+
+    assert_eq!(reload(&order).await.status, OrderStatus::Paid);
+    mail.assert_queued_times::<OrderReceived>(0);
+    mail.assert_queued_times::<OrderConfirmation>(0);
+    queue.assert_pushed_times::<PostOrderToSlack>(1);
+}
+
 #[laravel::test]
 async fn the_customer_is_not_emailed_while_mail_is_not_set_up(_app: Application) {
     connect_stripe().await;

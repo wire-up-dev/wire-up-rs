@@ -576,6 +576,23 @@ async fn media_syncs_per_role_with_order_crop_and_metadata(_: Application) {
     .unwrap();
 
     assert_eq!(page.mediable_rows().await.unwrap().len(), 1);
+
+    page.sync_media_for_role(
+        "og_image",
+        "en",
+        &[MediaItemInput {
+            id: first.id,
+            crop: Some(json!("square")),
+            metadata: Some(json!({ "caption": "Kept" })),
+        }],
+    )
+    .await
+    .unwrap();
+
+    let rows = page.mediable_rows().await.unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].crop, None);
+    assert_eq!(rows[0].metadata, Some(json!({ "caption": "Kept" })));
     assert_eq!(
         crop_string(None, &Map::new()),
         "w=1200,h=800,crop=1200-800-0-0,q=80,fm=jpg"

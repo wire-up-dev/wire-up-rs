@@ -681,10 +681,6 @@ impl SiteSettings {
         !self.dark_theme_colors().is_empty() && self.flag("header_theme_toggle", false)
     }
 
-    pub fn theme_css(&self) -> String {
-        theme_css::css(self)
-    }
-
     pub fn google_fonts_url(&self) -> Option<String> {
         theme_css::google_fonts_url(self)
     }

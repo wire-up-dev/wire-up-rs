@@ -228,6 +228,8 @@ fn headings_keep_void_elements_comments_and_nested_tags_intact() {
         "<h2>Title</h2><!-- end -->"
     );
     assert_eq!(heading::html("<3 love", "h2"), "<h2><3 love</h2>");
+    assert_eq!(heading::html("<p>a <3 b</p>", "h2"), "<h2>a <3 b</h2>");
+    assert_eq!(heading::html("x <3 <em>y</em>", "h2"), "<h2>x <3 <em>y</em></h2>");
     assert_eq!(
         heading::html("<div><div>Inner</div></div>", "h2"),
         "<h2><div>Inner</div></h2>"
@@ -268,7 +270,7 @@ async fn markdown_covers_the_optional_parts_of_each_block(_: Application) {
         json!({ "items": [{ "value": { "en": "" }, "label": { "en": "Clients" } }, { "value": {}, "label": {} }] }),
     ))
     .await;
-    assert!(stats.starts_with("- ") && stats.ends_with(" Clients") && !stats.contains("**"));
+    assert_eq!(stats, "- Clients");
     assert_eq!(
         markdown(&view("pricing", json!({ "items": [{ "name": { "en": "Free" } }] }))).await,
         "### Free"

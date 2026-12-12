@@ -257,9 +257,14 @@ fn with_kept_settings(rows: Vec<Map<String, Value>>, kept: Vec<Map<String, Value
                 .is_some_and(|key| private.contains(&key))
         })
         .collect::<Vec<_>>();
-    let first = rows.iter().filter_map(numeric_id).max().unwrap_or(0).max(0) + 1;
+    let mut next = rows.iter().filter_map(numeric_id).max().unwrap_or(0).max(0) + 1;
 
-    for (id, mut row) in (first..).zip(kept) {
+    for row in rows.iter_mut().filter(|row| numeric_id(row).is_none()) {
+        row.insert("id".to_owned(), json!(next));
+        next += 1;
+    }
+
+    for (id, mut row) in (next..).zip(kept) {
         row.insert("id".to_owned(), json!(id));
         rows.push(row);
     }

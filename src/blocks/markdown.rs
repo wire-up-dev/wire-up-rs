@@ -133,12 +133,13 @@ impl BlockMarkdown<'_> {
                         if value.is_empty() && label.is_empty() {
                             return None;
                         }
-                        let value = if value.is_empty() {
-                            String::new()
-                        } else {
-                            format!("**{value}**")
-                        };
-                        Some(format!("- {value} {label}").trim().to_owned())
+                        let value = (!value.is_empty()).then(|| format!("**{value}**"));
+                        let line = [value.unwrap_or_default(), label]
+                            .into_iter()
+                            .filter(|part| !part.is_empty())
+                            .collect::<Vec<_>>()
+                            .join(" ");
+                        Some(format!("- {line}"))
                     })
                     .collect::<Vec<_>>()
                     .join("\n");

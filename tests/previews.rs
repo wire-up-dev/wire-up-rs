@@ -101,6 +101,23 @@ async fn missing_pages_get_the_themed_not_found_page(app: Application) {
 }
 
 #[laravel::test]
+async fn a_not_found_page_that_cannot_be_themed_keeps_the_plain_answer(app: Application) {
+    settings::set([(
+        "menus".to_owned(),
+        json!([{ "key": "header", "items": { "en": [{ "type": "page", "page_id": 1, "label": "About" }] } }]),
+    )])
+    .await
+    .unwrap();
+    laravel::db::query!("DROP TABLE pages").statement().await.unwrap();
+
+    app.get("/booking/manage/short")
+        .await
+        .assert_not_found()
+        .assert_dont_see("doesn’t exist or has been moved")
+        .assert_dont_see("<header");
+}
+
+#[laravel::test]
 async fn error_pages_have_themed_and_static_forms(_app: Application) {
     let current = app::services::site_view::CurrentRequest {
         url: "http://localhost/secret".to_owned(),

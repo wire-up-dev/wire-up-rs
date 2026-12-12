@@ -133,7 +133,7 @@ fn children(html: &str) -> Vec<Node<'_>> {
                 index = close_end;
             }
             None => {
-                let end = tag_end(html, start).unwrap_or(html.len());
+                let end = skipped_end(html, start);
                 nodes.push(Node::Text(&html[start..end]));
                 index = end;
             }
@@ -160,6 +160,14 @@ fn tag_end(html: &str, start: usize) -> Option<usize> {
     }
 
     None
+}
+
+fn skipped_end(html: &str, start: usize) -> usize {
+    if html[start..].starts_with("</") || html[start..].starts_with("<!") {
+        tag_end(html, start).unwrap_or(html.len())
+    } else {
+        start + 1
+    }
 }
 
 fn open_tag(html: &str, start: usize) -> Option<(String, &str, usize, bool)> {
@@ -215,7 +223,7 @@ fn closing_tag(html: &str, from: usize, tag: &str) -> (usize, usize) {
                 }
                 index = end;
             }
-            None => index = tag_end(html, start).unwrap_or(html.len()).max(start + 1),
+            None => index = skipped_end(html, start),
         }
     }
 

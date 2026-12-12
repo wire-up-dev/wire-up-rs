@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::fs::File;
 use std::io::Write;
 use std::path::Path;
@@ -152,6 +153,7 @@ async fn add_media(zip: &mut ZipWriter<File>, media: Option<&Value>) -> laravel:
     let mut manifest = MediaManifest::default();
     let items = media.and_then(Value::as_array).cloned().unwrap_or_default();
     let options = SimpleFileOptions::default().large_file(true);
+    let mut added = HashSet::new();
 
     for item in items {
         let source = item
@@ -164,6 +166,9 @@ async fn add_media(zip: &mut ZipWriter<File>, media: Option<&Value>) -> laravel:
         if source.is_empty() || !site_bundle::is_safe_relative_path(&source) || !disk.exists(&source).await? {
             manifest.missing.push(source);
 
+            continue;
+        }
+        if !added.insert(source.clone()) {
             continue;
         }
 

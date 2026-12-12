@@ -10,6 +10,8 @@ use laravel::model::{create, update};
 use laravel::testing::prelude::*;
 use serde_json::json;
 
+mod support;
+
 async fn user_with(key: &str) -> User {
     let role = Role::preset(key).await.unwrap();
 
@@ -288,6 +290,35 @@ async fn a_reset_link_never_reveals_whether_an_account_exists(app: Application) 
     }
 
     assert_eq!(mail.queued::<ResetPasswordEmail>().len(), 1);
+}
+
+#[laravel::test]
+async fn a_reset_link_that_cannot_be_emailed_still_answers_the_same_way(app: Application) {
+    let logs = support::capture_logs();
+    let closed_port = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    settings::set([
+        ("mail_host".to_owned(), json!("127.0.0.1")),
+        ("mail_port".to_owned(), json!(closed_port)),
+        ("mail_username".to_owned(), json!("postmaster")),
+        ("mail_password".to_owned(), json!("secret-12345678")),
+        ("mail_from_address".to_owned(), json!("owner@acme.test")),
+    ])
+    .await
+    .unwrap();
+    let member = member().await;
+
+    app.post("/forgot-password")
+        .from("/forgot-password")
+        .form([("email", member.email.as_str())])
+        .await
+        .assert_redirect_to("/forgot-password")
+        .assert_session_has("status", RESET_LINK_SENT);
+
+    assert_eq!(logs.lines_containing("unable to send a password reset link").len(), 1);
 }
 
 #[laravel::test]

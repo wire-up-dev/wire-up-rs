@@ -781,3 +781,50 @@ async fn the_visitor_is_told_when_stripe_cannot_take_the_payment(app: Applicatio
 
     assert_eq!(Booking::query().sole().await.unwrap().status, BookingStatus::Expired);
 }
+
+#[laravel::test]
+async fn the_manage_page_still_opens_while_stripe_is_unreachable(app: Application) {
+    setup(&app);
+    open_booking_hours().await;
+    connect_stripe().await;
+    let held = held_booking("cs_down").await;
+    let http = fake_stripe(Vec::new());
+    let _mail = mail::fake();
+
+    app.get(format!("/booking/manage/{}?session_id=cs_down", held.manage_token))
+        .await
+        .assert_ok()
+        .assert_see("We are waiting for your payment to go through.");
+    app.get(format!("/booking/manage/{}?cancelled=1", held.manage_token))
+        .await
+        .assert_ok()
+        .assert_see("We are waiting for your payment to go through.");
+
+    assert_eq!(reload(&held).await.status, BookingStatus::PendingPayment);
+    assert_eq!(order_of(&held).await.status, OrderStatus::Pending);
+    assert_eq!(sent(&http, "POST", "/v1/checkout/sessions/cs_down/expire").len(), 1);
+}
+
+#[laravel::test]
+async fn a_failure_after_the_payment_is_checked_is_not_hidden_from_the_manage_page(app: Application) {
+    setup(&app);
+    open_booking_hours().await;
+    connect_stripe().await;
+    let returned = held_booking("cs_paid").await;
+    let abandoned = held_booking_at("cs_late", "2026-11-19 10:00").await;
+    let _http = fake_stripe(vec![paid_session("cs_paid"), paid_session("cs_late")]);
+    let _mail = mail::fake();
+    laravel::db::query!("DROP TABLE webhooks").statement().await.unwrap();
+
+    app.get(format!("/booking/manage/{}?session_id=cs_paid", returned.manage_token))
+        .await
+        .assert_status(500);
+    app.get(format!("/booking/manage/{}?cancelled=1", abandoned.manage_token))
+        .await
+        .assert_status(500);
+
+    assert_eq!(order_of(&returned).await.status, OrderStatus::Paid);
+    assert_eq!(order_of(&abandoned).await.status, OrderStatus::Paid);
+    assert_eq!(reload(&returned).await.status, BookingStatus::PendingPayment);
+    assert_eq!(reload(&abandoned).await.status, BookingStatus::PendingPayment);
+}

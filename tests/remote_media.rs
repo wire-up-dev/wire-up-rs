@@ -12,6 +12,8 @@ use laravel::storage;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
+mod support;
+
 const HOST: &str = "93.184.216.34";
 
 fn jpeg(seed: u8) -> Vec<u8> {
@@ -370,6 +372,42 @@ async fn pexels_imports_keep_attribution_and_are_not_repeated(app: Application) 
         .await
         .assert_invalid_messages(&[("id", "Only files from Pexels can be imported this way.")]);
     http.assert_not_sent(|request| request.url().contains("example.com"));
+}
+
+fn app_with_unwritable_media() -> Application {
+    app::testing::configure()
+        .with_config(|config, _| {
+            config.filesystems.disks.insert(
+                "public".into(),
+                laravel::config::filesystems::DiskConfig::Local(
+                    laravel::config::filesystems::LocalDisk::new(concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml"))
+                        .mount("/storage")
+                        .public(),
+                ),
+            );
+        })
+        .create()
+}
+
+#[laravel::test(app = app_with_unwritable_media)]
+async fn a_pexels_import_the_disk_cannot_store_is_refused_and_logged(app: Application) {
+    let logs = support::capture_logs();
+    with_pexels_key().await;
+    let _http = client::fake()
+        .with(
+            "api.pexels.com/v1/photos/41",
+            client::response().json(photo(41, "https://images.pexels.com/photos/41/original.jpeg")),
+        )
+        .with("images.pexels.com/*", client::response().body(jpeg(41)));
+
+    app.post("/admin/media/pexels")
+        .acting_as(&staff().await)
+        .json(json!({ "kind": "image", "id": 41 }))
+        .await
+        .assert_invalid_messages(&[("id", "The file could not be stored.")]);
+
+    assert_eq!(Media::query().count().await.unwrap(), 0);
+    assert_eq!(logs.lines_containing("Pexels import failed").len(), 1);
 }
 
 fn mp4() -> Vec<u8> {

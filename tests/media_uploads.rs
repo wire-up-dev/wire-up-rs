@@ -419,6 +419,32 @@ async fn unusable_files_and_thumbnails_are_refused(_: Application) {
     );
 }
 
+fn app_with_unwritable_media() -> Application {
+    app::testing::configure()
+        .with_config(|config, _| {
+            config.filesystems.disks.insert(
+                "public".into(),
+                laravel::config::filesystems::DiskConfig::Local(
+                    laravel::config::filesystems::LocalDisk::new(concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml"))
+                        .mount("/storage")
+                        .public(),
+                ),
+            );
+        })
+        .create()
+}
+
+#[laravel::test(app = app_with_unwritable_media)]
+async fn an_upload_the_disk_cannot_store_fails_without_a_media_row(app: Application) {
+    let editor = staff().await;
+
+    upload(&app, &editor, Attachment::fake_image("Broken.png", 4, 4), &[])
+        .await
+        .assert_status(500);
+
+    assert_eq!(Media::query().count().await.unwrap(), 0);
+}
+
 #[laravel::test]
 async fn privacy_changes_move_documents_only(app: Application) {
     let public = storage::fake("public").unwrap();

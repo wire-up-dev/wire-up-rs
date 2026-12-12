@@ -409,6 +409,29 @@ async fn a_blank_slack_url_keeps_the_saved_one_and_its_test_is_rate_limited(app:
 }
 
 #[laravel::test]
+async fn the_slack_test_posts_to_the_saved_webhook(app: Application) {
+    let owner = owner().await;
+    let saved_url = "https://93.184.216.34/services/T0/B0/saved";
+    settings::update([("slack_webhook_url".to_owned(), json!(saved_url))])
+        .await
+        .unwrap();
+    let http = client::fake()
+        .with(saved_url, client::response().status(200).body("ok"))
+        .prevent_stray_requests();
+
+    let tested = app
+        .post("/admin/settings/integrations/slack/test")
+        .json(json!({ "slack_webhook_url": "" }))
+        .acting_as(&owner)
+        .await;
+
+    assert_eq!(toast(&tested)["text"], "Test message posted to Slack.");
+    assert_eq!(toast(&tested)["variant"], "success");
+    http.assert_sent_count(1);
+    http.assert_sent(|request| request.url() == saved_url);
+}
+
+#[laravel::test]
 async fn the_slack_test_reports_a_connection_failure(_: Application) {
     let url = "https://93.184.216.34/services/offline";
     let _http = client::fake().with(url, client::failed_connection());

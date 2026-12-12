@@ -607,6 +607,33 @@ async fn record_previews_render_unsaved_fields_and_blocks(app: Application) {
 }
 
 #[laravel::test]
+async fn a_preview_of_a_record_without_saved_texts_shows_the_draft_title(app: Application) {
+    let shop = shop_type().await;
+    let editor = user_with("editor").await;
+    let untitled = Record::factory()
+        .for_(Record::record_type, &shop)
+        .state(|record, _| record.status(ContentStatus::Draft))
+        .create()
+        .await
+        .unwrap();
+    let url = open_record_preview(&app, &editor, &untitled, json!({ "title": { "en": "Fresh stool" } })).await;
+
+    app.get(&url)
+        .acting_as(&editor)
+        .await
+        .assert_ok()
+        .assert_see("<title>Fresh stool");
+    assert!(
+        Translation::query()
+            .filter(Translation::translatable_id.eq(untitled.id))
+            .get()
+            .await
+            .unwrap()
+            .is_empty()
+    );
+}
+
+#[laravel::test]
 async fn record_previews_belong_to_the_editor_who_opened_them(app: Application) {
     let shop = shop_type().await;
     let editor = user_with("editor").await;

@@ -78,7 +78,7 @@ cargo test
 cargo coverage
 ```
 
-`cargo coverage` runs the whole suite under [cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov) and fails below the line coverage set in `.cargo/config.toml`. CI runs it on every push, together with `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, and the frontend checks:
+`cargo coverage` runs the whole suite under [cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov) and fails if more lines go untested than the limit set in `.cargo/config.toml`. The limit only goes down: new code needs tests. CI runs it on every push, together with `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, and the frontend checks:
 
 ```bash
 bun run types:check

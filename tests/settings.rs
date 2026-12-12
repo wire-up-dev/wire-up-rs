@@ -359,6 +359,78 @@ fn menus_keep_the_builtins_first_and_group_by_heading() {
 }
 
 #[laravel::test]
+fn menus_saved_as_a_keyed_object_keep_the_last_entry_for_each_key() {
+    let menus = normalize_menus(Some(&json!({
+        "a": { "key": "sidebar", "name": "First" },
+        "b": { "key": "sidebar", "name": "Second", "items": [{ "label": "Kept" }] },
+    })));
+
+    assert_eq!(
+        menus.iter().map(|menu| menu.key.as_str()).collect::<Vec<_>>(),
+        vec!["header", "footer", "sidebar"]
+    );
+    assert_eq!(menus[2].name, "Second");
+    assert_eq!(menus[2].items, json!([{ "label": "Kept" }]));
+}
+
+#[laravel::test]
+fn numbers_and_flags_saved_in_text_settings_read_as_text() {
+    let settings = site(json!({
+        "head_scripts": 42,
+        "body_scripts": true,
+        "heading_font_custom": false,
+        "radius": 2,
+        "button_radius": true,
+        "border_width": false,
+        "container": "0",
+        "assistant_guides": { "name": "tone", "description": "House tone", "instructions": "Be brief" },
+    }));
+
+    assert_eq!(settings.head_scripts(), "42");
+    assert_eq!(settings.body_scripts(), "1");
+    assert_eq!(settings.custom_font("heading"), "");
+    assert_eq!(settings.setting_or("radius", "md"), "2");
+    assert_eq!(settings.setting_or("button_radius", "md"), "1");
+    assert_eq!(settings.setting_or("border_width", "thin"), "thin");
+    assert_eq!(settings.setting_or("container", "wide"), "wide");
+    assert!(settings.assistant_guides().is_empty());
+}
+
+#[laravel::test]
+fn surface_logos_follow_how_dark_each_palette_paints_the_surface() {
+    let logos = json!({
+        "logo_header": { "source": "images/light.png" },
+        "logo_header_dark": { "source": "images/dark.png" },
+    });
+    let with = |extra: Value| {
+        let mut entries = logos.clone();
+        entries
+            .as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().cloned().unwrap());
+        site(entries).logos_for_surface("logo_header", "header_bg")
+    };
+    let source = |logo: Option<app::models::ImageRequest>| logo.map(|logo| logo.source);
+
+    let without_dark_mode = with(json!({
+        "theme": "custom",
+        "theme_dark": "none",
+        "colors": { "header_bg": "#ffffff" },
+    }));
+    assert_eq!(source(without_dark_mode.light), Some("images/light.png".to_owned()));
+    assert_eq!(source(without_dark_mode.dark), Some("images/light.png".to_owned()));
+
+    let dark_header_at_night = with(json!({
+        "theme": "custom",
+        "theme_dark": "custom",
+        "colors": { "header_bg": "#ffffff" },
+        "colors_dark": { "header_bg": "#000000" },
+    }));
+    assert_eq!(source(dark_header_at_night.light), Some("images/light.png".to_owned()));
+    assert_eq!(source(dark_header_at_night.dark), Some("images/dark.png".to_owned()));
+}
+
+#[laravel::test]
 fn image_settings_become_transform_requests() {
     let settings = site(json!({
         "logo_header": {

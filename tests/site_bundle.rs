@@ -570,6 +570,30 @@ async fn private_settings_survive_when_the_importer_may_not_change_them(_app: Ap
 }
 
 #[laravel::test]
+async fn settings_without_a_usable_id_import_alongside_the_kept_private_ones(_app: Application) {
+    settings::set([("pexels_api_key".to_owned(), json!("keep-secret"))])
+        .await
+        .unwrap();
+    let mut blank = setting_row(0, "currency", json!("EUR"));
+    blank["id"] = Value::Null;
+    let mut flagged = setting_row(0, "site_title", json!("Bundle"));
+    flagged["id"] = json!(true);
+    let bundle = make_bundle(
+        json!({ "settings": [blank, flagged, setting_row(1, "contact_email", json!("owner@example.com"))] }),
+        &[],
+        json!({}),
+    )
+    .await;
+
+    site_importer::import(&bundle, None, true).await.unwrap();
+
+    assert_eq!(setting("currency").await, Some(json!("EUR")));
+    assert_eq!(setting("site_title").await, Some(json!("Bundle")));
+    assert_eq!(setting("contact_email").await, Some(json!("owner@example.com")));
+    assert_eq!(setting("pexels_api_key").await, Some(json!("keep-secret")));
+}
+
+#[laravel::test]
 async fn imported_redirects_work_straight_away(app: Application) {
     app.get("/old-path").await.assert_not_found();
     let bundle = make_bundle(
@@ -713,6 +737,29 @@ async fn media_rows_without_a_file_are_reported_missing(_app: Application) {
         manifest["media"]["missing"],
         json!(["media/absent.jpg", "", "media/../escape.jpg"])
     );
+}
+
+#[laravel::test]
+async fn media_rows_sharing_a_file_export_it_once(_app: Application) {
+    let public = storage::fake("public").unwrap();
+    public.put("media/shared.jpg", "jpeg").await.unwrap();
+
+    for _ in 0..2 {
+        create!(Media {
+            r#type: "image",
+            source: "media/shared.jpg"
+        })
+        .await
+        .unwrap();
+    }
+    let path = scratch_dir().join("bundle.zip");
+
+    let manifest = site_exporter::export(&path, false).await.unwrap();
+
+    assert_eq!(zip_entry(&path, "media/shared.jpg").unwrap(), b"jpeg");
+    assert_eq!(manifest["media"]["count"], json!(1));
+    assert_eq!(manifest["media"]["bytes"], json!(4));
+    assert_eq!(rows(&site_entry(&path), "media").len(), 2);
 }
 
 #[laravel::test]
