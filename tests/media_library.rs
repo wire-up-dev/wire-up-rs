@@ -302,6 +302,62 @@ async fn galleries_backgrounds_and_titles_count_as_usage(_: Application) {
 }
 
 #[laravel::test]
+async fn usage_labels_name_records_and_skip_removed_owners(_: Application) {
+    let photo = media("image", "shared.jpg").await;
+    let record = Record::factory()
+        .state(|record, _| {
+            record.metadata(Some(
+                json!({ "layout": { "backgroundImage": { "source": "media/shared.jpg" } } }),
+            ))
+        })
+        .create()
+        .await
+        .unwrap();
+    let removed = Page::factory().create().await.unwrap();
+    let gone = Record::factory().create().await.unwrap();
+    Mediable::factory()
+        .for_(Mediable::mediable, &gone)
+        .for_(Mediable::media, &photo)
+        .create()
+        .await
+        .unwrap();
+    Record::query().filter(Record::id.eq(gone.id)).delete().await.unwrap();
+    Mediable::factory()
+        .for_(Mediable::mediable, &record)
+        .for_(Mediable::media, &photo)
+        .create()
+        .await
+        .unwrap();
+    Mediable::factory()
+        .for_(Mediable::mediable, &removed)
+        .for_(Mediable::media, &photo)
+        .create()
+        .await
+        .unwrap();
+    let block = Block::factory()
+        .for_(Block::blockable, &removed)
+        .state(|block, _| {
+            block
+                .r#type("gallery")
+                .content(json!({ "media": [{ "source": "media/shared.jpg" }] }))
+        })
+        .create()
+        .await
+        .unwrap();
+    Page::query().filter(Page::id.eq(removed.id)).delete().await.unwrap();
+
+    assert_eq!(
+        media_usage::labels(&photo).await.unwrap(),
+        vec![
+            format!("Record #{}", record.id),
+            format!("Block #{} — Gallery", block.id),
+            format!("Record #{} — Background", record.id),
+        ]
+    );
+    assert!(media_usage::unused_ids().await.unwrap().is_empty());
+}
+
+#[laravel::test]
 async fn deleting_a_file_clears_its_cached_variants(app: Application) {
     let disk = storage::fake("public").unwrap();
     let source = format!("media/{}.svg", laravel::str::uuid());

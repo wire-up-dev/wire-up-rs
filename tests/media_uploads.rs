@@ -1,10 +1,13 @@
+use std::path::PathBuf;
+
 use app::models::{Activity, Media, Role, User};
+use app::services::media_store::{self, IncomingFile, MediaKind, UploadDetails, UploadError};
 use laravel::http::client::Attachment;
 use laravel::model::create;
 use laravel::storage;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 async fn staff() -> User {
     let role = Role::preset("editor").await.unwrap();
@@ -249,4 +252,240 @@ fn only_markup_that_opens_with_an_svg_element_counts_as_svg() {
     assert!(!looks_like_svg(b"<svgfoo/>"));
     assert!(!looks_like_svg(b"<html><svg/></html>"));
     assert!(!looks_like_svg(b"<?xml version=\"1.0\""));
+}
+
+fn incoming(name: &str, mime_type: &str, contents: &[u8]) -> IncomingFile {
+    let folder = std::env::temp_dir().join(format!("wireup-store-{}", laravel::str::uuid()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let path = folder.join(name);
+    std::fs::write(&path, contents).unwrap();
+
+    IncomingFile::new(path, name, mime_type, contents.len() as u64)
+}
+
+fn missing(name: &str, mime_type: &str) -> IncomingFile {
+    IncomingFile::new(
+        PathBuf::from(format!("/nonexistent/{}/{name}", laravel::str::uuid())),
+        name,
+        mime_type,
+        1,
+    )
+}
+
+#[laravel::test]
+async fn untyped_uploads_are_named_from_their_kind(app: Application) {
+    storage::fake("public").unwrap();
+    let editor = staff().await;
+
+    for (name, contents, mime_type) in [
+        ("server.log", b"plain words".to_vec(), "text/plain"),
+        ("people.csv", b"name,email".to_vec(), "text/csv"),
+        ("letter.rtf", b"plain words too".to_vec(), "application/rtf"),
+        (
+            "chime",
+            b"RIFF\x24\x00\x00\x00WAVEfmt \x10\x00\x00\x00".to_vec(),
+            "audio/wav",
+        ),
+    ] {
+        let (media, json) = uploaded(upload(&app, &editor, Attachment::from_data(contents, name), &[]).await).await;
+        assert_eq!(media.mime_type.as_deref(), Some(mime_type), "{name}");
+        if mime_type == "audio/wav" {
+            assert_eq!(json["icon"], "speaker-wave");
+            assert!(media.source.ends_with("_chime.wav"), "{}", media.source);
+        }
+    }
+
+    for (name, message) in [
+        ("notes.xyz", "This kind of file can’t be uploaded."),
+        ("broken.svg", "This SVG file could not be read."),
+    ] {
+        upload(
+            &app,
+            &editor,
+            Attachment::from_data(format!("{name} words").into_bytes(), name),
+            &[],
+        )
+        .await
+        .assert_invalid_messages(&[("file", message)]);
+    }
+}
+
+#[laravel::test]
+async fn stored_files_get_the_usual_extension_for_their_type(_: Application) {
+    storage::fake("public").unwrap();
+
+    for (mime_type, extension) in [
+        ("image/png", "png"),
+        ("image/gif", "gif"),
+        ("image/webp", "webp"),
+        ("video/mp4", "mp4"),
+        ("video/quicktime", "mov"),
+        ("video/x-msvideo", "avi"),
+        ("audio/mpeg", "mp3"),
+        ("audio/wav", "wav"),
+        ("audio/ogg", "ogg"),
+        ("application/pdf", "pdf"),
+        ("text/plain", "txt"),
+        ("application/csv", "csv"),
+        ("text/rtf", "rtf"),
+        ("application/x-gzip", "gz"),
+        ("application/vnd.rar", "rar"),
+        ("application/vnd.oasis.opendocument.text", "odt"),
+    ] {
+        let media = media_store::store(
+            &incoming("upload", mime_type, mime_type.as_bytes()),
+            UploadDetails::default(),
+            false,
+        )
+        .await
+        .unwrap();
+
+        assert!(
+            media.source.ends_with(&format!("_upload.{extension}")),
+            "{mime_type}: {}",
+            media.source
+        );
+    }
+}
+
+#[laravel::test]
+async fn unusable_files_and_thumbnails_are_refused(_: Application) {
+    let disk = storage::fake("public").unwrap();
+    let store = |file: IncomingFile, thumbnail: Option<IncomingFile>| async move {
+        media_store::store(
+            &file,
+            UploadDetails {
+                thumbnail: thumbnail.as_ref(),
+                ..UploadDetails::default()
+            },
+            false,
+        )
+        .await
+    };
+
+    assert!(matches!(
+        store(incoming("tool.exe", "application/x-msdownload", b"MZ"), None).await,
+        Err(UploadError::Unsupported)
+    ));
+    assert!(matches!(
+        store(incoming("photo.heic", "image/heic", b"heic"), None).await,
+        Err(UploadError::Heic)
+    ));
+    assert!(matches!(
+        store(missing("gone.mp4", "video/mp4"), None).await,
+        Err(UploadError::Failed(_))
+    ));
+    assert!(matches!(
+        store(
+            incoming("clip.mp4", "video/mp4", b"clip one"),
+            Some(missing("poster.png", "image/png"))
+        )
+        .await,
+        Err(UploadError::Failed(_))
+    ));
+
+    for (contents, thumbnail, extension) in [
+        (
+            b"clip two".as_slice(),
+            incoming("poster.webp", "image/webp", b"webp"),
+            Some("webp"),
+        ),
+        (
+            b"clip three".as_slice(),
+            incoming("poster.gif", "image/gif", b"gif"),
+            Some("gif"),
+        ),
+        (
+            b"clip four".as_slice(),
+            incoming("poster.bmp", "image/bmp", b"bmp"),
+            None,
+        ),
+    ] {
+        let media = store(incoming("clip.mp4", "video/mp4", contents), Some(thumbnail))
+            .await
+            .unwrap();
+
+        assert_eq!(
+            media.thumbnail.as_deref().and_then(|path| path.rsplit('.').next()),
+            extension
+        );
+        if let Some(path) = media.thumbnail.as_deref() {
+            disk.assert_exists(path).await;
+        }
+    }
+    assert_eq!(
+        UploadError::Failed(laravel::Error::msg("x")).to_string(),
+        "The file could not be stored."
+    );
+}
+
+#[laravel::test]
+async fn privacy_changes_move_documents_only(app: Application) {
+    let public = storage::fake("public").unwrap();
+    let private = storage::fake("local").unwrap();
+    let editor = staff().await;
+    let menu = media_store::store(
+        &incoming("menu.pdf", "application/pdf", &pdf()),
+        UploadDetails::default(),
+        true,
+    )
+    .await
+    .unwrap();
+    let photo = media_store::store(
+        &incoming("photo.png", "image/png", b"png"),
+        UploadDetails::default(),
+        false,
+    )
+    .await
+    .unwrap();
+    private.assert_exists(&menu.source).await;
+
+    app.put(format!("/admin/media/{}", menu.id))
+        .json(json!({ "alt_text": "Menu", "private": false }))
+        .acting_as(&editor)
+        .await
+        .assert_ok();
+    app.put(format!("/admin/media/{}", photo.id))
+        .json(json!({ "alt_text": "Photo", "private": true }))
+        .acting_as(&editor)
+        .await
+        .assert_ok();
+
+    public.assert_exists(&menu.source).await;
+    private.assert_missing(&menu.source).await;
+    assert!(!Media::find(photo.id).await.unwrap().unwrap().is_private);
+    assert_eq!(
+        Activity::query()
+            .filter(Activity::event.eq("media.made_public"))
+            .count()
+            .await
+            .unwrap(),
+        1
+    );
+}
+
+#[laravel::test]
+async fn files_already_gone_from_the_disk_can_still_be_deleted(app: Application) {
+    storage::fake("public").unwrap();
+    let photo = Media::factory().create().await.unwrap();
+
+    app.post("/admin/media/delete")
+        .json(json!({ "ids": [photo.id] }))
+        .acting_as(&staff().await)
+        .await
+        .assert_ok();
+
+    assert!(Media::find(photo.id).await.unwrap().is_none());
+}
+
+fn app_with_an_upload_limit() -> Application {
+    app::testing::configure()
+        .with_env("MEDIA_MAX_UPLOAD_KILOBYTES", "100")
+        .create()
+}
+
+#[laravel::test(app = app_with_an_upload_limit)]
+fn a_configured_upload_limit_lowers_the_cap(_: Application) {
+    assert_eq!(media_store::upload_cap_kilobytes(&[MediaKind::Image]), 100);
+    assert_eq!(media_store::upload_cap_kilobytes(&[MediaKind::Video]), 100);
 }

@@ -3,9 +3,11 @@ use std::collections::BTreeMap;
 use app::models::behaviours::{HasMedia, HasSlugs, HasTranslations};
 use app::models::{ContentStatus, Media, Page, Record, RecordType, Role, User};
 use app::services::content_editor;
+use app::services::editor_media::{self, MediaRole};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::time::ToSpan;
+use laravel::validation::InvalidInput;
 use serde_json::{Value, json};
 
 async fn editor() -> User {
@@ -367,6 +369,90 @@ async fn only_public_images_get_a_medium_crop_source(_app: Application) {
     assert_eq!(app::services::media_store::media_json(&clip)["crop_url"], Value::Null);
     assert_eq!(
         app::services::media_store::media_json(&private)["crop_url"],
+        Value::Null
+    );
+}
+
+fn role(name: &str, multiple: bool, required: &[&str]) -> MediaRole {
+    MediaRole {
+        role: name.to_owned(),
+        kinds: &["image"],
+        multiple,
+        locales: vec!["en".to_owned(), "fr".to_owned(), "de".to_owned()],
+        required_locales: required.iter().map(|locale| (*locale).to_owned()).collect(),
+    }
+}
+
+#[laravel::test]
+async fn media_input_in_other_shapes_is_read_or_refused(_app: Application) {
+    let photo = media("image", "photo.jpg").await;
+    let mut errors = InvalidInput::new();
+
+    let checked = editor_media::check_media(
+        &mut errors,
+        Some(&json!({
+            "gallery": {
+                "en": "not a list",
+                "fr": { "id": photo.id, "crop": "square", "metadata": ["caption"] },
+            },
+            "cover": { "en": null },
+            "hero": { "en": [{ "id": photo.id, "metadata": { "alt": "a".repeat(256) } }] },
+        })),
+        &[
+            role("gallery", true, &["en", "fr"]),
+            role("cover", false, &["en"]),
+            role("hero", false, &[]),
+        ],
+    )
+    .await;
+
+    assert_eq!(
+        errors,
+        InvalidInput::new()
+            .with("media.gallery.en", "Choose the files again.")
+            .with("media.cover.en", "Add at least one item.")
+            .with("media.hero.en", "Alt text must be 255 characters or fewer.")
+    );
+    let gallery = &checked["gallery"];
+    assert_eq!(gallery.keys().collect::<Vec<_>>(), ["fr"]);
+    assert_eq!(
+        (
+            gallery["fr"][0].id,
+            gallery["fr"][0].crop.clone(),
+            gallery["fr"][0].metadata.clone()
+        ),
+        (photo.id, None, None)
+    );
+    assert!(checked["cover"]["en"].is_empty());
+}
+
+#[laravel::test]
+async fn backgrounds_are_found_by_id_or_source(_app: Application) {
+    let photo = media("image", "wall.jpg").await;
+
+    assert_eq!(
+        editor_media::stored_background(&json!({ "source": "media/wall.jpg" }))
+            .await
+            .unwrap(),
+        Value::Null
+    );
+    assert_eq!(
+        editor_media::editor_background(Some(&json!({ "source": "media/wall.jpg" })))
+            .await
+            .unwrap()["id"],
+        photo.id
+    );
+    assert_eq!(
+        editor_media::editor_background(Some(&json!({ "crop": {} })))
+            .await
+            .unwrap(),
+        Value::Null
+    );
+    let clip = media("video", "clip.mp4").await;
+    assert_eq!(
+        editor_media::stored_background(&json!({ "id": clip.id }))
+            .await
+            .unwrap(),
         Value::Null
     );
 }

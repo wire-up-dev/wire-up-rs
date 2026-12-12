@@ -263,12 +263,52 @@ fn the_catalogue_groups_template_strings_by_area_without_duplicates() {
 }
 
 #[test]
+fn the_catalogue_reads_single_files_and_skips_unreadable_ones() {
+    let views = std::env::temp_dir().join(format!("wireup-ui-strings-{}", laravel::str::random(16)));
+    std::fs::create_dir_all(views.join("site")).unwrap();
+    std::fs::write(views.join("auth"), r#"{{ t("Welcome back") }}"#).unwrap();
+    std::fs::write(views.join("site/broken.html"), [0xff, 0xfe, 0x00]).unwrap();
+
+    let catalog = ui_strings::scan(&views);
+    std::fs::remove_dir_all(&views).unwrap();
+
+    assert_eq!(
+        catalog,
+        vec![CatalogGroup {
+            group: "Sign in".to_owned(),
+            strings: vec!["Welcome back".to_owned()],
+        }]
+    );
+}
+
+#[test]
 fn extraction_reads_both_quote_styles_and_ignores_other_calls() {
     assert_eq!(
         ui_strings::extract(
             r#"{{ t("A") }} {{ t( 'B\'s' ) }} {{ format("C") }} {{ x.t("D") }} {{ t(name) }} {{t("E\nF")}}"#
         ),
         ["A", "B's", "E\nF"]
+    );
+}
+
+#[test]
+fn extraction_reads_tabs_and_returns_and_skips_unfinished_strings() {
+    assert_eq!(
+        ui_strings::extract(r#"{{ t("A\tB\rC") }} {{ t("never closed"#),
+        ["A\tB\rC"]
+    );
+    assert_eq!(ui_strings::extract(r#"{{ t("ends in \"#), Vec::<String>::new());
+    assert!(ui_strings::code_messages(r#"t("Never closed"#).is_empty());
+    assert_eq!(
+        ui_strings::with_form_messages(
+            vec![CatalogGroup {
+                group: "Site".to_owned(),
+                strings: vec!["Already listed".to_owned()],
+            }],
+            &[r#"t("Already listed")"#],
+        )
+        .len(),
+        1
     );
 }
 

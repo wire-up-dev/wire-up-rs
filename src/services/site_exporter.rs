@@ -125,10 +125,6 @@ fn scrub_row(mut row: Map<String, Value>) -> Map<String, Value> {
             continue;
         };
 
-        if !decoded.is_object() && !decoded.is_array() {
-            continue;
-        }
-
         let scrubbed = scrub(decoded.clone());
 
         if scrubbed != decoded {

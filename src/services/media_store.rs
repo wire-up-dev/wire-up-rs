@@ -102,13 +102,6 @@ impl MediaKind {
             ],
         }
     }
-
-    pub const fn max_kilobytes(self) -> u64 {
-        match self {
-            Self::Video => VIDEO_MAX_KILOBYTES,
-            _ => IMAGE_MAX_KILOBYTES,
-        }
-    }
 }
 
 pub fn allows_mime(mime_type: &str, kinds: &[MediaKind]) -> bool {

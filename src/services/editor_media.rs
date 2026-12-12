@@ -37,12 +37,9 @@ impl MediaRole {
 
 pub fn item_json(media: &Media, crop: Option<&Value>, metadata: Option<&Value>) -> Value {
     let mut item = media_store::media_json(media);
-
-    if let Some(object) = item.as_object_mut() {
-        object.insert("source".into(), json!(media.source));
-        object.insert("crop".into(), object_or_empty(crop));
-        object.insert("metadata".into(), object_or_empty(metadata));
-    }
+    item["source"] = json!(media.source);
+    item["crop"] = object_or_empty(crop);
+    item["metadata"] = object_or_empty(metadata);
 
     item
 }

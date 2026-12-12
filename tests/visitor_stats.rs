@@ -2,7 +2,8 @@ use std::collections::BTreeMap;
 
 use app::models::behaviours::{BlockInput, HasBlocks};
 use app::models::{ElementStat, HasSlugs, HasTranslations, Page, PageView, Role, User};
-use app::services::visitor_stats;
+use app::services::visitor_stats::{self, EventKind};
+use laravel::db;
 use laravel::model::create;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
@@ -266,4 +267,48 @@ async fn public_pages_carry_the_script_token_and_tagged_buttons(app: Application
         .await
         .assert_not_found()
         .assert_dont_see_html(r#"<meta name="pan""#);
+}
+
+#[laravel::test]
+async fn a_full_day_only_counts_paths_and_elements_it_already_knows(_app: Application) {
+    let today = visitor_stats::today();
+    db::default_connection()
+        .unwrap()
+        .query(db::AssertSqlSafe(format!(
+            "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2000) \
+             INSERT INTO page_views (day, path, views) SELECT '{today}', '/p' || i, 1 FROM n"
+        )))
+        .statement()
+        .await
+        .unwrap();
+    db::default_connection()
+        .unwrap()
+        .query(db::AssertSqlSafe(format!(
+            "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 500) \
+             INSERT INTO element_stats (day, path, name, clicks) SELECT '{today}', '/p1', 'b' || i, 1 FROM n"
+        )))
+        .statement()
+        .await
+        .unwrap();
+
+    visitor_stats::record(
+        "/p1",
+        &[(EventKind::View, String::new()), (EventKind::Click, "b1".to_owned())],
+    )
+    .await
+    .unwrap();
+    visitor_stats::record(
+        "/fresh",
+        &[
+            (EventKind::View, String::new()),
+            (EventKind::Click, "new-button".to_owned()),
+        ],
+    )
+    .await
+    .unwrap();
+
+    assert_eq!(views("/p1").await, 2);
+    assert_eq!(views("/fresh").await, 0);
+    assert_eq!(element("b1").await.unwrap().clicks, 2);
+    assert!(element("new-button").await.is_none());
 }

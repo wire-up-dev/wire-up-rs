@@ -103,6 +103,8 @@ async fn presets_grant_record_types_by_role(_app: Application) {
     assert_eq!(Role::query().filter(Role::key.eq("admin")).count().await.unwrap(), 1);
     assert!(role_presets::find("guest").await.unwrap().is_none());
     assert!(Role::preset("guest").await.is_err());
+    assert_eq!(role_presets::record_type_actions("author"), ["view", "create", "edit"]);
+    assert!(role_presets::record_type_actions("member").is_empty());
 }
 
 #[laravel::test]

@@ -6,7 +6,7 @@ use app::models::{Block, HasSlugs, HasTranslations, Page, Role, Submission, User
 use app::services::newsletter::{self, Outcome};
 use app::services::site_forms;
 use app::services::site_settings::SiteSettings;
-use app::services::submissions::{self, SubmissionAutoReply, SubmissionReceived};
+use app::services::submissions::{self, NewSubmission, SubmissionAutoReply, SubmissionReceived};
 use app::services::webhooks;
 use app::services::{settings, turnstile};
 use laravel::db::Json;
@@ -762,4 +762,151 @@ async fn an_unreachable_newsletter_service_is_retried(_: Application) {
 
     assert!(retryable);
     assert!(!message.is_empty());
+}
+
+#[laravel::test]
+async fn form_fields_prefer_labels_then_placeholders_for_their_names(_app: Application) {
+    let content = json!({
+        "fieldOrder": ["email", "fax", "name", "message"],
+        "fields": {
+            "name": { "label": { "en": "Your name" } },
+            "email": { "placeholder": { "en": "you@example.com" } },
+        },
+        "customFields": [{ "id": "size", "type": "number" }, { "type": "text" }],
+    });
+
+    let fields: Vec<_> = site_forms::builtin_fields(&content)
+        .await
+        .into_iter()
+        .map(|field| (field.key, field.label, field.aria, field.placeholder))
+        .collect();
+    let custom = site_forms::custom_fields(&content).await;
+
+    assert_eq!(
+        fields,
+        vec![
+            (
+                "email".to_owned(),
+                String::new(),
+                "you@example.com".to_owned(),
+                "you@example.com".to_owned()
+            ),
+            (
+                "name".to_owned(),
+                "Your name".to_owned(),
+                "Your name".to_owned(),
+                String::new()
+            ),
+            (
+                "message".to_owned(),
+                "Message".to_owned(),
+                "Message".to_owned(),
+                String::new()
+            ),
+        ]
+    );
+    assert_eq!(custom.len(), 1);
+    assert_eq!((custom[0].label.as_str(), custom[0].aria.as_str()), ("", "Field"));
+    assert_eq!(
+        site_forms::custom_metadata(&custom, &BTreeMap::from([("size".to_owned(), json!(42))])),
+        json!({ "size": { "label": "", "value": 42, "position": 0 } })
+    );
+
+    let settings = SiteSettings::current().await.unwrap();
+    let newsletter = site_forms::newsletter_data(
+        3,
+        &json!({ "successMessage": { "en": "<p>See you soon</p>" } }),
+        &settings,
+    )
+    .await;
+    assert_eq!(newsletter["success"], "<p>See you soon</p>");
+}
+
+#[laravel::test]
+async fn bare_submissions_list_only_filled_fields(_: Application) {
+    let mail = mail::fake();
+    let bare = submissions::create(
+        NewSubmission {
+            r#type: Submission::CONTACT,
+            metadata: Some(json!({
+                "agree": { "label": "Agree", "value": false, "position": 0 },
+                "count": { "label": "Count", "value": 3, "position": 1 },
+                "nameless": { "label": "", "value": "x", "position": 2 },
+                "gone": { "label": "Gone", "value": null, "position": 3 },
+            })),
+            ..NewSubmission::default()
+        },
+        &["owner@acme.test".to_owned()],
+    )
+    .await
+    .unwrap();
+
+    assert_eq!(
+        submissions::rows(&bare).await,
+        vec![
+            ("Agree".to_owned(), "No".to_owned()),
+            ("Count".to_owned(), "3".to_owned())
+        ]
+    );
+    mail.assert_queued_where::<SubmissionReceived>(|email| email.reply_to().is_empty());
+
+    let empty = Submission::factory()
+        .state(|submission, _| {
+            submission
+                .name(None::<String>)
+                .email(None::<String>)
+                .message(None::<String>)
+        })
+        .create()
+        .await
+        .unwrap();
+    let payload = submissions::slack_payload(&empty).await;
+    assert_eq!(payload["blocks"].as_array().unwrap().len(), 2);
+    assert_eq!(payload["blocks"][1]["type"], "actions");
+
+    submissions::mark_newsletter(&empty, "mailchimp", "failed", Some("Rejected"))
+        .await
+        .unwrap();
+    let marked = Submission::find(empty.id).await.unwrap().unwrap();
+    assert_eq!(marked.metadata.unwrap()["newsletter"]["error"], "Rejected");
+}
+
+#[laravel::test]
+async fn auto_replies_fall_back_to_a_standard_subject_and_message(_: Application) {
+    let mail = mail::fake();
+    save(json!({
+        "mail_host": "smtp.acme.test",
+        "mail_username": "postmaster",
+        "mail_password": "secret-12345678",
+        "mail_from_address": "owner@acme.test",
+    }))
+    .await;
+    let (_, quiet) = page_with("contact-form", contact_content(json!({}))).await;
+    let (_, replying) = page_with("contact-form", contact_content(json!({ "autoReply": true }))).await;
+    let send = async |block_id: Option<i64>, email: &str| {
+        submissions::create(
+            NewSubmission {
+                block_id,
+                r#type: Submission::CONTACT,
+                email: Some(email.to_owned()),
+                ..NewSubmission::default()
+            },
+            &[],
+        )
+        .await
+        .unwrap();
+    };
+
+    send(None, "first@example.com").await;
+    send(Some(quiet.id), "second@example.com").await;
+    mail.assert_queued_times::<SubmissionAutoReply>(0);
+
+    send(Some(replying.id), "third@example.com").await;
+    mail.assert_queued_where::<SubmissionAutoReply>(|email| {
+        email.subject() == "Thanks for your message"
+            && email.reply_to().is_empty()
+            && email
+                .html()
+                .is_some_and(|html| html.contains("We got your message and will reply soon."))
+    });
 }

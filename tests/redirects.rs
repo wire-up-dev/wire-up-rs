@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use app::localization;
 use app::models::{HasSlugs, HasTranslations, Locale, NotFoundPath, Page, RecordType, Redirect, Role, User};
-use app::services::redirects::{self, RedirectOrigin};
+use app::services::redirects::{self, CsvRow, RedirectOrigin, SkippedRow};
 use app::services::settings;
 use laravel::http::Method;
 use laravel::model::update;
@@ -68,6 +68,7 @@ fn addresses_normalize_like_the_php_service() {
         "https://Example.com/Path"
     );
     assert_eq!(redirects::normalize_to("/New-Page"), "/new-page");
+    assert_eq!(redirects::normalize_from("//old.example.com/About"), "/about");
     assert!(redirects::is_external("HTTPS://example.com"));
     assert!(!redirects::is_external("/https://"));
 }
@@ -404,4 +405,72 @@ async fn not_found_addresses_nobody_asked_for_in_a_month_are_pruned(_app: Applic
         .collect();
     assert_eq!(ids, [recent.id]);
     assert_ne!(ids, [stale.id]);
+}
+
+#[laravel::test]
+async fn renamed_prefixes_skip_admin_addresses_and_missing_detail_pages(_app: Application) {
+    let record_type = RecordType::factory()
+        .state(|record_type, _| {
+            record_type
+                .key("project")
+                .slug_prefix("work")
+                .has_detail_page(false)
+                .has_index_page(true)
+        })
+        .create()
+        .await
+        .unwrap();
+    redirects::redirect_moved_prefix(&record_type, "admin").await.unwrap();
+    assert!(froms().await.is_empty());
+
+    redirects::redirect_moved_prefix(&record_type, "projects")
+        .await
+        .unwrap();
+    assert_eq!(froms().await, [("/projects".to_owned(), "/work".to_owned())]);
+}
+
+#[laravel::test]
+async fn releasing_a_folder_drops_its_wildcard_redirect(_app: Application) {
+    redirect("/old/*", "/new/*").await;
+    redirect("/keep", "/kept").await;
+
+    redirects::release(&["/old/*".to_owned(), "/other/*".to_owned()])
+        .await
+        .unwrap();
+
+    assert_eq!(froms().await, [("/keep".to_owned(), "/kept".to_owned())]);
+}
+
+#[laravel::test]
+async fn long_chains_are_not_mistaken_for_loops(_app: Application) {
+    for hop in 0..11 {
+        redirect(&format!("/a{hop}"), &format!("/a{}", hop + 1)).await;
+    }
+
+    assert_eq!(redirects::problems("/start", "/a0", None).await.unwrap(), None);
+}
+
+#[laravel::test]
+async fn imported_rows_need_both_addresses(_app: Application) {
+    let summary = redirects::import(
+        vec![CsvRow {
+            line: 2,
+            from: "/old".to_owned(),
+            to: String::new(),
+            status: None,
+        }],
+        RedirectOrigin::Manual,
+    )
+    .await
+    .unwrap();
+
+    assert_eq!(
+        summary.skipped,
+        vec![SkippedRow {
+            row: 2,
+            from: "/old".to_owned(),
+            reason: "Both the old and the new address are needed.".to_owned(),
+        }]
+    );
+    assert_eq!(summary.added, 0);
 }

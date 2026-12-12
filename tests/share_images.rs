@@ -98,6 +98,8 @@ fn long_titles_wrap_and_long_words_break() {
     let broken = share_images::wrap(&word, 84.0, "sans-serif", 1056.0);
     assert!(broken.len() >= 2, "{broken:?}");
     assert_eq!(broken.concat(), word);
+
+    assert!(share_images::wrap("", 84.0, "sans-serif", 1056.0).is_empty());
 }
 
 #[laravel::test]
@@ -124,6 +126,18 @@ async fn cards_follow_the_site_settings(_: Application) {
     assert_eq!(long.title_size, 64);
     assert_eq!(long.title.chars().count(), 112);
     assert!(long.title.ends_with("word..."));
+
+    settings::set(vec![("heading_font".to_owned(), json!("custom"))])
+        .await
+        .unwrap();
+    let plain = share_images::card("Fresh bread daily", &SiteSettings::current().await.unwrap());
+    assert_eq!(plain.font, "system-ui, sans-serif");
+}
+
+#[laravel::test]
+async fn missing_content_generates_no_images(_: Application) {
+    assert_eq!(share_images::generate_all("page", unique_id()).await.unwrap(), 0);
+    assert_eq!(share_images::generate_all("record", unique_id()).await.unwrap(), 0);
 }
 
 #[laravel::test]

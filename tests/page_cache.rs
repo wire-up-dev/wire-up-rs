@@ -1,9 +1,11 @@
 use std::collections::BTreeMap;
 
 use app::models::behaviours::BlockInput;
-use app::models::{ContentStatus, HasBlocks, HasSlugs, HasTranslations, Page, Role, User};
+use app::models::{ContentStatus, HasBlocks, HasSlugs, HasTranslations, Page, Record, Role, User};
 use app::services::page_cache;
 use app::services::settings;
+use laravel::axum::body::{Body, to_bytes};
+use laravel::http::Response;
 use laravel::model::update;
 use laravel::testing::prelude::*;
 use serde_json::{Map, json};
@@ -246,4 +248,60 @@ async fn seo_files_are_kept_until_content_changes(app: Application) {
     .unwrap();
 
     app.get("/llms.txt").await.assert_ok().assert_see("Renamed Page");
+}
+
+async fn body_of(response: Response) -> String {
+    let bytes = to_bytes(response.into_http().into_body(), usize::MAX).await.unwrap();
+
+    String::from_utf8(bytes.to_vec()).unwrap()
+}
+
+#[laravel::test]
+async fn copies_saved_outside_a_visit_keep_their_headers_and_skip_broken_bodies(app: Application) {
+    cached_page("Cached Test Page").await;
+    app.get("/llms.txt").await.assert_ok();
+    app.get("/llms.txt").await.assert_ok().assert_see("Cached Test Page");
+    Record::factory()
+        .state(|record, _| {
+            record
+                .status(ContentStatus::Published)
+                .published_at(Some(laravel::now() + 5.minutes()))
+        })
+        .create()
+        .await
+        .unwrap();
+
+    let saved = page_cache::put("plain", Response::new("Hello").with_header("vary", "accept")).await;
+    assert_eq!(body_of(saved).await, "Hello");
+    let hit = page_cache::get("plain").await.unwrap().unwrap();
+    assert_eq!(hit.headers()["vary"], "accept");
+    assert_eq!(hit.headers()["x-page-cache"], "hit");
+    assert_eq!(body_of(hit).await, "Hello");
+    assert_eq!(
+        body_of(page_cache::put("bare", Response::new("Bare")).await).await,
+        "Bare"
+    );
+    let bare = page_cache::get("bare").await.unwrap().unwrap();
+    assert!(bare.headers().get("vary").is_none());
+
+    let broken = Body::from_stream(laravel::stream::iter([Err::<Vec<u8>, _>(std::io::Error::other(
+        "dropped",
+    ))]));
+    let kept = page_cache::put(
+        "broken",
+        Response::from_http(laravel::axum::http::Response::new(broken)),
+    )
+    .await;
+    assert_eq!(kept.status().as_u16(), 200);
+    assert_eq!(body_of(kept).await, "");
+    assert_eq!(body_of(page_cache::put("empty", Response::new("")).await).await, "");
+    assert!(page_cache::get("broken").await.unwrap().is_none());
+    assert!(page_cache::get("empty").await.unwrap().is_none());
+
+    laravel::db::query!("DROP TABLE records").statement().await.unwrap();
+    assert_eq!(
+        body_of(page_cache::put("unscheduled", Response::new("Later")).await).await,
+        "Later"
+    );
+    assert!(page_cache::get("unscheduled").await.unwrap().is_none());
 }

@@ -327,7 +327,7 @@ pub async fn build(
             let view = sidebar(menu, request).await?;
             if right {
                 right_sidebars.push(view);
-            } else if view.display.position == "left" {
+            } else {
                 left_sidebars.push(view);
             }
         }

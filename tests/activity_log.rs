@@ -1,10 +1,14 @@
+use std::collections::BTreeMap;
+
 use app::models::{Activity, Page, Record, RecordType, Role, Submission, User};
 use app::services::activity_log::{self, ActivityArea, ActivityEvent, entry};
-use app::services::{access_tokens, two_factor};
+use app::services::{access_tokens, categories, redirects, settings, two_factor};
 use laravel::model::{create, update};
 use laravel::prelude::ToSpan;
 use laravel::testing::prelude::*;
 use serde_json::json;
+
+mod support;
 
 async fn user_with(key: &str, name: &str) -> User {
     let role = Role::preset(key).await.unwrap();
@@ -298,4 +302,120 @@ async fn pages_records_content_types_and_messages_link_to_their_screens(app: App
             json!(format!("/admin/pages/{}/edit", page.id)),
         ]
     );
+}
+
+#[laravel::test]
+async fn rows_describe_each_kind_of_subject_and_source(_app: Application) {
+    settings::set([("currency".to_owned(), json!("USD"))]).await.unwrap();
+    let owner = user_with("owner", "Olga").await;
+    let news = categories::create(&BTreeMap::from([("en".to_owned(), "News".to_owned())]))
+        .await
+        .unwrap();
+    entry(ActivityEvent::RoleUpdated)
+        .by(Some(owner.id))
+        .subject("role", 7, "Editor")
+        .record()
+        .await;
+    entry(ActivityEvent::RedirectSaved)
+        .by(Some(owner.id))
+        .subject("redirect", 3, "/old path")
+        .record()
+        .await;
+    entry(ActivityEvent::UserInvited).by(Some(owner.id)).record().await;
+    entry(ActivityEvent::RedirectsImported)
+        .properties(json!({ "added": 2, "updated": 1 }))
+        .record()
+        .await;
+    entry(ActivityEvent::BackupFailed)
+        .properties(json!({ "reason": "Disk full" }))
+        .record()
+        .await;
+    entry(ActivityEvent::OrderRefunded)
+        .properties(json!({ "amount": 1250 }))
+        .record()
+        .await;
+    for source in ["assistant", "agent", "mcp"] {
+        create!(Activity {
+            source: source,
+            event: "legacy.event",
+            created_at: laravel::now(),
+        })
+        .await
+        .unwrap();
+    }
+
+    let rows = activity_log::rows(&owner, &events().await).await.unwrap();
+    let summary: Vec<_> = rows
+        .iter()
+        .map(|row| {
+            (
+                row.label.as_str(),
+                row.actor.as_str(),
+                row.subject_url.clone(),
+                row.details.clone(),
+            )
+        })
+        .collect();
+
+    assert_eq!(
+        summary,
+        vec![
+            (
+                "Created category",
+                "System",
+                Some(format!("/admin/categories/{}/edit", news.id)),
+                None
+            ),
+            ("Changed role", "Olga", Some("/admin/settings/roles".to_owned()), None),
+            (
+                "Saved redirect",
+                "Olga",
+                Some(format!("/admin/redirects?q={}", redirects::raw_encode("/old path"))),
+                None
+            ),
+            ("Invited user", "Olga", None, Some("As No role".to_owned())),
+            (
+                "Imported redirects",
+                "System",
+                None,
+                Some("2 added, 1 updated".to_owned())
+            ),
+            ("Backup failed", "System", None, Some("Disk full".to_owned())),
+            ("Refunded order", "System", None, Some("$12.50".to_owned())),
+            ("legacy.event", "AI assistant", None, None),
+            ("legacy.event", "AI agent", None, None),
+            ("legacy.event", "Editor", None, None),
+        ]
+    );
+}
+
+#[laravel::test]
+async fn entries_take_the_request_details_and_never_fail_the_caller(_app: Application) {
+    let developer = user_with("developer", "Dev").await;
+    activity_log::remember_request(None, None, None);
+    activity_log::remember_request(Some("203.0.113.9".to_owned()), Some(developer.id), None);
+    laravel::context::add(activity_log::SOURCE_KEY, "assistant".to_owned());
+    entry(ActivityEvent::PageCreated).label("Welcome").record().await;
+
+    let saved = events().await.remove(0);
+    assert_eq!(saved.user_id, Some(developer.id));
+    assert_eq!(saved.impersonator_id, None);
+    assert_eq!(saved.source, "assistant");
+    assert_eq!(saved.ip.as_deref(), Some("203.0.113.9"));
+    assert!(activity_log::rows(&developer, &[saved]).await.unwrap()[0].via_assistant);
+    let found = activity_log::search(
+        &developer,
+        &activity_log::Filters {
+            search: "Dev".to_owned(),
+            ..activity_log::Filters::default()
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(found["data"].as_array().unwrap().len(), 1);
+
+    let logs = support::capture_logs();
+    laravel::db::query!("DROP TABLE activities").statement().await.unwrap();
+    entry(ActivityEvent::PageCreated).record().await;
+    assert_eq!(logs.lines_containing("unable to record an activity entry").len(), 1);
 }

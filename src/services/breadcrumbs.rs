@@ -96,8 +96,7 @@ pub async fn schema_items(
                 "name": crumb.label,
             });
             let url = match crumb.url {
-                Some(url) if url.starts_with('/') => format!("{origin}{}", url.trim_end_matches('/')),
-                Some(url) => url,
+                Some(url) => format!("{origin}{}", url.trim_end_matches('/')),
                 None if index == last => current_url.to_owned(),
                 None => String::new(),
             };

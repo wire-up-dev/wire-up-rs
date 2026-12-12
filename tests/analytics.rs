@@ -1,13 +1,15 @@
 use std::process::Command;
 
-use app::models::{Order, OrderStatus, Role, Setting, User};
+use app::models::{Booking, BookingStatus, Order, OrderStatus, Role, Setting, User};
 use app::services::google_analytics::{self, Analytics, Credentials, DATA_BASE, TOKEN_URL};
+use app::services::site_activity::Window;
 use app::services::{admin_shell, settings};
 use laravel::http::client::{self, HttpFake, Request};
 use laravel::model::create;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
+use laravel::time::tz::TimeZone;
 use rsa::pkcs1v15::{Signature, VerifyingKey};
 use rsa::pkcs8::DecodePrivateKey as _;
 use rsa::sha2::Sha256;
@@ -487,4 +489,58 @@ async fn the_daily_series_stops_at_the_last_representable_day(_: Application) {
 
     assert_eq!(series.len(), 1);
     assert_eq!(series[0].date, last.to_string());
+}
+
+#[laravel::test]
+async fn site_activity_counts_bookings_by_service_and_new_members(app: Application) {
+    app.travel_to("2026-12-10T12:00:00Z".parse::<Timestamp>().unwrap());
+    Booking::factory().create().await.unwrap();
+    Booking::factory().create().await.unwrap();
+    Booking::factory()
+        .state(|booking, _| booking.service_name("Massage").status(BookingStatus::Cancelled))
+        .create()
+        .await
+        .unwrap();
+    Booking::factory().pending_payment().create().await.unwrap();
+    staff("member").await;
+
+    let owner = staff("owner").await;
+    let activity = analytics_props(&app.get("/admin/analytics").acting_as(&owner).await).await["activity"].clone();
+
+    assert_eq!(activity["bookings"]["total"], 3);
+    assert_eq!(activity["bookings"]["cancelled"], 1);
+    assert_eq!(
+        activity["bookings"]["by_service"],
+        json!([{ "name": "Coaching session", "count": 2 }, { "name": "Massage", "count": 1 }])
+    );
+    assert_eq!(
+        activity["bookings"]["series"][30],
+        json!({ "date": "2026-12-10", "value": 3 })
+    );
+    assert_eq!(activity["members"]["total"], 1);
+    assert_eq!(
+        activity["members"]["series"][30],
+        json!({ "date": "2026-12-10", "value": 1 })
+    );
+}
+
+#[test]
+fn activity_series_ignore_moments_outside_the_window() {
+    let window = Window::new(
+        "2026-12-01".parse().unwrap(),
+        "2026-12-02".parse().unwrap(),
+        TimeZone::UTC,
+    );
+    let moments = [
+        ("2026-11-30T12:00:00Z".parse::<Timestamp>().unwrap(), 5_u64),
+        ("2026-12-02T08:00:00Z".parse::<Timestamp>().unwrap(), 1_u64),
+    ];
+
+    assert_eq!(
+        window.series(moments),
+        vec![
+            json!({ "date": "2026-12-01", "value": 0 }),
+            json!({ "date": "2026-12-02", "value": 1 }),
+        ]
+    );
 }

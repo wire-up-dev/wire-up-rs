@@ -184,6 +184,31 @@ fn sizes_radii_and_widths_follow_the_settings() {
 }
 
 #[test]
+fn unknown_size_and_font_choices_leave_their_tokens_out() {
+    let css = css(json!({
+        "radius": "huge",
+        "border_width": "chunky",
+        "container": "vast",
+        "heading_size": "giant",
+        "body_font": "custom",
+        "heading_font": "custom",
+    }));
+
+    for token in [
+        "--wire-radius:",
+        "--radius-sm:",
+        "--wire-border-width:",
+        "--wire-container:",
+        "--wire-heading-size:",
+        "--wire-body-font:",
+        "--wire-heading-font:",
+    ] {
+        assert!(!css.contains(token), "unexpected {token}");
+    }
+    assert!(css.contains("--wire-btn-radius:"));
+}
+
+#[test]
 fn the_container_width_is_numeric_only_for_the_custom_preset() {
     assert!(css(json!({ "container": "custom", "container_width": 1380 })).contains("--wire-container:1380px"));
     assert!(css(json!({ "container": "medium", "container_width": 1380 })).contains("--wire-container:72rem"));

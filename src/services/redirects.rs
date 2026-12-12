@@ -726,9 +726,7 @@ fn is_valid_target(to: &str) -> bool {
 }
 
 fn is_valid_url(url: &str) -> bool {
-    let Some((_, rest)) = url.split_once("://") else {
-        return false;
-    };
+    let rest = url.split_once("://").map_or("", |(_, rest)| rest);
     let authority_end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
     let (authority, remainder) = rest.split_at(authority_end);
     let (host, port) = authority

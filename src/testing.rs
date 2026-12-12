@@ -25,9 +25,12 @@ pub fn configure() -> ApplicationBuilder {
             ("SESSION_DRIVER", "memory"),
             ("SMS_SENDER", "log"),
             ("WIREUP_BACKUP_PATH", "storage/framework/testing/backups/shared"),
-            ("WIREUP_OG_PATH", "storage/framework/testing/og"),
             ("WIREUP_TRANSFER_PATH", "storage/framework/testing/transfers"),
             ("WORKFLOW_STORE", "memory"),
         ])
+        .with_env(
+            "WIREUP_OG_PATH",
+            format!("storage/framework/testing/og/{}", laravel::str::random(16)),
+        )
         .refresh_database()
 }

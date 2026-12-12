@@ -294,3 +294,15 @@ async fn members_only_content_sends_guests_to_log_in(app: Application) {
         .assert_ok()
         .assert_dont_see("This page is not published");
 }
+
+#[laravel::test]
+async fn records_without_an_address_have_no_preview_link(_app: Application) {
+    let projects = record_type("projects", true).await;
+    let record = Record::factory()
+        .for_(Record::record_type, &projects)
+        .create()
+        .await
+        .unwrap();
+
+    assert!(record_preview_url(&record, None).await.is_err());
+}

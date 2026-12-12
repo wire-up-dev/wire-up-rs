@@ -5,6 +5,7 @@ use app::services::settings::{self, CACHE_KEY, SettingsMap};
 use app::services::site_settings::{SiteSettings, deduce_currency, group_menu_items, group_thousands, normalize_menus};
 use laravel::model::{create, update};
 use laravel::testing::prelude::*;
+use laravel::time::ToSpan;
 use laravel::{cache, crypt};
 use serde_json::{Value, json};
 
@@ -55,7 +56,24 @@ async fn settings_are_cached_as_a_key_value_map(_: Application) {
     assert_eq!(cached.get("site_name"), Some(&json!("Acme")));
     assert_eq!(settings::get("menus.0.key").await.unwrap(), Some(json!("header")));
     assert_eq!(settings::get("missing.key").await.unwrap(), None);
+    assert_eq!(settings::get("site_name.first").await.unwrap(), None);
     assert!(cache::get::<SettingsMap>(CACHE_KEY).await.unwrap().is_some());
+}
+
+#[laravel::test]
+async fn an_unreadable_cache_entry_falls_back_to_the_database(_: Application) {
+    settings::set(values(json!({ "site_name": "Acme" }))).await.unwrap();
+    cache::put(CACHE_KEY, &"not a map", 60.seconds()).await.unwrap();
+
+    assert_eq!(settings::cached().await.unwrap().get("site_name"), Some(&json!("Acme")));
+}
+
+#[laravel::test]
+async fn settings_read_as_empty_while_the_table_is_missing(_: Application) {
+    laravel::db::query!("DROP TABLE settings").statement().await.unwrap();
+
+    assert!(settings::cached().await.unwrap().is_empty());
+    assert!(settings::uncached(&["site_name"]).await.unwrap().is_empty());
 }
 
 #[laravel::test]

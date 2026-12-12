@@ -212,6 +212,8 @@ async fn every_media_slot_keeps_only_library_items_of_its_kind(_app: Application
         json!({ "type": "sponsors", "content": { "items": [{ "logo": { "source": "media/beach.jpg" } }] } }),
         json!({ "type": "feature-cards", "content": { "items": [{ "image": "media/beach.jpg" }] } }),
         json!({ "type": "hero", "content": {} }),
+        json!({ "type": "text", "content": "not an object" }),
+        json!({ "content": {} }),
     ])
     .await
     .unwrap();
@@ -230,4 +232,6 @@ async fn every_media_slot_keeps_only_library_items_of_its_kind(_app: Application
     assert_eq!(content(3)["items"][0]["logo"]["id"], json!(beach.id));
     assert_eq!(content(4)["items"][0]["image"], Value::Null);
     assert!(content(5).get("background").is_none());
+    assert_eq!(content(6), json!({}));
+    assert_eq!(rows.len(), 7);
 }

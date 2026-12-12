@@ -2,8 +2,9 @@ use std::io::Cursor;
 use std::net::IpAddr;
 use std::path::PathBuf;
 
-use app::models::{Role, User};
+use app::models::{HasMedia, Media, MediaItemInput, Page, Role, User};
 use app::services::image_service::{self, Options};
+use app::services::media_urls::{image_url, media_image_srcset, media_image_url};
 use app::services::settings;
 use image::{DynamicImage, ImageFormat, Rgba, RgbaImage};
 use laravel::model::create;
@@ -355,5 +356,106 @@ fn pruning_deletes_the_least_recently_used_variants_first() {
     assert!(!folder.join("old.webp").exists());
     assert_eq!(image_service::prune_in(&root.join("missing"), 1).unwrap(), 0);
 
+    std::fs::write(root.join("stray.txt"), b"x").unwrap();
+    std::fs::create_dir_all(folder.join("nested")).unwrap();
+    assert_eq!(image_service::prune_in(&root, 0).unwrap(), 1);
+    assert!(root.join("stray.txt").exists());
+    assert!(folder.join("nested").is_dir());
+
     std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn encoding_without_options_keeps_the_picture_as_it_is() {
+    let bytes = image_service::encode_image(&picture(ImageFormat::Jpeg, 20, 10), &Options::default(), "jpg").unwrap();
+    let image = image::load_from_memory(&bytes).unwrap();
+
+    assert_eq!(image::guess_format(&bytes).unwrap(), ImageFormat::Jpeg);
+    assert_eq!((image.width(), image.height()), (20, 10));
+    assert_eq!(Options::parse("w=-5,h=+7").width, Some(-5));
+    assert_eq!(Options::parse("w=-5,h=+7").height, Some(7));
+}
+
+#[laravel::test]
+fn signatures_cover_the_other_query_parameters(_: Application) {
+    let key = laravel::config().app.key.clone().unwrap();
+    let signature = image_service::signature(key.as_bytes(), "/img/w=50/media/a.jpg?v=2");
+
+    assert!(image_service::has_valid_signature(
+        "/img/w=50/media/a.jpg/",
+        Some(&format!("v=2&signature={signature}"))
+    ));
+    assert!(!image_service::has_valid_signature(
+        "/img/w=50/media/a.jpg",
+        Some(&format!("v=3&signature={signature}"))
+    ));
+    assert!(!image_service::has_valid_signature(
+        "/img/w=50/media/a.jpg",
+        Some("signature")
+    ));
+    assert!(!image_service::has_valid_signature(
+        "/img/w=50/media/a.jpg",
+        Some(&format!("v=2&signature={signature}&signature={signature}"))
+    ));
+}
+
+#[test]
+fn keys_longer_than_a_block_are_hashed_first() {
+    assert_eq!(
+        image_service::signature(&[0xaa; 131], "Test Using Larger Than Block-Size Key - Hash Key First"),
+        "60e431591ee0b67f0d8a26aacbf5b77f8e0bc6213728c5140546040f0ee37f54"
+    );
+}
+
+fn app_without_a_key() -> Application {
+    app::testing::configure().with_env("APP_KEY", "").create()
+}
+
+#[laravel::test(app = app_without_a_key)]
+fn image_urls_are_unsigned_without_an_app_key(_: Application) {
+    assert_eq!(image_service::url("w=50", "media/a b.jpg"), "/img/w=50/media/a%20b.jpg");
+}
+
+#[laravel::test]
+async fn read_only_cached_variants_are_still_served(app: Application) {
+    use std::os::unix::fs::PermissionsExt;
+
+    let source = photo().await;
+    let url = image_service::url("w=50", &source);
+    app.get(&url).await.assert_ok();
+    let file = cached_files(&source).remove(0);
+    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o444)).unwrap();
+
+    app.get(&url)
+        .await
+        .assert_ok()
+        .assert_header("content-type", "image/webp");
+
+    image_service::purge(&source).await;
+    assert!(cached_files(&source).is_empty());
+}
+
+#[laravel::test]
+async fn cropped_media_urls_and_srcsets_follow_the_saved_crop(_: Application) {
+    let page = Page::factory().create().await.unwrap();
+    let media = Media::factory().create().await.unwrap();
+    page.sync_media_for_role(
+        "cover",
+        "en",
+        &[MediaItemInput {
+            id: media.id,
+            crop: Some(json!({ "default": { "crop_w": "500.7", "crop_h": 400.5, "crop_x": 10, "crop_y": true } })),
+            metadata: None,
+        }],
+    )
+    .await
+    .unwrap();
+    let item = page.all_media("image", "cover").await.unwrap().remove(0);
+    let at = |width: i64| image_url(&format!("w={width},q=80,fm=webp,crop=500-400-10-0"), &media.source);
+
+    assert_eq!(media_image_url(&item, 800), at(800));
+    assert_eq!(
+        media_image_srcset(&item, &[400, 800]),
+        format!("{} 400w, {} 500w", at(400), at(500))
+    );
 }

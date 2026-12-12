@@ -78,11 +78,7 @@ impl Seo {
     }
 
     fn absolute(&self, url: String) -> String {
-        if url.starts_with('/') {
-            format!("{}{url}", self.origin)
-        } else {
-            url
-        }
+        format!("{}{url}", self.origin)
     }
 
     fn is_multilocale(&self) -> bool {

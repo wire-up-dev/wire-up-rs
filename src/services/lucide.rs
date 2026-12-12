@@ -37,10 +37,6 @@ pub async fn svg(name: &str) -> Option<String> {
 
     let clean = svg_sanitizer::sanitize(&response.text()).ok()?.trim().to_owned();
 
-    if !clean.contains("<svg") {
-        return None;
-    }
-
     cache::put(&cache_key, &clean, 3650.days()).await.ok();
 
     Some(clean)

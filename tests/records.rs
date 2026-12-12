@@ -5,8 +5,9 @@ use app::models::{
     Category, ContentStatus, Field, FieldPlacement, FieldType, HasBlocks, HasCategories, HasSlugs, HasTranslations,
     Media, Mediable, Page, Record, RecordType,
 };
+use app::services::breadcrumbs::{self, Crumb, Crumbable};
 use app::services::record_view::{self, is_email, is_hex_color, parse_date, url_host};
-use app::services::{record_collection_query, record_field_text, record_neighbour_query};
+use app::services::{record_collection_query, record_field_text, record_neighbour_query, site_search_query};
 use laravel::testing::prelude::*;
 use laravel::time::ToSpan;
 use serde_json::{Value, json};
@@ -1121,4 +1122,106 @@ async fn field_text_formats_columns_and_exports_for_every_kind(_: Application) {
             .unwrap(),
         BTreeMap::from([(ana.id, "Ana".to_owned())])
     );
+}
+
+#[laravel::test]
+async fn record_breadcrumbs_lead_through_the_landing_page(_: Application) {
+    let news = record_type("news", "news", "News", json!([])).await;
+    let story = record(&news, "Launch day", json!({})).await;
+    page("News").await;
+
+    assert_eq!(
+        breadcrumbs::trail(Crumbable::Record(&story), true, "").await.unwrap(),
+        vec![
+            Crumb {
+                label: "Home".to_owned(),
+                url: Some("/".to_owned()),
+            },
+            Crumb {
+                label: "News".to_owned(),
+                url: Some("/news".to_owned()),
+            },
+            Crumb {
+                label: "Launch day".to_owned(),
+                url: None,
+            },
+        ]
+    );
+    let items = breadcrumbs::schema_items(
+        Crumbable::Record(&story),
+        "https://example.com/news/launch-day",
+        "https://example.com",
+    )
+    .await
+    .unwrap();
+    assert_eq!(items[0]["item"], "https://example.com");
+    assert_eq!(items[1]["item"], "https://example.com/news");
+    assert_eq!(items[2]["item"], "https://example.com/news/launch-day");
+}
+
+#[laravel::test]
+async fn site_search_reads_sources_in_any_shape_and_skips_hidden_types(_app: Application) {
+    let fields = json!([{ "key": "photo", "type": "photo", "label": { "en": "Photo" } }]);
+    let events = record_type("event", "events", "Events", fields.clone()).await;
+    let notes = RecordType::factory()
+        .state(move |record_type, _| {
+            record_type
+                .key("note")
+                .slug_prefix("notes")
+                .fields(Some(fields.clone()))
+                .has_detail_page(false)
+        })
+        .create()
+        .await
+        .unwrap();
+    let fair = record(&events, "Summer fair", json!({})).await;
+    attach_image(&fair, "photo", "media/fair.jpg").await;
+    record(&notes, "Fair notes", json!({})).await;
+    let rules = page("Fair rules").await;
+    rules
+        .store_translations(&texts(&[("description", "<p>How the <b>fair</b> runs</p>")]))
+        .await
+        .unwrap();
+
+    assert!(
+        site_search_query::search("", &["pages".to_owned()], 4, true)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert!(
+        site_search_query::search("fair", &[], 4, true)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(
+        site_search_query::search("fair", &["pages".to_owned()], 4, true)
+            .await
+            .unwrap()[0]
+            .total,
+        1
+    );
+    let pages = site_search_query::search("fair", &["pages".to_owned(), "999".to_owned()], 4, true)
+        .await
+        .unwrap();
+    assert_eq!(pages.len(), 1);
+    assert_eq!(pages[0].results[0].excerpt, "How the fair runs");
+    let records = site_search_query::search("fair", &[events.id.to_string(), notes.id.to_string()], 4, true)
+        .await
+        .unwrap();
+    assert_eq!(records.len(), 1);
+    assert!(records[0].results[0].image.as_deref().unwrap().contains("fair.jpg"));
+
+    assert_eq!(
+        site_search_query::sources_from(
+            &json!({ "sources": { "a": "pages", "b": 4, "c": true, "d": false, "e": null } })
+        ),
+        vec!["pages", "4", "1", ""]
+    );
+    assert_eq!(
+        site_search_query::sources_from(&json!({ "sources": "pages" })),
+        vec!["pages"]
+    );
+    assert!(site_search_query::sources_from(&json!({ "sources": null })).is_empty());
 }

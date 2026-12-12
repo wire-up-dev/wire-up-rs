@@ -7,7 +7,7 @@ use app::models::behaviours::BlockInput;
 use app::models::{Activity, HasBlocks, HasTranslations, Media, Page, RecordType, Revision, Role, Setting, User};
 use app::services::site_bundle::{self, MediaManifest, TABLES};
 use app::services::{settings, site_exporter, site_importer, svg_sanitizer, transfers};
-use laravel::db::Json;
+use laravel::db::{self, Json};
 use laravel::model::{create, update};
 use laravel::queue;
 use laravel::storage;
@@ -1187,4 +1187,211 @@ async fn the_bundle_is_named_after_the_site_title_or_falls_back_to_site(_app: Ap
             expected
         );
     }
+}
+
+#[laravel::test]
+async fn bundles_from_other_formats_name_the_format_they_use(_app: Application) {
+    for (format, given) in [
+        (json!("2"), "2"),
+        (json!(true), "1"),
+        (json!(false), ""),
+        (Value::Null, "?"),
+    ] {
+        assert_eq!(
+            site_bundle::incompatibilities(&json!({ "format": format }))
+                .await
+                .unwrap(),
+            vec![format!("This bundle uses format {given}; this install reads format 1.")]
+        );
+    }
+}
+
+#[laravel::test]
+async fn table_values_round_trip_through_every_column_kind(_app: Application) {
+    laravel::db::query!(
+        "CREATE TABLE bundle_kinds (id integer primary key, flag boolean, payload json, day date, price double, label text, seen_at datetime)"
+    )
+    .statement()
+    .await
+    .unwrap();
+    let columns = site_bundle::TableColumns::of("bundle_kinds").await.unwrap();
+    let rows = [
+        json!({ "id": true, "flag": "false", "payload": "{\"a\":1}", "day": "2026-12-01 09:00:00", "price": "12.5", "label": true, "seen_at": "2026-01-01 10:00:00" }),
+        json!({ "id": " 2 ", "flag": 2, "payload": "not json", "day": 5, "price": false, "label": 7, "seen_at": 5 }),
+        json!({ "id": 3.0, "flag": null, "payload": { "b": [1] }, "day": null, "price": 3, "label": null, "seen_at": "2026-01-02T08:30:00" }),
+        json!({ "id": null, "flag": "", "payload": null, "price": null, "label": false }),
+    ];
+    for row in &rows {
+        laravel::db::table("bundle_kinds")
+            .insert(columns.values(row.as_object().unwrap()))
+            .await
+            .unwrap();
+    }
+
+    let read = site_bundle::read_table("bundle_kinds").await.unwrap();
+
+    assert_eq!(
+        Value::Array(read.into_iter().map(Value::Object).collect()),
+        json!([
+            { "id": 1, "flag": false, "payload": "{\"a\":1}", "day": "2026-12-01", "price": 12.5, "label": "1", "seen_at": "2026-01-01 10:00:00" },
+            { "id": 2, "flag": true, "payload": "\"not json\"", "day": null, "price": 0.0, "label": "7", "seen_at": null },
+            { "id": 3, "flag": null, "payload": "{\"b\":[1]}", "day": null, "price": 3.0, "label": null, "seen_at": "2026-01-02 08:30:00" },
+            { "id": 4, "flag": false, "payload": null, "day": null, "price": null, "label": "0", "seen_at": null },
+        ])
+    );
+
+    laravel::db::table("bundle_kinds")
+        .insert(columns.values(json!({ "id": 5, "seen_at": "yesterday" }).as_object().unwrap()))
+        .await
+        .unwrap();
+    let kept = laravel::db::query!("SELECT seen_at FROM bundle_kinds WHERE id = 5")
+        .select()
+        .await
+        .unwrap();
+    assert_eq!(
+        kept[0].try_get::<Option<String>>("seen_at").unwrap().as_deref(),
+        Some("yesterday")
+    );
+}
+
+#[laravel::test]
+async fn private_flags_stored_as_numbers_or_text_pick_the_private_disk(_app: Application) {
+    storage::fake("public").unwrap();
+    let private = storage::fake("local").unwrap();
+    private.put("media/contract.pdf", "signed").await.unwrap();
+    let path = scratch_dir().join("bundle.zip");
+
+    for (column, flag) in [
+        ("integer", "1"),
+        ("text", "'yes'"),
+        ("integer", "0"),
+        ("integer", "NULL"),
+    ] {
+        laravel::db::query!("DROP TABLE media").statement().await.unwrap();
+        db::default_connection()
+            .unwrap()
+            .query(db::AssertSqlSafe(format!(
+                "CREATE TABLE media (id integer primary key, source text, is_private {column})"
+            )))
+            .statement()
+            .await
+            .unwrap();
+        db::default_connection()
+            .unwrap()
+            .query(db::AssertSqlSafe(format!(
+                "INSERT INTO media (id, source, is_private) VALUES (1, 'media/contract.pdf', {flag})"
+            )))
+            .statement()
+            .await
+            .unwrap();
+
+        let manifest = site_exporter::export(&path, false).await.unwrap();
+
+        assert_eq!(
+            manifest["media"]["count"],
+            json!(u8::from(!matches!(flag, "0" | "NULL"))),
+            "{column} {flag}"
+        );
+    }
+}
+
+#[laravel::test]
+async fn exports_with_credentials_keep_empty_secrets_and_lists(_app: Application) {
+    storage::fake("public").unwrap();
+    settings::set([(
+        "gallery".to_owned(),
+        json!([{ "source": "media/a.jpg", "preview": "x?signature=1" }, ["nested"]]),
+    )])
+    .await
+    .unwrap();
+    laravel::db::query!("INSERT INTO settings (key, value) VALUES ('pexels_api_key', NULL)")
+        .statement()
+        .await
+        .unwrap();
+    let path = scratch_dir().join("bundle.zip");
+
+    site_exporter::export(&path, true).await.unwrap();
+
+    let site = site_entry(&path);
+    let secret = rows(&site, "settings")
+        .iter()
+        .find(|row| row["key"] == "pexels_api_key")
+        .unwrap();
+    assert_eq!(secret["value"], Value::Null);
+    let gallery = rows(&site, "settings")
+        .iter()
+        .find(|row| row["key"] == "gallery")
+        .unwrap();
+    assert_eq!(
+        serde_json::from_str::<Value>(gallery["value"].as_str().unwrap()).unwrap(),
+        json!([{ "source": "media/a.jpg" }, ["nested"]])
+    );
+}
+
+#[laravel::test]
+async fn a_bundle_path_without_a_folder_cannot_be_written(_app: Application) {
+    storage::fake("public").unwrap();
+
+    let error = site_exporter::export(Path::new(""), false).await.unwrap_err();
+
+    assert_eq!(error.to_string(), "Unable to write the bundle to .");
+}
+
+#[laravel::test]
+async fn rows_in_other_shapes_still_import(_app: Application) {
+    settings::set([("mail_host".to_owned(), json!("smtp.keep.test"))])
+        .await
+        .unwrap();
+    let mut news = record_type_row(json!({
+        "venue": { "key": "venue", "type": "text", "label": 7 },
+        "open": { "key": "open", "type": "checkbox", "label": true },
+    }));
+    news["id"] = json!(2);
+    news["key"] = json!("news");
+    news["slug_prefix"] = json!("news");
+    news["has_index_page"] = json!(1);
+    let bundle = make_bundle(
+        json!({
+            "record_types": [record_type_row(json!([{ "key": "venue", "type": "text", "label": "Venue" }, "loose"])), news],
+            "pages": [page_row(500, None)],
+            "blocks": [{
+                "id": 1, "blockable_type": "page", "blockable_id": 500, "type": "rich-text", "position": 0,
+                "content": "5", "created_at": STAMP, "updated_at": STAMP,
+            }],
+            "settings": [
+                { "id": "5", "key": "currency", "value": "\"EUR\"", "created_at": STAMP, "updated_at": STAMP },
+                { "id": true, "key": "site_name", "value": "{\"en\":\"Bundle\"}", "created_at": STAMP, "updated_at": STAMP },
+            ],
+        }),
+        &[],
+        json!({}),
+    )
+    .await;
+
+    site_importer::import(&bundle, None, true).await.unwrap();
+
+    assert_eq!(
+        RecordType::find(1).await.unwrap().unwrap().fields,
+        Some(json!([{ "key": "venue", "type": "text", "label": { "en": "Venue" } }, "loose"]))
+    );
+    assert_eq!(
+        RecordType::find(2).await.unwrap().unwrap().fields,
+        Some(json!({
+            "venue": { "key": "venue", "type": "text", "label": { "en": "7" } },
+            "open": { "key": "open", "type": "checkbox", "label": { "en": "1" } },
+        }))
+    );
+    assert_eq!(
+        app::models::Block::find(1).await.unwrap().unwrap().content,
+        Some(json!({}))
+    );
+    assert_eq!(setting("currency").await, Some(json!("EUR")));
+    assert_eq!(setting("mail_host").await, Some(json!("smtp.keep.test")));
+    let kept = Setting::query()
+        .filter(Setting::key.eq("mail_host"))
+        .first()
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(kept.id > 5);
 }

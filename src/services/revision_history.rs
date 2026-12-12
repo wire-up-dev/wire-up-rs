@@ -30,7 +30,9 @@ pub async fn history<C: HasRevisions>(content: &C, viewer: &User) -> laravel::Re
                 }
             }
             (RevisionSource::Editor, None) => localization::t("Someone").await,
-            (source, _) => localization::t(source_label(source)).await,
+            (RevisionSource::Assistant, _) => localization::t("AI assistant").await,
+            (RevisionSource::Agent, _) => localization::t("AI agent").await,
+            (RevisionSource::System, _) => localization::t("System").await,
         };
 
         entries.push(json!({
@@ -42,15 +44,6 @@ pub async fn history<C: HasRevisions>(content: &C, viewer: &User) -> laravel::Re
     }
 
     Ok(entries)
-}
-
-fn source_label(source: RevisionSource) -> &'static str {
-    match source {
-        RevisionSource::Editor => "Editor",
-        RevisionSource::Assistant => "AI assistant",
-        RevisionSource::Agent => "AI agent",
-        RevisionSource::System => "System",
-    }
 }
 
 pub async fn requested<C: HasRevisions>(content: &C, id: Option<i64>) -> laravel::Result<Option<Revision>> {

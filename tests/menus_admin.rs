@@ -1,5 +1,5 @@
 use app::models::{Activity, Page, Role, User};
-use app::services::settings;
+use app::services::{lucide, settings};
 use laravel::db::Json;
 use laravel::http::client;
 use laravel::model::create;
@@ -188,4 +188,20 @@ async fn editors_save_menus_with_friendly_errors(app: Application) {
         .equals("menus.2.name", "Docs")
         .equals("menus.0.items.en.0.page_id", page.id)
         .equals("can_edit", true);
+}
+
+#[laravel::test]
+async fn lucide_icons_are_fetched_once_and_refused_when_unusable(_: Application) {
+    let http = client::fake()
+        .with("icons/search.svg", client::response().body(SEARCH_SVG))
+        .with("icons/offline.svg", client::failed_connection())
+        .with("icons/broken.svg", client::response().body("<html></html>"));
+
+    assert_eq!(lucide::svg(" Search ").await.as_deref(), Some(SEARCH_SVG));
+    assert_eq!(lucide::svg("search").await.as_deref(), Some(SEARCH_SVG));
+    assert_eq!(lucide::svg("Bad!").await, None);
+    assert_eq!(lucide::svg("offline").await, None);
+    assert_eq!(lucide::svg("broken").await, None);
+
+    http.assert_sent_count(3);
 }

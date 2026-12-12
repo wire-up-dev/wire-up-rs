@@ -6,7 +6,8 @@ use app::http::handlers::site::prefers_markdown;
 use app::localization;
 use app::models::behaviours::BlockInput;
 use app::models::{
-    ContentStatus, HasBlocks, HasSlugs, HasTranslations, Locale, Media, Mediable, Page, Record, RecordType,
+    ContentStatus, HasBlocks, HasMedia, HasSlugs, HasTranslations, Locale, Media, MediaItemInput, Mediable, Page,
+    Record, RecordType, Slug,
 };
 use app::services::content_markdown::{self, Subject};
 use app::services::html_markdown::from_html;
@@ -274,6 +275,10 @@ fn structured_data_accepts_json_ld_nodes_only() {
     assert_eq!(
         types(r#"{"@type": ["SoftwareApplication", "WebApplication"]}"#),
         [json!(["SoftwareApplication", "WebApplication"])]
+    );
+    assert_eq!(
+        types(r#"{"@graph": {"course": {"@type": "Course"}, "org": {"@type": "Organization"}}}"#),
+        [json!("Course"), json!("Organization")]
     );
     assert_eq!(structured_data::nodes("  \n "), Some(Vec::new()));
 
@@ -923,4 +928,124 @@ async fn each_record_type_preset_maps_to_its_schema_org_kind(_: Application) {
     assert!(
         bare.get("datePosted").is_none() && bare.get("employmentType").is_none() && bare.get("jobLocation").is_none()
     );
+}
+
+#[laravel::test]
+async fn share_images_logos_and_content_without_slugs_shape_the_seo_output(app: Application) {
+    configure(json!({
+        "title": { "en": "Acme" },
+        "default_og_image": { "source": "media/share.jpg" },
+        "logo_header": { "source": "media/logo.png" },
+    }))
+    .await;
+    page("About").await;
+    let cover = page("Cover").await;
+    let photo = Media::factory().create().await.unwrap();
+    cover
+        .sync_media_for_role(
+            "og_image",
+            "en",
+            &[MediaItemInput {
+                id: photo.id,
+                crop: Some(json!({ "desktop": { "crop_w": 1200, "crop_h": 630, "crop_x": 0, "crop_y": 0 } })),
+                metadata: None,
+            }],
+        )
+        .await
+        .unwrap();
+    let untitled = page("Untitled").await;
+    untitled
+        .store_translations(&texts(&[("title", "en", "")]))
+        .await
+        .unwrap();
+    let ghost = Page::factory().published().create().await.unwrap();
+    ghost
+        .store_translations(&texts(&[("title", "en", "Ghost")]))
+        .await
+        .unwrap();
+    let notes = record_type("note", "notes", json!([])).await;
+    record(&notes, "First note", json!({}), json!({})).await;
+    record(&notes, "Second note", json!({}), json!({})).await;
+    let unlisted = Record::factory()
+        .for_(Record::record_type, &notes)
+        .state(|record, _| {
+            record
+                .status(ContentStatus::Published)
+                .published_at(laravel::now() - laravel::time::ToSpan::hours(1))
+        })
+        .create()
+        .await
+        .unwrap();
+    unlisted
+        .store_translations(&texts(&[("title", "en", "Unlisted")]))
+        .await
+        .unwrap();
+
+    let og_image = |html: &str| {
+        let start = html.find(r#"<meta property="og:image" content=""#).unwrap() + 35;
+        html[start..start + html[start..].find('"').unwrap()].to_owned()
+    };
+    let about = app.get("/about").await.text();
+    assert!(og_image(&about).starts_with("http://localhost/img/w=1200,h=630"));
+    assert!(og_image(&about).contains("/media/share.jpg"));
+    let cover_html = app.get("/cover").await.text();
+    assert!(og_image(&cover_html).contains(&format!("/{}", photo.source)));
+    let logo = graph_node(&json_ld(&about), "Organization").unwrap()["logo"].clone();
+    assert!(
+        logo.as_str().unwrap().starts_with("http://localhost/img/h=320"),
+        "{logo}"
+    );
+    assert!(
+        app.get("/untitled")
+            .await
+            .text()
+            .contains(r#"<meta property="og:title" content="Acme">"#)
+    );
+
+    let llms = app.get("/llms.txt").await.text();
+    assert!(
+        llms.contains("- [First note](http://localhost/notes/first-note)"),
+        "{llms}"
+    );
+    assert!(
+        llms.contains("- [Second note](http://localhost/notes/second-note)"),
+        "{llms}"
+    );
+    assert_eq!(llms.matches("## note").count(), 1, "{llms}");
+    assert!(!llms.contains("Ghost") && !llms.contains("Unlisted"), "{llms}");
+    let full = app.get("/llms-full.txt").await.text();
+    assert!(full.contains("# About\n") && !full.contains("Ghost"), "{full}");
+
+    configure(json!({ "noindex": true })).await;
+    let hidden = app.get("/llms-full.txt").await.text();
+    assert!(!hidden.contains("# About"), "{hidden}");
+}
+
+#[laravel::test]
+async fn languages_without_a_slug_get_no_alternate_link(app: Application) {
+    activate_french().await;
+    let about = page_with(
+        &[("title", "en", "About")],
+        json!({ "published_locales": ["en", "fr"] }),
+    )
+    .await;
+    Slug::query()
+        .filter(Slug::sluggable_id.eq(about.id) & Slug::locale.eq("fr"))
+        .delete()
+        .await
+        .unwrap();
+
+    let html = app.get("/about").await.text();
+
+    assert!(html.contains(r#"<link rel="alternate" hreflang="en" href="http://localhost/about">"#));
+    assert!(html.contains(r#"<link rel="alternate" hreflang="x-default" href="http://localhost/about">"#));
+    assert!(!html.contains(r#"<link rel="alternate" hreflang="fr""#));
+
+    page_with(
+        &[("title", "en", "Bonjour"), ("title", "fr", "Bonjour")],
+        json!({ "published_locales": ["fr"] }),
+    )
+    .await;
+    let french = app.get("/fr/bonjour").await.text();
+    assert!(french.contains(r#"<link rel="alternate" hreflang="x-default" href="http://localhost/fr/bonjour">"#));
 }

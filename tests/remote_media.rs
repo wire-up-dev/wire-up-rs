@@ -181,6 +181,28 @@ async fn downloads_are_capped_and_checked(_: Application) {
     ));
 }
 
+#[laravel::test]
+async fn urls_without_a_file_name_import_as_imported(_: Application) {
+    let _ = storage::fake("public");
+    let _http = client::fake().with(&format!("{HOST}/"), client::response().body(jpeg(2)));
+
+    let media = media_import::import_from_url(&format!("http://{HOST}/"), None)
+        .await
+        .unwrap();
+
+    assert_eq!(media.filename.as_deref(), Some("imported.jpg"));
+}
+
+#[laravel::test]
+async fn posts_to_unreachable_hosts_fail_cleanly(_: Application) {
+    let _http = client::fake().with(&format!("{HOST}/hook"), client::failed_connection());
+
+    assert!(matches!(
+        public_url_guard::post_json(&format!("http://{HOST}/hook"), &json!({ "a": 1 }), 5).await,
+        Err(UrlError::Unreachable)
+    ));
+}
+
 fn photo(id: i64, original: &str) -> serde_json::Value {
     json!({
         "id": id,

@@ -353,3 +353,80 @@ async fn cookie_consent_shows_the_banner_and_holds_back_custom_code(app: Applica
         .assert_see_html(r#"<p>Read our <a href="/privacy">policy</a>.</p>"#)
         .assert_dont_see("We use cookies to understand");
 }
+
+#[laravel::test]
+async fn the_resolver_reads_menus_stored_as_maps_and_odd_page_ids(_: Application) {
+    let slugless = Page::factory()
+        .published()
+        .state(|page, _| page.metadata(Some(json!({ "published_locales": ["en"] }))))
+        .create()
+        .await
+        .unwrap();
+    configure(json!({ "menus": [{ "key": "footer", "items": { "en": {
+        "a": { "type": "page", "label": "Untitled", "page_id": slugless.id },
+        "b": { "type": "page", "label": "Flag", "page_id": true },
+        "c": { "type": "page", "label": "Nothing", "page_id": null },
+        "d": { "type": "widget", "label": "Widget" },
+        "e": { "type": "account", "appearance": "button" },
+    } } }] }))
+    .await;
+    let settings = SiteSettings::current().await.unwrap();
+    let resolver = MenuResolver::new(&settings, false);
+
+    let items = resolver.menu("footer").await.unwrap();
+
+    assert_eq!(
+        items
+            .iter()
+            .map(|item| (item.label.as_str(), item.appearance.as_str()))
+            .collect::<Vec<_>>(),
+        vec![("Log in", "button")]
+    );
+    assert!(resolver.menu("missing").await.unwrap().is_empty());
+}
+
+#[laravel::test]
+async fn left_sidebars_backgrounds_credits_and_language_names(app: Application) {
+    update!(Locale::query().filter(Locale::code.eq("fr")) { active: true, endonym: Some(String::new()) })
+        .await
+        .unwrap();
+    Locale::factory()
+        .state(|locale, _| locale.code("zz").name(""))
+        .create()
+        .await
+        .unwrap();
+    localization::flush_locales().await;
+    page("Home", json!({})).await;
+    page(
+        "Guide",
+        json!({
+            "sidebar": { "menus": ["docs"] },
+            "backgroundImage": { "source": "media/backdrop.jpg" },
+            "backgroundFixed": true,
+        }),
+    )
+    .await;
+    configure(json!({
+        "footer_credit": "Built by Acme",
+        "footer_credit_url": "https://acme.example",
+        "menus": [{
+            "key": "docs",
+            "display": { "mobile": "toggle" },
+            "items": { "en": [
+                { "type": "link", "label": "Install", "url": "/install" },
+                { "type": "link", "label": "Usage", "url": "/usage" },
+            ] },
+        }],
+    }))
+    .await;
+
+    let response = app.get("/guide").await;
+    response
+        .assert_ok()
+        .assert_see_html(r#"id="sidebar-left-1""#)
+        .assert_see("Menu")
+        .assert_see_html("background-attachment:fixed")
+        .assert_see_html(r#"href="https://acme.example""#)
+        .assert_see("French")
+        .assert_see_html(r#"hreflang="zz""#);
+}

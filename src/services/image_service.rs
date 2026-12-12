@@ -31,10 +31,6 @@ pub fn url(options: &str, source: &str) -> String {
     }
 }
 
-pub fn placeholder() -> &'static str {
-    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR4nGNgYAAAAAMAASsJTYQAAAAASUVORK5CYII="
-}
-
 pub fn has_valid_signature(path: &str, query: Option<&str>) -> bool {
     let mut signatures = Vec::new();
     let mut signed = Vec::new();
@@ -188,9 +184,7 @@ async fn transform(options: &str, source: &str) -> laravel::Result<Response> {
         .ok_or_else(|| laravel::abort(404))?;
 
     let file = cache_file(options, source);
-    if let Some(directory) = file.parent() {
-        tokio::fs::create_dir_all(directory).await?;
-    }
+    tokio::fs::create_dir_all(source_cache_dir(source)).await?;
     let partial = file.with_extension(format!("{}.tmp", laravel::str::random(8)));
     tokio::fs::write(&partial, &encoded).await?;
     tokio::fs::rename(&partial, &file).await?;

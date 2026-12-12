@@ -136,10 +136,6 @@ pub async fn prune() -> laravel::Result<u64> {
     Ok(views + elements)
 }
 
-pub async fn has_any() -> laravel::Result<bool> {
-    Ok(PageView::query().exists().await? || ElementStat::query().exists().await?)
-}
-
 pub async fn report(start: civil::Date, end: civil::Date) -> laravel::Result<Value> {
     let in_range = |table: &str| db::table(table).filter(col("day").ge(start) & col("day").le(end));
 

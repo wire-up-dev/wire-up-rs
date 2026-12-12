@@ -72,3 +72,56 @@ fn uppercase_use_and_id_and_unbound_xlink_are_dropped() {
 
     assert_eq!(output, "<svg><rect/></svg>");
 }
+
+#[test]
+fn malformed_markup_is_refused() {
+    let deep = format!("<svg>{}{}</svg>", "<g>".repeat(600), "</g>".repeat(600));
+
+    for svg in [
+        "<svg/><!DOCTYPE svg>",
+        "<svg><1a/></svg>",
+        r#"<svg a="1"b="2"/>"#,
+        "<svg a/>",
+        r#"<svg a="<"/>"#,
+        r#"<svg a="1" a="2"/>"#,
+        "<svg>",
+        "<svg><!ENTITY x></svg>",
+        "<svg>&#0;</svg>",
+        deep.as_str(),
+    ] {
+        assert_eq!(sanitize(svg), Err(InvalidSvg), "{svg}");
+    }
+}
+
+#[test]
+fn declarations_doctypes_comments_and_entities_are_read() {
+    let output = clean(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?><!-- c --><?xml-stylesheet href=\"a.css\"?><!DOCTYPE svg><svg><!-- inner --><text>&lt;&gt;&amp;&quot;&apos;&#x41;&#65;\r</text></svg>",
+    );
+
+    assert_eq!(output, "<svg><text>&lt;&gt;&amp;\"'AA&#13;</text></svg>");
+}
+
+#[test]
+fn attribute_values_are_escaped_and_unsafe_attributes_dropped() {
+    let output = clean(
+        "<svg xmlns=\"http://example.com/ns\" xmlns:xlink=\"http://example.com/xlink\" class=\"a&amp;b&lt;c&gt;&quot;\n\r\t\"><font face=\"Arial\"/><font x=\"1\"/><animateTransform attributeName=\"href\" type=\"scale\"/><a href=\"mailto:a@b.co\"/><a href=\"http://example.com\"/><image href=\"data:image/png;base64,AAAA\" srcset=\"a.png 1x, javascript:alert(1) 2x\"/></svg>",
+    );
+
+    assert_eq!(
+        output,
+        "<svg class=\"a&amp;b&lt;c&gt;&quot;&#10;&#13;&#9;\"><font x=\"1\"/><animateTransform type=\"scale\"/><a/><a href=\"http://example.com\"/><image href=\"data:image/png;base64,AAAA\"/></svg>"
+    );
+}
+
+#[test]
+fn bound_xlink_uses_and_missing_targets_are_kept() {
+    let output = clean(
+        r##"<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"><g id="a">label<use xlink:href="#missing"/></g><use xlink:href="#a"/></svg>"##,
+    );
+
+    assert_eq!(
+        output,
+        r##"<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"><g id="a">label<use xlink:href="#missing"/></g><use xlink:href="#a"/></svg>"##
+    );
+}

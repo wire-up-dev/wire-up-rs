@@ -198,3 +198,30 @@ async fn an_owner_translation_of_the_required_message_reaches_category_names(app
         .await
         .assert_invalid_messages(&[("name.en", "Please fill in the name.")]);
 }
+
+#[laravel::test]
+async fn category_names_are_limited_and_matched_once_per_category(app: Application) {
+    let editor = user_with_abilities(&["categories.view", "categories.edit"]).await;
+    update!(Locale::query().filter(Locale::code.eq("fr")) { active: true })
+        .await
+        .unwrap();
+    localization::flush_locales().await;
+    let news = categories::create(&BTreeMap::from([
+        ("en".to_owned(), "News".to_owned()),
+        ("fr".to_owned(), "Newsletter".to_owned()),
+    ]))
+    .await
+    .unwrap();
+
+    app.put(format!("/admin/categories/{}", news.id))
+        .acting_as(&editor)
+        .from(&format!("/admin/categories/{}/edit", news.id))
+        .json(json!({ "name": { "en": "n".repeat(256) } }))
+        .await
+        .assert_invalid_messages(&[("name.en", "The name field must not be greater than 255 characters.")]);
+
+    assert_eq!(
+        categories::matching("News", 5).await.unwrap(),
+        vec![(news.id, "News".to_owned())]
+    );
+}

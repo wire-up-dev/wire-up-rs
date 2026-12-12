@@ -122,7 +122,7 @@ pub async fn assert_public(url: &str) -> Result<(), UrlError> {
 pub async fn get(url: &str, timeout_seconds: i64, max_bytes: u64) -> Result<Fetched, UrlError> {
     let mut url = parse(url)?;
 
-    for redirects in 0.. {
+    for _ in 0..=MAX_REDIRECTS {
         let addresses = public_addresses(&url).await?;
         let mut request = client::get(url.as_str())
             .header("accept-encoding", "identity")
@@ -142,9 +142,6 @@ pub async fn get(url: &str, timeout_seconds: i64, max_bytes: u64) -> Result<Fetc
         let response = request.stream().await.map_err(|_| UrlError::Unreachable)?;
 
         if response.redirect() {
-            if redirects == MAX_REDIRECTS {
-                return Err(UrlError::TooManyRedirects);
-            }
             let location = response.header("location").ok_or(UrlError::Invalid)?;
             url = parse(url.join(location).map_err(|_| UrlError::Invalid)?.as_str())?;
             continue;

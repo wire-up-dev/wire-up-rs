@@ -93,6 +93,44 @@ async fn the_history_lists_saved_versions_with_who_made_them(app: Application) {
 }
 
 #[laravel::test]
+async fn the_history_names_agents_the_system_and_removed_people(app: Application) {
+    let editor = user_with("editor").await;
+    let page = titled("First draft").await;
+    let gone = user_with("author").await;
+    revision_of(&page, "agent", None, 6, json!({})).await;
+    revision_of(&page, "system", None, 5, json!({})).await;
+    revision_of(&page, "editor", Some(&editor), 4, json!({})).await;
+    revision_of(&page, "editor", Some(&editor), 3, json!({})).await;
+    revision_of(&page, "editor", Some(&gone), 2, json!({})).await;
+    revision_of(&page, "editor", None, 1, json!({})).await;
+    User::query().filter(User::id.eq(gone.id)).delete().await.unwrap();
+
+    let history: Value = app
+        .get(format!("/admin/pages/{}/revisions", page.id))
+        .acting_as(&editor)
+        .await
+        .json();
+    let authors: Vec<&str> = history
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| entry["author"].as_str().unwrap())
+        .collect();
+
+    assert_eq!(
+        authors,
+        [
+            "Someone",
+            "Someone",
+            editor.name.as_str(),
+            editor.name.as_str(),
+            "System",
+            "AI agent"
+        ]
+    );
+}
+
+#[laravel::test]
 async fn the_history_needs_the_edit_ability(app: Application) {
     let page = titled("First draft").await;
     let role = Role::factory()
@@ -298,4 +336,33 @@ async fn a_record_version_restores_without_removed_fields_or_its_stock(app: Appl
         .await
         .assert_ok()
         .assert_json_count(1);
+}
+
+#[laravel::test]
+async fn restored_values_of_another_shape_become_text_and_defaults(app: Application) {
+    let editor = user_with("editor").await;
+    let page = titled("Current").await;
+    let older = revision_of(
+        &page,
+        "editor",
+        None,
+        1,
+        json!({
+            "title": { "en": 42 },
+            "description": { "en": null },
+            "blocks": [{ "type": "divider", "content": "not an object" }],
+        }),
+    )
+    .await;
+
+    let response = app
+        .get(format!("/admin/pages/{}/edit?restore={}", page.id, older.id))
+        .acting_as(&editor)
+        .await;
+    let inertia = response.assert_inertia();
+    inertia
+        .equals("form.title.en", "42")
+        .equals("form.description.en", "")
+        .equals("blocks.0.type", "divider");
+    assert!(inertia.prop("blocks.0.content").unwrap().is_object());
 }

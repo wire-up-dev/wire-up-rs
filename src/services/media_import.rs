@@ -13,13 +13,6 @@ pub struct ImportFile {
     pub bytes: u64,
 }
 
-pub fn root() -> std::io::Result<PathBuf> {
-    let root = laravel::config().app.storage_path("app/import");
-    std::fs::create_dir_all(&root)?;
-
-    root.canonicalize()
-}
-
 pub fn files(root: &Path, extension: Option<&str>) -> std::io::Result<Vec<ImportFile>> {
     let extension = extension
         .map(|extension| extension.trim_start_matches('.').to_lowercase())

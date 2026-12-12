@@ -42,6 +42,67 @@ fn local_files_are_typed_by_their_bytes_or_extension() {
     assert_eq!(local_mime("song.mp3", b"ID3").as_deref(), Some("audio/mpeg"));
     assert_eq!(local_mime("page.jpg", b"<html>").as_deref(), None);
     assert_eq!(local_mime("archive", b"data").as_deref(), None);
+    assert_eq!(
+        local_mime("logo.svg", b"not markup yet").as_deref(),
+        Some("image/svg+xml")
+    );
+    assert_eq!(local_mime("clip.heics", b"zzzz").as_deref(), None);
+    assert_eq!(local_mime("clip.heifs", b"zzzz").as_deref(), None);
+    assert_eq!(
+        local_mime("x", &encoded(ImageFormat::Png)).as_deref(),
+        Some("image/png")
+    );
+    assert_eq!(
+        local_mime("x", &encoded(ImageFormat::Gif)).as_deref(),
+        Some("image/gif")
+    );
+    assert_eq!(
+        local_mime("x", b"RIFF\x24\x00\x00\x00WEBPVP8 \x18\x00\x00\x00").as_deref(),
+        Some("image/webp")
+    );
+    assert_eq!(
+        local_mime("x", b"\0\0\0\x18ftypheic\0\0\0\0mif1heic").as_deref(),
+        Some("image/heic")
+    );
+    assert_eq!(
+        local_mime("x", b"\0\0\0\x18ftypavif\0\0\0\0mif1avif").as_deref(),
+        Some("image/avif")
+    );
+}
+
+#[test]
+fn remote_files_are_typed_by_their_bytes() {
+    let cases: [(&[u8], Option<&str>, &str); 8] = [
+        (&jpeg(), Some("image/jpeg"), "jpg"),
+        (&encoded(ImageFormat::Png), Some("image/png"), "png"),
+        (&encoded(ImageFormat::Gif), Some("image/gif"), "gif"),
+        (
+            b"RIFF\x24\x00\x00\x00WEBPVP8 \x18\x00\x00\x00",
+            Some("image/webp"),
+            "webp",
+        ),
+        (b"%PDF-1.7", Some("application/pdf"), "pdf"),
+        (b"\0\0\0\x14ftypqt  \0\0\0\0", Some("video/quicktime"), "mov"),
+        (b"\0\0\0\x18ftypisom\0\0\0\0", Some("video/mp4"), "mp4"),
+        (b"plain text", None, "bin"),
+    ];
+
+    for (bytes, mime_type, extension) in cases {
+        assert_eq!(media_import::sniff(bytes), mime_type);
+        assert_eq!(
+            media_import::extension_for(mime_type.unwrap_or("text/plain")),
+            extension
+        );
+    }
+}
+
+fn encoded(format: ImageFormat) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    image::RgbaImage::from_pixel(2, 2, image::Rgba([1, 2, 3, 255]))
+        .write_to(&mut Cursor::new(&mut bytes), format)
+        .unwrap();
+
+    bytes
 }
 
 #[test]
@@ -52,6 +113,7 @@ fn the_import_folder_lists_nested_files_and_skips_hidden_ones() {
     write(&root, ".DS_Store", b"x");
     write(&root, ".cache/hidden.png", b"x");
     write(&root, "docs/guide.pdf", b"%PDF");
+    std::os::unix::fs::symlink(root.join("logo.svg"), root.join("link.svg")).unwrap();
 
     assert_eq!(
         media_import::files(&root, None).unwrap(),
