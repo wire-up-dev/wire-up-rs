@@ -227,6 +227,14 @@ async fn social_links_keep_only_filled_valid_urls(app: Application) {
 
     assert_eq!(stored("social").await, json!({ "github": "https://github.com/acme" }));
     assert_eq!(stored("social_icon_variant").await, json!("outline"));
+
+    app.get("/admin/settings/social")
+        .acting_as(&editor)
+        .await
+        .assert_inertia()
+        .equals("form.links.github", "https://github.com/acme")
+        .equals("form.links.x", "")
+        .equals("form.variant", "outline");
 }
 
 #[laravel::test]
@@ -462,4 +470,119 @@ async fn identity_cookie_consent_and_menus_open_in_the_requested_language(app: A
             .assert_inertia()
             .equals("locale", "en");
     }
+}
+
+#[laravel::test]
+async fn design_limits_fonts_credits_and_custom_css(app: Application) {
+    let editor = editor().await;
+
+    app.put("/admin/settings/design")
+        .acting_as(&editor)
+        .json(design(json!({
+            "heading_font": "custom",
+            "heading_font_custom": "A".repeat(61),
+            "body_font": "custom",
+            "body_font_custom": "",
+            "footer_credit": "C".repeat(81),
+            "footer_credit_url": format!("https://acme.test/{}", "a".repeat(255)),
+            "custom_css": "x".repeat(50_001),
+        })))
+        .await
+        .assert_invalid_messages(&[
+            ("heading_font_custom", "Keep the font name under 60 characters."),
+            ("body_font_custom", "Enter the Google font name for the body."),
+            ("footer_credit", "Keep the credit under 80 characters."),
+            ("footer_credit_url", "Use a web address under 255 characters."),
+            ("custom_css", "Keep the custom CSS under 50,000 characters."),
+        ]);
+    assert_eq!(stored("custom_css").await, Value::Null);
+}
+
+#[laravel::test]
+async fn a_preset_theme_saves_switches_sent_as_numbers_or_text(app: Application) {
+    let editor = editor().await;
+
+    app.put("/admin/settings/design")
+        .acting_as(&editor)
+        .json(design(
+            json!({ "theme_dark": 1, "header_sticky": "on", "page_transitions": "0" }),
+        ))
+        .await
+        .assert_redirect();
+
+    assert_eq!(stored("theme").await, json!("default"));
+    assert_eq!(stored("theme_dark").await, json!("on"));
+    assert_eq!(stored("header_sticky").await, json!(true));
+    assert_eq!(stored("page_transitions").await, json!(false));
+    assert_eq!(stored("colors").await, Value::Null);
+}
+
+#[laravel::test]
+async fn general_settings_need_a_homepage_and_keep_unchanged_languages_quiet(app: Application) {
+    let editor = editor().await;
+    let home = Page::factory().published().create().await.unwrap();
+    update!(Locale::query().filter(Locale::code.eq("fr")) { endonym: None::<String> })
+        .await
+        .unwrap();
+
+    app.get("/admin/settings/general")
+        .acting_as(&editor)
+        .await
+        .assert_inertia()
+        .satisfies("locales", |locales: Vec<Value>| {
+            let labels: Vec<&str> = locales.iter().map(|locale| locale["label"].as_str().unwrap()).collect();
+            labels.contains(&"French") && labels.contains(&"English (English)")
+        });
+
+    app.put("/admin/settings/general")
+        .acting_as(&editor)
+        .json(json!({ "languages": ["en"], "currency": "EUR" }))
+        .await
+        .assert_invalid_messages(&[("home_page_id", "Select a homepage.")]);
+
+    app.put("/admin/settings/general")
+        .acting_as(&editor)
+        .json(json!({ "languages": ["en", "en"], "home_page_id": home.id, "currency": "EUR" }))
+        .await
+        .assert_redirect();
+
+    assert_eq!(active_codes().await, ["en"]);
+    let languages_logged = Activity::query()
+        .filter(Activity::event.eq("settings.languages_updated"))
+        .count()
+        .await
+        .unwrap();
+    assert_eq!(languages_logged, 0);
+}
+
+#[laravel::test]
+async fn identity_titles_are_limited_to_120_characters(app: Application) {
+    let editor = editor().await;
+
+    app.put("/admin/settings/identity")
+        .acting_as(&editor)
+        .json(json!({ "title": { "en": "T".repeat(121) } }))
+        .await
+        .assert_invalid_messages(&[("title.en", "The title may not exceed 120 characters.")]);
+}
+
+#[laravel::test]
+async fn saved_cookie_notice_text_is_shown_and_long_messages_are_refused(app: Application) {
+    let editor = editor().await;
+    settings::set([("cookie_consent_accept".to_owned(), json!({ "en": "Fine by me" }))])
+        .await
+        .unwrap();
+
+    app.get("/admin/settings/cookie-consent")
+        .acting_as(&editor)
+        .await
+        .assert_inertia()
+        .equals("form.accept.en", "Fine by me")
+        .equals("form.decline.en", "Decline");
+
+    app.put("/admin/settings/cookie-consent")
+        .acting_as(&editor)
+        .json(json!({ "message": { "en": format!("<p>{}</p>", "m".repeat(1001)) } }))
+        .await
+        .assert_invalid_messages(&[("message.en", "The message may not exceed 1000 characters.")]);
 }

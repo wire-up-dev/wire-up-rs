@@ -318,3 +318,34 @@ async fn an_update_state_without_a_time_is_never_called_stalled(_: Application) 
     assert_eq!(state.status, "pending");
     assert_eq!(state.tag.as_deref(), Some("v99.0.0"));
 }
+
+#[laravel::test]
+async fn update_now_without_an_offered_release_queues_nothing(app: Application) {
+    let queue = queue::fake();
+    let owner = owner().await;
+
+    app.post("/admin/settings/updates/run")
+        .acting_as(&owner)
+        .await
+        .assert_redirect();
+
+    assert_eq!(updates::state().await.status, "idle");
+    queue.assert_nothing_pushed();
+}
+
+#[laravel::test]
+async fn switching_automatic_updates_off_says_so(app: Application) {
+    let owner = owner().await;
+    settings::update([("auto_update".to_owned(), json!(true))])
+        .await
+        .unwrap();
+
+    let response = app
+        .put("/admin/settings/updates/auto")
+        .acting_as(&owner)
+        .json(json!({ "enabled": false }))
+        .await;
+
+    assert_eq!(response.session("toast").unwrap()["text"], "Automatic updates are off.");
+    assert!(!SiteSettings::current().await.unwrap().flag("auto_update", true));
+}

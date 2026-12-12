@@ -187,3 +187,77 @@ async fn full_access_and_system_roles_keep_their_abilities(app: Application) {
     assert!(Role::find(owner_role.id).await.unwrap().unwrap().abilities.0.is_empty());
     assert!(Role::find(member.id).await.unwrap().unwrap().abilities.0.is_empty());
 }
+
+#[laravel::test]
+async fn adding_or_removing_roles_needs_those_abilities(app: Application) {
+    let keeper = custom("Keeper", &["roles.view", "roles.edit", "pages.view"]).await;
+    let actor = user_with(&keeper).await;
+    let spare = custom("Spare", &["pages.view"]).await;
+
+    let mut adding = rows_except(&[]).await;
+    adding.push(json!({ "id": null, "name": "Readers", "abilities": ["pages.view"] }));
+    app.put("/admin/settings/roles")
+        .acting_as(&actor)
+        .json(json!({ "roles": adding }))
+        .await
+        .assert_forbidden();
+
+    app.put("/admin/settings/roles")
+        .acting_as(&actor)
+        .json(json!({ "roles": rows_except(&[spare.id]).await }))
+        .await
+        .assert_forbidden();
+
+    assert!(Role::find(spare.id).await.unwrap().is_some());
+    assert_eq!(Role::query().filter(Role::name.eq("Readers")).count().await.unwrap(), 0);
+}
+
+#[laravel::test]
+async fn a_role_with_access_you_lack_cannot_be_removed(app: Application) {
+    let manager = custom("Manager", &["roles.view", "roles.edit", "roles.delete"]).await;
+    let actor = user_with(&manager).await;
+    let powerful = custom("Powerful", &["users.delete"]).await;
+
+    app.put("/admin/settings/roles")
+        .acting_as(&actor)
+        .json(json!({ "roles": rows_except(&[powerful.id]).await }))
+        .await
+        .assert_invalid_messages(&[("roles", NOT_HELD)]);
+
+    assert!(Role::find(powerful.id).await.unwrap().is_some());
+}
+
+#[laravel::test]
+async fn custom_role_abilities_change_and_new_keys_never_clash(app: Application) {
+    let admin = user_with(&preset("admin").await).await;
+    preset("editor").await;
+    let writers = custom("Writers", &["pages.view"]).await;
+    let mut rows = rows_except(&[]).await;
+    for role in &mut rows {
+        if role["id"] == writers.id {
+            role["abilities"] = json!(["pages.view", "pages.edit"]);
+        }
+    }
+    rows.push(json!({ "id": null, "name": "Editor", "abilities": [] }));
+
+    app.put("/admin/settings/roles")
+        .acting_as(&admin)
+        .json(json!({ "roles": rows }))
+        .await
+        .assert_redirect();
+
+    assert_eq!(
+        Role::find(writers.id).await.unwrap().unwrap().abilities.0,
+        ["pages.edit", "pages.view"]
+    );
+    assert_eq!(
+        Role::query()
+            .filter(Role::key.eq("editor-2"))
+            .first()
+            .await
+            .unwrap()
+            .unwrap()
+            .name,
+        "Editor"
+    );
+}

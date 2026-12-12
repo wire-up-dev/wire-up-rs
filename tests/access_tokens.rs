@@ -209,3 +209,78 @@ async fn people_revoke_only_their_own_tokens(app: Application) {
 
     assert_eq!(AccessToken::query().count().await.unwrap(), 0);
 }
+
+#[laravel::test]
+async fn a_token_needs_a_name(app: Application) {
+    remote_mcp(true).await;
+    let admin = user_with("admin").await;
+
+    app.post("/admin/account/tokens")
+        .acting_as(&admin)
+        .from("/admin/account/security")
+        .form([
+            ("name", "   "),
+            ("access", "edit"),
+            ("days", "30"),
+            ("password", "password"),
+        ])
+        .await
+        .assert_invalid_messages(&[("name", "The name field is required.")]);
+    assert_eq!(AccessToken::query().count().await.unwrap(), 0);
+}
+
+#[laravel::test]
+async fn each_token_gets_a_hundred_and_twenty_requests_a_minute(app: Application) {
+    remote_mcp(true).await;
+    let admin = user_with("admin").await;
+    let plain_text = token_for(&admin).await;
+    let token = AccessToken::query().first().await.unwrap().unwrap();
+    let limit = laravel::rate_limit::Limit::per_minute(120);
+    for _ in 0..120 {
+        laravel::rate_limit::hit(&format!("mcp-token:{}", token.id), limit)
+            .await
+            .unwrap();
+    }
+
+    app.post("/mcp")
+        .header("authorization", format!("Bearer {plain_text}"))
+        .await
+        .assert_status(429)
+        .assert_header_present("retry-after");
+    assert_eq!(AccessToken::find(token.id).await.unwrap().unwrap().last_used_at, None);
+}
+
+#[laravel::test]
+async fn last_use_is_recorded_at_most_once_a_minute(app: Application) {
+    remote_mcp(true).await;
+    let admin = user_with("admin").await;
+    let bearer = format!("Bearer {}", token_for(&admin).await);
+    let used = async || {
+        AccessToken::query()
+            .first()
+            .await
+            .unwrap()
+            .unwrap()
+            .last_used_at
+            .unwrap()
+    };
+
+    app.post("/mcp")
+        .header("authorization", &bearer)
+        .await
+        .assert_status(501);
+    let first = used().await;
+    app.travel(30.seconds());
+    app.post("/mcp")
+        .header("authorization", &bearer)
+        .await
+        .assert_status(501);
+    assert_eq!(used().await, first);
+
+    app.travel(31.seconds());
+    app.post("/mcp")
+        .header("authorization", &bearer)
+        .await
+        .assert_status(501);
+    assert!(used().await > first);
+}

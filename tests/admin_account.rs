@@ -1,6 +1,7 @@
 use app::http::handlers::account::TWO_FACTOR_ON;
 use app::http::handlers::admin_account::PROFILE_SAVED;
-use app::models::{Role, User};
+use app::models::{Passkey, Role, User};
+use app::services::access_tokens::{self, TokenAccess};
 use app::services::{settings, two_factor};
 use laravel::http::client::Attachment;
 use laravel::model::create;
@@ -211,4 +212,57 @@ async fn signing_out_from_the_admin_reloads_the_page(app: Application) {
         .await
         .assert_status(409)
         .assert_header_contains("X-Inertia-Location", "/login");
+}
+
+#[laravel::test]
+async fn the_security_page_lists_passkeys_and_tokens(app: Application) {
+    let owner = owner().await;
+    settings::set([("remote_mcp_enabled".to_owned(), json!(true))])
+        .await
+        .unwrap();
+    create!(Passkey {
+        user_id: owner.id,
+        name: "Work laptop",
+        credential_id: "credential-1",
+        credential: json!({}),
+    })
+    .await
+    .unwrap();
+    access_tokens::create(&owner, "Agent", TokenAccess::Edit, 30)
+        .await
+        .unwrap();
+
+    app.get("/admin/account/security")
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .has_count("passkeys", 1)
+        .equals("passkeys.0.name", "Work laptop")
+        .equals("passkeys.0.last_used_at", Value::Null)
+        .has_count("tokens.list", 1)
+        .equals("tokens.list.0.name", "Agent")
+        .equals("tokens.list.0.access", "edit")
+        .equals("tokens.list.0.expired", false);
+}
+
+#[laravel::test]
+async fn a_new_theme_keeps_the_rest_of_the_users_metadata(app: Application) {
+    let owner = owner().await;
+    let mut owner = fresh(&owner).await;
+    laravel::model::update!(owner {
+        metadata: Some(json!({ "appearance": "light", "sidebar": "collapsed" }))
+    })
+    .await
+    .unwrap();
+
+    app.put("/admin/account/appearance")
+        .acting_as(&owner)
+        .form([("appearance", "dark")])
+        .await
+        .assert_redirect();
+
+    assert_eq!(
+        fresh(&owner).await.metadata,
+        Some(json!({ "appearance": "dark", "sidebar": "collapsed" }))
+    );
 }

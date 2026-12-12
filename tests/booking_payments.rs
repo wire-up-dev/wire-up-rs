@@ -748,3 +748,36 @@ async fn lapsed_holds_are_left_to_stripe_while_it_is_connected(app: Application)
     assert_eq!(booking_actions::release_lapsed_holds().await.unwrap(), 0);
     assert_eq!(reload(&booking).await.status, BookingStatus::PendingPayment);
 }
+
+#[laravel::test]
+async fn the_visitor_is_told_when_stripe_cannot_take_the_payment(app: Application) {
+    setup(&app);
+    open_booking_hours().await;
+    connect_stripe().await;
+    let massage = service(true).await;
+    let block = booking_block(&[&massage]).await;
+    let _http = fake_stripe(vec![(
+        "POST",
+        "/v1/checkout/sessions",
+        500,
+        json!({ "error": { "message": "Stripe is down" } }),
+    )]);
+    let _mail = mail::fake();
+    let started = site_forms::started_token();
+    app.travel(5.seconds());
+
+    app.post(format!("/booking/{}", block.id))
+        .json(json!({
+            "service": massage.id,
+            "start": "2026-11-18T10:00:00Z",
+            "name": "Ada",
+            "email": "ada@example.com",
+            "timezone": "UTC",
+            "website": "",
+            "started": started,
+        }))
+        .await
+        .assert_invalid_messages(&[("form", "Payment is not available right now. Please try again later.")]);
+
+    assert_eq!(Booking::query().sole().await.unwrap().status, BookingStatus::Expired);
+}

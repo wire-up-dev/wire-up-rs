@@ -385,3 +385,77 @@ async fn deleting_a_file_clears_its_cached_variants(app: Application) {
     assert!(!cache.exists());
     disk.assert_missing(&source).await;
 }
+
+#[laravel::test]
+async fn unused_files_can_be_listed_on_their_own(app: Application) {
+    let editor = staff().await;
+    let used = media("image", "used.jpg").await;
+    let spare = media("image", "spare.jpg").await;
+    let page = Page::factory().create().await.unwrap();
+    Mediable::factory()
+        .for_(Mediable::mediable, &page)
+        .for_(Mediable::media, &used)
+        .state(|item, _| item.role("cover").locale("en"))
+        .create()
+        .await
+        .unwrap();
+
+    let unused = app.get("/admin/media?usage=unused").acting_as(&editor).await;
+    assert_eq!(ids(&unused.json()), vec![spare.id]);
+    app.get("/admin/media/lookup?etag=")
+        .acting_as(&editor)
+        .await
+        .assert_json_path("media", Value::Null);
+}
+
+#[laravel::test]
+async fn missing_files_are_not_found_and_zips_skip_them(app: Application) {
+    let disk = storage::fake("public").unwrap();
+    let editor = staff().await;
+    let gone = media("document", "gone.txt").await;
+    let unnamed = Media::factory()
+        .state(|media, _| media.r#type("document").source("media/README").filename(None::<String>))
+        .create()
+        .await
+        .unwrap();
+    let dotted = Media::factory()
+        .state(|media, _| media.r#type("document").source("media/dotted").filename(".env"))
+        .create()
+        .await
+        .unwrap();
+    disk.put(&unnamed.source, "readme").await.unwrap();
+    disk.put(&dotted.source, "example").await.unwrap();
+
+    app.get(format!("/admin/media/download?ids={}", gone.id))
+        .acting_as(&editor)
+        .await
+        .assert_not_found();
+    app.get(format!("/admin/media/{}/file", gone.id))
+        .acting_as(&editor)
+        .await
+        .assert_not_found();
+
+    let zip = app
+        .get(format!(
+            "/admin/media/download?ids={},{},{}",
+            gone.id, unnamed.id, dotted.id
+        ))
+        .acting_as(&editor)
+        .await;
+    zip.assert_ok();
+    let text = zip.text();
+    assert!(text.contains("README") && text.contains(".env"), "zip entries");
+    assert!(!text.contains("gone.txt"));
+
+    let inline = app
+        .get(format!("/admin/media/{}/file", unnamed.id))
+        .acting_as(&editor)
+        .await;
+    inline.assert_ok().assert_header("x-robots-tag", "noindex");
+    assert!(
+        !inline
+            .header("content-disposition")
+            .unwrap_or_default()
+            .contains("attachment")
+    );
+}

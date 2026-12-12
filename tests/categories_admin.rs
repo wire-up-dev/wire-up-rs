@@ -225,3 +225,38 @@ async fn category_names_are_limited_and_matched_once_per_category(app: Applicati
         vec![(news.id, "News".to_owned())]
     );
 }
+
+#[laravel::test]
+async fn categories_sort_by_last_change_and_an_empty_list_is_fine(app: Application) {
+    let viewer = user_with_abilities(&["categories.view"]).await;
+
+    app.get("/admin/categories")
+        .acting_as(&viewer)
+        .await
+        .assert_inertia()
+        .has_count("categories.data", 0);
+
+    let mut older = category("Older").await;
+    update!(older {
+        updated_at: laravel::now() - laravel::time::ToSpan::days(2)
+    })
+    .await
+    .unwrap();
+    category("Newer").await;
+    let names = async |direction: &str| -> Vec<String> {
+        app.get(format!("/admin/categories?sort=updated_at&direction={direction}"))
+            .acting_as(&viewer)
+            .await
+            .assert_inertia()
+            .prop("categories.data")
+            .unwrap()
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|row| row["name"].as_str().unwrap().to_owned())
+            .collect()
+    };
+
+    assert_eq!(names("asc").await, ["Older", "Newer"]);
+    assert_eq!(names("desc").await, ["Newer", "Older"]);
+}

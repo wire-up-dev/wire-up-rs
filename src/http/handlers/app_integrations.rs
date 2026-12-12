@@ -17,42 +17,6 @@ const SLACK_PREFIX: &str = "https://hooks.slack.com/";
 const SLACK_PLACEHOLDER: &str = "https://hooks.slack.com/services/…";
 const CODE_LIMIT: usize = 50_000;
 
-pub struct Card {
-    pub key: &'static str,
-    pub disconnects: &'static [&'static str],
-}
-
-pub const CARDS: [Card; 6] = [
-    Card {
-        key: "pexels",
-        disconnects: &["pexels_api_key"],
-    },
-    Card {
-        key: "google-analytics",
-        disconnects: &[
-            "google_analytics_id",
-            "google_analytics_property_id",
-            "google_analytics_credentials",
-        ],
-    },
-    Card {
-        key: "google-maps",
-        disconnects: &["google_maps_api_key"],
-    },
-    Card {
-        key: "slack",
-        disconnects: &["slack_webhook_url"],
-    },
-    Card {
-        key: "turnstile",
-        disconnects: &["turnstile_site_key", "turnstile_secret_key"],
-    },
-    Card {
-        key: "newsletter",
-        disconnects: &["newsletter_provider", "newsletter_api_key", "newsletter_list_id"],
-    },
-];
-
 pub fn last_four(saved: &str) -> String {
     if saved.is_empty() {
         return String::new();
@@ -480,7 +444,15 @@ pub async fn test_google_analytics(
 }
 
 pub async fn disconnect_google_analytics(auth: Auth<User>) -> laravel::Result<Redirect> {
-    disconnect(auth, "google-analytics").await
+    disconnect(
+        auth,
+        &[
+            "google_analytics_id",
+            "google_analytics_property_id",
+            "google_analytics_credentials",
+        ],
+    )
+    .await
 }
 
 #[laravel::input]
@@ -741,40 +713,35 @@ pub async fn newsletter_test(provider: &str, api_key: &str, list_id: &str) -> Re
     }
 }
 
-async fn disconnect(auth: Auth<User>, key: &str) -> laravel::Result<Redirect> {
+async fn disconnect(auth: Auth<User>, keys: &[&str]) -> laravel::Result<Redirect> {
     authorize(&auth, "settings.edit").await?;
-    let card = CARDS
-        .iter()
-        .find(|card| card.key == key)
-        .ok_or_else(|| laravel::abort(404))?;
-    settings::update(
-        card.disconnects
-            .iter()
-            .map(|setting| ((*setting).to_owned(), json!(""))),
-    )
-    .await?;
+    settings::update(keys.iter().map(|setting| ((*setting).to_owned(), json!("")))).await?;
 
     Ok(Redirect::back().with("toast", toast(t("Disconnected.").await, "success", None)))
 }
 
 pub async fn disconnect_pexels(auth: Auth<User>) -> laravel::Result<Redirect> {
-    disconnect(auth, "pexels").await
+    disconnect(auth, &["pexels_api_key"]).await
 }
 
 pub async fn disconnect_google_maps(auth: Auth<User>) -> laravel::Result<Redirect> {
-    disconnect(auth, "google-maps").await
+    disconnect(auth, &["google_maps_api_key"]).await
 }
 
 pub async fn disconnect_slack(auth: Auth<User>) -> laravel::Result<Redirect> {
-    disconnect(auth, "slack").await
+    disconnect(auth, &["slack_webhook_url"]).await
 }
 
 pub async fn disconnect_turnstile(auth: Auth<User>) -> laravel::Result<Redirect> {
-    disconnect(auth, "turnstile").await
+    disconnect(auth, &["turnstile_site_key", "turnstile_secret_key"]).await
 }
 
 pub async fn disconnect_newsletter(auth: Auth<User>) -> laravel::Result<Redirect> {
-    disconnect(auth, "newsletter").await
+    disconnect(
+        auth,
+        &["newsletter_provider", "newsletter_api_key", "newsletter_list_id"],
+    )
+    .await
 }
 
 #[laravel::input]

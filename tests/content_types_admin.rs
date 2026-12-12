@@ -1,8 +1,9 @@
-use app::models::{Activity, FieldType, Media, Mediable, Record, RecordType, Redirect, Role, Slug, User};
+use app::localization;
+use app::models::{Activity, FieldType, Locale, Media, Mediable, Record, RecordType, Redirect, Role, Slug, User};
 use app::services::record_type_presets::{self as presets, label_in};
 use app::services::record_types;
 use laravel::db::Json;
-use laravel::model::{MorphType, create};
+use laravel::model::{MorphType, create, update};
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
@@ -405,4 +406,110 @@ async fn saving_content_types_again_logs_only_real_changes(app: Application) {
     assert!(RecordType::find(events.id).await.unwrap().unwrap().admin_only);
     assert!(Media::find(brochure.id).await.unwrap().unwrap().is_private);
     assert_eq!(record_type_events("record_type.updated").await, 1);
+}
+
+#[laravel::test]
+async fn every_content_type_and_field_value_is_checked(app: Application) {
+    let editor = user_with_abilities(&["settings.view", "settings.edit"]).await;
+    RecordType::factory()
+        .state(|record_type, _| record_type.key("project").slug_prefix("work"))
+        .create()
+        .await
+        .unwrap();
+    let mut long_name = kind(None, "", &"N".repeat(256), "", vec![]);
+    long_name["translations"] = json!({ "fr": "F".repeat(256) });
+    let mut bad_field = field("Bad Key", "text", &"L".repeat(256));
+    bad_field["help"] = json!("h".repeat(501));
+    bad_field["record_type"] = json!("ghost");
+    bad_field["placement"] = json!("floating");
+
+    app.put("/admin/settings/content-types")
+        .acting_as(&editor)
+        .json(json!({ "types": [
+            long_name,
+            kind(None, "", "Long prefix", &"p".repeat(256), vec![]),
+            kind(None, "", "Taken", "work", vec![field("", "text", "Unnamed"), bad_field]),
+        ] }))
+        .await
+        .assert_invalid_messages(&[
+            (
+                "types.0.name",
+                "The name field must not be greater than 255 characters.",
+            ),
+            (
+                "types.0.translations.fr",
+                "The name field must not be greater than 255 characters.",
+            ),
+            ("types.0.slug_prefix", "The URL prefix field is required."),
+            (
+                "types.1.slug_prefix",
+                "The URL prefix field must not be greater than 255 characters.",
+            ),
+            ("types.2.slug_prefix", "That URL prefix is already in use."),
+            ("types.2.fields.0.key", "The Unnamed key field is required."),
+            (
+                "types.2.fields.1.key",
+                "Field keys must start with a letter and use lowercase letters, numbers and underscores.",
+            ),
+            (
+                "types.2.fields.1.label",
+                "The label field must not be greater than 255 characters.",
+            ),
+            (
+                "types.2.fields.1.help",
+                "The help field must not be greater than 500 characters.",
+            ),
+            (
+                "types.2.fields.1.record_type",
+                "Choose a saved content type to link to.",
+            ),
+            ("types.2.fields.1.placement", "The selected placement is invalid."),
+        ]);
+    assert_eq!(types().await.len(), 1);
+}
+
+#[laravel::test]
+async fn link_fields_and_loosely_typed_flags_are_stored(app: Application) {
+    let editor = user_with_abilities(&["settings.view", "settings.edit"]).await;
+    let mut link = field("offers", "relationship", "Offers");
+    link["record_type"] = json!("service");
+    link["multiple"] = json!("true");
+    link["required"] = json!(1);
+    let mut choice = field("size", "select", "Size");
+    choice["options"] = json!("Small\n\n Large \n");
+    choice["column"] = json!("1");
+    let mut services = kind(None, "service", "Services", "services", vec![]);
+    services.as_object_mut().unwrap().remove("translations");
+
+    app.put("/admin/settings/content-types")
+        .acting_as(&editor)
+        .json(json!({ "types": [
+            services,
+            kind(None, "", "Packages", "packages", vec![link, choice]),
+        ] }))
+        .await
+        .assert_redirect();
+
+    let fields = types().await[1].field_list();
+    assert_eq!(fields[0]["record_type"], "service");
+    assert_eq!(fields[0]["multiple"], true);
+    assert_eq!(fields[0]["required"], true);
+    assert_eq!(fields[1]["options"], json!(["Small", "Large"]));
+    assert_eq!(fields[1]["column"], true);
+    assert!(fields[1].get("record_type").is_none());
+}
+
+#[laravel::test]
+async fn other_active_languages_are_offered_for_type_names(app: Application) {
+    let viewer = user_with_abilities(&["settings.view"]).await;
+    update!(Locale::query().filter(Locale::code.eq("fr")) { active: true })
+        .await
+        .unwrap();
+    localization::flush_locales().await;
+
+    app.get("/admin/settings/content-types")
+        .acting_as(&viewer)
+        .await
+        .assert_inertia()
+        .equals("extra_locales", json!([{ "code": "fr", "name": "French" }]));
 }

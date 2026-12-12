@@ -893,3 +893,70 @@ async fn only_pending_orders_are_cancelled_and_manual_ones_skip_stripe(_app: App
     assert_eq!(stock_of(&record).await, Some(1));
     assert_eq!(reload(&paid).await.status, OrderStatus::Paid);
 }
+
+#[laravel::test]
+async fn orders_sort_by_reference(app: Application) {
+    let owner = owner().await;
+    paid("BBBB0002").await;
+    paid("AAAA0001").await;
+
+    let ascending = app
+        .get("/admin/orders?sort=reference&direction=asc")
+        .acting_as(&owner)
+        .await;
+    assert_eq!(references(&ascending), ["AAAA0001", "BBBB0002"]);
+    let descending = app
+        .get("/admin/orders?sort=reference&direction=desc")
+        .acting_as(&owner)
+        .await;
+    assert_eq!(references(&descending), ["BBBB0002", "AAAA0001"]);
+    let oldest_first = app.get("/admin/orders?direction=asc").acting_as(&owner).await;
+    assert_eq!(references(&oldest_first).len(), 2);
+}
+
+#[laravel::test]
+async fn a_refund_amount_sent_as_a_number_is_checked_against_what_is_left(app: Application) {
+    connect_stripe().await;
+    let http = fake_stripe(vec![refunds_ok()]);
+    let owner = owner().await;
+    let order = refundable(None).await;
+
+    app.post(format!("/admin/orders/{}/refund", order.id))
+        .acting_as(&owner)
+        .json(json!({ "amount": 30.01 }))
+        .await
+        .assert_invalid_messages(&[("amount", "Enter an amount up to what is left to refund.")]);
+    assert!(sent(&http, "POST", "/v1/refunds").is_empty());
+
+    let response = app
+        .post(format!("/admin/orders/{}/refund", order.id))
+        .acting_as(&owner)
+        .json(json!({ "amount": 5 }))
+        .await;
+    assert_eq!(toast(&response), "Refund issued.");
+    assert_eq!(reload(&order).await.refunded_amount, 500);
+}
+
+#[laravel::test]
+async fn shop_settings_drop_repeated_countries_take_numeric_prices_and_limit_rate_names(app: Application) {
+    let owner = owner().await;
+
+    app.put("/admin/settings/shop")
+        .acting_as(&owner)
+        .json(json!({ "rates": [{ "name": "n".repeat(101), "amount": 4 }] }))
+        .await
+        .assert_invalid_messages(&[("rates.0.name", "Keep the rate name under 100 characters.")]);
+
+    app.put("/admin/settings/shop")
+        .acting_as(&owner)
+        .json(json!({
+            "countries": ["CA", "CA", "US"],
+            "rates": [{ "name": "Courier", "amount": 7.5 }],
+        }))
+        .await
+        .assert_redirect();
+
+    let settings = SiteSettings::current().await.unwrap();
+    assert_eq!(shop::shipping_countries(&settings), ["CA", "US"]);
+    assert_eq!(shop::shipping_rates(&settings)[0].amount, "7.5");
+}

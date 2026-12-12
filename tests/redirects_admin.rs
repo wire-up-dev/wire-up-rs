@@ -244,3 +244,58 @@ fn csv_rows_read_semicolons_quotes_and_a_byte_order_mark() {
         ]
     );
 }
+
+#[laravel::test]
+async fn an_import_needs_a_file_and_logs_nothing_when_nothing_changes(app: Application) {
+    let editor = user_with_abilities(&["settings.view", "settings.edit"]).await;
+
+    app.post("/admin/redirects/import")
+        .acting_as(&editor)
+        .from("/admin/redirects")
+        .await
+        .assert_invalid_messages(&[("csv", "Choose a CSV file.")]);
+
+    let imported = app
+        .post("/admin/redirects/import")
+        .acting_as(&editor)
+        .from("/admin/redirects")
+        .attach("csv", Attachment::from_data(b"/,/home\n".to_vec(), "redirects.txt"))
+        .await;
+    imported.assert_redirect_to("/admin/redirects");
+    assert_eq!(imported.session("redirect_import_summary").unwrap()["added"], json!(0));
+    assert_eq!(Redirect::query().count().await.unwrap(), 0);
+    assert_eq!(Activity::query().count().await.unwrap(), 0);
+}
+
+#[laravel::test]
+async fn deleting_a_redirect_that_is_already_gone_logs_nothing(app: Application) {
+    let editor = user_with_abilities(&["settings.view", "settings.edit"]).await;
+
+    let response = app.delete("/admin/redirects/999999").acting_as(&editor).await;
+
+    assert_eq!(response.session("toast").unwrap()["text"], "Redirect deleted.");
+    assert_eq!(Activity::query().count().await.unwrap(), 0);
+}
+
+#[laravel::test]
+async fn an_import_refuses_big_files_odd_text_and_too_many_rows(app: Application) {
+    let editor = user_with_abilities(&["settings.view", "settings.edit"]).await;
+    let import = |contents: Vec<u8>| {
+        app.post("/admin/redirects/import")
+            .acting_as(&editor)
+            .from("/admin/redirects")
+            .attach("csv", Attachment::from_data(contents, "redirects.csv"))
+    };
+
+    import(vec![b' '; 2 * 1024 * 1024 + 1])
+        .await
+        .assert_invalid_messages(&[("csv", "The CSV file can be up to 2 MB.")]);
+    import(vec![0xff, 0xfe, b'/', b'a'])
+        .await
+        .assert_invalid_messages(&[("csv", "Save the CSV file with UTF-8 text and try again.")]);
+    let rows: String = (0..5001).map(|index| format!("/old-{index},/new\n")).collect();
+    import(rows.into_bytes())
+        .await
+        .assert_invalid_messages(&[("csv", "Import up to 5,000 redirects at a time.")]);
+    assert_eq!(Redirect::query().count().await.unwrap(), 0);
+}

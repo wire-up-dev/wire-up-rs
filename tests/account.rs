@@ -2,11 +2,12 @@ use app::http::handlers::account::{
     ALREADY_VERIFIED, CODE_INVALID, DETAILS_SAVED, NOT_WHILE_IMPERSONATING, PASSWORD_INCORRECT, PASSWORD_UPDATED,
     TWO_FACTOR_OFF, TWO_FACTOR_ON, VERIFICATION_SENT,
 };
-use app::models::{Activity, Role, User};
+use app::models::{Activity, Passkey, Role, User};
 use app::services::two_factor;
 use laravel::hash;
 use laravel::model::create;
 use laravel::testing::prelude::*;
+use serde_json::json;
 use totp_rs::{Builder, Secret};
 
 async fn member() -> User {
@@ -229,4 +230,111 @@ async fn resending_verification_says_when_the_address_is_already_verified(app: A
         .await
         .assert_redirect()
         .assert_session_has("status", VERIFICATION_SENT);
+}
+
+#[laravel::test]
+async fn every_account_change_is_refused_while_viewing_as_someone_else(app: Application) {
+    let admin = create!(User::factory().role(&Role::preset("admin").await.unwrap()) {})
+        .await
+        .unwrap();
+    let member = member().await;
+    let started = app
+        .post(format!("/admin/users/{}/impersonate", member.id))
+        .acting_as(&admin)
+        .await;
+
+    for path in [
+        "/account/details",
+        "/account/password",
+        "/account/two-factor",
+        "/account/two-factor/confirm",
+        "/account/two-factor/cancel",
+        "/account/two-factor/disable",
+        "/account/two-factor/recovery-codes",
+        "/account/two-factor/recovery-codes/regenerate",
+        "/account/billing",
+    ] {
+        app.post(path)
+            .with_cookies_from(&started)
+            .from("/account")
+            .form([
+                ("name", "Changed"),
+                ("email", "changed@example.com"),
+                ("current_password", "password"),
+                ("password", "password"),
+                ("password_confirmation", "password"),
+                ("code", "000000"),
+            ])
+            .await
+            .assert_redirect_to("/account")
+            .assert_session_has("warning", NOT_WHILE_IMPERSONATING);
+    }
+
+    let unchanged = fresh(&member).await;
+    assert_eq!(unchanged.name, "Mia Member");
+    assert!(unchanged.two_factor_secret.is_none());
+}
+
+#[laravel::test]
+async fn cancelling_two_factor_setup_drops_only_an_unconfirmed_secret(app: Application) {
+    let member = member().await;
+    app.post("/account/two-factor").acting_as(&member).await;
+    let pending = fresh(&member).await;
+
+    app.post("/account/two-factor/cancel")
+        .acting_as(&pending)
+        .from("/account")
+        .await
+        .assert_redirect_to("/account");
+    assert!(fresh(&member).await.two_factor_secret.is_none());
+
+    app.post("/account/two-factor").acting_as(&member).await;
+    let pending = fresh(&member).await;
+    app.post("/account/two-factor/confirm")
+        .acting_as(&pending)
+        .form([("code", current_code(&pending).as_str())])
+        .await;
+    let enabled = fresh(&member).await;
+
+    app.post("/account/two-factor/cancel")
+        .acting_as(&enabled)
+        .from("/account")
+        .await
+        .assert_redirect_to("/account");
+    assert!(fresh(&member).await.has_enabled_two_factor());
+}
+
+#[laravel::test]
+async fn keeping_the_same_email_keeps_it_verified(app: Application) {
+    let member = member().await;
+
+    app.post("/account/details")
+        .acting_as(&member)
+        .from("/account")
+        .form([("name", "Mia M."), ("email", member.email.to_uppercase().as_str())])
+        .await
+        .assert_session_has("status", DETAILS_SAVED);
+
+    let saved = fresh(&member).await;
+    assert_eq!(saved.name, "Mia M.");
+    assert!(saved.email_verified_at.is_some());
+}
+
+#[laravel::test]
+async fn the_account_page_lists_the_members_passkeys(app: Application) {
+    let member = member().await;
+    create!(Passkey {
+        user_id: member.id,
+        name: "Work laptop",
+        credential_id: "credential-1",
+        credential: json!({}),
+    })
+    .await
+    .unwrap();
+
+    app.get("/account")
+        .acting_as(&member)
+        .await
+        .assert_ok()
+        .assert_see("Work laptop");
 }

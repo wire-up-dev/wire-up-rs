@@ -1,12 +1,14 @@
+use app::localization;
 use app::models::{
-    Activity, Booking, BookingActor, BookingClaim, BookingStatus, Order, OrderStatus, Record, RecordType, Role, User,
+    Activity, Booking, BookingActor, BookingClaim, BookingStatus, Locale, Order, OrderStatus, Record, RecordType, Role,
+    User,
 };
 use app::services::booking_actions;
 use app::services::booking_messages::BookingUpdate;
 use app::services::settings;
 use laravel::db::Json;
 use laravel::mail;
-use laravel::model::create;
+use laravel::model::{create, update};
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel::time::{Timestamp, ToSpan};
@@ -697,4 +699,139 @@ async fn an_expired_booking_is_kept_while_its_checkout_could_still_be_paid(app: 
         .await
         .assert_redirect();
     assert!(reload(&expired).await.is_none());
+}
+
+#[laravel::test]
+async fn adding_a_booking_checks_the_service_length_and_details(app: Application) {
+    app.travel_to(at("2026-11-16 08:00"));
+    open_booking_hours().await;
+    let owner = owner().await;
+    let service = bookable_service().await;
+
+    app.post("/admin/bookings")
+        .json(json!({
+            "service": (service.id + 100).to_string(),
+            "day": "2026-11-18",
+            "time": "9:00",
+            "name": "N".repeat(121),
+            "email": format!("{}@example.com", "a".repeat(250)),
+            "phone": "5".repeat(41),
+            "notes": "n".repeat(2001),
+        }))
+        .acting_as(&owner)
+        .await
+        .assert_invalid_messages(&[
+            ("service", "Select a service."),
+            ("time", "Enter the time as hours and minutes, like 14:30."),
+            ("duration", "Enter a length in minutes."),
+            ("name", "The name must not be longer than 120 characters."),
+            ("email", "The email must not be longer than 255 characters."),
+            ("phone", "The phone must not be longer than 40 characters."),
+            ("notes", "The notes must not be longer than 2000 characters."),
+        ]);
+    app.post("/admin/bookings")
+        .json(json!({ "service": "", "day": "2026-11-18", "time": "10:00", "duration": "725" }))
+        .acting_as(&owner)
+        .await
+        .assert_invalid_messages(&[("duration", "Enter a length from 5 to 720 minutes.")]);
+    let added = app
+        .post("/admin/bookings")
+        .json(json!({ "service": service.id.to_string(), "day": "2026-11-18", "time": "10:00" }))
+        .acting_as(&owner)
+        .await;
+    assert_eq!(toast(&added), "Booking added.");
+    assert_eq!(Booking::query().sole().await.unwrap().service_name, "Coaching call");
+}
+
+#[laravel::test]
+async fn times_skipped_by_a_clock_change_are_refused(app: Application) {
+    app.travel_to(at("2026-03-01 08:00"));
+    settings::set([("booking_timezone".to_owned(), json!("America/Toronto"))])
+        .await
+        .unwrap();
+    let owner = owner().await;
+    let gap = "That time doesn’t exist on that day because the clocks change.";
+
+    app.post("/admin/bookings")
+        .json(json!({ "service": "", "day": "2026-03-08", "time": "02:30", "duration": 30 }))
+        .acting_as(&owner)
+        .await
+        .assert_invalid_messages(&[("time", gap)]);
+    let booking = booking("Ada", "2026-03-05 15:00").await;
+    app.post(format!("/admin/bookings/{}/move", booking.id))
+        .json(json!({ "day": "2026-03-08", "time": "02:15" }))
+        .acting_as(&owner)
+        .await
+        .assert_invalid_messages(&[("time", gap)]);
+    assert_eq!(Booking::query().count().await.unwrap(), 1);
+}
+
+#[laravel::test]
+async fn the_list_offers_services_and_the_booking_page_shows_its_language(app: Application) {
+    app.travel_to(at("2026-11-16 08:00"));
+    let owner = owner().await;
+    let service = bookable_service().await;
+    let untitled_type = service.record_type_id;
+    Record::factory()
+        .published()
+        .state(move |record, _| record.record_type_id(untitled_type).data(Some(json!({}))))
+        .create()
+        .await
+        .unwrap();
+    update!(Locale::query().filter(Locale::code.eq("fr")) { active: true })
+        .await
+        .unwrap();
+    localization::flush_locales().await;
+    let short = create!(Booking::factory().starting(at("2026-11-18 10:00"), 1) { locale: "fr" })
+        .await
+        .unwrap();
+
+    let list = app.get("/admin/bookings").acting_as(&owner).await;
+    let titles: Vec<Value> = list
+        .assert_inertia()
+        .prop("services")
+        .unwrap()
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|option| option["title"].clone())
+        .collect();
+    assert_eq!(titles, [json!("Coaching call"), json!("Untitled")]);
+
+    app.get(format!("/admin/bookings/{}", short.id))
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .equals("booking.length", "1 minute")
+        .equals("booking.locale", "FR");
+}
+
+#[laravel::test]
+async fn availability_settings_explain_bad_end_times_breaks_and_missing_closed_days(app: Application) {
+    let owner = owner().await;
+
+    app.put("/admin/settings/bookings")
+        .json(json!({
+            "timezone": "UTC",
+            "hours": { "2": [{ "start": "09:00", "end": "17:03" }] },
+            "interval": "30",
+            "buffer": [],
+            "notice": 24,
+            "days_ahead": 60,
+            "cutoff": 24,
+            "reminder": 24,
+            "closed": [{ "from": "", "to": "" }],
+        }))
+        .acting_as(&owner)
+        .await
+        .assert_invalid_messages(&[
+            (
+                "hours.2.0.end",
+                "Use an end time on a 5-minute step, like 17:00, or 24:00 for midnight.",
+            ),
+            ("buffer", "Select a break length."),
+            ("closed.0.from", "Pick the first closed day."),
+            ("closed.0.to", "Pick the last closed day."),
+        ]);
+    assert!(settings::uncached(&["booking_hours"]).await.unwrap().is_empty());
 }

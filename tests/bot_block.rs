@@ -2,6 +2,8 @@ use app::http::middleware::bot_block::{self, MONITOR_HEADER};
 use app::models::Redirect;
 use laravel::testing::prelude::*;
 
+mod support;
+
 const VISITOR: [u8; 4] = [8, 8, 8, 8];
 
 fn guarded_app() -> Application {
@@ -95,4 +97,32 @@ fn probes_match_paths_case_insensitively_after_decoding() {
     for path in ["/", "/about", "/blog/php-tips", "/media/photo.webp", "/admin/pages"] {
         assert!(!bot_block::is_probe(path), "{path} should pass");
     }
+}
+
+#[laravel::test(app = guarded_app)]
+async fn a_block_is_logged_with_the_address_and_length(app: Application) {
+    let logs = support::capture_logs();
+
+    app.get("/wp-login.php").with_ip([8, 8, 4, 4]).await.assert_forbidden();
+
+    assert_eq!(logs.lines_containing("Blocked IP 8.8.4.4 for 600 seconds").len(), 1);
+}
+
+#[laravel::test(app = guarded_app)]
+async fn ipv6_visitors_are_blocked_unless_local_or_mapped_from_a_local_address(app: Application) {
+    let public: [u16; 8] = [0x2001, 0x4860, 0, 0, 0, 0, 0, 0x8888];
+    let mapped_local: [u16; 8] = [0, 0, 0, 0, 0, 0xffff, 0xc0a8, 0x0105];
+    let unique_local: [u16; 8] = [0xfd00, 0, 0, 0, 0, 0, 0, 1];
+
+    app.get("/wp-login.php").with_ip(public).await.assert_forbidden();
+    app.get("/wp-login.php").with_ip(mapped_local).await.assert_not_found();
+    app.get("/wp-login.php")
+        .header("cf-connecting-ip", "::ffff:192.168.1.5")
+        .await
+        .assert_not_found();
+    app.get("/wp-login.php")
+        .header("cf-connecting-ip", "::ffff:8.8.4.4")
+        .await
+        .assert_forbidden();
+    app.get("/wp-login.php").with_ip(unique_local).await.assert_not_found();
 }

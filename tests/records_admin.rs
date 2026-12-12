@@ -2,11 +2,13 @@ use std::collections::BTreeMap;
 
 use app::models::behaviours::Content;
 use app::models::{
-    Activity, Category, ContentStatus, HasCategories, HasSlugs, HasTranslations, Media, Mediable, Record, RecordType,
-    Role, Translation, User,
+    Activity, Block, Category, ContentStatus, HasCategories, HasSlugs, HasTranslations, Media, Mediable,
+    PublishingStatus, Record, RecordType, Role, Translation, User,
 };
+use app::services::content_actions;
 use app::services::csv_export;
-use laravel::model::{MorphType, create};
+use app::services::settings;
+use laravel::model::{MorphType, create, update};
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel::time::ToSpan;
@@ -924,4 +926,262 @@ async fn duplicating_an_untitled_record_copies_its_media(app: Application) {
         .unwrap();
     assert_eq!(copied.len(), 1);
     assert_eq!((copied[0].role.as_deref(), copied[0].position), (Some("photo"), 3));
+}
+
+#[laravel::test]
+async fn the_records_list_filters_translated_values_status_and_shows_thumbnails(app: Application) {
+    let posters = record_type(
+        "posters",
+        false,
+        json!([
+            { "key": "mood", "type": "select", "label": { "en": "Mood" }, "translatable": true, "filterable": true, "options": ["calm", "loud"] },
+            { "key": "photo", "type": "photo", "label": { "en": "Photo" } },
+        ]),
+    )
+    .await;
+    let editor = user_with("editor").await;
+    let calm = record(&posters, "Calm", json!({ "mood": { "en": "calm" } })).await;
+    let loud = record(&posters, "Loud", json!({ "mood": { "en": "loud" } })).await;
+    content_actions::set_status(
+        &mut Record::find(loud.id).await.unwrap().unwrap(),
+        PublishingStatus::Draft,
+    )
+    .await
+    .unwrap();
+    let photo = Media::factory().create().await.unwrap();
+    Mediable::factory()
+        .for_(Mediable::mediable, &calm)
+        .for_(Mediable::media, &photo)
+        .state(|item, _| item.role("photo").locale("en"))
+        .create()
+        .await
+        .unwrap();
+
+    let filtered = app.get("/admin/records/posters?f[mood]=calm").acting_as(&editor).await;
+    let page = filtered.assert_inertia();
+    page.has_count("records.data", 1).equals("records.data.0.title", "Calm");
+    let thumbnail = page
+        .prop("records.data.0.thumbnail")
+        .unwrap()
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert!(thumbnail.contains("w=200"), "{thumbnail}");
+
+    app.get("/admin/records/posters?status=draft")
+        .acting_as(&editor)
+        .await
+        .assert_inertia()
+        .has_count("records.data", 1)
+        .equals("records.data.0.title", "Loud")
+        .equals("records.data.0.thumbnail", Value::Null);
+}
+
+#[laravel::test]
+async fn the_records_list_sorts_by_last_update_both_ways(app: Application) {
+    let products = record_type("products", false, json!([])).await;
+    let editor = user_with("editor").await;
+    let mut older = record(&products, "Older", json!({})).await;
+    record(&products, "Newer", json!({})).await;
+    update!(older {
+        updated_at: laravel::now() - 2.days()
+    })
+    .await
+    .unwrap();
+
+    app.get("/admin/records/products?sort=updated_at&direction=desc")
+        .acting_as(&editor)
+        .await
+        .assert_inertia()
+        .equals("records.data.0.title", "Newer")
+        .equals("records.data.1.title", "Older");
+    app.get("/admin/records/products?sort=updated_at&direction=asc")
+        .acting_as(&editor)
+        .await
+        .assert_inertia()
+        .equals("records.data.0.title", "Older");
+}
+
+#[laravel::test]
+async fn the_record_editor_offers_custom_menus_and_draft_links(app: Application) {
+    let products = record_type("products", false, json!([])).await;
+    let editor = user_with("editor").await;
+    let mut lamp = record(&products, "Lamp", json!({})).await;
+    content_actions::set_status(&mut lamp, PublishingStatus::Draft)
+        .await
+        .unwrap();
+    settings::set(vec![(
+        "menus".to_owned(),
+        json!([{ "key": "header" }, { "key": "docs", "name": "Docs" }]),
+    )])
+    .await
+    .unwrap();
+
+    let response = app
+        .get(format!("/admin/records/products/{}/edit", lamp.id))
+        .acting_as(&editor)
+        .await;
+    let page = response.assert_inertia();
+    page.equals("menus", json!([{ "key": "docs", "label": "Docs" }]));
+    let link = page.prop("draft_links.en").unwrap().as_str().unwrap().to_owned();
+    assert!(link.contains("/products/lamp?expires="), "{link}");
+}
+
+#[laravel::test]
+async fn saving_a_record_refuses_a_stale_version_and_stores_blocks(app: Application) {
+    let products = record_type("products", false, json!([])).await;
+    let editor = user_with("editor").await;
+    let lamp = record(&products, "Lamp", json!({})).await;
+    let mut stale = editor_form(&lamp, json!({})).await;
+    stale["version"] = json!("outdated");
+
+    app.put(format!("/admin/records/products/{}", lamp.id))
+        .json(stale)
+        .acting_as(&editor)
+        .await
+        .assert_invalid_messages(&[(
+            "version",
+            "This was changed after you opened it. Reload to see the latest version.",
+        )]);
+
+    let mut form = editor_form(&lamp, json!({})).await;
+    form["blocks"] = json!([{
+        "id": null,
+        "type": "rich-text",
+        "content": { "heading": { "en": "Made to order" }, "body": { "en": "<p>Body</p>" } },
+    }]);
+    app.put(format!("/admin/records/products/{}", lamp.id))
+        .json(form)
+        .from(&format!("/admin/records/products/{}/edit", lamp.id))
+        .acting_as(&editor)
+        .await
+        .assert_redirect_back_without_errors();
+
+    let blocks = Block::query()
+        .filter(Block::blockable_id.eq(lamp.id) & Block::blockable_type.eq(MorphType::of::<Record>()))
+        .get()
+        .await
+        .unwrap();
+    assert_eq!(blocks.len(), 1);
+    assert_eq!(blocks[0].r#type, "rich-text");
+}
+
+#[laravel::test]
+async fn bulk_publishing_skips_live_items_and_categories_are_checked(app: Application) {
+    let products = record_type("products", false, json!([])).await;
+    let editor = user_with("editor").await;
+    let live = record(&products, "Live", json!({})).await;
+    let mut draft = record(&products, "Draft", json!({})).await;
+    content_actions::set_status(&mut draft, PublishingStatus::Draft)
+        .await
+        .unwrap();
+    let category = Category::factory().create().await.unwrap();
+    create!(Translation {
+        translatable_type: MorphType::of::<Category>(),
+        translatable_id: category.id,
+        locale: "en",
+        key: "name",
+        body: "Sale",
+    })
+    .await
+    .unwrap();
+    let ids = json!([live.id, draft.id]);
+
+    let published = app
+        .post("/admin/records/products/bulk")
+        .json(json!({ "action": "publish", "ids": ids }))
+        .acting_as(&editor)
+        .await;
+    assert_eq!(toast(&published), "1 item published.");
+    assert_eq!(
+        Record::find(draft.id).await.unwrap().unwrap().status,
+        ContentStatus::Published
+    );
+
+    let unpublish_one = app
+        .post("/admin/records/products/bulk")
+        .json(json!({ "action": "unpublish", "ids": [draft.id] }))
+        .acting_as(&editor)
+        .await;
+    assert_eq!(toast(&unpublish_one), "1 item unpublished.");
+    let unpublished = app
+        .post("/admin/records/products/bulk")
+        .json(json!({ "action": "unpublish", "ids": ids }))
+        .acting_as(&editor)
+        .await;
+    assert_eq!(toast(&unpublished), "1 item unpublished.");
+
+    app.post("/admin/records/products/bulk")
+        .json(json!({ "action": "category", "ids": ids, "category_id": category.id + 99 }))
+        .acting_as(&editor)
+        .await
+        .assert_invalid_messages(&[("category_id", "Choose a category.")]);
+    app.post("/admin/records/products/bulk")
+        .json(json!({ "action": "category", "ids": [live.id], "category_id": category.id }))
+        .acting_as(&editor)
+        .await;
+    let again = app
+        .post("/admin/records/products/bulk")
+        .json(json!({ "action": "category", "ids": ids, "category_id": category.id }))
+        .acting_as(&editor)
+        .await;
+    assert_eq!(toast(&again), "1 item added to Sale.");
+
+    app.post("/admin/records/products/bulk")
+        .json(json!({ "action": "archive", "ids": ids }))
+        .acting_as(&editor)
+        .await
+        .assert_status(422);
+}
+
+#[laravel::test]
+async fn admin_only_exports_skip_publishing_columns_and_list_categories(app: Application) {
+    let leads = record_type("leads", true, json!([])).await;
+    let editor = user_with("editor").await;
+    let lead = record(&leads, "Ada", json!({})).await;
+    let category = Category::factory().create().await.unwrap();
+    create!(Translation {
+        translatable_type: MorphType::of::<Category>(),
+        translatable_id: category.id,
+        locale: "en",
+        key: "name",
+        body: "Warm",
+    })
+    .await
+    .unwrap();
+    content_actions::add_to_category(&mut Record::find(lead.id).await.unwrap().unwrap(), category.id)
+        .await
+        .unwrap();
+
+    let csv = app.get("/admin/records/leads/export").acting_as(&editor).await.text();
+    let lines: Vec<&str> = csv.trim_end().split('\n').collect();
+
+    assert_eq!(lines[0], "\u{feff}Title,Categories,\"Last updated\"");
+    assert!(lines[1].starts_with("Ada,Warm,"), "{}", lines[1]);
+}
+
+#[laravel::test]
+async fn a_preview_in_another_language_borrows_the_existing_title_row(app: Application) {
+    let shop = shop_type().await;
+    let editor = user_with("editor").await;
+    let chair = record(&shop, "Chair", json!({ "subtitle": { "en": "Oak" } })).await;
+    update!(app::models::Locale::query().filter(app::models::Locale::code.eq("fr")) { active: true })
+        .await
+        .unwrap();
+    app::localization::flush_locales().await;
+
+    let url = open_record_preview(
+        &app,
+        &editor,
+        &chair,
+        json!({ "locale": "fr", "title": { "fr": "Chaise" } }),
+    )
+    .await;
+
+    app.get(&url)
+        .acting_as(&editor)
+        .await
+        .assert_ok()
+        .assert_see("<title>Chaise");
+    assert_eq!(chair.translation("title").await.unwrap(), "Chair");
 }

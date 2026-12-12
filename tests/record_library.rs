@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use app::models::{ContentStatus, HasSlugs, HasTranslations, Record, RecordType, Role, User};
+use app::models::{ContentStatus, HasSlugs, HasTranslations, Media, Mediable, Record, RecordType, Role, User};
 use laravel::db::Json;
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -154,4 +154,38 @@ async fn page_editors_see_public_types_but_not_admin_only_ones(app: Application)
         .acting_as(&page_editor)
         .await
         .assert_not_found();
+}
+
+#[laravel::test]
+async fn types_with_a_photo_field_show_a_thumbnail(app: Application) {
+    let posters = RecordType::factory()
+        .state(|record_type, _| {
+            record_type.key("posters".to_owned()).fields(Some(json!([
+                { "key": "photo", "type": "photo", "label": { "en": "Photo" } },
+            ])))
+        })
+        .create()
+        .await
+        .unwrap();
+    let staff = user_with_abilities(&["records.posters.view"]).await;
+    let framed = record(&posters, "Framed", "").await;
+    record(&posters, "Bare", "").await;
+    let photo = Media::factory().create().await.unwrap();
+    Mediable::factory()
+        .for_(Mediable::mediable, &framed)
+        .for_(Mediable::media, &photo)
+        .state(|item, _| item.role("photo").locale("en"))
+        .create()
+        .await
+        .unwrap();
+
+    let listed = app
+        .get(format!("/admin/record-library?type={}", posters.id))
+        .acting_as(&staff)
+        .await
+        .json();
+
+    assert_eq!(titles(&listed), vec!["Bare", "Framed"]);
+    assert_eq!(listed["items"][0]["thumbnail"], Value::Null);
+    assert!(listed["items"][1]["thumbnail"].as_str().unwrap().contains("w=200"));
 }

@@ -45,13 +45,13 @@ async fn refuse(message: &str, status: StatusCode) -> Response {
 }
 
 async fn too_many_requests(seconds: u64) -> Response {
-    let seconds = seconds.max(1).to_string();
-    let message = localization::t(TOO_MANY).await.replace(":seconds", &seconds);
+    let seconds = seconds.max(1);
+    let message = localization::t(TOO_MANY)
+        .await
+        .replace(":seconds", &seconds.to_string());
     let mut response = Json(json!({ "error": message })).into_response();
     *response.status_mut() = StatusCode::TOO_MANY_REQUESTS;
-    if let Ok(value) = seconds.parse() {
-        response.headers_mut().insert("retry-after", value);
-    }
+    response.headers_mut().insert("retry-after", seconds.into());
     response
 }
 
@@ -67,11 +67,11 @@ async fn resolve(request: &Request) -> laravel::Result<Option<(AccessToken, User
         return Ok(None);
     }
 
-    let Some(user) = User::find(token.user_id).await? else {
+    let Some(user) = User::find(token.user_id).await?.filter(|user| user.active) else {
         return Ok(None);
     };
 
-    if user.active && user.can_access_admin().await? && user.may("mcp.use").await? {
+    if user.can_access_admin().await? && user.may("mcp.use").await? {
         return Ok(Some((token, user)));
     }
 

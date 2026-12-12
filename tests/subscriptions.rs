@@ -795,3 +795,30 @@ async fn a_subscription_without_a_product_is_listed_by_a_generic_name(_app: Appl
         vec![json!({ "name": "Subscription", "status": "Renews automatically" })]
     );
 }
+
+#[laravel::test]
+async fn subscribing_is_not_available_while_viewing_as_someone_else(app: Application) {
+    connect_stripe().await;
+    let http = fake_stripe(subscription_checkout());
+    let (record, _) = subscription_record("Monthly").await;
+    let admin = create!(User::factory().role(&Role::preset("admin").await.unwrap()) {})
+        .await
+        .unwrap();
+    let user = member(None).await;
+    let started = app
+        .post(format!("/admin/users/{}/impersonate", user.id))
+        .acting_as(&admin)
+        .await;
+
+    app.post(format!("/subscribe/{}", record.id))
+        .with_cookies_from(&started)
+        .from("/studio-membership")
+        .await
+        .assert_redirect_to("/studio-membership")
+        .assert_session_has(
+            "warning",
+            "This is not available while you view the site as someone else.",
+        );
+
+    http.assert_nothing_sent();
+}

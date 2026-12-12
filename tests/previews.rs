@@ -306,3 +306,53 @@ async fn records_without_an_address_have_no_preview_link(_app: Application) {
 
     assert!(record_preview_url(&record, None).await.is_err());
 }
+
+#[laravel::test]
+async fn a_home_page_not_published_in_a_language_is_not_found_there(app: Application) {
+    update!(Locale::query().filter(Locale::code.eq("fr")) { active: true })
+        .await
+        .unwrap();
+    localization::flush_locales().await;
+    let home = page("Home", ContentStatus::Published, json!({ "published_locales": ["en"] })).await;
+    settings::set(vec![("home_page_id".to_owned(), json!(home.id))])
+        .await
+        .unwrap();
+
+    app.get("/").await.assert_ok().assert_see("Home");
+    app.get("/fr").await.assert_not_found();
+}
+
+#[laravel::test]
+async fn record_indexes_and_unpublished_records_have_no_markdown(app: Application) {
+    let projects = record_type("projects", true).await;
+    update!(RecordType::query().filter(RecordType::id.eq(projects.id)) { has_index_page: true })
+        .await
+        .unwrap();
+    record(&projects, "Bridge", ContentStatus::Draft, json!({})).await;
+    record(&projects, "Tower", ContentStatus::Published, json!({})).await;
+
+    app.get("/projects").await.assert_ok().assert_see("Tower");
+    app.get("/projects")
+        .header("accept", "text/markdown")
+        .await
+        .assert_not_found();
+    app.get("/projects/bridge")
+        .acting_as(&staff().await)
+        .header("accept", "text/markdown")
+        .await
+        .assert_not_found();
+}
+
+#[test]
+fn query_strings_are_decoded_like_a_form() {
+    assert_eq!(
+        app::http::handlers::site::parse_query("q=caf%C3%A9+au+lait&bad=%zz&end=%4&flag&&x=%41"),
+        vec![
+            ("q".to_owned(), "café au lait".to_owned()),
+            ("bad".to_owned(), "%zz".to_owned()),
+            ("end".to_owned(), "%4".to_owned()),
+            ("flag".to_owned(), String::new()),
+            ("x".to_owned(), "A".to_owned()),
+        ]
+    );
+}

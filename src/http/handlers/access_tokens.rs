@@ -54,9 +54,6 @@ pub async fn store(
     }
 
     let name = form.name.trim();
-    if name.is_empty() {
-        invalid!(name => localization::t_with("The :attribute field is required.", &[("attribute", "name")]).await);
-    }
     let Some(access) = TokenAccess::parse(&form.access) else {
         invalid!(access => localization::t("The selected access is invalid.").await);
     };

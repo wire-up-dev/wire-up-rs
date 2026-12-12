@@ -1,9 +1,10 @@
 use app::jobs::SubscribeToNewsletter;
+use app::localization;
 use app::models::behaviours::{BlockInput, HasBlocks};
-use app::models::{Activity, Page, Role, Submission, User};
+use app::models::{Activity, HasTranslations, Locale, Page, Role, Submission, User};
 use app::services::settings;
 use laravel::db::Json;
-use laravel::model::create;
+use laravel::model::{create, update};
 use laravel::queue;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
@@ -209,7 +210,15 @@ async fn opening_a_message_marks_it_read_and_shows_every_field(app: Application)
             json!({ "color": "red", "icon": "x-mark", "label": "Not added to Kit", "error": "Bad key", "failed": true }),
         );
 
-    assert!(reload(&submission).await.read_at.is_some());
+    let first_read = reload(&submission).await.read_at;
+    assert!(first_read.is_some());
+    app.travel(1.hours());
+    app.get(format!("/admin/inbox/{}", submission.id))
+        .acting_as(&editor)
+        .await
+        .assert_inertia()
+        .equals("submission.name", "Ada");
+    assert_eq!(reload(&submission).await.read_at, first_read);
     app.get("/admin/inbox/999999")
         .acting_as(&editor)
         .await
@@ -401,4 +410,133 @@ async fn failed_newsletter_sign_ups_can_be_sent_again(app: Application) {
         .assert_inertia()
         .equals("newsletter.label", "Waiting to be added to Buttondown")
         .equals("newsletter.failed", false);
+}
+
+#[laravel::test]
+async fn the_inbox_sorts_by_name_email_and_oldest_first(app: Application) {
+    let editor = editor().await;
+    message("Ada", "zed@example.com", "Contact").await;
+    app.travel(1.minutes());
+    message("Grace", "amy@example.com", "Contact").await;
+    let names = async |query: &str| -> Vec<String> {
+        app.get(format!("/admin/inbox{query}"))
+            .acting_as(&editor)
+            .await
+            .assert_inertia()
+            .prop("submissions.data")
+            .unwrap()
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|row| row["name"].as_str().unwrap().to_owned())
+            .collect()
+    };
+
+    assert_eq!(names("?sort=name&direction=desc").await, ["Grace", "Ada"]);
+    assert_eq!(names("?sort=email&direction=asc").await, ["Grace", "Ada"]);
+    assert_eq!(names("?sort=email&direction=desc").await, ["Ada", "Grace"]);
+    assert_eq!(names("?sort=created_at&direction=asc").await, ["Ada", "Grace"]);
+}
+
+#[laravel::test]
+async fn a_message_shows_its_page_language_and_newsletter_success(app: Application) {
+    let editor = editor().await;
+    let page = Page::factory().create().await.unwrap();
+    page.store_translations(&std::collections::BTreeMap::from([(
+        "title".to_owned(),
+        std::collections::BTreeMap::from([("en".to_owned(), "Contact us".to_owned())]),
+    )]))
+    .await
+    .unwrap();
+    update!(Locale::query().filter(Locale::code.eq("fr")) { active: true })
+        .await
+        .unwrap();
+    localization::flush_locales().await;
+    let submission = create!(Submission::factory() {
+        page_id: Some(page.id),
+        locale: Some("fr".to_owned()),
+        metadata: Some(json!({
+            "guests": { "label": "Guests", "value": 4, "position": 1 },
+            "blank": { "label": "Blank", "value": "", "position": 2 },
+            "unlabelled": { "label": "", "value": "hidden", "position": 3 },
+            "newsletter": { "provider": "buttondown", "status": "synced", "error": "", "at": "x" },
+        })),
+    })
+    .await
+    .unwrap();
+    let unknown = create!(Submission::factory() {
+        metadata: Some(json!({ "newsletter": { "provider": "pigeon", "status": "pending" } })),
+    })
+    .await
+    .unwrap();
+
+    app.get(format!("/admin/inbox/{}", submission.id))
+        .acting_as(&editor)
+        .await
+        .assert_inertia()
+        .equals("submission.page", json!({ "id": page.id, "title": "Contact us" }))
+        .equals("submission.locale", "FR")
+        .satisfies::<Vec<Value>>("details", |details| {
+            details
+                .iter()
+                .any(|row| row["label"] == "Guests" && row["value"] == "4")
+                && !details
+                    .iter()
+                    .any(|row| row["label"] == "Blank" || row["value"] == "hidden")
+        })
+        .equals(
+            "newsletter",
+            json!({ "color": "green", "icon": "check", "label": "Added to Buttondown", "error": "", "failed": false }),
+        );
+    app.get(format!("/admin/inbox/{}", unknown.id))
+        .acting_as(&editor)
+        .await
+        .assert_inertia()
+        .equals("newsletter.label", "Waiting to be added to your list");
+}
+
+#[laravel::test]
+async fn the_csv_export_names_the_page_each_message_came_from(app: Application) {
+    let editor = editor().await;
+    let page = Page::factory().create().await.unwrap();
+    page.store_translations(&std::collections::BTreeMap::from([(
+        "title".to_owned(),
+        std::collections::BTreeMap::from([("en".to_owned(), "Contact us".to_owned())]),
+    )]))
+    .await
+    .unwrap();
+    for topic in ["Sales", "Support"] {
+        create!(Submission::factory() {
+            page_id: Some(page.id),
+            name: Some(topic.to_owned()),
+            metadata: Some(json!({ "topic": { "label": "Topic", "value": topic, "position": 1 } })),
+        })
+        .await
+        .unwrap();
+    }
+
+    let csv = app.get("/admin/inbox/export").acting_as(&editor).await.text();
+    let lines: Vec<&str> = csv.trim_end().split('\n').collect();
+
+    assert!(lines[0].ends_with(",Topic,Page,Country"), "{}", lines[0]);
+    assert_eq!(lines.len(), 3);
+    assert!(lines[1].ends_with(",\"Contact us\","), "{}", lines[1]);
+}
+
+#[laravel::test]
+async fn unknown_bulk_actions_and_already_deleted_messages_are_handled(app: Application) {
+    let editor = editor().await;
+    let ada = message("Ada", "ada@example.com", "Contact").await;
+
+    app.post("/admin/inbox/bulk")
+        .json(json!({ "action": "archive", "ids": [ada.id] }))
+        .acting_as(&editor)
+        .await
+        .assert_status(422);
+    app.delete("/admin/inbox/999999")
+        .from("/admin/inbox")
+        .acting_as(&editor)
+        .await
+        .assert_redirect_to("/admin/inbox");
+    assert_eq!(Submission::query().count().await.unwrap(), 1);
 }

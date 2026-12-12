@@ -524,3 +524,91 @@ async fn a_saved_copy_state_without_a_status_reads_as_failed(_app: Application) 
         Some(json!({ "status": "failed", "file": "backup.zip", "output": null }))
     );
 }
+
+#[laravel::test]
+async fn off_site_settings_refuse_odd_buckets_long_keys_and_untyped_counts(app: Application) {
+    let owner = owner().await;
+
+    app.put("/admin/settings/backups/offsite")
+        .acting_as(&owner)
+        .json(json!({
+            "enabled": true,
+            "bucket": "my bucket!",
+            "folder": "sites",
+            "access_key": "a".repeat(256),
+            "secret_key": "s".repeat(256),
+            "keep": [7],
+        }))
+        .await
+        .assert_invalid_messages(&[
+            (
+                "bucket",
+                "Enter the bucket name exactly as your storage provider shows it.",
+            ),
+            ("access_key", "The access key ID is too long."),
+            ("secret_key", "The secret access key is too long."),
+            ("keep", "Keep between 1 and 100 copies."),
+        ]);
+    assert_eq!(
+        settings::uncached(&["offsite_bucket"])
+            .await
+            .unwrap()
+            .get("offsite_bucket"),
+        None
+    );
+}
+
+#[laravel::test]
+async fn the_off_site_test_shares_the_integration_test_limit(app: Application) {
+    let owner = owner().await;
+    let _http = laravel::http::client::fake().with(
+        app::services::turnstile::VERIFY_URL,
+        laravel::http::client::response().json(json!({ "success": true })),
+    );
+    for _ in 0..5 {
+        app.post("/admin/settings/integrations/turnstile/test")
+            .json(json!({ "turnstile_secret_key": "0x4AAAsecret" }))
+            .acting_as(&owner)
+            .await
+            .assert_redirect();
+    }
+
+    let limited = app
+        .post("/admin/settings/backups/offsite/test")
+        .acting_as(&owner)
+        .json(json!({
+            "enabled": true,
+            "bucket": "wire-up",
+            "folder": "sites/example",
+            "access_key": "access",
+            "secret_key": "secret-key-1234",
+        }))
+        .await;
+
+    assert_eq!(
+        limited.session("toast").unwrap()["text"],
+        "That’s a lot of tests. Please wait a moment and try again."
+    );
+}
+
+#[laravel::test]
+async fn a_finished_copy_notice_can_be_dismissed_and_retry_needs_a_file(app: Application) {
+    let owner = owner().await;
+    let queue = laravel::queue::fake();
+
+    app.post("/admin/settings/backups/offsite/retry")
+        .acting_as(&owner)
+        .await
+        .assert_redirect();
+    queue.assert_pushed_times::<app::jobs::CopyBackupOffsite>(0);
+
+    offsite_backups::mark_failed("backup-2026-12-10-031500-automatic.zip", "Bucket missing")
+        .await
+        .unwrap();
+    assert!(offsite_backups::state().await.is_some());
+    app.delete("/admin/settings/backups/offsite/state")
+        .acting_as(&owner)
+        .await
+        .assert_redirect();
+    assert!(offsite_backups::state().await.is_none());
+}

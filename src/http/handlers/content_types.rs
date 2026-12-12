@@ -42,7 +42,6 @@ fn prefills(value: &Value) -> Value {
 
 fn placement_value(field: &Value) -> &'static str {
     FieldPlacement::from_value(text(field, "placement"))
-        .or_else(|| FieldType::from_value(text(field, "type")).map(FieldType::default_placement))
         .unwrap_or(FieldPlacement::Sidebar)
         .value()
 }

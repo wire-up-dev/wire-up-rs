@@ -7,8 +7,11 @@ use app::models::{
 };
 use app::services::settings;
 use app::services::site_forms;
+use app::services::turnstile;
 use app::services::{booking_actions, booking_block};
+use laravel::http::client;
 use laravel::model::{create, update};
+use laravel::rate_limit::{self, Limit};
 use laravel::testing::prelude::*;
 use laravel::time::{Timestamp, ToSpan};
 use serde_json::{Map, Value, json};
@@ -510,4 +513,131 @@ async fn booking_at(start: &str) -> Booking {
     booking_actions::claim(&booking).await.unwrap();
 
     booking
+}
+
+#[laravel::test]
+async fn booking_details_have_length_limits_and_need_an_email(app: Application) {
+    app.travel_to(at("2026-11-16 08:00"));
+    open_booking_hours().await;
+    let massage = bookable_service("Massage").await;
+    let (_, block) = booking_page(json!({ "recordIds": [massage.id] })).await;
+    let started = site_forms::started_token();
+    app.travel(5.seconds());
+
+    app.post(format!("/booking/{}", block.id))
+        .json(booking_form(
+            &massage,
+            "2026-11-17T10:00:00Z",
+            &started,
+            json!({ "name": "N".repeat(121), "email": "", "phone": "5".repeat(41), "notes": "n".repeat(2001) }),
+        ))
+        .await
+        .assert_invalid_messages(&[
+            ("name", "The name field must not be greater than 120 characters."),
+            ("email", "The email field is required."),
+            ("phone", "The phone field must not be greater than 40 characters."),
+            ("notes", "The notes field must not be greater than 2000 characters."),
+        ]);
+    app.post(format!("/booking/{}", block.id))
+        .json(booking_form(
+            &massage,
+            "2026-11-17T10:00:00Z",
+            &started,
+            json!({ "email": format!("{}@example.com", "a".repeat(250)) }),
+        ))
+        .await
+        .assert_invalid_messages(&[("email", "The email field must not be greater than 255 characters.")]);
+    app.post(format!("/booking/{}", block.id))
+        .json(booking_form(&massage, "not a time", &started, json!({})))
+        .await
+        .assert_invalid_messages(&[("time", "That time is no longer available.")]);
+    assert_eq!(Booking::query().count().await.unwrap(), 0);
+}
+
+#[laravel::test]
+async fn one_address_gets_five_tries_in_ten_minutes(app: Application) {
+    app.travel_to(at("2026-11-16 08:00"));
+    open_booking_hours().await;
+    let massage = bookable_service("Massage").await;
+    let (_, block) = booking_page(json!({ "recordIds": [massage.id] })).await;
+    let started = site_forms::started_token();
+    app.travel(5.seconds());
+
+    for _ in 0..5 {
+        app.post(format!("/booking/{}", block.id))
+            .json(booking_form(
+                &massage,
+                "2026-11-17T10:00:00Z",
+                &started,
+                json!({ "name": "" }),
+            ))
+            .await
+            .assert_invalid(&["name"]);
+    }
+    app.post(format!("/booking/{}", block.id))
+        .json(booking_form(&massage, "2026-11-17T10:00:00Z", &started, json!({})))
+        .await
+        .assert_invalid_messages(&[("form", "Too many attempts. Please wait a moment and try again.")]);
+    assert_eq!(Booking::query().count().await.unwrap(), 0);
+}
+
+#[laravel::test]
+async fn one_address_can_only_make_ten_free_bookings_an_hour(app: Application) {
+    app.travel_to(at("2026-11-16 08:00"));
+    open_booking_hours().await;
+    let massage = bookable_service("Massage").await;
+    let (_, block) = booking_page(json!({ "recordIds": [massage.id] })).await;
+    let started = site_forms::started_token();
+    for _ in 0..10 {
+        rate_limit::hit("booking-address:10.0.2.1", Limit::per_hour(10))
+            .await
+            .unwrap();
+    }
+    app.travel(5.seconds());
+
+    app.post(format!("/booking/{}", block.id))
+        .json(booking_form(&massage, "2026-11-17T10:00:00Z", &started, json!({})))
+        .with_ip([10, 0, 2, 1])
+        .await
+        .assert_invalid_messages(&[(
+            "form",
+            "Too many bookings were made from here in the last hour. Please try again later.",
+        )]);
+    app.post(format!("/booking/{}", block.id))
+        .json(booking_form(&massage, "2026-11-17T10:00:00Z", &started, json!({})))
+        .with_ip([10, 0, 2, 2])
+        .await
+        .assert_ok();
+    assert_eq!(Booking::query().count().await.unwrap(), 1);
+}
+
+#[laravel::test]
+async fn a_failed_turnstile_check_stops_the_booking(app: Application) {
+    app.travel_to(at("2026-11-16 08:00"));
+    open_booking_hours().await;
+    settings::set([
+        ("turnstile_site_key".to_owned(), json!("site-key")),
+        ("turnstile_secret_key".to_owned(), json!("secret-key")),
+    ])
+    .await
+    .unwrap();
+    let massage = bookable_service("Massage").await;
+    let (_, block) = booking_page(json!({ "recordIds": [massage.id] })).await;
+    let started = site_forms::started_token();
+    let _http = client::fake().with(
+        turnstile::VERIFY_URL,
+        client::response().json(json!({ "success": false })),
+    );
+    app.travel(5.seconds());
+
+    app.post(format!("/booking/{}", block.id))
+        .json(booking_form(
+            &massage,
+            "2026-11-17T10:00:00Z",
+            &started,
+            json!({ "turnstile": "token" }),
+        ))
+        .await
+        .assert_invalid_messages(&[("form", "Please confirm you’re human and try again.")]);
+    assert_eq!(Booking::query().count().await.unwrap(), 0);
 }

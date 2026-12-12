@@ -205,3 +205,91 @@ async fn lucide_icons_are_fetched_once_and_refused_when_unusable(_: Application)
 
     http.assert_sent_count(3);
 }
+
+#[laravel::test]
+async fn every_menu_item_field_is_checked_with_a_friendly_message(app: Application) {
+    let editor = user_with_abilities(&["settings.view", "settings.edit"]).await;
+    let page = Page::factory().published().create().await.unwrap();
+    let _http = client::fake().prevent_stray_requests();
+
+    app.put("/admin/settings/menus")
+        .acting_as(&editor)
+        .json(json!({
+            "menus": [
+                { "key": "header", "name": "Header", "display": {}, "items": { "en": [
+                    item(json!({ "label": "Bad", "type": "widget", "appearance": "banner", "target": "_parent", "page_id": page.id })),
+                    item(json!({ "label": "L".repeat(101), "page_id": page.id + 1000 })),
+                    item(json!({ "label": "Long", "type": "link", "url": format!("/{}", "a".repeat(255)) })),
+                    item(json!({ "label": "Icon", "type": "link", "url": "https://example.com", "icon": "rocket-ship", "badge": "B".repeat(21), "badgeColor": "plaid" })),
+                    item(json!({ "label": "Icon only", "type": "link", "url": "#contact", "appearance": "icon" })),
+                    item(json!({ "label": "Long icon", "type": "link", "url": "#top", "appearance": "icon", "icon_name": "a".repeat(61) })),
+                ] } },
+                { "key": "footer", "name": "N".repeat(101), "display": {}, "items": { "en": [
+                    item(json!({ "label": "Button icon", "type": "link", "url": "/x", "appearance": "icon" })),
+                ] } },
+                { "key": "footer", "name": "Again", "display": {}, "items": { "en": [] } },
+                { "key": "", "name": "Keyless", "display": {}, "items": { "en": (0..21).map(|_| item(json!({ "type": "heading", "label": "H" }))).collect::<Vec<_>>() } },
+            ]
+        }))
+        .await
+        .assert_invalid_messages(&[
+            ("menus.0.items.en.0.type", "The selected type is invalid."),
+            ("menus.0.items.en.0.appearance", "The selected appearance is invalid."),
+            ("menus.0.items.en.0.target", "The selected target is invalid."),
+            (
+                "menus.0.items.en.1.label",
+                "The label field must not be greater than 100 characters.",
+            ),
+            ("menus.0.items.en.1.page_id", "Select a valid page."),
+            (
+                "menus.0.items.en.2.url",
+                "The link field must not be greater than 255 characters.",
+            ),
+            ("menus.0.items.en.3.icon", "The selected icon is invalid."),
+            (
+                "menus.0.items.en.3.badge",
+                "The badge field must not be greater than 20 characters.",
+            ),
+            ("menus.0.items.en.3.badgeColor", "The selected badge color is invalid."),
+            ("menus.0.items.en.4.icon_name", "Enter a Lucide icon name."),
+            (
+                "menus.0.items.en.5.icon_name",
+                "The Lucide icon field must not be greater than 60 characters.",
+            ),
+            (
+                "menus.1.name",
+                "The menu name field must not be greater than 100 characters.",
+            ),
+            ("menus.1.items.en.0.appearance", "The selected appearance is invalid."),
+            (
+                "menus.2.name",
+                "This menu could not be saved. Reload the page and try again.",
+            ),
+            (
+                "menus.3.name",
+                "This menu could not be saved. Reload the page and try again.",
+            ),
+            ("menus.3.items.en", "A menu can have up to 20 items."),
+        ]);
+    assert!(settings::uncached(&["menus"]).await.unwrap().is_empty());
+}
+
+#[laravel::test]
+async fn the_register_page_is_offered_once_sign_ups_are_open(app: Application) {
+    let viewer = user_with_abilities(&["settings.view"]).await;
+    settings::set([("allow_registration".to_owned(), json!(true))])
+        .await
+        .unwrap();
+
+    app.get("/admin/settings/menus")
+        .acting_as(&viewer)
+        .await
+        .assert_inertia()
+        .equals(
+            "auth_pages",
+            json!([
+                { "value": "auth:login", "label": "Login" },
+                { "value": "auth:register", "label": "Register" },
+            ]),
+        );
+}

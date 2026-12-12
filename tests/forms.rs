@@ -910,3 +910,105 @@ async fn auto_replies_fall_back_to_a_standard_subject_and_message(_: Application
                 .is_some_and(|html| html.contains("We got your message and will reply soon."))
     });
 }
+
+fn detailed_content() -> Value {
+    let mut content = app::blocks::BlockType::ContactForm.default_content();
+    content["fieldOrder"] = json!(["name", "email", "phone", "subject", "message"]);
+    content["fields"] = json!({ "phone": { "required": true } });
+    content["customFields"] = json!([
+        { "id": "guests", "label": { "en": "Guests" }, "type": "number", "required": true },
+        { "id": "terms", "label": { "en": "Terms" }, "type": "checkbox", "required": true },
+        { "id": "notes", "label": { "en": "Notes" }, "type": "text", "required": false },
+    ]);
+
+    content
+}
+
+#[laravel::test]
+async fn phone_subject_numbers_and_required_checkboxes_are_checked(app: Application) {
+    let _mail = mail::fake();
+    let (_, block) = page_with("contact-form", detailed_content()).await;
+    let started = site_forms::started_token();
+    app.travel(5.seconds());
+
+    let html = send(
+        &app,
+        &block,
+        submission(
+            &started,
+            json!({ "_locale": "zz", "phone": "", "subject": "Booking", "custom[guests]": "many", "custom[notes]": "" }),
+        ),
+    )
+    .await;
+
+    assert!(html.contains("The Phone field is required."), "phone");
+    assert!(html.contains("The Guests field must be a number."), "guests");
+    assert!(html.contains("The Terms field must be accepted."), "terms");
+    assert!(!html.contains("The Notes field"), "notes");
+    assert!(!html.contains("The Subject field"), "subject");
+    assert_eq!(Submission::query().count().await.unwrap(), 0);
+}
+
+#[laravel::test]
+async fn numbers_sent_as_json_are_accepted(app: Application) {
+    let _mail = mail::fake();
+    let (_, block) = page_with("contact-form", detailed_content()).await;
+    let started = site_forms::started_token();
+    app.travel(5.seconds());
+
+    app.post(format!("/forms/{}", block.id))
+        .from("/contact")
+        .json(json!({
+            "_started": started,
+            "website": "",
+            "name": "Ada",
+            "email": "ada@example.com",
+            "phone": "555",
+            "subject": "Booking",
+            "message": "Hello",
+            "custom": { "guests": 4, "terms": true },
+        }))
+        .await
+        .assert_redirect();
+
+    let stored = Submission::query().sole().await.unwrap();
+    assert_eq!(stored.phone.as_deref(), Some("555"));
+    assert_eq!(stored.subject.as_deref(), Some("Booking"));
+    assert_eq!(stored.metadata.unwrap()["guests"]["value"], json!(4));
+}
+
+#[laravel::test]
+async fn only_form_blocks_take_submissions_and_newsletter_details_are_checked(app: Application) {
+    let (_, block) = page_with("newsletter", json!({ "askName": true })).await;
+    let started = site_forms::started_token();
+    app.travel(5.seconds());
+    let html = send(
+        &app,
+        &block,
+        submission(&started, json!({ "name": "N".repeat(101), "email": "nope" })),
+    )
+    .await;
+    assert!(
+        html.contains("The First name field must not be greater than 100 characters."),
+        "name"
+    );
+    assert!(html.contains("The Email field must be a valid email address."), "email");
+
+    let html = send(
+        &app,
+        &block,
+        submission(&started, json!({ "email": format!("{}@example.com", "a".repeat(250)) })),
+    )
+    .await;
+    assert!(
+        html.contains("The Email field must not be greater than 255 characters."),
+        "long email"
+    );
+
+    let (_, text) = page_with("rich-text", json!({})).await;
+    app.post(format!("/forms/{}", text.id))
+        .form(submission(&started, json!({})))
+        .await
+        .assert_not_found();
+    assert_eq!(Submission::query().count().await.unwrap(), 0);
+}

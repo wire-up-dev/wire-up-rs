@@ -294,3 +294,115 @@ async fn bookings_orders_and_messages_appear_for_staff_who_can_see_them(app: App
     assert_eq!(editor["shows"]["activity_log"], false);
     assert!(editor["activity"].is_array());
 }
+
+#[laravel::test]
+async fn editors_without_the_activity_log_see_recent_edits(app: Application) {
+    let editor = user_with("editor").await;
+    let record_type = RecordType::factory().create().await.unwrap();
+    let type_id = record_type.id;
+    Record::factory()
+        .state(move |record, _| record.record_type_id(type_id))
+        .create()
+        .await
+        .unwrap();
+
+    let alone = visit(&app, &editor).await;
+    let edits = alone["activity"].as_array().unwrap();
+    assert_eq!(edits.len(), 1);
+    assert_eq!(edits[0]["title"], "Untitled");
+    assert_eq!(edits[0]["type"], record_type.display_name().await.unwrap().as_str());
+    assert_eq!(
+        edits[0]["url"],
+        format!("/admin/records/{}/{}/edit", record_type.key, edits_id(&edits[0]))
+    );
+    assert_eq!(edits[0]["editor"], Value::Null);
+    assert!(
+        !alone["content"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|stat| stat["key"] == record_type.key.as_str())
+    );
+
+    let owner = user_with("owner").await;
+    let owner_id = owner.id;
+    Record::factory()
+        .state(move |record, _| record.record_type_id(type_id).updated_by(Some(owner_id)))
+        .create()
+        .await
+        .unwrap();
+    let shared = visit(&app, &editor).await;
+    let named: Vec<Value> = shared["activity"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|item| item["editor"].clone())
+        .collect();
+    assert!(named.contains(&json!(owner.name)), "{named:?}");
+    assert!(named.contains(&Value::Null), "{named:?}");
+}
+
+fn edits_id(item: &Value) -> i64 {
+    item["url"]
+        .as_str()
+        .unwrap()
+        .rsplit('/')
+        .nth(1)
+        .unwrap()
+        .parse()
+        .unwrap()
+}
+
+#[laravel::test]
+async fn anonymous_messages_and_orders_fall_back_to_a_placeholder(app: Application) {
+    settings::set([("currency".to_owned(), json!("USD"))]).await.unwrap();
+    create!(Submission::factory() {
+        name: None::<String>,
+        email: Some(String::new()),
+        subject: Some(String::new()),
+        message: Some("<p>Hello there, I would like to ask about your opening hours this week</p>".to_owned()),
+    })
+    .await
+    .unwrap();
+    create!(Order::factory() {
+        reference: "ANON0001",
+        status: OrderStatus::Paid,
+        currency: "USD",
+        total_amount: 1000,
+        paid_at: Some(laravel::now().timestamp()),
+        name: None::<String>,
+        email: None::<String>,
+    })
+    .await
+    .unwrap();
+
+    let dashboard = visit(&app, &user_with("owner").await).await;
+
+    assert_eq!(dashboard["messages"][0]["sender"], "Anonymous");
+    let summary = dashboard["messages"][0]["summary"].as_str().unwrap();
+    assert!(summary.starts_with("Hello there, I would"), "{summary}");
+    assert!(!summary.contains("<p>"), "{summary}");
+    assert_eq!(dashboard["orders"]["latest"][0]["customer"], "ANON0001");
+}
+
+#[laravel::test]
+async fn content_cards_only_show_what_the_viewer_may_open(app: Application) {
+    let record_type = RecordType::factory().create().await.unwrap();
+    let ability = format!("records.{}.view", record_type.key);
+    let role = Role::factory()
+        .state(move |role, _| role.abilities(Json(vec![ability.clone()])))
+        .create()
+        .await
+        .unwrap();
+    let viewer = create!(User::factory().role(&role) {}).await.unwrap();
+
+    let dashboard = visit(&app, &viewer).await;
+    let keys: Vec<&str> = dashboard["content"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|stat| stat["key"].as_str().unwrap())
+        .collect();
+
+    assert_eq!(keys, [record_type.key.as_str()]);
+}

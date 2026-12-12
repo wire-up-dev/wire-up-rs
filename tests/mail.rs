@@ -499,3 +499,63 @@ fn long_failure_reasons_are_shortened_and_mail_without_a_from_header_is_left_alo
         b"Subject: Hi\r\n\r\nFrom: body".to_vec()
     );
 }
+
+#[laravel::test]
+async fn the_mail_card_shows_the_saved_provider_port_and_contact_address(app: Application) {
+    let viewer = user_with_abilities(&["settings.view"]).await;
+    settings::set([
+        ("mail_provider".to_owned(), json!("resend")),
+        ("mail_port".to_owned(), json!(" 465 ")),
+        ("mail_encryption".to_owned(), json!("ssl")),
+        ("contact_email".to_owned(), json!("hello@acme.test")),
+    ])
+    .await
+    .unwrap();
+
+    app.get("/admin/settings/integrations")
+        .acting_as(&viewer)
+        .await
+        .assert_inertia()
+        .equals("mail.connected", false)
+        .equals("mail.test_recipient", "hello@acme.test")
+        .equals("mail.form.provider", "resend")
+        .equals("mail.form.port", 465)
+        .equals("mail.form.encryption", "ssl");
+}
+
+#[laravel::test]
+async fn mail_settings_refuse_a_missing_host_and_overlong_values(app: Application) {
+    let editor = user_with_abilities(&["settings.view", "settings.edit"]).await;
+
+    app.put("/admin/settings/integrations/mail")
+        .acting_as(&editor)
+        .json(form(
+            json!({ "host": " ", "password": "p".repeat(501), "from_name": "n".repeat(101) }),
+        ))
+        .await
+        .assert_invalid_messages(&[
+            ("host", "Enter the SMTP host."),
+            ("password", "The password or API key is too long."),
+            ("from_name", "Keep the From name under 100 characters."),
+        ]);
+    assert_eq!(stored("mail_host").await, Value::Null);
+}
+
+#[laravel::test]
+async fn an_ssl_test_send_reports_why_it_failed(app: Application) {
+    let editor = user_with_abilities(&["settings.view", "settings.edit"]).await;
+
+    let response = app
+        .post("/admin/settings/integrations/mail/test")
+        .acting_as(&editor)
+        .json(form(json!({ "encryption": "ssl" })))
+        .await;
+    let toast = response.session("toast").unwrap();
+
+    assert_eq!(toast["variant"], "danger");
+    assert_eq!(toast["duration"], 8000);
+    assert!(
+        toast["text"].as_str().unwrap().starts_with("Sending failed: "),
+        "{toast}"
+    );
+}

@@ -150,3 +150,75 @@ async fn search_finds_categories_by_name(app: Application) {
     let hidden = app.get("/admin/search?q=sourdough").acting_as(&writer).await.json();
     assert!(group(&hidden, "Categories").is_none());
 }
+
+#[laravel::test]
+async fn search_finds_records_and_people_without_a_name(app: Application) {
+    let record_type = app::models::RecordType::factory()
+        .state(|record_type, _| {
+            record_type.key("recipes".to_owned()).fields(Some(json!([
+                { "key": "cuisine", "type": "text", "label": { "en": "Cuisine" }, "searchable": true },
+            ])))
+        })
+        .create()
+        .await
+        .unwrap();
+    let type_id = record_type.id;
+    let record = app::models::Record::factory()
+        .state(move |record, _| {
+            record
+                .record_type_id(type_id)
+                .data(Some(json!({ "cuisine": "Sicilian" })))
+        })
+        .create()
+        .await
+        .unwrap();
+    record
+        .store_translations(&BTreeMap::from([(
+            "title".to_owned(),
+            BTreeMap::from([("en".to_owned(), "Caponata".to_owned())]),
+        )]))
+        .await
+        .unwrap();
+    create!(User::factory() { name: "", email: "nameless@example.com" })
+        .await
+        .unwrap();
+    let owner = user_with("owner").await;
+    let people_only = Role::factory()
+        .state(|role, _| role.abilities(Json(vec!["users.view".to_owned()])))
+        .create()
+        .await
+        .unwrap();
+    let manager = create!(User::factory().role(&people_only) {}).await.unwrap();
+
+    let found = app.get("/admin/search?q=sicilian").acting_as(&owner).await.json();
+    let heading = record_type.display_name().await.unwrap().to_string();
+    let records = group(&found, &heading).unwrap();
+    assert_eq!(records[0]["label"], "Caponata");
+    assert_eq!(records[0]["description"], "Draft");
+    assert_eq!(records[0]["url"], format!("/admin/records/recipes/{}/edit", record.id));
+
+    let hidden = app.get("/admin/search?q=sicilian").acting_as(&manager).await.json();
+    assert!(group(&hidden, &heading).is_none());
+    let people = app.get("/admin/search?q=nameless").acting_as(&manager).await.json();
+    assert_eq!(labels(group(&people, "Users").unwrap()), ["nameless@example.com"]);
+}
+
+#[laravel::test]
+async fn warning_and_status_flashes_show_as_toasts(app: Application) {
+    let editor = user_with("editor").await;
+
+    app.get("/admin/pages")
+        .acting_as(&editor)
+        .with_session(json!({ "warning": "Not while viewing as someone else." }))
+        .await
+        .assert_inertia()
+        .equals("toast.text", "Not while viewing as someone else.")
+        .equals("toast.variant", "warning");
+    app.get("/admin/pages")
+        .acting_as(&editor)
+        .with_session(json!({ "status": "Saved." }))
+        .await
+        .assert_inertia()
+        .equals("toast.text", "Saved.")
+        .equals("toast.variant", "success");
+}

@@ -1059,3 +1059,31 @@ async fn a_restore_cannot_be_planned_without_the_migration_history(_app: Applica
 
     assert!(error.contains("migrations"), "{error}");
 }
+
+#[laravel::test]
+async fn backup_settings_take_a_typed_number_and_a_finished_state_can_be_dismissed(app: Application) {
+    let owner = owner().await;
+
+    app.put("/admin/settings/backups")
+        .acting_as(&owner)
+        .json(json!({ "enabled": true, "frequency": "daily", "keep": " 4 ", "include_files": true }))
+        .await
+        .assert_redirect();
+    assert_eq!(
+        settings::uncached(&["backups_to_keep"]).await.unwrap()["backups_to_keep"],
+        4
+    );
+    app.put("/admin/settings/backups")
+        .acting_as(&owner)
+        .json(json!({ "enabled": true, "frequency": "daily", "keep": null }))
+        .await
+        .assert_invalid_messages(&[("keep", "Keep between 1 and 30 backups.")]);
+
+    backups::mark_pending().await.unwrap();
+    assert_eq!(backups::state().await.status, "pending");
+    app.delete("/admin/settings/backups/state")
+        .acting_as(&owner)
+        .await
+        .assert_redirect();
+    assert_eq!(backups::state().await.status, "idle");
+}

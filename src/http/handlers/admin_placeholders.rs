@@ -15,16 +15,12 @@ pub struct Placeholder {
     pub settings: bool,
 }
 
-const fn settings(path: &'static str, title: &'static str, ability: &'static str) -> Placeholder {
-    Placeholder {
-        path,
-        title,
-        ability,
-        settings: true,
-    }
-}
-
-pub const PLACEHOLDERS: &[Placeholder] = &[settings("/admin/settings/remote-mcp", "Remote MCP", DEVELOPER)];
+pub const PLACEHOLDERS: &[Placeholder] = &[Placeholder {
+    path: "/admin/settings/remote-mcp",
+    title: "Remote MCP",
+    ability: DEVELOPER,
+    settings: true,
+}];
 
 async fn authorize(auth: &Auth<User>, ability: &str) -> laravel::Result<()> {
     let user = auth.user().await?.ok_or_else(|| laravel::abort(403))?;

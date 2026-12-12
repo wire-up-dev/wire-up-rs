@@ -484,3 +484,56 @@ async fn a_submission_names_the_page_it_came_from(_: Application) {
     );
     assert_eq!(page_payload(i64::MAX).await, Value::Null);
 }
+
+#[laravel::test]
+async fn webhook_names_and_addresses_are_checked(app: Application) {
+    let owner = owner().await;
+
+    app.post("/admin/settings/webhooks")
+        .json(json!({ "name": "n".repeat(101), "url": "", "events": ["order.paid"] }))
+        .acting_as(&owner)
+        .await
+        .assert_invalid_messages(&[
+            ("name", "Keep the name under 100 characters."),
+            ("url", "Enter the address to send to."),
+        ]);
+    app.post("/admin/settings/webhooks")
+        .json(json!({ "name": "CRM", "url": format!("https://example.com/{}", "a".repeat(2000)), "events": ["order.paid"] }))
+        .acting_as(&owner)
+        .await
+        .assert_invalid_messages(&[("url", "The address is too long.")]);
+    assert_eq!(Webhook::query().count().await.unwrap(), 0);
+}
+
+#[laravel::test]
+async fn a_delivered_test_is_confirmed_and_dated_in_the_list(app: Application) {
+    let owner = owner().await;
+    let _http = client::fake().with(ENDPOINT, client::response().status(204));
+    let hook = webhook("CRM", &["submission.created"], true).await;
+
+    let response = app
+        .post(format!("/admin/settings/webhooks/{}/test", hook.id))
+        .acting_as(&owner)
+        .await;
+    assert_eq!(toast(&response)["text"], "Test delivered.");
+    assert_eq!(toast(&response)["variant"], "success");
+
+    app.get("/admin/settings/webhooks")
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .equals("webhooks.0.last_status", 204)
+        .satisfies("webhooks.0.last_delivered_at", |at: String| {
+            at.len() == 25 && at.contains('T')
+        });
+}
+
+#[laravel::test]
+async fn deleting_a_webhook_that_is_already_gone_changes_nothing(app: Application) {
+    let owner = owner().await;
+
+    let deleted = app.delete("/admin/settings/webhooks/999999").acting_as(&owner).await;
+
+    assert_eq!(toast(&deleted)["text"], "Webhook deleted.");
+    assert_eq!(Activity::query().count().await.unwrap(), 0);
+}

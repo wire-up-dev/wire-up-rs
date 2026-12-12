@@ -147,15 +147,8 @@ fn palette_json(palette: &Palette) -> Value {
 fn preset_palette(key: &str, dark: bool) -> Palette {
     let preset = theme::preset(key).or_else(|| theme::preset(theme::DEFAULT_PRESET));
     let colors = preset.map(|preset| if dark { preset.colors_dark } else { preset.colors });
-    let palette = colors.map(theme::palette).unwrap_or_default();
 
-    if palette.is_empty() && dark {
-        return theme::preset(theme::DEFAULT_PRESET)
-            .map(|preset| theme::palette(preset.colors_dark))
-            .unwrap_or_default();
-    }
-
-    palette
+    colors.map(theme::palette).unwrap_or_default()
 }
 
 fn number(value: Option<&Value>) -> Option<i64> {

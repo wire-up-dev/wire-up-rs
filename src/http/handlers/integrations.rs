@@ -27,31 +27,55 @@ pub struct MailProvider {
     pub username: &'static str,
 }
 
-const fn provider(
-    key: &'static str,
-    label: &'static str,
-    host: &'static str,
-    port: u16,
-    encryption: &'static str,
-    username: &'static str,
-) -> MailProvider {
-    MailProvider {
-        key,
-        label,
-        host,
-        port,
-        encryption,
-        username,
-    }
-}
-
 pub const MAIL_PROVIDERS: [MailProvider; 6] = [
-    provider("gmail", "Gmail", "smtp.gmail.com", 587, "tls", ""),
-    provider("sendgrid", "SendGrid", "smtp.sendgrid.net", 587, "tls", "apikey"),
-    provider("mailgun", "Mailgun", "smtp.mailgun.org", 587, "tls", ""),
-    provider("mandrill", "Mandrill", "smtp.mandrillapp.com", 587, "tls", ""),
-    provider("resend", "Resend", "smtp.resend.com", 465, "ssl", "resend"),
-    provider("custom", "Custom SMTP", "", 587, "tls", ""),
+    MailProvider {
+        key: "gmail",
+        label: "Gmail",
+        host: "smtp.gmail.com",
+        port: 587,
+        encryption: "tls",
+        username: "",
+    },
+    MailProvider {
+        key: "sendgrid",
+        label: "SendGrid",
+        host: "smtp.sendgrid.net",
+        port: 587,
+        encryption: "tls",
+        username: "apikey",
+    },
+    MailProvider {
+        key: "mailgun",
+        label: "Mailgun",
+        host: "smtp.mailgun.org",
+        port: 587,
+        encryption: "tls",
+        username: "",
+    },
+    MailProvider {
+        key: "mandrill",
+        label: "Mandrill",
+        host: "smtp.mandrillapp.com",
+        port: 587,
+        encryption: "tls",
+        username: "",
+    },
+    MailProvider {
+        key: "resend",
+        label: "Resend",
+        host: "smtp.resend.com",
+        port: 465,
+        encryption: "ssl",
+        username: "resend",
+    },
+    MailProvider {
+        key: "custom",
+        label: "Custom SMTP",
+        host: "",
+        port: 587,
+        encryption: "tls",
+        username: "",
+    },
 ];
 
 #[laravel::input]

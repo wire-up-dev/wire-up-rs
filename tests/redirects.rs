@@ -87,6 +87,11 @@ async fn old_addresses_redirect_with_their_status_and_count_visits(app: Applicat
         .await
         .assert_status(302)
         .assert_redirect_to("http://localhost/offers");
+    redirect_with("/odd-status", "/somewhere", 200).await;
+    app.get("/odd-status")
+        .await
+        .assert_status(301)
+        .assert_redirect_to("http://localhost/somewhere");
 
     let fresh = Redirect::query().find_or_fail(permanent.id).await.unwrap();
     assert_eq!(fresh.hits, 1);

@@ -321,3 +321,20 @@ async fn pages_without_an_uploaded_image_share_the_generated_card(_: Application
 
     share_images::forget("page", page.id);
 }
+
+#[laravel::test]
+async fn one_address_gets_sixty_share_images_a_minute(app: Application) {
+    let limit = laravel::rate_limit::Limit::per_minute(60);
+    for _ in 0..60 {
+        laravel::rate_limit::hit("og:10.0.9.1", limit).await.unwrap();
+    }
+
+    app.get("/og/page/1/en.png")
+        .with_ip([10, 0, 9, 1])
+        .await
+        .assert_status(429);
+    app.get("/og/page/abc/en.png")
+        .with_ip([10, 0, 9, 2])
+        .await
+        .assert_not_found();
+}

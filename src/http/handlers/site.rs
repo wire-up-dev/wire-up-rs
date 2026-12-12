@@ -400,9 +400,7 @@ async fn record_index(record_type: RecordType, auth: Auth<User>, request: Reques
         .with_query_string();
     let (cards, _) = record_view::cards(records.items(), true, false, &[]).await?;
     let mut pages = serde_json::to_value(records.map(|record| record.id))?;
-    if let Some(pages) = pages.as_object_mut() {
-        pages.remove("data");
-    }
+    pages.as_object_mut().map(|pages| pages.remove("data"));
 
     Ok(view(
         "site.record-index",

@@ -22,15 +22,19 @@ pub const NOT_HELD: &str = "You can’t change access you don’t have yourself.
 pub const STILL_IN_USE: &str = ":name still has members — reassign them first.";
 pub const UPDATED: &str = "Roles have been updated.";
 
+const ACTION_LABELS: [(&str, &str); 5] = [
+    (VIEW, "View"),
+    (CREATE, "Create"),
+    (EDIT, "Edit"),
+    (DELETE, "Delete"),
+    (USE, "Use"),
+];
+
 fn action_label(action: &str) -> &'static str {
-    match action {
-        VIEW => "View",
-        CREATE => "Create",
-        EDIT => "Edit",
-        DELETE => "Delete",
-        USE => "Use",
-        _ => "",
-    }
+    ACTION_LABELS
+        .iter()
+        .find(|(key, _)| *key == action)
+        .map_or("", |(_, label)| label)
 }
 
 pub async fn show(auth: Auth<User>) -> laravel::Result<Page> {

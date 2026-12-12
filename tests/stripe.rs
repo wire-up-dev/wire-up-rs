@@ -551,3 +551,51 @@ async fn events_without_the_ids_they_need_are_ignored(_app: Application) {
 
     http.assert_nothing_sent();
 }
+
+#[laravel::test]
+async fn overlong_stripe_keys_are_refused(app: Application) {
+    let http = fake_stripe(vec![]);
+    let long = format!("pk_test_{}", "a".repeat(250));
+
+    app.put("/admin/settings/integrations/stripe")
+        .json(json!({
+            "stripe_publishable_key": long,
+            "stripe_secret_key": format!("sk_test_{}", "a".repeat(250)),
+            "stripe_webhook_secret": format!("whsec_{}", "a".repeat(250)),
+        }))
+        .acting_as(&owner().await)
+        .await
+        .assert_invalid_messages(&[
+            ("stripe_publishable_key", "The key is too long."),
+            ("stripe_secret_key", "The key is too long."),
+            ("stripe_webhook_secret", "The key is too long."),
+        ]);
+    http.assert_nothing_sent();
+}
+
+#[laravel::test(app = public_app)]
+async fn a_webhook_stripe_refuses_to_register_is_reported_and_nothing_is_saved(app: Application) {
+    let _http = fake_stripe(vec![
+        account(),
+        (
+            "GET",
+            "/v1/webhook_endpoints",
+            200,
+            json!({ "object": "list", "data": [], "has_more": false }),
+        ),
+        (
+            "POST",
+            "/v1/webhook_endpoints",
+            400,
+            json!({ "error": { "message": "Too many endpoints", "type": "invalid_request_error" } }),
+        ),
+    ]);
+
+    app.put("/admin/settings/integrations/stripe")
+        .json(json!({ "stripe_publishable_key": "pk_test_abc", "stripe_secret_key": "sk_test_secret1234" }))
+        .acting_as(&owner().await)
+        .await
+        .assert_invalid_messages(&[("stripe_secret_key", "Stripe said: Too many endpoints")]);
+
+    assert_eq!(saved("stripe_secret_key").await, Value::Null);
+}

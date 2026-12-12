@@ -1226,3 +1226,51 @@ async fn returning_to_the_cart_leaves_paid_orders_and_unreachable_checkouts_alon
     assert_eq!(sent(&http, "POST", "/v1/checkout/sessions/cs_down/expire").len(), 1);
     assert_eq!(reload(&unreachable).await.status, OrderStatus::Pending);
 }
+
+#[laravel::test]
+async fn checkout_is_not_available_while_viewing_as_someone_else(app: Application) {
+    connect_stripe().await;
+    let http = fake_stripe(vec![created_session()]);
+    let record = lamp("12.50", Some(3)).await;
+    let admin = create!(User::factory().role(&app::models::Role::preset("admin").await.unwrap()) {})
+        .await
+        .unwrap();
+    let member = create!(User::factory().role(&app::models::Role::preset("member").await.unwrap()) {})
+        .await
+        .unwrap();
+    let started = app
+        .post(format!("/admin/users/{}/impersonate", member.id))
+        .acting_as(&admin)
+        .await;
+
+    app.post("/checkout")
+        .with_cookies_from(&started)
+        .with_session(json!({ "cart": cart(&[(&record, 1)]) }))
+        .from("/cart")
+        .await
+        .assert_redirect_to("/cart")
+        .assert_session_has(
+            "warning",
+            "This is not available while you view the site as someone else.",
+        );
+
+    http.assert_nothing_sent();
+    assert_eq!(Order::query().count().await.unwrap(), 0);
+}
+
+#[laravel::test]
+async fn the_success_page_without_a_known_checkout_just_says_thanks(app: Application) {
+    connect_stripe().await;
+    let http = fake_stripe(vec![]);
+
+    app.get("/checkout/success")
+        .await
+        .assert_ok()
+        .assert_see("Your order has been received.");
+    app.get("/checkout/success?session_id=cs_unknown")
+        .await
+        .assert_ok()
+        .assert_see("Your order has been received.");
+
+    http.assert_nothing_sent();
+}

@@ -291,3 +291,74 @@ async fn a_transfer_state_without_a_time_is_never_called_stalled(_: Application)
     assert_eq!(state.bundle.as_deref(), Some("site.zip"));
     assert!(transfers::importing().await);
 }
+
+#[laravel::test]
+async fn forgetting_a_check_deletes_the_staged_copy(app: Application) {
+    let owner = user_with("owner").await;
+    let checked = inspect_path(&app, &owner, &bundle().await.to_string_lossy()).await;
+    let staged = PathBuf::from(checked.session("transfer.staged").unwrap().as_str().unwrap());
+    assert!(staged.is_file());
+
+    let forgotten = app
+        .delete("/admin/settings/export-import/inspection")
+        .acting_as(&owner)
+        .with_cookies_from(&checked)
+        .await;
+    forgotten.assert_redirect();
+
+    assert!(!staged.exists());
+    let screen = props(
+        &app.get("/admin/settings/export-import")
+            .acting_as(&owner)
+            .with_cookies_from(&forgotten)
+            .await,
+    );
+    assert_eq!(screen["inspection"], Value::Null);
+}
+
+#[laravel::test]
+async fn starting_while_an_import_runs_waits_for_it(app: Application) {
+    let queue = queue::fake();
+    let owner = user_with("owner").await;
+    transfers::mark_running("first.zip", "Replacing site content")
+        .await
+        .unwrap();
+
+    let response = app.post("/admin/settings/export-import/import").acting_as(&owner).await;
+
+    assert_eq!(
+        response.session("toast").unwrap()["text"],
+        "An import is already running."
+    );
+    queue.assert_nothing_pushed();
+}
+
+#[laravel::test]
+async fn people_without_a_role_never_get_secrets(_app: Application) {
+    let member = create!(User::factory() {}).await.unwrap();
+
+    assert_eq!(member.role_id, None);
+    assert!(!includes_secrets(&member).await.unwrap());
+}
+
+fn small_uploads() -> Application {
+    app::testing::configure()
+        .with_env("MEDIA_MAX_UPLOAD_KILOBYTES", "1")
+        .with_env("WIREUP_TRANSFER_PATH", "")
+        .create()
+}
+
+#[laravel::test(app = small_uploads)]
+async fn uploads_over_the_server_limit_are_refused(app: Application) {
+    let owner = user_with("owner").await;
+
+    app.post("/admin/settings/export-import/inspect")
+        .acting_as(&owner)
+        .attach("bundle", Attachment::from_data(vec![0; 2048], "site.zip"))
+        .await
+        .assert_invalid_messages(&[(
+            "bundle",
+            "The bundle is larger than this server accepts. Copy it onto the server and give its path instead.",
+        )]);
+    assert_eq!(transfer_root(), laravel::config().app.storage_path("app/transfers"));
+}

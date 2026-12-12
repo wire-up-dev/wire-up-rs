@@ -497,3 +497,105 @@ async fn a_test_report_lists_every_route_that_failed(_: Application) {
         blocks.len() == 3 && !payload.to_string().contains("Open the error log")
     });
 }
+
+#[laravel::test]
+async fn overlong_report_destinations_are_refused(app: Application) {
+    let developer = developer().await;
+
+    app.put("/admin/settings/developer")
+        .json(json!({
+            "error_report_email": format!("{}@example.com", "a".repeat(250)),
+            "error_report_slack_webhook_url": format!("https://hooks.slack.com/services/{}", "x".repeat(500)),
+        }))
+        .acting_as(&developer)
+        .await
+        .assert_invalid_messages(&[
+            ("error_report_email", "The email address is too long."),
+            (
+                "error_report_slack_webhook_url",
+                "Enter a valid Slack incoming webhook URL.",
+            ),
+        ]);
+    assert_eq!(
+        settings::uncached(&["error_report_email"])
+            .await
+            .unwrap()
+            .get("error_report_email"),
+        None
+    );
+}
+
+#[laravel::test]
+async fn test_reports_are_limited_and_say_why_they_failed(app: Application) {
+    let developer = developer().await;
+    let closed_port = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    save(json!({
+        "error_report_email": "dev@example.com",
+        "mail_host": "127.0.0.1",
+        "mail_port": closed_port,
+        "mail_username": "postmaster",
+        "mail_password": "secret-12345678",
+        "mail_from_address": "owner@acme.test",
+    }))
+    .await;
+
+    let failed = app.post("/admin/settings/developer/test").acting_as(&developer).await;
+    assert_eq!(toast(&failed)["variant"], "danger");
+    assert!(
+        toast(&failed)["text"]
+            .as_str()
+            .unwrap()
+            .starts_with("The test report could not be sent: "),
+        "{}",
+        toast(&failed)
+    );
+
+    for _ in 0..4 {
+        app.post("/admin/settings/developer/test").acting_as(&developer).await;
+    }
+    let limited = app.post("/admin/settings/developer/test").acting_as(&developer).await;
+    assert_eq!(
+        toast(&limited),
+        json!({ "id": toast(&limited)["id"], "text": "That’s a lot of tests. Please wait a moment and try again.", "variant": "warning", "duration": null })
+    );
+}
+
+#[laravel::test]
+async fn the_error_log_names_removed_people_and_ignores_missing_errors(app: Application) {
+    let developer = developer().await;
+    let error = create!(ErrorLog::factory() { user_id: Some(999_999) }).await.unwrap();
+
+    app.get(format!("/admin/settings/errors?error={}", error.id))
+        .acting_as(&developer)
+        .await
+        .assert_inertia()
+        .equals("viewing.user", "User #999999");
+    app.get("/admin/settings/errors?error=888888")
+        .acting_as(&developer)
+        .await
+        .assert_inertia()
+        .equals("viewing", Value::Null);
+}
+
+#[laravel::test]
+async fn reopening_open_errors_or_unknown_bulk_actions_change_nothing(app: Application) {
+    let developer = developer().await;
+    let open = create!(ErrorLog::factory() {}).await.unwrap();
+
+    let reopened = app
+        .post("/admin/settings/errors/bulk")
+        .json(json!({ "action": "reopen", "ids": [open.id] }))
+        .acting_as(&developer)
+        .await;
+    assert_eq!(toast(&reopened)["text"], "The selected errors are already open.");
+    app.post("/admin/settings/errors/bulk")
+        .json(json!({ "action": "archive", "ids": [open.id] }))
+        .acting_as(&developer)
+        .await
+        .assert_status(422);
+    assert!(!reload(&open).await.is_resolved());
+}

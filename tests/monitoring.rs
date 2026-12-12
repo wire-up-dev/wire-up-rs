@@ -245,3 +245,100 @@ async fn a_sample_rate_saved_as_text_is_shown_trimmed(_app: Application) {
 
     assert_eq!(sentry::traces_sample_rate_text(&settings), "0.3");
 }
+
+#[laravel::test]
+async fn a_blank_or_missing_sample_rate_is_saved_empty(app: Application) {
+    let developer = developer().await;
+    settings::update([("sentry_traces_sample_rate".to_owned(), json!(0.4))])
+        .await
+        .unwrap();
+
+    app.put("/admin/settings/monitoring/sentry")
+        .acting_as(&developer)
+        .json(json!({ "sentry_dsn": DSN, "sentry_traces_sample_rate": null }))
+        .await
+        .assert_redirect();
+    assert_eq!(
+        settings::get("sentry_traces_sample_rate").await.unwrap(),
+        Some(json!(""))
+    );
+
+    app.put("/admin/settings/monitoring/sentry")
+        .acting_as(&developer)
+        .json(json!({ "sentry_traces_sample_rate": " " }))
+        .await
+        .assert_redirect();
+    assert_eq!(
+        settings::get("sentry_traces_sample_rate").await.unwrap(),
+        Some(json!(""))
+    );
+}
+
+#[laravel::test]
+async fn sentry_tests_share_the_integration_test_limit(app: Application) {
+    let developer = developer().await;
+    settings::update([("sentry_dsn".to_owned(), json!(DSN))]).await.unwrap();
+    let http = sentry_fake(200);
+
+    for _ in 0..5 {
+        let sent = app
+            .post("/admin/settings/monitoring/sentry/test")
+            .acting_as(&developer)
+            .await;
+        assert_eq!(sent.session("toast").unwrap()["variant"], "success");
+    }
+    let limited = app
+        .post("/admin/settings/monitoring/sentry/test")
+        .acting_as(&developer)
+        .await;
+
+    assert_eq!(limited.session("toast").unwrap()["variant"], "warning");
+    assert_eq!(envelopes(&http).len(), 5);
+}
+
+fn sentry_from_env() -> Application {
+    app::testing::configure().with_env("SENTRY_DSN", DSN).create()
+}
+
+#[laravel::test(app = sentry_from_env)]
+async fn a_dsn_from_the_environment_is_shown_until_one_is_saved(app: Application) {
+    let http = sentry_fake(200);
+    let developer = developer().await;
+    let sentry = |page: &laravel::testing::TestResponse| {
+        serde_json::to_value(&page.assert_inertia().page().props).unwrap()["sentry"].clone()
+    };
+
+    let from_env = sentry(&app.get("/admin/settings/monitoring").acting_as(&developer).await);
+    assert_eq!(from_env["env_hint"], "https://…@o42.ingest.sentry.io/4507");
+    assert_eq!(from_env["hint"], Value::Null);
+
+    settings::update([("sentry_dsn".to_owned(), json!("https://other@o7.ingest.sentry.io/1"))])
+        .await
+        .unwrap();
+    let saved = sentry(&app.get("/admin/settings/monitoring").acting_as(&developer).await);
+    assert_eq!(saved["env_hint"], Value::Null);
+    assert_eq!(saved["hint"], "https://…@o7.ingest.sentry.io/1");
+    assert!(http.sent().is_empty());
+}
+
+#[laravel::test]
+async fn a_transaction_sentry_refuses_is_logged(app: Application) {
+    settings::update([
+        ("sentry_dsn".to_owned(), json!(DSN)),
+        ("sentry_traces_sample_rate".to_owned(), json!(1.0)),
+    ])
+    .await
+    .unwrap();
+    let logs = support::capture_logs();
+    let _http = sentry_fake(500);
+
+    app.get("/robots.txt").await.assert_ok();
+    for _ in 0..100 {
+        if !logs.lines_containing("Sentry did not take a transaction").is_empty() {
+            break;
+        }
+        laravel::task::sleep(std::time::Duration::from_millis(20)).await;
+    }
+
+    assert_eq!(logs.lines_containing("Sentry did not take a transaction").len(), 1);
+}

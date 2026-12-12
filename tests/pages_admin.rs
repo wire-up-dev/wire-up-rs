@@ -338,3 +338,104 @@ async fn going_back_keeps_https_behind_a_local_proxy(app: Application) {
 
     assert!(!spoofed.header("location").unwrap_or_default().starts_with("https://"));
 }
+
+#[laravel::test]
+async fn the_pages_list_sorts_by_dates_and_links_the_live_homepage(app: Application) {
+    let author = viewer().await;
+    let mut home = titled("Home").await;
+    update!(home {
+        status: ContentStatus::Published,
+        published_at: laravel::now() - 1.days(),
+        updated_at: laravel::now() - 3.days(),
+    })
+    .await
+    .unwrap();
+    app.travel(1.minutes());
+    titled("Later").await;
+    settings::set([("home_page_id".to_owned(), json!(home.id))])
+        .await
+        .unwrap();
+    let titles = async |query: &str| -> Vec<String> {
+        app.get(format!("/admin/pages{query}"))
+            .acting_as(&author)
+            .await
+            .assert_inertia()
+            .prop("pages.data")
+            .unwrap()
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|row| row["title"].as_str().unwrap().to_owned())
+            .collect()
+    };
+
+    assert_eq!(titles("?sort=updated_at&direction=desc").await, ["Later", "Home"]);
+    assert_eq!(titles("?sort=updated_at&direction=asc").await, ["Home", "Later"]);
+    assert_eq!(titles("?sort=created_at&direction=asc").await, ["Home", "Later"]);
+    app.get("/admin/pages?sort=created_at&direction=asc")
+        .acting_as(&author)
+        .await
+        .assert_inertia()
+        .equals("pages.data.0.url", "/");
+}
+
+#[laravel::test]
+async fn bulk_unpublish_skips_drafts_delete_reports_plainly_and_unknown_actions_fail(app: Application) {
+    let owner = user_with("owner").await;
+    let draft = titled("Draft").await;
+    let spare = titled("Spare").await;
+
+    let unpublished = app
+        .post("/admin/pages/bulk")
+        .json(json!({ "action": "unpublish", "ids": [draft.id] }))
+        .acting_as(&owner)
+        .await;
+    assert_eq!(toast(&unpublished).0, "The selected pages are already drafts.");
+
+    let deleted = app
+        .post("/admin/pages/bulk")
+        .json(json!({ "action": "delete", "ids": [spare.id] }))
+        .acting_as(&owner)
+        .await;
+    assert_eq!(toast(&deleted), ("1 page deleted.".to_owned(), "success".to_owned()));
+    assert!(Page::find(spare.id).await.unwrap().is_none());
+
+    app.post("/admin/pages/bulk")
+        .json(json!({ "action": "archive", "ids": [draft.id] }))
+        .acting_as(&owner)
+        .await
+        .assert_status(422);
+}
+
+#[laravel::test]
+async fn the_pages_list_offers_languages_and_filters_published_pages(app: Application) {
+    let author = viewer().await;
+    update!(app::models::Locale::query().filter(app::models::Locale::code.eq("fr")) { active: true })
+        .await
+        .unwrap();
+    app::localization::flush_locales().await;
+    titled("Draft").await;
+    let mut live = titled("Live").await;
+    update!(live {
+        status: ContentStatus::Published,
+        published_at: laravel::now() - 1.days(),
+    })
+    .await
+    .unwrap();
+
+    app.get("/admin/pages?status=published")
+        .acting_as(&author)
+        .await
+        .assert_inertia()
+        .has_count("pages.data", 1)
+        .equals("pages.data.0.title", "Live")
+        .equals(
+            "locales",
+            json!([{ "code": "en", "name": "English" }, { "code": "fr", "name": "French" }]),
+        );
+    app.get("/admin/pages?status=private")
+        .acting_as(&author)
+        .await
+        .assert_inertia()
+        .has_count("pages.data", 0);
+}

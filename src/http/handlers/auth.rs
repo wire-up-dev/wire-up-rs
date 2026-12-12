@@ -237,22 +237,14 @@ pub async fn login(auth: Auth<User>, login: ValidRequest<Login>) -> laravel::Res
 }
 
 pub async fn logout(auth: Auth<User>, session: Session) -> laravel::Result<Response> {
-    let user = auth.user().await?;
+    let user = auth.user().await?.ok_or_else(|| laravel::abort(401))?;
 
-    if let Some(member) = &user
-        && impersonation::active(&session)
-    {
-        return Ok(inertia::location(impersonation::stop(&auth, &session, member).await?)?.into_response());
+    if impersonation::active(&session) {
+        return Ok(inertia::location(impersonation::stop(&auth, &session, &user).await?)?.into_response());
     }
 
-    if let Some(user) = &user {
-        entry(ActivityEvent::SignedOut).by(Some(user.id)).record().await;
-    }
-
-    let returns_to_login = match user {
-        Some(user) => user.can_access_admin().await?,
-        None => false,
-    };
+    entry(ActivityEvent::SignedOut).by(Some(user.id)).record().await;
+    let returns_to_login = user.can_access_admin().await?;
 
     auth.logout().await?;
 

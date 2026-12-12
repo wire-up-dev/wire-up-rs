@@ -580,6 +580,12 @@ async fn a_disabled_account_is_signed_out_on_its_next_request(app: Application) 
         .await
         .assert_redirect_to("/login")
         .assert_guest();
+    app.get("/robots.txt")
+        .acting_as(&member)
+        .header("accept", "application/json")
+        .await
+        .assert_status(401)
+        .assert_guest();
 }
 
 #[laravel::test]
