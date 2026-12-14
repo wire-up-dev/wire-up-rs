@@ -9,7 +9,7 @@ use app::services::orders::{self, OrderConfirmation, OrderReceived};
 use app::services::settings;
 use app::services::shop::{self, CartLine};
 use app::services::site_settings::SiteSettings;
-use app::services::{image_service, stripe, webhooks};
+use app::services::{image_service, stripe, submissions, webhooks};
 use laravel::db::Json;
 use laravel::http::client::{self, HttpFake, Request};
 use laravel::mail;
@@ -887,6 +887,29 @@ async fn an_order_with_no_owner_address_skips_the_owner_email_and_still_posts_to
     mail.assert_queued_times::<OrderReceived>(0);
     mail.assert_queued_times::<OrderConfirmation>(0);
     queue.assert_pushed_times::<PostOrderToSlack>(1);
+}
+
+#[laravel::test(app = app_without_a_sender)]
+async fn order_emails_send_from_the_saved_mail_address_when_the_server_has_none(_app: Application) {
+    connect_stripe().await;
+    configure_mail().await;
+    let mail = mail::fake();
+    let _http = fake_stripe(vec![(
+        "GET",
+        "/v1/checkout/sessions/cs_saved_sender",
+        200,
+        checkout_session("cs_saved_sender", json!({})),
+    )]);
+    let order = order_with(json!({ "stripe_session_id": "cs_saved_sender" })).await;
+
+    orders::fulfil("cs_saved_sender").await.unwrap();
+
+    assert!(reload(&order).await.followed_up_at.is_some());
+    mail.assert_queued_where::<OrderConfirmation>(|email| email.has_to("buyer@example.com"));
+    assert_eq!(
+        submissions::sender(&SiteSettings::current().await.unwrap()).email(),
+        "shop@acme.test"
+    );
 }
 
 #[laravel::test]

@@ -806,7 +806,7 @@ async fn the_manage_page_still_opens_while_stripe_is_unreachable(app: Applicatio
 }
 
 #[laravel::test]
-async fn a_failure_after_the_payment_is_checked_is_not_hidden_from_the_manage_page(app: Application) {
+async fn a_failure_after_the_payment_is_checked_is_not_hidden_and_is_retried(app: Application) {
     setup(&app);
     open_booking_hours().await;
     connect_stripe().await;
@@ -814,7 +814,10 @@ async fn a_failure_after_the_payment_is_checked_is_not_hidden_from_the_manage_pa
     let abandoned = held_booking_at("cs_late", "2026-11-19 10:00").await;
     let _http = fake_stripe(vec![paid_session("cs_paid"), paid_session("cs_late")]);
     let _mail = mail::fake();
-    laravel::db::query!("DROP TABLE webhooks").statement().await.unwrap();
+    laravel::db::query!("ALTER TABLE webhooks RENAME TO webhooks_away")
+        .statement()
+        .await
+        .unwrap();
 
     app.get(format!("/booking/manage/{}?session_id=cs_paid", returned.manage_token))
         .await
@@ -825,6 +828,19 @@ async fn a_failure_after_the_payment_is_checked_is_not_hidden_from_the_manage_pa
 
     assert_eq!(order_of(&returned).await.status, OrderStatus::Paid);
     assert_eq!(order_of(&abandoned).await.status, OrderStatus::Paid);
+    assert_eq!(order_of(&returned).await.followed_up_at, None);
     assert_eq!(reload(&returned).await.status, BookingStatus::PendingPayment);
     assert_eq!(reload(&abandoned).await.status, BookingStatus::PendingPayment);
+
+    laravel::db::query!("ALTER TABLE webhooks_away RENAME TO webhooks")
+        .statement()
+        .await
+        .unwrap();
+
+    app.get(format!("/booking/manage/{}?session_id=cs_paid", returned.manage_token))
+        .await
+        .assert_ok();
+
+    assert_eq!(reload(&returned).await.status, BookingStatus::Confirmed);
+    assert!(order_of(&returned).await.followed_up_at.is_some());
 }

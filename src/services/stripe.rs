@@ -142,13 +142,14 @@ fn request(secret_key: &str, method: &str, path: &str, params: &Value) -> Pendin
 }
 
 pub async fn call(secret_key: &str, method: &str, path: &str, params: &Value) -> Result<Value, StripeError> {
-    let response = request(secret_key, method, path, params)
-        .send()
-        .await
-        .map_err(|error| StripeError {
-            message: error.to_string(),
-            status: None,
-        })?;
+    send(request(secret_key, method, path, params)).await
+}
+
+async fn send(request: PendingRequest) -> Result<Value, StripeError> {
+    let response = request.send().await.map_err(|error| StripeError {
+        message: error.to_string(),
+        status: None,
+    })?;
     let body: Value = response.json().unwrap_or(Value::Null);
 
     if response.successful() {
@@ -278,14 +279,14 @@ pub async fn expire_checkout_session(session_id: &str) -> laravel::Result<Value>
     .await?)
 }
 
-pub async fn refund(payment_intent: &str, amount: i64) -> laravel::Result<Value> {
-    Ok(call(
-        &secret_key().await?,
-        "POST",
-        "/v1/refunds",
-        &json!({ "payment_intent": payment_intent, "amount": amount }),
-    )
-    .await?)
+pub async fn refund(payment_intent: &str, amount: i64, already_refunded: i64) -> laravel::Result<Value> {
+    let params = json!({ "payment_intent": payment_intent, "amount": amount });
+    let request = request(&secret_key().await?, "POST", "/v1/refunds", &params).header(
+        "idempotency-key",
+        format!("wireup-refund-{payment_intent}-{already_refunded}-{amount}"),
+    );
+
+    Ok(send(request).await?)
 }
 
 pub fn is_stripe_error(error: &laravel::Error) -> bool {

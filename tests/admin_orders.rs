@@ -511,6 +511,12 @@ async fn refunds_go_through_stripe_and_can_restock_once(app: Application) {
         sent(&http, "POST", "/v1/refunds")[0],
         json!({ "payment_intent": "pi_refund", "amount": "1000" })
     );
+    let keys = http
+        .sent()
+        .iter()
+        .filter_map(|request| request.header("idempotency-key").map(str::to_owned))
+        .collect::<std::collections::BTreeSet<_>>();
+    assert_eq!(keys.len(), 3);
     let logged = events("order.refunded").await;
     assert_eq!(logged.len(), 3);
     assert_eq!(
@@ -605,20 +611,44 @@ async fn staff_see_what_stripe_said_when_a_refund_fails(app: Application) {
 }
 
 #[laravel::test]
-async fn a_refund_stripe_took_but_the_shop_cannot_record_is_a_server_error(app: Application) {
+async fn a_refund_stripe_took_but_the_shop_cannot_record_is_retried_without_refunding_twice(app: Application) {
     connect_stripe().await;
     let http = fake_stripe(vec![refunds_ok()]);
     let order = refundable(Some(&stocked(0).await)).await;
-    laravel::db::query!("DROP TABLE order_items").statement().await.unwrap();
+    let owner = owner().await;
+    laravel::db::query!("ALTER TABLE order_items RENAME TO order_items_away")
+        .statement()
+        .await
+        .unwrap();
 
     app.post(format!("/admin/orders/{}/refund", order.id))
-        .acting_as(&owner().await)
+        .acting_as(&owner)
         .json(json!({ "amount": "10", "restock": true }))
         .await
         .assert_status(500);
 
-    assert_eq!(sent(&http, "POST", "/v1/refunds").len(), 1);
     assert_eq!(reload(&order).await.refunded_amount, 0);
+
+    laravel::db::query!("ALTER TABLE order_items_away RENAME TO order_items")
+        .statement()
+        .await
+        .unwrap();
+    app.post(format!("/admin/orders/{}/refund", order.id))
+        .acting_as(&owner)
+        .json(json!({ "amount": "10", "restock": true }))
+        .await
+        .assert_redirect();
+
+    let keys = http
+        .sent()
+        .iter()
+        .filter(|request| request.url().ends_with("/v1/refunds"))
+        .map(|request| request.header("idempotency-key").unwrap_or_default().to_owned())
+        .collect::<Vec<_>>();
+    assert_eq!(keys.len(), 2);
+    assert!(!keys[0].is_empty());
+    assert_eq!(keys[0], keys[1]);
+    assert_eq!(reload(&order).await.refunded_amount, 1000);
 }
 
 #[laravel::test]

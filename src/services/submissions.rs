@@ -211,7 +211,14 @@ pub fn inbox_url(submission: &Submission) -> String {
 }
 
 pub fn sender(settings: &SiteSettings) -> Address {
-    Address::new(laravel::config().mail.from.email().to_owned()).with_name(settings.brand_name())
+    let saved = settings.string("mail_from_address");
+    let email = if saved.trim().is_empty() {
+        laravel::config().mail.from.email().to_owned()
+    } else {
+        saved
+    };
+
+    Address::new(email).with_name(settings.brand_name())
 }
 
 pub struct SubmissionReceived {

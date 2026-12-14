@@ -255,7 +255,7 @@ pub async fn fulfil(session_id: &str) -> laravel::Result<Option<Order>> {
     );
     let mut restocked = Vec::new();
 
-    let (order, newly_paid) = db::transaction(async |_| {
+    let order = db::transaction(async |_| {
         let mut locked = Order::query().lock_for_update().find_or_fail(order.id).await?;
         if paid && locked.status.can_become_paid() {
             let oversold = locked.status == OrderStatus::Cancelled && reserve_again(&locked, &mut restocked).await?;
@@ -278,7 +278,7 @@ pub async fn fulfil(session_id: &str) -> laravel::Result<Option<Order>> {
             })
             .await?;
 
-            return Ok((locked, true));
+            return Ok(locked);
         }
         if !paid && locked.status == OrderStatus::Pending {
             let details = Details::from(&checkout);
@@ -298,21 +298,49 @@ pub async fn fulfil(session_id: &str) -> laravel::Result<Option<Order>> {
             .await?;
         }
 
-        Ok((locked, false))
+        Ok(locked)
     })
     .await?;
 
     if !restocked.is_empty() {
         page_cache::flush().await?;
     }
-    if newly_paid {
-        status_webhook(&order, WebhookEvent::OrderPaid).await?;
-        if !booking_actions::confirm_payment(&order).await? {
-            notify(&order).await?;
-        }
+    if order.paid_at.is_some() {
+        follow_up(&order).await?;
     }
 
     Ok(Some(order))
+}
+
+async fn follow_up(order: &Order) -> laravel::Result<()> {
+    let claimed = Order::query()
+        .filter(Order::id.eq(order.id))
+        .filter(Order::followed_up_at.is_null())
+        .update()
+        .followed_up_at(Some(laravel::now().timestamp()))
+        .await?;
+    if claimed == 0 {
+        return Ok(());
+    }
+
+    let result = async {
+        status_webhook(order, WebhookEvent::OrderPaid).await?;
+        if !booking_actions::confirm_payment(order).await? {
+            notify(order).await?;
+        }
+
+        Ok(())
+    }
+    .await;
+    if result.is_err() {
+        Order::query()
+            .filter(Order::id.eq(order.id))
+            .update()
+            .followed_up_at(None::<laravel::time::Timestamp>)
+            .await?;
+    }
+
+    result
 }
 
 struct Details {
@@ -483,7 +511,7 @@ pub async fn issue_refund(order: &Order, amount: i64, restock: bool) -> laravel:
         return Err(refuse("Enter an amount up to what is left to refund.", &[]).await);
     }
 
-    stripe::refund(payment_intent, amount).await?;
+    stripe::refund(payment_intent, amount, order.refunded_amount).await?;
 
     let mut restocked = false;
     let refunded = db::transaction(async |_| {

@@ -27,6 +27,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.timestamp("fulfilled_at").nullable();
             table.timestamp("cancelled_at").nullable();
             table.timestamp("restocked_at").nullable();
+            table.timestamp("followed_up_at").nullable();
             table.timestamps();
         })
         .await?;

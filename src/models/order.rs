@@ -104,6 +104,7 @@ pub struct Order {
     pub fulfilled_at: Option<Timestamp>,
     pub cancelled_at: Option<Timestamp>,
     pub restocked_at: Option<Timestamp>,
+    pub followed_up_at: Option<Timestamp>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
