@@ -341,7 +341,7 @@ async fn errors_unseen_for_ninety_days_are_pruned(app: Application) {
     assert!(ErrorLog::find(recent.id).await.unwrap().is_some());
 }
 
-#[laravel::test]
+#[laravel::test(app = app::testing::create_on_sqlite)]
 async fn an_error_is_still_reported_when_the_log_cannot_be_written(_: Application) {
     let mail = mail::fake();
     save(json!({ "error_report_email": "dev@example.com" })).await;
@@ -447,7 +447,7 @@ async fn a_panic_with_no_known_location_is_recorded_as_unknown(_: Application) {
     assert_eq!(recorded.message, "panic: lost track");
 }
 
-#[laravel::test]
+#[laravel::test(app = app::testing::create_on_sqlite)]
 async fn a_report_that_cannot_be_recorded_is_logged(_: Application) {
     let logs = support::capture_logs();
     laravel::db::query!("DROP TABLE error_logs").statement().await.unwrap();

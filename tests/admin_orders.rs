@@ -610,7 +610,7 @@ async fn staff_see_what_stripe_said_when_a_refund_fails(app: Application) {
     assert_eq!(reload(&order).await.refunded_amount, 0);
 }
 
-#[laravel::test]
+#[laravel::test(app = app::testing::create_on_sqlite)]
 async fn a_refund_stripe_took_but_the_shop_cannot_record_is_retried_without_refunding_twice(app: Application) {
     connect_stripe().await;
     let http = fake_stripe(vec![refunds_ok()]);

@@ -227,7 +227,7 @@ pub fn normalize(kind: Kind, item: &Value) -> Value {
 async fn already_imported(kind: Kind, id: i64) -> laravel::Result<Option<Media>> {
     Ok(Media::query()
         .filter(Media::r#type.eq(kind.media_type()))
-        .filter(laravel::db::raw!("cast(metadata as text) like {PEXELS_NEEDLE}"))
+        .filter(laravel::db::col("metadata").like(PEXELS_NEEDLE))
         .get()
         .await?
         .into_iter()

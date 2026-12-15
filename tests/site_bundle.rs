@@ -1259,7 +1259,7 @@ async fn bundles_from_other_formats_name_the_format_they_use(_app: Application) 
     }
 }
 
-#[laravel::test]
+#[laravel::test(app = app::testing::create_on_sqlite)]
 async fn table_values_round_trip_through_every_column_kind(_app: Application) {
     laravel::db::query!(
         "CREATE TABLE bundle_kinds (id integer primary key, flag boolean, payload json, day date, price double, label text, seen_at datetime)"
@@ -1307,7 +1307,7 @@ async fn table_values_round_trip_through_every_column_kind(_app: Application) {
     );
 }
 
-#[laravel::test]
+#[laravel::test(app = app::testing::create_on_sqlite)]
 async fn private_flags_stored_as_numbers_or_text_pick_the_private_disk(_app: Application) {
     storage::fake("public").unwrap();
     let private = storage::fake("local").unwrap();
@@ -1357,8 +1357,8 @@ async fn exports_with_credentials_keep_empty_secrets_and_lists(_app: Application
     )])
     .await
     .unwrap();
-    laravel::db::query!("INSERT INTO settings (key, value) VALUES ('pexels_api_key', NULL)")
-        .statement()
+    db::table("settings")
+        .insert(db::values! { key: "pexels_api_key", value: None::<String> })
         .await
         .unwrap();
     let path = scratch_dir().join("bundle.zip");

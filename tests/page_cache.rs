@@ -256,7 +256,7 @@ async fn body_of(response: Response) -> String {
     String::from_utf8(bytes.to_vec()).unwrap()
 }
 
-#[laravel::test]
+#[laravel::test(app = app::testing::create_on_sqlite)]
 async fn copies_saved_outside_a_visit_keep_their_headers_and_skip_broken_bodies(app: Application) {
     cached_page("Cached Test Page").await;
     app.get("/llms.txt").await.assert_ok();

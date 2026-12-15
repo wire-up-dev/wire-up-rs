@@ -13,7 +13,7 @@ use laravel::time::ToSpan;
 use serde_json::{Value, json};
 
 fn app_with_folder(folder: &str) -> Application {
-    app::testing::configure()
+    app::testing::configure_on_sqlite()
         .with_env(
             "WIREUP_BACKUP_PATH",
             format!("storage/framework/testing/backups/{folder}"),
@@ -34,7 +34,7 @@ fn scheduled_app() -> Application {
 }
 
 fn failing_app() -> Application {
-    app::testing::configure()
+    app::testing::configure_on_sqlite()
         .with_env("WIREUP_BACKUP_PATH", "Cargo.toml/backups")
         .create()
 }
@@ -83,7 +83,7 @@ fn read_entry(archive: &std::path::Path, name: &str) -> Option<String> {
     Some(text)
 }
 
-#[laravel::test]
+#[laravel::test(app = app::testing::create_on_sqlite)]
 async fn backup_names_are_read_like_the_php_app(_app: Application) {
     let (kind, _) = backups::describe("backup-2026-12-10-031500-automatic.zip").unwrap();
     assert_eq!(kind, "automatic");
@@ -497,7 +497,7 @@ async fn a_backup_folder_that_does_not_exist_yet_lists_nothing(_app: Application
     assert!(backups::free_bytes().await.is_some_and(|free| free > 0));
 }
 
-#[laravel::test]
+#[laravel::test(app = app::testing::create_on_sqlite)]
 async fn free_space_is_unknown_when_df_fails_or_answers_oddly(_app: Application) {
     use laravel::process;
 
@@ -552,7 +552,9 @@ async fn only_the_newest_database_dumps_are_kept(_app: Application) {
 }
 
 fn default_folder_app() -> Application {
-    app::testing::configure().with_env("WIREUP_BACKUP_PATH", " ").create()
+    app::testing::configure_on_sqlite()
+        .with_env("WIREUP_BACKUP_PATH", " ")
+        .create()
 }
 
 #[laravel::test(app = default_folder_app)]
@@ -566,7 +568,7 @@ async fn backups_default_to_the_storage_folder_and_read_saved_numbers(_app: Appl
     assert_eq!(backups::to_keep(&current), 7);
 }
 
-#[laravel::test]
+#[laravel::test(app = app::testing::create_on_sqlite)]
 async fn sizes_are_written_in_the_largest_whole_unit(_app: Application) {
     assert_eq!(backups::file_size(512), "512 B");
     assert_eq!(backups::file_size(1536), "1.5 KB");
@@ -574,7 +576,7 @@ async fn sizes_are_written_in_the_largest_whole_unit(_app: Application) {
     assert_eq!(backups::file_size(5 * 1024_u64.pow(5)), "5120.0 TB");
 }
 
-#[laravel::test]
+#[laravel::test(app = app::testing::create_on_sqlite)]
 async fn a_backup_that_has_run_for_an_hour_is_called_stalled_and_failures_keep_the_end(app: Application) {
     backups::mark_running().await.unwrap();
     app.travel(61.minutes());
@@ -626,13 +628,36 @@ async fn a_backup_is_refused_when_the_last_one_would_not_fit_again(_app: Applica
     assert_eq!(backups::all().len(), 1);
 }
 
-#[laravel::test]
+#[laravel::test(app = app::testing::create_on_sqlite)]
 async fn databases_are_named_by_driver_and_dump_urls_keep_only_connection_options(_app: Application) {
     use laravel::db::Driver;
 
     assert_eq!(backups::driver_label(Driver::Sqlite), "sqlite");
     assert_eq!(backups::driver_label(Driver::Postgres), "pgsql");
-    assert_eq!(backups::driver_label(Driver::MySql), "unknown");
+    assert_eq!(backups::driver_label(Driver::MySql), "mysql");
+    assert_eq!(backups::driver_label(Driver::MariaDb), "mariadb");
+    assert_eq!(
+        backups::mysql_target("mysql://app%40site:p%40ss%2Fword@db.internal:3307/wire%2Dup?ssl-mode=REQUIRED"),
+        Some(backups::MysqlTarget {
+            host: "db.internal".to_owned(),
+            port: 3307,
+            user: "app@site".to_owned(),
+            password: "p@ss/word".to_owned(),
+            database: "wire-up".to_owned(),
+        })
+    );
+    assert_eq!(
+        backups::mysql_target("mysql://root@localhost/app"),
+        Some(backups::MysqlTarget {
+            host: "localhost".to_owned(),
+            port: 3306,
+            user: "root".to_owned(),
+            password: String::new(),
+            database: "app".to_owned(),
+        })
+    );
+    assert_eq!(backups::mysql_target("mysql://root@localhost/"), None);
+    assert_eq!(backups::mysql_target("not a url"), None);
     assert_eq!(
         backups::dump_url("postgres://app:secret@db/app?sslmode=require&pool_max=5&application_name=wire"),
         "postgres://app:secret@db/app?sslmode=require&application_name=wire"
@@ -641,7 +666,7 @@ async fn databases_are_named_by_driver_and_dump_urls_keep_only_connection_option
     assert_eq!(backups::postgres_url().as_deref(), Some("sqlite::memory:"));
 }
 
-#[laravel::test]
+#[laravel::test(app = app::testing::create_on_sqlite)]
 async fn postgres_is_dumped_and_loaded_with_its_own_tools(_app: Application) {
     use laravel::process;
 
@@ -680,14 +705,14 @@ async fn postgres_is_dumped_and_loaded_with_its_own_tools(_app: Application) {
     std::fs::remove_file(&dump).unwrap();
     let failed = backups::dump_database_for("pgsql", &dump).await.unwrap_err();
     let missing = backups::dump_database_for("pgsql", &dump).await.unwrap_err();
-    let unsupported = backups::dump_database_for("mysql", &dump).await.unwrap_err();
+    let unsupported = backups::dump_database_for("oracle", &dump).await.unwrap_err();
 
     assert_eq!(kept.to_string(), "server closed the connection");
     assert_eq!(failed.to_string(), "partial\nconnection refused");
     assert!(missing.to_string().starts_with("pg_dump could not start: "));
     assert_eq!(
         unsupported.to_string(),
-        "Automatic backups support PostgreSQL and SQLite — not \"mysql\". Back up the database manually."
+        "Automatic backups support MySQL, MariaDB, PostgreSQL and SQLite — not \"oracle\". Back up the database manually."
     );
     assert!(!dump.exists());
 
@@ -703,8 +728,8 @@ async fn postgres_is_dumped_and_loaded_with_its_own_tools(_app: Application) {
             .starts_with("Restoring the database needs the psql command on the server: ")
     );
     assert_eq!(
-        backups::load_database_for("mysql", &dump).await.unwrap_err(),
-        "Restoring supports PostgreSQL and SQLite — not \"mysql\". Restore the database manually."
+        backups::load_database_for("oracle", &dump).await.unwrap_err(),
+        "Restoring supports MySQL, MariaDB, PostgreSQL and SQLite — not \"oracle\". Restore the database manually."
     );
     processes
         .assert_ran_where(|process| {
@@ -719,7 +744,103 @@ async fn postgres_is_dumped_and_loaded_with_its_own_tools(_app: Application) {
     let _ = std::fs::remove_dir_all(folder);
 }
 
+fn mysql_target() -> backups::MysqlTarget {
+    backups::MysqlTarget {
+        host: "db.internal".to_owned(),
+        port: 3307,
+        user: "wire".to_owned(),
+        password: "secret".to_owned(),
+        database: "site".to_owned(),
+    }
+}
+
+#[laravel::test(app = app::testing::create_on_sqlite)]
+async fn mysql_is_dumped_and_loaded_with_its_own_tools(_app: Application) {
+    use laravel::process;
+
+    let folder = std::env::temp_dir().join(format!("wireup-mysql-{}", laravel::str::random(8)));
+    std::fs::create_dir_all(&folder).unwrap();
+    let dump = folder.join("dump.sql");
+    let processes = process::fake()
+        .with(
+            "mysqldump *",
+            process::sequence([
+                process::result(),
+                process::result().error_output("Access denied").exit_code(2),
+            ]),
+        )
+        .with(
+            "mysql *",
+            process::sequence([
+                process::result(),
+                process::result().error_output("ERROR 1064 near line 3\n").exit_code(1),
+                process::result().failed_to_start(std::io::ErrorKind::NotFound),
+            ]),
+        )
+        .prevent_stray_processes();
+    let drops = backups::mysql_drops(&[
+        ("users".to_owned(), "BASE TABLE".to_owned()),
+        ("odd`name".to_owned(), "BASE TABLE".to_owned()),
+        ("summary".to_owned(), "VIEW".to_owned()),
+    ]);
+
+    backups::dump_mysql_with(mysql_target(), &dump).await.unwrap();
+    let refused = backups::dump_mysql_with(mysql_target(), &dump).await.unwrap_err();
+    backups::load_mysql_with(mysql_target(), &drops, &dump).await.unwrap();
+    let broken = backups::load_mysql_with(mysql_target(), &drops, &dump)
+        .await
+        .unwrap_err();
+    let missing = backups::load_mysql_with(mysql_target(), &drops, &dump)
+        .await
+        .unwrap_err();
+
+    assert_eq!(
+        drops,
+        "DROP TABLE IF EXISTS `users`;DROP TABLE IF EXISTS `odd``name`;DROP VIEW IF EXISTS `summary`;"
+    );
+    assert_eq!(refused.to_string(), "Access denied");
+    assert_eq!(broken, "ERROR 1064 near line 3");
+    assert!(missing.starts_with("Restoring the database needs the mysql command on the server: "));
+    processes
+        .assert_ran_where(|process| {
+            process
+                .command()
+                .starts_with("mysqldump --single-transaction --quick --no-tablespaces '--result-file=")
+                && process
+                    .command()
+                    .ends_with(" '--host=db.internal' '--port=3307' '--user=wire' site")
+                && !process.command().contains("secret")
+        })
+        .assert_ran_where(|process| {
+            process
+                .command()
+                .contains("SET FOREIGN_KEY_CHECKS=0;DROP TABLE IF EXISTS `users`;")
+                && process.command().contains(&format!("\nsource {}", dump.display()))
+                && process.command().ends_with(" site")
+                && !process.command().contains("secret")
+        });
+    let _ = std::fs::remove_dir_all(folder);
+}
+
 #[laravel::test]
+async fn restoring_mysql_replaces_the_tables_of_the_site_database(_app: Application) {
+    use laravel::process;
+
+    let processes = process::fake()
+        .with("mysql *", process::result())
+        .prevent_stray_processes();
+    let restored = backups::load_database_for("mysql", std::path::Path::new("/tmp/dump.sql")).await;
+
+    if backups::driver_name().unwrap() == "mysql" {
+        restored.unwrap();
+        processes.assert_ran_where(|process| process.command().contains("DROP TABLE IF EXISTS `users`;"));
+    } else {
+        assert!(restored.is_err());
+        processes.assert_nothing_ran();
+    }
+}
+
+#[laravel::test(app = app::testing::create_on_sqlite)]
 async fn a_failed_backup_is_posted_to_slack_and_a_mail_problem_is_only_logged(_app: Application) {
     use laravel::http::client;
 
@@ -774,7 +895,7 @@ async fn a_failed_backup_is_posted_to_slack_and_a_mail_problem_is_only_logged(_a
 }
 
 fn typed_database_app() -> Application {
-    app::testing::configure()
+    app::testing::configure_on_sqlite()
         .with_config(|config, _| {
             let default = config.database.default.clone();
             if let Some(connection) = config.database.connections.get_mut(&default) {
@@ -804,7 +925,7 @@ async fn postgres_tools_need_the_connection_as_a_url(_app: Application) {
     );
 }
 
-#[laravel::test]
+#[laravel::test(app = app::testing::create_on_sqlite)]
 async fn restored_backups_bring_their_database_up_to_date(_app: Application) {
     use laravel::process;
 
@@ -858,7 +979,7 @@ async fn a_backup_that_cannot_be_written_leaves_nothing_behind(app: Application)
 }
 
 fn remote_media_app() -> Application {
-    app::testing::configure()
+    app::testing::configure_on_sqlite()
         .with_env("WIREUP_BACKUP_PATH", "storage/framework/testing/backups/remote-media")
         .with_config(|config, _| {
             config.filesystems.disks.insert(
@@ -898,7 +1019,7 @@ fn zip_of(path: &std::path::Path, entries: &[(&str, &[u8])]) {
     zip.finish().unwrap();
 }
 
-#[laravel::test]
+#[laravel::test(app = app::testing::create_on_sqlite)]
 async fn a_database_entry_that_is_empty_or_damaged_is_not_restored(_app: Application) {
     let folder = std::env::temp_dir().join(format!("wireup-extract-{}", laravel::str::random(8)));
     std::fs::create_dir_all(&folder).unwrap();
@@ -925,7 +1046,7 @@ async fn a_database_entry_that_is_empty_or_damaged_is_not_restored(_app: Applica
     let _ = std::fs::remove_dir_all(folder);
 }
 
-#[laravel::test]
+#[laravel::test(app = app::testing::create_on_sqlite)]
 async fn restoring_files_skips_folders_and_paths_that_leave_the_disk(_app: Application) {
     let public = storage::fake("public").unwrap();
     let archive = std::env::temp_dir().join(format!("wireup-files-{}.zip", laravel::str::random(8)));
@@ -949,7 +1070,7 @@ async fn restoring_files_skips_folders_and_paths_that_leave_the_disk(_app: Appli
     let _ = std::fs::remove_file(archive);
 }
 
-#[laravel::test]
+#[laravel::test(app = app::testing::create_on_sqlite)]
 async fn an_archive_is_not_written_without_a_database_dump(_app: Application) {
     let folder = std::env::temp_dir().join(format!("wireup-archive-{}", laravel::str::random(8)));
     std::fs::create_dir_all(&folder).unwrap();
@@ -967,7 +1088,7 @@ async fn an_archive_is_not_written_without_a_database_dump(_app: Application) {
     let _ = std::fs::remove_dir_all(folder);
 }
 
-#[laravel::test]
+#[laravel::test(app = app::testing::create_on_sqlite)]
 async fn a_database_without_counters_is_restored_as_it_was_saved(_app: Application) {
     let folder = std::env::temp_dir().join(format!("wireup-plain-{}", laravel::str::random(8)));
     std::fs::create_dir_all(&folder).unwrap();
@@ -1008,7 +1129,7 @@ async fn a_database_without_counters_is_restored_as_it_was_saved(_app: Applicati
     let _ = std::fs::remove_dir_all(folder);
 }
 
-#[laravel::test]
+#[laravel::test(app = app::testing::create_on_sqlite)]
 async fn a_failure_notice_is_emailed_when_mail_works(_app: Application) {
     settings::update([("contact_email".to_owned(), json!("owner@example.com"))])
         .await
@@ -1061,7 +1182,7 @@ async fn a_restore_cannot_be_planned_without_the_migration_history(_app: Applica
     assert!(error.contains("migrations"), "{error}");
 }
 
-#[laravel::test]
+#[laravel::test(app = app::testing::create_on_sqlite)]
 async fn backup_settings_take_a_typed_number_and_a_finished_state_can_be_dismissed(app: Application) {
     let owner = owner().await;
 

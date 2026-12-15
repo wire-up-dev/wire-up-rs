@@ -26,12 +26,17 @@ fn needle(media: &Media) -> String {
     format!("%{name}%")
 }
 
-fn mentioning(column: &str, needle: &str) -> db::Raw {
-    match column {
-        "content" => db::raw!("cast(content as text) like {needle}"),
-        "value" => db::raw!("cast(value as text) like {needle}"),
-        _ => db::raw!("cast(metadata as text) like {needle}"),
-    }
+fn mentioning(column: &str, needle: &str) -> db::Condition {
+    col(column).like(needle)
+}
+
+fn as_text(column: &str) -> laravel::Result<String> {
+    let kind = match db::default_connection()?.driver() {
+        db::Driver::MySql | db::Driver::MariaDb => "char",
+        _ => "text",
+    };
+
+    Ok(format!("cast({column} as {kind})"))
 }
 
 pub async fn is_in_use(media: &Media) -> laravel::Result<bool> {
@@ -154,10 +159,7 @@ async fn referenced_file_names() -> laravel::Result<HashSet<String>> {
 
     for (table, column) in FILE_NAME_COLUMNS {
         let mut rows = db::table(table)
-            .select((
-                "id",
-                db::raw!(AssertSqlSafe(format!("cast({column} as text)"))).alias("body"),
-            ))
+            .select(("id", db::raw!(AssertSqlSafe(as_text(column)?)).alias("body")))
             .filter(col(column).is_not_null())
             .lazy_by_id::<TextRow>(500, "id");
 

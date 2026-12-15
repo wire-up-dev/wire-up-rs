@@ -272,24 +272,16 @@ async fn public_pages_carry_the_script_token_and_tagged_buttons(app: Application
 #[laravel::test]
 async fn a_full_day_only_counts_paths_and_elements_it_already_knows(_app: Application) {
     let today = visitor_stats::today();
-    db::default_connection()
-        .unwrap()
-        .query(db::AssertSqlSafe(format!(
-            "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2000) \
-             INSERT INTO page_views (day, path, views) SELECT '{today}', '/p' || i, 1 FROM n"
-        )))
-        .statement()
-        .await
-        .unwrap();
-    db::default_connection()
-        .unwrap()
-        .query(db::AssertSqlSafe(format!(
-            "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 500) \
-             INSERT INTO element_stats (day, path, name, clicks) SELECT '{today}', '/p1', 'b' || i, 1 FROM n"
-        )))
-        .statement()
-        .await
-        .unwrap();
+    let page_views: Vec<_> = (1..=2000)
+        .map(|i| db::values! { day: today, path: format!("/p{i}"), views: 1 })
+        .collect();
+    for chunk in page_views.chunks(500) {
+        db::table("page_views").insert(chunk.to_vec()).await.unwrap();
+    }
+    let clicks: Vec<_> = (1..=500)
+        .map(|i| db::values! { day: today, path: "/p1", name: format!("b{i}"), clicks: 1 })
+        .collect();
+    db::table("element_stats").insert(clicks).await.unwrap();
 
     visitor_stats::record(
         "/p1",

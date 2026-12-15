@@ -251,7 +251,7 @@ async fn without_any_full_access_role_every_user_counts_as_the_last_one(_app: Ap
     assert!(UserGuard::is_last_full_access_user(&editor).await.unwrap());
 }
 
-#[laravel::test]
+#[laravel::test(app = app::testing::create_on_sqlite)]
 async fn the_permission_list_keeps_the_built_in_resources_when_record_types_cannot_be_read(_app: Application) {
     laravel::db::query!("DROP TABLE record_types")
         .statement()

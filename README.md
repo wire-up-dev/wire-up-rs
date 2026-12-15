@@ -78,7 +78,9 @@ cargo test
 cargo coverage
 ```
 
-`cargo coverage` runs the whole suite under [cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov) and fails if more lines go untested than the limit set in `.cargo/config.toml`. The limit only goes down: new code needs tests. CI runs it on every push, together with `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, and the frontend checks:
+The tests use the database in `DATABASE_URL`, SQLite by default. Set it to a PostgreSQL or MySQL database to run them there; each test works on its own numbered copy, so the user needs permission to create databases.
+
+`cargo coverage` runs the whole suite under [cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov). CI runs it on SQLite, PostgreSQL and MySQL, backs up and restores both servers with their own tools, and fails if more lines go untested than the limit set in `.cargo/config.toml`. The limit only goes down: new code needs tests. To check the limit yourself, run `cargo coverage-run` once for each database and then `cargo coverage-report`. CI also runs `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, and the frontend checks:
 
 ```bash
 bun run types:check

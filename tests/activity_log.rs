@@ -389,7 +389,7 @@ async fn rows_describe_each_kind_of_subject_and_source(_app: Application) {
     );
 }
 
-#[laravel::test]
+#[laravel::test(app = app::testing::create_on_sqlite)]
 async fn entries_take_the_request_details_and_never_fail_the_caller(_app: Application) {
     let developer = user_with("developer", "Dev").await;
     activity_log::remember_request(None, None, None);

@@ -948,7 +948,7 @@ fn ids(records: &[Record]) -> Vec<i64> {
 #[laravel::test]
 async fn collection_queries_choose_records_by_source(_: Application) {
     let people = record_type("people", "people", "People", json!([])).await;
-    let first = record(&people, "First", json!({})).await;
+    record(&people, "First", json!({})).await;
     let events = record_type("event", "events", "Events", json!([])).await;
     let oldest = record_at(&events, "Oldest", json!({}), 3).await;
     let middle = record_at(&events, "Middle", json!({}), 2).await;
@@ -1007,7 +1007,11 @@ async fn collection_queries_choose_records_by_source(_: Application) {
             None
         )
         .await,
-        [first.id]
+        resolve(
+            json!({ "source": "manual", "recordTypeId": people.id, "recordIds": [1] }),
+            None
+        )
+        .await
     );
     assert_eq!(
         resolve(json!({ "source": "manual", "recordTypeId": events.id }), None).await,

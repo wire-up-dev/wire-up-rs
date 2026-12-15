@@ -407,7 +407,8 @@ pub const fn driver_label(driver: Driver) -> &'static str {
     match driver {
         Driver::Sqlite => "sqlite",
         Driver::Postgres => "pgsql",
-        _ => "unknown",
+        Driver::MySql => "mysql",
+        Driver::MariaDb => "mariadb",
     }
 }
 
@@ -432,13 +433,14 @@ pub async fn dump_database_for(driver: &str, path: &Path) -> laravel::Result<()>
             Ok(())
         }
         "pgsql" => dump_postgres(path).await,
+        "mysql" | "mariadb" => dump_mysql(path).await,
         other => Err(laravel::Error::msg(format!(
-            "Automatic backups support PostgreSQL and SQLite — not \"{other}\". Back up the database manually."
+            "Automatic backups support MySQL, MariaDB, PostgreSQL and SQLite — not \"{other}\". Back up the database manually."
         ))),
     }
 }
 
-pub fn postgres_url() -> Option<String> {
+fn connection_url() -> Option<String> {
     let config = laravel::config();
     let database = &config.database;
     let connection = database.connections.get(&database.default)?;
@@ -446,7 +448,66 @@ pub fn postgres_url() -> Option<String> {
         return None;
     };
 
-    Some(dump_url(url))
+    Some(url.clone())
+}
+
+pub fn postgres_url() -> Option<String> {
+    connection_url().map(|url| dump_url(&url))
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct MysqlTarget {
+    pub host: String,
+    pub port: u16,
+    pub user: String,
+    pub password: String,
+    pub database: String,
+}
+
+pub fn mysql_target(url: &str) -> Option<MysqlTarget> {
+    let url = laravel::http::client::reqwest::Url::parse(url).ok()?;
+    let database = decoded(url.path().trim_start_matches('/'));
+    if database.is_empty() {
+        return None;
+    }
+
+    Some(MysqlTarget {
+        host: url.host_str().unwrap_or("127.0.0.1").to_owned(),
+        port: url.port().unwrap_or(3306),
+        user: decoded(url.username()),
+        password: decoded(url.password().unwrap_or_default()),
+        database,
+    })
+}
+
+fn decoded(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut output = Vec::with_capacity(bytes.len());
+    let mut index = 0;
+
+    while index < bytes.len() {
+        let escaped = (bytes[index] == b'%')
+            .then(|| bytes.get(index + 1..index + 3))
+            .flatten()
+            .and_then(|hex| std::str::from_utf8(hex).ok())
+            .and_then(|hex| u8::from_str_radix(hex, 16).ok());
+        match escaped {
+            Some(byte) => {
+                output.push(byte);
+                index += 3;
+            }
+            None => {
+                output.push(bytes[index]);
+                index += 1;
+            }
+        }
+    }
+
+    String::from_utf8_lossy(&output).into_owned()
+}
+
+fn current_mysql_target() -> Option<MysqlTarget> {
+    connection_url().and_then(|url| mysql_target(&url))
 }
 
 pub fn dump_url(url: &str) -> String {
@@ -479,17 +540,47 @@ pub fn dump_url(url: &str) -> String {
 async fn dump_postgres(path: &Path) -> laravel::Result<()> {
     let url = postgres_url()
         .ok_or_else(|| laravel::Error::msg("Backups need the PostgreSQL connection given as DATABASE_URL."))?;
-    let existed = path.exists();
-    let output = Process::new([
+    let process = Process::new([
         "pg_dump".to_owned(),
         "--no-owner".to_owned(),
         format!("--file={}", path.display()),
         format!("--dbname={url}"),
+    ]);
+
+    run_dump(process, "pg_dump", path).await
+}
+
+async fn dump_mysql(path: &Path) -> laravel::Result<()> {
+    let target = current_mysql_target()
+        .ok_or_else(|| laravel::Error::msg("Backups need the MySQL connection given as DATABASE_URL."))?;
+
+    dump_mysql_with(target, path).await
+}
+
+pub async fn dump_mysql_with(target: MysqlTarget, path: &Path) -> laravel::Result<()> {
+    let process = Process::new([
+        "mysqldump".to_owned(),
+        "--single-transaction".to_owned(),
+        "--quick".to_owned(),
+        "--no-tablespaces".to_owned(),
+        format!("--result-file={}", path.display()),
+        format!("--host={}", target.host),
+        format!("--port={}", target.port),
+        format!("--user={}", target.user),
+        target.database,
     ])
-    .forever()
-    .run()
-    .await
-    .map_err(|error| laravel::Error::msg(format!("pg_dump could not start: {error}")))?;
+    .env("MYSQL_PWD", target.password);
+
+    run_dump(process, "mysqldump", path).await
+}
+
+async fn run_dump(process: Process, program: &str, path: &Path) -> laravel::Result<()> {
+    let existed = path.exists();
+    let output = process
+        .forever()
+        .run()
+        .await
+        .map_err(|error| laravel::Error::msg(format!("{program} could not start: {error}")))?;
 
     if output.successful() {
         return Ok(());
@@ -775,8 +866,9 @@ pub async fn load_database_for(driver: &str, path: &Path) -> Result<(), String> 
     match driver {
         "sqlite" => load_sqlite(path).await.map_err(error_text),
         "pgsql" => load_postgres(path).await,
+        "mysql" | "mariadb" => load_mysql(path).await,
         other => Err(format!(
-            "Restoring supports PostgreSQL and SQLite — not \"{other}\". Restore the database manually."
+            "Restoring supports MySQL, MariaDB, PostgreSQL and SQLite — not \"{other}\". Restore the database manually."
         )),
     }
 }
@@ -881,6 +973,58 @@ async fn load_postgres(path: &Path) -> Result<(), String> {
             .trim()
             .to_owned())
     }
+}
+
+async fn load_mysql(path: &Path) -> Result<(), String> {
+    let target = current_mysql_target().ok_or("Restoring needs the MySQL connection given as DATABASE_URL.")?;
+    let objects = db::default_connection()
+        .map_err(error_text)?
+        .query(db::AssertSqlSafe(
+            "SELECT table_name, table_type FROM information_schema.tables WHERE table_schema = DATABASE()".to_owned(),
+        ))
+        .select_as::<(String, String)>()
+        .await
+        .map_err(error_text)?;
+
+    load_mysql_with(target, &mysql_drops(&objects), path).await
+}
+
+pub fn mysql_drops(objects: &[(String, String)]) -> String {
+    objects
+        .iter()
+        .map(|(name, kind)| {
+            let object = if kind == "VIEW" { "VIEW" } else { "TABLE" };
+            format!("DROP {object} IF EXISTS {};", backticked(name))
+        })
+        .collect()
+}
+
+pub async fn load_mysql_with(target: MysqlTarget, drops: &str, path: &Path) -> Result<(), String> {
+    let output = Process::new([
+        "mysql".to_owned(),
+        format!("--host={}", target.host),
+        format!("--port={}", target.port),
+        format!("--user={}", target.user),
+        format!("--execute=SET FOREIGN_KEY_CHECKS=0;{drops}\nsource {}", path.display()),
+        target.database,
+    ])
+    .env("MYSQL_PWD", target.password)
+    .forever()
+    .run()
+    .await
+    .map_err(|error| format!("Restoring the database needs the mysql command on the server: {error}"))?;
+
+    if output.successful() {
+        Ok(())
+    } else {
+        Err(format!("{}\n{}", output.output(), output.error_output())
+            .trim()
+            .to_owned())
+    }
+}
+
+fn backticked(name: &str) -> String {
+    format!("`{}`", name.replace('`', "``"))
 }
 
 pub async fn restore_files(archive: &Path) -> laravel::Result<u64> {

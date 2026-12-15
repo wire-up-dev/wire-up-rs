@@ -6,6 +6,14 @@ pub fn create() -> Application {
     configure().create()
 }
 
+pub fn create_on_sqlite() -> Application {
+    configure_on_sqlite().create()
+}
+
+pub fn configure_on_sqlite() -> ApplicationBuilder {
+    configure().with_env("DATABASE_URL", "sqlite::memory:")
+}
+
 pub fn configure() -> ApplicationBuilder {
     crate::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))

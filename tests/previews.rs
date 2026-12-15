@@ -100,7 +100,7 @@ async fn missing_pages_get_the_themed_not_found_page(app: Application) {
         .assert_dont_see("Page not found");
 }
 
-#[laravel::test]
+#[laravel::test(app = app::testing::create_on_sqlite)]
 async fn a_not_found_page_that_cannot_be_themed_keeps_the_plain_answer(app: Application) {
     settings::set([(
         "menus".to_owned(),

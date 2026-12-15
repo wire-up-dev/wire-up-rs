@@ -44,7 +44,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.string("ip_address").length(45).nullable();
             table.text("user_agent").nullable();
             table.long_text("payload");
-            table.integer("last_activity").index();
+            table.timestamp("last_activity").index();
         })
         .await
 }

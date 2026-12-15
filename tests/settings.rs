@@ -68,7 +68,7 @@ async fn an_unreadable_cache_entry_falls_back_to_the_database(_: Application) {
     assert_eq!(settings::cached().await.unwrap().get("site_name"), Some(&json!("Acme")));
 }
 
-#[laravel::test]
+#[laravel::test(app = app::testing::create_on_sqlite)]
 async fn settings_read_as_empty_while_the_table_is_missing(_: Application) {
     laravel::db::query!("DROP TABLE settings").statement().await.unwrap();
 

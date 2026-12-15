@@ -40,7 +40,7 @@ fn app_with(name: &str, overrides: &[(&str, &str)]) -> Application {
     }
 
     env.into_iter()
-        .fold(app::testing::configure(), |builder, (key, value)| {
+        .fold(app::testing::configure_on_sqlite(), |builder, (key, value)| {
             builder.with_env(key, value)
         })
         .create()
@@ -527,7 +527,7 @@ async fn a_long_update_is_not_called_stalled_while_it_holds_the_lock(app: Applic
 fn slow_app() -> Application {
     let root = folder("slow");
 
-    app::testing::configure()
+    app::testing::configure_on_sqlite()
         .with_env("WIREUP_BINARY_PATH", format!("{root}/install/wireup"))
         .with_env("WIREUP_BUILD_PATH", format!("{root}/install/public/build"))
         .with_env("WIREUP_VIEWS_PATH", format!("{root}/install/resources/views"))
@@ -554,7 +554,7 @@ async fn a_migration_that_runs_out_of_time_is_rolled_back(_: Application) {
     assert_eq!(std::fs::read_to_string(updater::binary_path()).unwrap(), "old binary");
 }
 
-#[laravel::test]
+#[laravel::test(app = app::testing::create_on_sqlite)]
 async fn install_paths_default_to_the_folders_of_the_running_site(_app: Application) {
     let base = &laravel::config().app.base_path;
 

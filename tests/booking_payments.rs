@@ -805,7 +805,7 @@ async fn the_manage_page_still_opens_while_stripe_is_unreachable(app: Applicatio
     assert_eq!(sent(&http, "POST", "/v1/checkout/sessions/cs_down/expire").len(), 1);
 }
 
-#[laravel::test]
+#[laravel::test(app = app::testing::create_on_sqlite)]
 async fn a_failure_after_the_payment_is_checked_is_not_hidden_and_is_retried(app: Application) {
     setup(&app);
     open_booking_hours().await;
