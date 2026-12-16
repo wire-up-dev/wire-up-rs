@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { router, useForm } from '@inertiajs/vue3';
 import { computed, onMounted } from 'vue';
+import BreadcrumbsMenu from '@/components/admin/BreadcrumbsMenu.vue';
 import StatusBadge from '@/components/admin/StatusBadge.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { modal } from '@/lib/modals';
@@ -96,6 +97,10 @@ onMounted(() => {
                 <BreadcrumbsItem href="/admin/bookings">Bookings</BreadcrumbsItem>
                 <BreadcrumbsItem>{{ booking.name ?? booking.reference }}</BreadcrumbsItem>
             </Breadcrumbs>
+            <BreadcrumbsMenu
+                :title="booking.name ?? booking.reference"
+                :parent="{ label: 'Bookings', href: '/admin/bookings' }"
+            />
         </template>
 
         <div class="grid items-stretch gap-10 md:grid-cols-5">

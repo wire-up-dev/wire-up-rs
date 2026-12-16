@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BreadcrumbsMenu from '@/components/admin/BreadcrumbsMenu.vue';
 import { router } from '@inertiajs/vue3';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { modal } from '@/lib/modals';
@@ -68,6 +69,7 @@ function destroy(): void {
                 <BreadcrumbsItem href="/admin/inbox">Inbox</BreadcrumbsItem>
                 <BreadcrumbsItem>{{ submission.name ?? 'Message' }}</BreadcrumbsItem>
             </Breadcrumbs>
+            <BreadcrumbsMenu :title="submission.name ?? 'Message'" :parent="{ label: 'Inbox', href: '/admin/inbox' }" />
         </template>
 
         <div class="grid items-stretch gap-10 md:grid-cols-5">

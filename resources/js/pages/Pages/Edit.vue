@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { router, useForm } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
+import BreadcrumbsMenu from '@/components/admin/BreadcrumbsMenu.vue';
+import ContentChanged from '@/components/admin/ContentChanged.vue';
 import BlockBuilder from '@/components/admin/BlockBuilder.vue';
 import type { BlockOptions } from '@/components/admin/blocks/fields';
 import LayoutFields, { type LayoutForm } from '@/components/admin/LayoutFields.vue';
@@ -25,14 +27,11 @@ import {
     Description,
     Heading,
     Input,
-    Modal,
-    ModalClose,
     Pillbox,
     PillboxOption,
     Select,
     SelectOption,
     Separator,
-    Spacer,
     Switch,
     Text,
     Textarea,
@@ -100,6 +99,7 @@ const blocksChanged = computed(() => JSON.stringify(blocks.value) !== savedBlock
 
 const locale = ref(props.locale);
 const changedElsewhere = ref(false);
+const stale = ref(false);
 
 const multiLocale = computed(() => props.locales.length > 1);
 const codes = computed(() => props.locales.map((option) => option.code));
@@ -203,6 +203,7 @@ function update(): void {
         onError: (errors) => {
             if (errors.version) {
                 changedElsewhere.value = true;
+                stale.value = true;
 
                 return;
             }
@@ -211,10 +212,6 @@ function update(): void {
             toast({ text: 'Please review the highlighted fields before saving.', variant: 'danger' });
         },
     });
-}
-
-function reload(): void {
-    window.location.reload();
 }
 
 const lastEdited = computed(() => relativeTime(props.page.updated_at));
@@ -251,10 +248,12 @@ function restoreRevision(id: number): void {
                 <BreadcrumbsItem href="/admin/pages">Pages</BreadcrumbsItem>
                 <BreadcrumbsItem>{{ page.title }}</BreadcrumbsItem>
             </Breadcrumbs>
+            <BreadcrumbsMenu :title="page.title" :parent="{ label: 'Pages', href: '/admin/pages' }" />
         </template>
 
         <form class="grid grid-cols-1 items-stretch gap-10 md:grid-cols-5" @submit.prevent="update">
             <div class="grid min-w-0 content-start gap-6 md:col-span-3">
+                <ContentChanged v-model:open="changedElsewhere" :changed="stale" />
                 <Callout
                     v-if="restored_from"
                     variant="warning"
@@ -497,21 +496,5 @@ function restoreRevision(id: number): void {
             @share="update"
             @close="previewUrl = null"
         />
-
-        <Modal v-model:open="changedElsewhere" heading="This was changed after you opened it" class="md:max-w-md">
-            <div class="grid gap-6">
-                <Text
-                    >Your save was stopped so the changes saved since aren’t lost. Reload to see them. Anything you
-                    haven’t saved will be lost.</Text
-                >
-                <div class="flex gap-2">
-                    <Spacer />
-                    <ModalClose>
-                        <Button type="button" variant="ghost">Keep editing</Button>
-                    </ModalClose>
-                    <Button type="button" variant="primary" @click="reload">Reload</Button>
-                </div>
-            </div>
-        </Modal>
     </AdminLayout>
 </template>

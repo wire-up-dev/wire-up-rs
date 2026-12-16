@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
+import BreadcrumbsMenu from '@/components/admin/BreadcrumbsMenu.vue';
 import TranslatedField from '@/components/admin/TranslatedField.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { warnWhenDirty } from '@/lib/dirty';
@@ -46,6 +47,7 @@ const lastEdited = computed(() => relativeTime(props.category.updated_at));
                 <BreadcrumbsItem href="/admin/categories">Categories</BreadcrumbsItem>
                 <BreadcrumbsItem>{{ title }}</BreadcrumbsItem>
             </Breadcrumbs>
+            <BreadcrumbsMenu :title="title" :parent="{ label: 'Categories', href: '/admin/categories' }" />
         </template>
 
         <form class="grid grid-cols-1 items-stretch gap-10 md:grid-cols-5" @submit.prevent="update">

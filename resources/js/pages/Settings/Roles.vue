@@ -185,7 +185,7 @@ function save(): void {
                                     square
                                     :icon="role.open ? 'chevron-up' : 'chevron-down'"
                                     icon-variant="micro"
-                                    aria-label="Toggle"
+                                    tooltip="Toggle"
                                     @click="role.open = !role.open"
                                 />
                                 <Button
@@ -194,7 +194,7 @@ function save(): void {
                                     variant="subtle"
                                     square
                                     icon="x-mark"
-                                    aria-label="Remove"
+                                    tooltip="Remove"
                                     @click="confirmRemove(role)"
                                 />
                             </div>

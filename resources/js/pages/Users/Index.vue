@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FilterChip from '@/components/admin/FilterChip.vue';
 import { router, useForm } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import EmptyState from '@/components/admin/EmptyState.vue';
@@ -129,9 +130,9 @@ function impersonate(user: UserRow): void {
                         </template>
                     </Menu>
                 </Dropdown>
-                <Badge v-if="status !== ''" as="button" size="sm" icon="x-mark" @click="status = ''">
+                <FilterChip v-if="status !== ''" @click="status = ''">
                     {{ status === 'active' ? 'Active' : 'Disabled' }}
-                </Badge>
+                </FilterChip>
 
                 <Input
                     v-model="search"
@@ -143,7 +144,7 @@ function impersonate(user: UserRow): void {
                 />
             </div>
 
-            <Table :paginate="users">
+            <Table :paginate="users" scroll>
                 <TableColumns>
                     <TableColumn
                         sortable

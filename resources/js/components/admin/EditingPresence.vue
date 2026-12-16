@@ -5,6 +5,12 @@ import { editors } from '@/lib/presence';
 
 const shown = computed(() => editors.value.slice(0, 3));
 const extra = computed(() => editors.value.length - shown.value.length);
+const hidden = computed(() =>
+    editors.value
+        .slice(shown.value.length)
+        .map((editor) => editor.name)
+        .join(', '),
+);
 const summary = computed(() =>
     editors.value.length === 1
         ? `${editors.value[0]?.name} is also editing`
@@ -31,11 +37,11 @@ const summary = computed(() =>
                 />
             </span>
         </Tooltip>
-        <span
-            v-if="extra > 0"
-            key="extra"
-            class="flex size-6 items-center justify-center rounded-full bg-zinc-200 text-[10px] font-medium text-zinc-700 ring-2 ring-zinc-50 dark:bg-zinc-700 dark:text-zinc-200 dark:ring-zinc-900"
-            >+{{ extra }}</span
-        >
+        <Tooltip v-if="extra > 0" key="extra" :content="hidden" position="bottom">
+            <span
+                class="flex size-6 items-center justify-center rounded-full bg-zinc-200 text-[10px] font-medium text-zinc-700 ring-2 ring-zinc-50 dark:bg-zinc-700 dark:text-zinc-200 dark:ring-zinc-900"
+                >+{{ extra }}</span
+            >
+        </Tooltip>
     </TransitionGroup>
 </template>

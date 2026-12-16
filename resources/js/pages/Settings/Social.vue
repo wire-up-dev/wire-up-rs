@@ -48,6 +48,7 @@ function update(): void {
                         :key="platform.key"
                         v-model="form.links[platform.key]"
                         type="url"
+                        openable
                         :label="platform.label"
                         :placeholder="platform.placeholder"
                         :error="form.errors[`links.${platform.key}` as keyof SocialForm]"

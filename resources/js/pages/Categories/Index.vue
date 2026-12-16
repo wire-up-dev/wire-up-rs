@@ -109,7 +109,7 @@ function destroy(): void {
                 />
             </div>
 
-            <Table :paginate="categories" class="md:[&_table]:table-fixed">
+            <Table :paginate="categories" scroll class="md:[&_table]:table-fixed">
                 <TableColumns>
                     <TableColumn
                         sortable

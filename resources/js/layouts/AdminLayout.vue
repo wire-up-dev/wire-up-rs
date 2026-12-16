@@ -108,7 +108,9 @@ function logout() {
         <div class="flex min-w-0 flex-1 flex-col">
             <Header class="border-b border-zinc-200 bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900">
                 <SidebarToggle />
-                <slot name="header" />
+                <div class="flex min-w-0 items-center max-md:[&_nav[aria-label=Breadcrumb]]:hidden">
+                    <slot name="header" />
+                </div>
                 <Spacer />
                 <EditingPresence class="me-3" />
                 <ModalTrigger name="admin-search" shortcut="cmd.k">

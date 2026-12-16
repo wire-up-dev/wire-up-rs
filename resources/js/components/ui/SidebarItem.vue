@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import { inject } from 'vue';
+import { computed, inject } from 'vue';
 import { cn } from '@/lib/cn';
 import { sidebar } from '@/lib/sidebar';
 import Icon from './Icon.vue';
@@ -22,6 +22,8 @@ const emit = defineEmits<{ click: [] }>();
 
 const inFlyout = inject(sidebarFlyoutKey, false);
 
+const prefetches = computed(() => (props.href && !props.external ? { prefetch: true } : {}));
+
 const hasBadge = () => props.badge !== null && props.badge !== undefined && props.badge !== '';
 </script>
 
@@ -32,6 +34,7 @@ const hasBadge = () => props.badge !== null && props.badge !== undefined && prop
         :href="href"
         :type="href ? undefined : 'button'"
         :target="external ? '_blank' : undefined"
+        v-bind="prefetches"
         :aria-current="current ? 'page' : undefined"
         :class="
             cn(
@@ -50,6 +53,7 @@ const hasBadge = () => props.badge !== null && props.badge !== undefined && prop
             :href="href"
             :type="href ? undefined : 'button'"
             :target="external ? '_blank' : undefined"
+            v-bind="prefetches"
             :aria-current="current ? 'page' : undefined"
             :data-current="current ? '' : undefined"
             :class="

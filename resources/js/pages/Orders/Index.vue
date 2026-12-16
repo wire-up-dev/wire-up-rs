@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FilterChip from '@/components/admin/FilterChip.vue';
 import { router } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import EmptyState from '@/components/admin/EmptyState.vue';
@@ -126,15 +127,9 @@ function cancel(row: OrderRow): void {
                         </template>
                     </Menu>
                 </Dropdown>
-                <Badge
-                    v-if="status !== ''"
-                    as="button"
-                    size="sm"
-                    icon="x-mark"
-                    aria-label="Remove filter"
-                    @click="status = ''"
-                    >{{ statusLabel(status) }}</Badge
-                >
+                <FilterChip v-if="status !== ''" aria-label="Remove filter" @click="status = ''">{{
+                    statusLabel(status)
+                }}</FilterChip>
 
                 <Input
                     v-model="search"

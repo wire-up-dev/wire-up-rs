@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BreadcrumbsMenu from '@/components/admin/BreadcrumbsMenu.vue';
 import { router, useForm } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
@@ -87,6 +88,7 @@ function impersonate(): void {
                 <BreadcrumbsItem href="/admin/users">Users</BreadcrumbsItem>
                 <BreadcrumbsItem>{{ user.name }}</BreadcrumbsItem>
             </Breadcrumbs>
+            <BreadcrumbsMenu :title="user.name" :parent="{ label: 'Users', href: '/admin/users' }" />
         </template>
 
         <form class="grid items-stretch gap-10 md:grid-cols-5" @submit.prevent="update">

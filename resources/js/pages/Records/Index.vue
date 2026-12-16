@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FilterChip from '@/components/admin/FilterChip.vue';
 import { router, useForm } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import BulkBar from '@/components/admin/BulkBar.vue';
@@ -9,7 +10,6 @@ import AdminLayout from '@/layouts/AdminLayout.vue';
 import { modal } from '@/lib/modals';
 import { useSelection } from '@/lib/selection';
 import {
-    Badge,
     Breadcrumbs,
     BreadcrumbsItem,
     Button,
@@ -301,23 +301,13 @@ function titleOf(row: RecordRow): string {
                         </template>
                     </Menu>
                 </Dropdown>
-                <Badge
-                    v-if="!record_type.admin_only && statusLabel"
-                    as="button"
-                    size="sm"
-                    icon="x-mark"
-                    @click="status = ''"
-                    >{{ statusLabel }}</Badge
-                >
+                <FilterChip v-if="!record_type.admin_only && statusLabel" @click="status = ''">{{
+                    statusLabel
+                }}</FilterChip>
                 <template v-for="filter in field_filters" :key="`chip-${filter.key}`">
-                    <Badge
-                        v-if="(fields[filter.key] ?? '') !== ''"
-                        as="button"
-                        size="sm"
-                        icon="x-mark"
-                        @click="setField(filter.key, '')"
-                        >{{ filterChip(filter) }}</Badge
-                    >
+                    <FilterChip v-if="(fields[filter.key] ?? '') !== ''" @click="setField(filter.key, '')">{{
+                        filterChip(filter)
+                    }}</FilterChip>
                 </template>
 
                 <Input
@@ -350,7 +340,7 @@ function titleOf(row: RecordRow): string {
                 </template>
             </BulkBar>
 
-            <Table :paginate="records" class="md:[&_table]:table-fixed">
+            <Table :paginate="records" scroll class="md:[&_table]:table-fixed">
                 <TableColumns>
                     <TableColumn class="w-11 ps-3!">
                         <Checkbox v-model="all" :indeterminate="some" aria-label="Select all" />

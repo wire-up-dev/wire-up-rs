@@ -920,6 +920,7 @@ function update(): void {
                         <Input
                             v-model="form.footer_credit_url"
                             type="url"
+                            openable
                             label="Credit link"
                             description="Optional."
                             :placeholder="URL_PLACEHOLDER"

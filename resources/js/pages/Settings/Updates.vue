@@ -11,6 +11,7 @@ import {
     Button,
     Callout,
     Heading,
+    Link,
     Modal,
     ModalClose,
     Separator,
@@ -140,6 +141,10 @@ function cancelAutoUpdate(): void {
     autoUpdate.value = props.auto_update;
     modal('confirm-auto-update').close();
 }
+
+function reload(): void {
+    window.location.reload();
+}
 </script>
 
 <template>
@@ -187,6 +192,7 @@ function cancelAutoUpdate(): void {
                 {{ state.step ?? 'Waiting for the queue to start the update.' }}
                 <p v-if="interrupted" class="mt-2" data-update-interrupted>
                     The admin is switching to the new version, so this page may not refresh for a moment.
+                    <Link @click="reload">Reload</Link>
                 </p>
             </Callout>
 

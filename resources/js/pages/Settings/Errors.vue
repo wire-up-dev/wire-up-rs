@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FilterChip from '@/components/admin/FilterChip.vue';
 import { router } from '@inertiajs/vue3';
 import { ref, watch } from 'vue';
 import BulkBar from '@/components/admin/BulkBar.vue';
@@ -9,7 +10,6 @@ import AdminLayout from '@/layouts/AdminLayout.vue';
 import { modal } from '@/lib/modals';
 import { useSelection } from '@/lib/selection';
 import {
-    Badge,
     Breadcrumbs,
     BreadcrumbsItem,
     Button,
@@ -201,9 +201,9 @@ async function copyForAi(): Promise<void> {
                         </MenuRadioGroup>
                     </Menu>
                 </Dropdown>
-                <Badge v-if="status !== ''" as="button" size="sm" icon="x-mark" @click="status = ''">{{
+                <FilterChip v-if="status !== ''" @click="status = ''">{{
                     status === 'resolved' ? 'Resolved' : 'All errors'
-                }}</Badge>
+                }}</FilterChip>
 
                 <Input
                     v-model="search"

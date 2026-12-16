@@ -99,7 +99,7 @@ function update(): void {
                     <Editor
                         :key="`message-${locale}`"
                         v-model="form.message[locale]"
-                        toolbar="bold italic | link"
+                        toolbar="bold italic | link | badge | source"
                         placeholder="We use cookies to understand how visitors use this site."
                     />
                 </TranslatedField>

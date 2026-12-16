@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FilterChip from '@/components/admin/FilterChip.vue';
 import { router } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import BulkBar from '@/components/admin/BulkBar.vue';
@@ -7,7 +8,6 @@ import AdminLayout from '@/layouts/AdminLayout.vue';
 import { modal } from '@/lib/modals';
 import { useSelection } from '@/lib/selection';
 import {
-    Badge,
     Breadcrumbs,
     BreadcrumbsItem,
     Button,
@@ -156,9 +156,9 @@ function destroy(): void {
                         </template>
                     </Menu>
                 </Dropdown>
-                <Badge v-if="status !== ''" as="button" size="sm" icon="x-mark" @click="status = ''">{{
+                <FilterChip v-if="status !== ''" @click="status = ''">{{
                     status === 'unread' ? 'Unread' : 'Read'
-                }}</Badge>
+                }}</FilterChip>
 
                 <Input
                     v-model="search"
@@ -183,7 +183,7 @@ function destroy(): void {
                 </template>
             </BulkBar>
 
-            <Table :paginate="submissions" class="md:[&_table]:table-fixed">
+            <Table :paginate="submissions" scroll class="md:[&_table]:table-fixed">
                 <TableColumns>
                     <TableColumn class="w-11 ps-3!">
                         <Checkbox v-model="all" :indeterminate="some" aria-label="Select all" />

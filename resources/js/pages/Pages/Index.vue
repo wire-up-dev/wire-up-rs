@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FilterChip from '@/components/admin/FilterChip.vue';
 import { router, useForm } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import BulkBar from '@/components/admin/BulkBar.vue';
@@ -202,9 +203,7 @@ function deleteSelected(): void {
                         </template>
                     </Menu>
                 </Dropdown>
-                <Badge v-if="statusLabel" as="button" size="sm" icon="x-mark" @click="status = ''">{{
-                    statusLabel
-                }}</Badge>
+                <FilterChip v-if="statusLabel" @click="status = ''">{{ statusLabel }}</FilterChip>
 
                 <Input
                     v-model="search"
@@ -230,7 +229,7 @@ function deleteSelected(): void {
                 </template>
             </BulkBar>
 
-            <Table :paginate="pages" class="md:[&_table]:table-fixed">
+            <Table :paginate="pages" scroll class="md:[&_table]:table-fixed">
                 <TableColumns>
                     <TableColumn v-if="bulkEnabled" class="w-11 ps-3!">
                         <Checkbox v-model="all" :indeterminate="some" aria-label="Select all" />

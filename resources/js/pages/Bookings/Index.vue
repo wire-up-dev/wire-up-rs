@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FilterChip from '@/components/admin/FilterChip.vue';
 import { router, useForm } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import EmptyState from '@/components/admin/EmptyState.vue';
@@ -195,12 +196,8 @@ function run(): void {
                         </template>
                     </Menu>
                 </Dropdown>
-                <Badge v-if="when === 'past'" as="button" size="sm" icon="x-mark" @click="when = 'upcoming'"
-                    >Past</Badge
-                >
-                <Badge v-if="status !== ''" as="button" size="sm" icon="x-mark" @click="status = ''">{{
-                    statusLabel(status)
-                }}</Badge>
+                <FilterChip v-if="when === 'past'" @click="when = 'upcoming'">Past</FilterChip>
+                <FilterChip v-if="status !== ''" @click="status = ''">{{ statusLabel(status) }}</FilterChip>
 
                 <Input
                     v-model="search"

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FilterChip from '@/components/admin/FilterChip.vue';
 import { router } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import EmptyState from '@/components/admin/EmptyState.vue';
@@ -116,10 +117,8 @@ function clearFilters(): void {
                         </template>
                     </Menu>
                 </Dropdown>
-                <Badge v-if="areaLabel" as="button" size="sm" icon="x-mark" @click="area = ''">{{ areaLabel }}</Badge>
-                <Badge v-if="personName" as="button" size="sm" icon="x-mark" @click="person = ''">{{
-                    personName
-                }}</Badge>
+                <FilterChip v-if="areaLabel" @click="area = ''">{{ areaLabel }}</FilterChip>
+                <FilterChip v-if="personName" @click="person = ''">{{ personName }}</FilterChip>
 
                 <Input
                     v-model="search"

@@ -13,7 +13,7 @@ const props = defineProps<{
     class?: string;
 }>();
 
-const emit = defineEmits<{ click: [] }>();
+const emit = defineEmits<{ click: [event: MouseEvent] }>();
 </script>
 
 <template>
@@ -30,7 +30,7 @@ const emit = defineEmits<{ click: [] }>();
                 props.class,
             )
         "
-        @click="emit('click')"
+        @click="emit('click', $event)"
     >
         <Icon v-if="icon" :name="icon" variant="mini" />
         <slot />
