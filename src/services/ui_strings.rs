@@ -200,6 +200,10 @@ fn template_files(path: &Path) -> Vec<PathBuf> {
     if path.is_file() {
         return vec![path.to_path_buf()];
     }
+    let template = path.with_extension("html");
+    if template.is_file() {
+        return vec![template];
+    }
 
     let Ok(entries) = std::fs::read_dir(path) else {
         return Vec::new();

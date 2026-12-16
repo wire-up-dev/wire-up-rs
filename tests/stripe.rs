@@ -1,4 +1,5 @@
 use app::models::{Role, User};
+use app::services::site_settings::SiteSettings;
 use app::services::{image_service, settings, stripe};
 use laravel::http::client::{self, HttpFake, Request};
 use laravel::model::create;
@@ -598,4 +599,48 @@ async fn a_webhook_stripe_refuses_to_register_is_reported_and_nothing_is_saved(a
         .assert_invalid_messages(&[("stripe_secret_key", "Stripe said: Too many endpoints")]);
 
     assert_eq!(saved("stripe_secret_key").await, Value::Null);
+}
+
+#[laravel::test]
+async fn stripe_counts_as_connected_only_with_all_three_keys(_app: Application) {
+    let keys = [
+        ("stripe_publishable_key", "pk_test_abc"),
+        ("stripe_secret_key", "sk_test_abc"),
+        ("stripe_webhook_secret", "whsec_abc"),
+    ];
+
+    for missing in 0..keys.len() {
+        settings::set(
+            keys.iter()
+                .enumerate()
+                .map(|(index, (key, value))| ((*key).to_owned(), json!(if index == missing { "" } else { value }))),
+        )
+        .await
+        .unwrap();
+
+        assert!(!stripe::configured(&SiteSettings::current().await.unwrap()));
+    }
+
+    settings::set(keys.map(|(key, value)| (key.to_owned(), json!(value))))
+        .await
+        .unwrap();
+    assert!(stripe::configured(&SiteSettings::current().await.unwrap()));
+}
+
+#[laravel::test]
+async fn a_webhook_endpoint_stripe_no_longer_has_counts_as_removed(_app: Application) {
+    for (status, removed) in [(200, true), (400, true), (404, true), (401, false), (500, false)] {
+        let _http = fake_stripe(vec![(
+            "DELETE",
+            "/v1/webhook_endpoints/we_old",
+            status,
+            json!({ "error": { "message": "No such webhook endpoint" } }),
+        )]);
+
+        assert_eq!(
+            stripe::delete_webhook_endpoint("sk_test_abc", "we_old").await.is_ok(),
+            removed,
+            "status {status}"
+        );
+    }
 }

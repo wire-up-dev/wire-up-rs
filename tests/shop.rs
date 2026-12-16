@@ -2,14 +2,14 @@ use std::collections::BTreeMap;
 
 use app::jobs::{DeliverWebhook, PostOrderToSlack};
 use app::models::{
-    Activity, ContentStatus, HasSlugs, HasTranslations, Order, OrderItem, OrderStatus, Record, RecordType, User,
-    Webhook,
+    Activity, ContentStatus, HasSlugs, HasTranslations, Locale, Order, OrderItem, OrderStatus, Record, RecordType,
+    User, Webhook,
 };
 use app::services::orders::{self, OrderConfirmation, OrderReceived};
 use app::services::settings;
 use app::services::shop::{self, CartLine};
 use app::services::site_settings::SiteSettings;
-use app::services::{image_service, stripe, submissions, webhooks};
+use app::services::{image_service, stripe, submissions, ui_strings, webhooks};
 use laravel::db::Json;
 use laravel::http::client::{self, HttpFake, Request};
 use laravel::mail;
@@ -1363,4 +1363,204 @@ async fn new_orders_are_posted_to_slack_when_a_webhook_is_saved(app: Application
             .to_string()
             .starts_with("Slack webhook failed: ")
     );
+}
+
+async fn fulfilled_order(session: &str, overrides: Value, locale: &str) -> Order {
+    connect_stripe().await;
+    configure_mail().await;
+    save(json!({ "contact_email": "owner@acme.test" })).await;
+    let _http = fake_stripe(vec![(
+        "GET",
+        "/v1/checkout/sessions/*",
+        200,
+        checkout_session(session, overrides),
+    )]);
+    let mut order = order_with(json!({ "stripe_session_id": session, "reference": "MAIL0002" })).await;
+    update!(order {
+        locale: locale.to_owned()
+    })
+    .await
+    .unwrap();
+    item_for(&order, None, 2, 0).await;
+
+    orders::fulfil(session).await.unwrap();
+
+    reload(&order).await
+}
+
+#[laravel::test]
+async fn order_emails_list_the_items_totals_address_and_who_to_reply_to(_app: Application) {
+    let mail = mail::fake();
+    let order = fulfilled_order("cs_content", json!({}), "en").await;
+
+    mail.assert_queued_where::<OrderReceived>(|email| {
+        let html = email.html().unwrap_or_default();
+
+        email.reply_to().first().map(|address| address.email()) == Some("buyer@example.com")
+            && html.contains("Sam Buyer paid $26.50.")
+            && html.contains("Walnut lamp")
+            && html.contains("1 Main St, Toronto, CA")
+            && html.contains(&orders::admin_url(&order))
+            && !html.contains("Total")
+    });
+    mail.assert_queued_where::<OrderConfirmation>(|email| {
+        let html = email.html().unwrap_or_default();
+
+        email.reply_to().first().map(|address| address.email()) == Some("owner@acme.test")
+            && html.contains("Thank you for your order")
+            && html.contains("$5.00")
+            && html.contains("$1.50")
+            && html.contains("$26.50")
+            && html.contains("1 Main St, Toronto, CA")
+            && !html.contains(&orders::admin_url(&order))
+    });
+}
+
+#[laravel::test]
+async fn a_guest_order_without_an_email_has_no_reply_address_and_no_receipt(_app: Application) {
+    let mail = mail::fake();
+    fulfilled_order(
+        "cs_guest",
+        json!({ "customer_details": { "email": null, "name": null } }),
+        "en",
+    )
+    .await;
+
+    mail.assert_queued_where::<OrderReceived>(|email| {
+        email.reply_to().is_empty() && email.html().is_some_and(|html| html.contains("A guest paid $26.50."))
+    });
+    mail.assert_queued_times::<OrderConfirmation>(0);
+}
+
+#[laravel::test]
+async fn the_receipt_uses_the_buyers_language_and_the_owners_wording(_app: Application) {
+    update!(Locale::query().filter(Locale::code.eq("fr")) { active: true })
+        .await
+        .unwrap();
+    app::localization::flush_locales().await;
+    save(json!({ "ui_translations": { "fr": { "Thank you for your order": "Merci pour votre commande" } } })).await;
+    let mail = mail::fake();
+    fulfilled_order("cs_french", json!({}), "fr").await;
+
+    mail.assert_queued_where::<OrderConfirmation>(|email| {
+        email
+            .html()
+            .is_some_and(|html| html.contains("Merci pour votre commande"))
+    });
+    mail.assert_queued_where::<OrderReceived>(|email| {
+        email
+            .html()
+            .is_some_and(|html| !html.contains("Merci") && html.contains("New order"))
+    });
+}
+
+#[laravel::test]
+async fn adding_the_same_item_again_adds_to_its_quantity(app: Application) {
+    connect_stripe().await;
+    let record = lamp("12.50", Some(5)).await;
+
+    let first = app
+        .post(format!("/cart/add/{}", record.id))
+        .form([("quantity", "1")])
+        .await;
+    let second = app
+        .post(format!("/cart/add/{}", record.id))
+        .with_cookies_from(&first)
+        .form([("quantity", "2")])
+        .await;
+    assert_eq!(second.session("cart").unwrap()[record.id.to_string()], 3);
+
+    app.get("/cart")
+        .with_cookies_from(&second)
+        .await
+        .assert_ok()
+        .assert_see("$37.50");
+}
+
+#[laravel::test]
+async fn changing_the_quantity_drops_an_item_that_stopped_being_for_sale(app: Application) {
+    connect_stripe().await;
+    let mut record = lamp("12.50", Some(5)).await;
+    update!(record { stock: Some(0) }).await.unwrap();
+
+    let changed = app
+        .post(format!("/cart/{}", record.id))
+        .with_session(cart(&[(&record, 1)]))
+        .form([("quantity", "2")])
+        .await;
+
+    changed.assert_redirect_to("/cart");
+    assert_eq!(changed.session("cart").unwrap(), &json!({}));
+}
+
+#[laravel::test]
+async fn an_item_without_its_own_page_is_listed_without_a_link(app: Application) {
+    connect_stripe().await;
+    let record_type = RecordType::factory()
+        .state(|record_type, _| record_type.sellable(true).has_detail_page(false))
+        .create()
+        .await
+        .unwrap();
+    let record = sellable_in(
+        &record_type,
+        json!({ "current_price": "8", "heading": { "en": "Gift card" } }),
+        None,
+    )
+    .await;
+
+    let html = app
+        .get("/cart")
+        .with_session(cart(&[(&record, 1)]))
+        .await
+        .assert_ok()
+        .text();
+
+    assert!(html.contains("Gift card"));
+    assert!(!html.contains("Gift card</a>"));
+}
+
+#[laravel::test]
+async fn the_cart_wording_is_listed_among_the_editable_strings(_: Application) {
+    let cart = ui_strings::catalog()
+        .iter()
+        .find(|group| group.group == "Cart")
+        .unwrap();
+
+    assert!(cart.strings.iter().any(|string| string == "Your cart is empty."));
+    assert!(cart.strings.iter().any(|string| string == "Continue shopping"));
+    let account = ui_strings::catalog()
+        .iter()
+        .find(|group| group.group == "Account")
+        .unwrap();
+    assert!(account.strings.iter().any(|string| string == "My account"));
+}
+
+#[laravel::test]
+async fn a_cart_address_naming_someone_elses_order_leaves_it_alone(app: Application) {
+    connect_stripe().await;
+    let http = fake_stripe(vec![]);
+    let foreign = order_with(json!({ "stripe_session_id": "cs_foreign", "reference": "THEIRS01" })).await;
+
+    app.get("/cart?cancelled=THEIRS01").await.assert_ok();
+
+    http.assert_nothing_sent();
+    assert_eq!(reload(&foreign).await.status, OrderStatus::Pending);
+}
+
+#[laravel::test]
+async fn a_delayed_payment_that_clears_completes_the_order(app: Application) {
+    connect_stripe().await;
+    let _http = fake_stripe(vec![(
+        "GET",
+        "/v1/checkout/sessions/cs_cleared",
+        200,
+        checkout_session("cs_cleared", json!({})),
+    )]);
+    let order = order_with(json!({ "stripe_session_id": "cs_cleared", "status": "processing" })).await;
+
+    webhook(&app, "checkout.session.async_payment_succeeded", "cs_cleared")
+        .await
+        .assert_ok();
+
+    assert_eq!(reload(&order).await.status, OrderStatus::Paid);
 }

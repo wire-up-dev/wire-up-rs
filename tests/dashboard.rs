@@ -276,13 +276,22 @@ async fn bookings_orders_and_messages_appear_for_staff_who_can_see_them(app: App
     .await
     .unwrap();
     create!(Order::factory() { reference: "WAIT0001" }).await.unwrap();
+    create!(Order::factory() {
+        reference: "OLD00001",
+        status: OrderStatus::Paid,
+        currency: "USD",
+        total_amount: 9900,
+        paid_at: Some(laravel::now().timestamp() - 1440.hours()),
+    })
+    .await
+    .unwrap();
     Submission::factory().create().await.unwrap();
 
     let dashboard = visit(&app, &user_with("owner").await).await;
     assert_eq!(dashboard["bookings"].as_array().unwrap().len(), 1);
     assert_eq!(dashboard["orders"]["revenue"], "$20.00");
     let latest = dashboard["orders"]["latest"].as_array().unwrap();
-    assert_eq!(latest.len(), 1);
+    assert_eq!(latest.len(), 2);
     assert_eq!(latest[0]["customer"], "Ada Shopper");
     assert_eq!(dashboard["messages"].as_array().unwrap().len(), 1);
     assert_eq!(dashboard["stats"]["unread"], 1);
@@ -418,4 +427,11 @@ async fn every_staff_role_reaches_the_dashboard(app: Application) {
             .assert_inertia()
             .component("Dashboard");
     }
+}
+
+#[laravel::test]
+async fn orders_stay_off_the_dashboard_until_the_shop_is_in_use(app: Application) {
+    let dashboard = visit(&app, &user_with("owner").await).await;
+
+    assert_eq!(dashboard["orders"], Value::Null);
 }

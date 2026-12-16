@@ -1007,3 +1007,45 @@ async fn shop_settings_drop_repeated_countries_take_numeric_prices_and_limit_rat
     assert_eq!(shop::shipping_countries(&settings), ["CA", "US"]);
     assert_eq!(shop::shipping_rates(&settings)[0].amount, "7.5");
 }
+
+#[laravel::test]
+fn every_order_status_has_a_label_and_a_colour() {
+    for status in OrderStatus::ALL {
+        assert!(!status.label().is_empty(), "{status:?}");
+        assert!(!status.color().is_empty(), "{status:?}");
+    }
+}
+
+#[laravel::test]
+async fn saved_shop_values_that_are_no_longer_valid_are_ignored(_app: Application) {
+    let mut rates = vec![
+        json!({ "name": "Ok", "amount": "1" }),
+        json!({ "name": "", "amount": "2" }),
+        json!("junk"),
+    ];
+    rates.extend(std::iter::repeat_n(json!({ "name": "Extra", "amount": "1" }), 6));
+    settings::set([
+        ("shop_shipping_countries".to_owned(), json!(["CA", "XX", 7])),
+        ("shop_shipping_rates".to_owned(), Value::Array(rates)),
+    ])
+    .await
+    .unwrap();
+    let settings = SiteSettings::current().await.unwrap();
+
+    assert_eq!(shop::shipping_countries(&settings), ["CA"]);
+    let saved = shop::shipping_rates(&settings);
+    assert_eq!(saved.len(), shop::MAX_SHIPPING_RATES);
+    assert_eq!((saved[0].name.as_str(), saved[0].amount.as_str()), ("Ok", "1"));
+}
+
+#[laravel::test]
+async fn an_order_outlives_its_deleted_customer(_app: Application) {
+    let customer = create!(User::factory() {}).await.unwrap();
+    let order = create!(Order::factory() { user_id: Some(customer.id) }).await.unwrap();
+
+    customer.delete().await.unwrap();
+
+    let kept = reload(&order).await;
+    assert_eq!(kept.user_id, None);
+    assert_eq!(kept.reference, order.reference);
+}
