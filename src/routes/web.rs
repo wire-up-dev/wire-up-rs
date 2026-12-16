@@ -65,7 +65,7 @@ pub fn routes(route: &mut Router) {
         route.post("/logout", auth::logout);
         route.get(account::PATH, account::show);
         route.post("/account/details", account::update_details);
-        route.post("/account/password", account::update_password);
+        route.post("/account/password", account::update_password).precognitive();
         route
             .post("/account/verification", account::send_verification)
             .middleware(Throttle::per_minute(6).bucket("verification-send"));
@@ -282,15 +282,17 @@ pub fn routes(route: &mut Router) {
             route.delete("/admin/redirects/{redirect}", redirects::destroy);
             route.delete("/admin/redirects/not-found/{path}", redirects::dismiss);
             route.get("/admin/account", admin_account::profile);
-            route.post("/admin/account", admin_account::update_profile);
+            route
+                .post("/admin/account", admin_account::update_profile)
+                .precognitive();
             route.get("/admin/account/password", admin_account::password);
             route.get(SECURITY_PATH, admin_account::security);
             route.get("/admin/account/appearance", admin_account::show_appearance);
             route.put("/admin/account/appearance", admin_account::update_appearance);
             route.get("/admin/users", users::index);
-            route.post("/admin/users", users::store);
+            route.post("/admin/users", users::store).precognitive();
             route.get("/admin/users/{user}/edit", users::edit);
-            route.put("/admin/users/{user}", users::update);
+            route.put("/admin/users/{user}", users::update).precognitive();
             route.post("/admin/users/{user}/toggle", users::toggle);
             route.post("/admin/users/{user}/invitation", users::send_invitation);
             route.post("/admin/users/{user}/impersonate", admin::impersonate);

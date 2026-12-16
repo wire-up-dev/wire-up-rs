@@ -3,10 +3,16 @@ import { useForm } from '@inertiajs/vue3';
 import { Button, Input } from '@/components/ui';
 import AccountLayout from '@/layouts/AccountLayout.vue';
 
-const form = useForm({ current_password: '', password: '', password_confirmation: '' });
+const form = useForm('post', '/account/password', { current_password: '', password: '', password_confirmation: '' });
+
+function checkPassword(): void {
+    if (form.password && form.password_confirmation) {
+        form.validate('password');
+    }
+}
 
 function update(): void {
-    form.post('/account/password', { preserveScroll: true, onSuccess: () => form.reset() });
+    form.submit({ preserveScroll: true, onSuccess: () => form.reset() });
 }
 </script>
 
@@ -30,6 +36,7 @@ function update(): void {
                 autocomplete="new-password"
                 viewable
                 :error="form.errors.password"
+                @blur="checkPassword"
             />
             <Input
                 v-model="form.password_confirmation"
@@ -38,6 +45,7 @@ function update(): void {
                 required
                 autocomplete="new-password"
                 viewable
+                @blur="checkPassword"
             />
 
             <Button variant="primary" type="submit" :loading="form.processing">Update</Button>

@@ -22,7 +22,7 @@ const props = defineProps<{
     user: { name: string; email: string; verified: boolean; photo_url: string | null };
 }>();
 
-const form = useForm({
+const form = useForm('post', '/admin/account', {
     name: props.user.name,
     email: props.user.email,
     photo: null as File | null,
@@ -68,7 +68,7 @@ function removePhoto(): void {
 }
 
 function update(): void {
-    form.post('/admin/account', {
+    form.submit({
         forceFormData: true,
         preserveScroll: true,
         onSuccess: () => {
@@ -131,6 +131,7 @@ function destroy(): void {
                     required
                     autocomplete="email"
                     :error="form.errors.email"
+                    @blur="form.validate('email')"
                 />
 
                 <Text v-if="!user.verified" class="mt-4">

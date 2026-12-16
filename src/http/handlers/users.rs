@@ -4,7 +4,7 @@ use laravel::inertia::{self, Page, props};
 use laravel::model::{create, update};
 use laravel::prelude::*;
 use laravel::storage;
-use laravel::validation::{ValidRequest, invalid};
+use laravel::validation::{ValidRequest, ValidatesRequest, invalid};
 use serde_json::{Value, json};
 
 use crate::localization;
@@ -36,6 +36,14 @@ pub async fn authorize(auth: &Auth<User>, ability: &str) -> laravel::Result<User
     }
 
     Ok(user)
+}
+
+async fn requester_may(request: &Request, ability: &str) -> laravel::Result<Option<User>> {
+    let Some(user) = request.user::<User>().await? else {
+        return Ok(None);
+    };
+
+    Ok(user.may(ability).await?.then_some(user))
 }
 
 pub fn toast(text: String, variant: &str, duration: Option<u32>) -> Value {
@@ -167,7 +175,6 @@ pub async fn index(auth: Auth<User>, session: Session, Query(filters): Query<Use
 }
 
 #[laravel::input]
-#[validate(anyone)]
 pub struct NewUser {
     #[validate(required, max_length(255))]
     name: String,
@@ -175,6 +182,12 @@ pub struct NewUser {
     email: String,
     #[validate(required)]
     role_id: i64,
+}
+
+impl ValidatesRequest for NewUser {
+    async fn authorize(request: &Request) -> laravel::Result<bool> {
+        Ok(requester_may(request, "users.create").await?.is_some())
+    }
 }
 
 pub async fn store(auth: Auth<User>, form: ValidRequest<NewUser>) -> laravel::Result<Redirect> {
@@ -289,11 +302,10 @@ pub async fn edit(auth: Auth<User>, session: Session, Params(id): Params<i64>) -
 }
 
 #[laravel::input]
-#[validate(anyone)]
 pub struct UserUpdate {
     #[validate(required, max_length(255))]
     name: String,
-    #[validate(required, email, max_length(255))]
+    #[validate(required, email, max_length(255), unique(User::email, ignore = route("user")))]
     email: String,
     #[validate(required)]
     role_id: i64,
@@ -303,6 +315,17 @@ pub struct UserUpdate {
     remove_photo: bool,
     #[validate(password, confirmed)]
     password: Option<Password>,
+}
+
+impl ValidatesRequest for UserUpdate {
+    async fn authorize(request: &Request) -> laravel::Result<bool> {
+        let Some(actor) = requester_may(request, "users.edit").await? else {
+            return Ok(false);
+        };
+        let target: User = request.model("user").await?;
+
+        UserGuard::for_actor(Some(&actor)).await?.can_manage(&target).await
+    }
 }
 
 pub async fn update(

@@ -338,3 +338,24 @@ async fn the_account_page_lists_the_members_passkeys(app: Application) {
         .assert_ok()
         .assert_see("Work laptop");
 }
+
+#[laravel::test]
+async fn a_new_password_is_checked_live_before_the_current_one_is_asked_for(app: Application) {
+    let member = member().await;
+    let check = |password: &str, confirmation: &str| {
+        app.post("/account/password")
+            .acting_as(&member)
+            .precognitive()
+            .header("Precognition-Validate-Only", "password")
+            .json(json!({ "current_password": "", "password": password, "password_confirmation": confirmation }))
+    };
+
+    check("short", "short")
+        .await
+        .assert_status(422)
+        .assert_invalid(&["password"])
+        .assert_valid(&["current_password"]);
+    check("a-new-password", "a-new-password")
+        .await
+        .assert_successful_precognition();
+}

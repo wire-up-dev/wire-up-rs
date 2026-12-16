@@ -46,7 +46,7 @@ const props = defineProps<{
     can_impersonate: boolean;
 }>();
 
-const form = useForm({
+const form = useForm('put', () => `/admin/users/${props.user.id}`, {
     name: props.user.name,
     email: props.user.email,
     role_id: props.user.role_id,
@@ -62,8 +62,14 @@ const roleName = computed(() => props.roles.find((role) => role.id === form.role
 
 const lastSeen = computed(() => (props.user.last_seen_at ? relativeTime(props.user.last_seen_at) : 'Never'));
 
+function checkPassword(): void {
+    if (form.password && form.password_confirmation) {
+        form.validate('password');
+    }
+}
+
 function update(): void {
-    form.put(`/admin/users/${props.user.id}`, {
+    form.submit({
         preserveScroll: true,
         onSuccess: () => {
             form.reset('password', 'password_confirmation');
@@ -124,8 +130,19 @@ function impersonate(): void {
                                 >
                             </div>
                         </div>
-                        <Input v-model="form.name" label="Full name" :error="form.errors.name" />
-                        <Input v-model="form.email" type="email" label="Email" :error="form.errors.email" />
+                        <Input
+                            v-model="form.name"
+                            label="Full name"
+                            :error="form.errors.name"
+                            @blur="form.validate('name')"
+                        />
+                        <Input
+                            v-model="form.email"
+                            type="email"
+                            label="Email"
+                            :error="form.errors.email"
+                            @blur="form.validate('email')"
+                        />
                     </div>
                 </fieldset>
 
@@ -142,8 +159,15 @@ function impersonate(): void {
                             viewable
                             label="Password"
                             :error="form.errors.password"
+                            @blur="checkPassword"
                         />
-                        <Input v-model="form.password_confirmation" type="password" viewable label="Confirm Password" />
+                        <Input
+                            v-model="form.password_confirmation"
+                            type="password"
+                            viewable
+                            label="Confirm Password"
+                            @blur="checkPassword"
+                        />
                     </div>
                 </fieldset>
             </div>

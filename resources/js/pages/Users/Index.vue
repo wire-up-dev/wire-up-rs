@@ -79,10 +79,10 @@ function sortBy(column: string): void {
     visit({ sort: column, direction });
 }
 
-const form = useForm({ name: '', email: '', role_id: props.default_role_id });
+const form = useForm('post', '/admin/users', { name: '', email: '', role_id: props.default_role_id });
 
 function invite(): void {
-    form.post('/admin/users', {
+    form.submit({
         preserveScroll: true,
         onSuccess: () => {
             form.reset();
@@ -234,8 +234,21 @@ function impersonate(user: UserRow): void {
                 text="No email provider is set up, so the invitation cannot be emailed yet. You can still add the user and send the invitation later from their profile."
             />
             <form class="grid gap-6" @submit.prevent="invite">
-                <Input v-model="form.name" label="Name" badge="Required" :error="form.errors.name" autofocus />
-                <Input v-model="form.email" label="Email" badge="Required" :error="form.errors.email" />
+                <Input
+                    v-model="form.name"
+                    label="Name"
+                    badge="Required"
+                    :error="form.errors.name"
+                    autofocus
+                    @blur="form.validate('name')"
+                />
+                <Input
+                    v-model="form.email"
+                    label="Email"
+                    badge="Required"
+                    :error="form.errors.email"
+                    @blur="form.validate('email')"
+                />
                 <Select v-model="form.role_id" label="Role" badge="Required" :error="form.errors.role_id">
                     <SelectOption v-for="role in roles" :key="role.id" :value="role.id">{{ role.name }}</SelectOption>
                 </Select>

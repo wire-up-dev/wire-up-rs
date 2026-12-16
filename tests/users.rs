@@ -468,3 +468,82 @@ async fn resending_an_invitation_without_mail_warns(app: Application) {
     assert_eq!(toast["variant"], "warning");
     assert_eq!(toast["duration"], 10_000);
 }
+
+#[laravel::test]
+async fn the_invite_and_edit_forms_check_fields_live_without_saving(app: Application) {
+    let owner = user_with("owner", "Olive").await;
+    let editor = user_with("editor", "Edna").await;
+    let author = user_with("author", "Ada").await;
+    let invite = |email: &str| json!({ "name": "", "email": email, "role_id": 0 });
+
+    app.post("/admin/users")
+        .acting_as(&owner)
+        .precognitive()
+        .header("Precognition-Validate-Only", "email")
+        .json(invite(&editor.email))
+        .await
+        .assert_status(422)
+        .assert_invalid(&["email"])
+        .assert_valid(&["name"]);
+
+    app.post("/admin/users")
+        .acting_as(&owner)
+        .precognitive()
+        .header("Precognition-Validate-Only", "email")
+        .json(invite("new@example.com"))
+        .await
+        .assert_successful_precognition();
+    assert!(
+        User::query()
+            .filter(User::email.eq("new@example.com"))
+            .first()
+            .await
+            .unwrap()
+            .is_none()
+    );
+
+    app.post("/admin/users")
+        .acting_as(&editor)
+        .precognitive()
+        .header("Precognition-Validate-Only", "email")
+        .json(invite(&owner.email))
+        .await
+        .assert_forbidden();
+
+    let edit = |email: &str, confirmation: &str| {
+        json!({
+            "name": "Edna",
+            "email": email,
+            "role_id": 0,
+            "password": "a-long-new-password",
+            "password_confirmation": confirmation,
+        })
+    };
+
+    app.put(format!("/admin/users/{}", editor.id))
+        .acting_as(&owner)
+        .precognitive()
+        .header("Precognition-Validate-Only", "email,password")
+        .json(edit(&editor.email, "a-long-new-password"))
+        .await
+        .assert_successful_precognition();
+
+    app.put(format!("/admin/users/{}", editor.id))
+        .acting_as(&owner)
+        .precognitive()
+        .header("Precognition-Validate-Only", "email,password")
+        .json(edit(&author.email, "something-else"))
+        .await
+        .assert_status(422)
+        .assert_invalid(&["email", "password"]);
+
+    app.put(format!("/admin/users/{}", owner.id))
+        .acting_as(&editor)
+        .precognitive()
+        .header("Precognition-Validate-Only", "email")
+        .json(edit(&author.email, ""))
+        .await
+        .assert_forbidden();
+
+    assert!(hash::check("password", &User::find(editor.id).await.unwrap().unwrap().password).await);
+}

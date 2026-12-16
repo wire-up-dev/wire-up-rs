@@ -266,3 +266,22 @@ async fn a_new_theme_keeps_the_rest_of_the_users_metadata(app: Application) {
         Some(json!({ "appearance": "dark", "sidebar": "collapsed" }))
     );
 }
+
+#[laravel::test]
+async fn the_profile_form_checks_the_email_live(app: Application) {
+    let owner = owner().await;
+    create!(User::factory() { email: "taken@example.com" }).await.unwrap();
+    let check = |email: &str| {
+        app.post("/admin/account")
+            .acting_as(&owner)
+            .precognitive()
+            .header("Precognition-Validate-Only", "email")
+            .json(json!({ "name": "", "email": email }))
+    };
+
+    check(&owner.email).await.assert_successful_precognition();
+    check("taken@example.com")
+        .await
+        .assert_status(422)
+        .assert_invalid_messages(&[("email", "The email address has already been taken.")]);
+}
