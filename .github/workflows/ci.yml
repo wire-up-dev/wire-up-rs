@@ -24,30 +24,6 @@ jobs:
             DATABASE_URL: 'sqlite::memory:'
             POSTGRES_URL: 'postgres://wireup:wireup@127.0.0.1:5432'
             MYSQL_URL: 'mysql://root:wireup@127.0.0.1:3306'
-        services:
-            postgres:
-                image: postgres:16
-                env:
-                    POSTGRES_USER: wireup
-                    POSTGRES_PASSWORD: wireup
-                    POSTGRES_DB: wireup
-                ports: ['5432:5432']
-                options: >-
-                    --health-cmd "pg_isready -U wireup"
-                    --health-interval 5s
-                    --health-timeout 5s
-                    --health-retries 20
-            mysql:
-                image: mysql:8.0
-                env:
-                    MYSQL_ROOT_PASSWORD: wireup
-                    MYSQL_DATABASE: wireup
-                ports: ['3306:3306']
-                options: >-
-                    --health-cmd "mysqladmin ping -h 127.0.0.1 -uroot -pwireup"
-                    --health-interval 5s
-                    --health-timeout 5s
-                    --health-retries 20
         steps:
             - uses: actions/checkout@v7
 
@@ -72,6 +48,15 @@ jobs:
 
             - name: Lint
               run: cargo clippy --all-targets -- -D warnings
+
+            - name: Start PostgreSQL and MySQL
+              run: |
+                  sudo systemctl start postgresql.service mysql.service
+                  sudo -u postgres psql -qc "CREATE ROLE wireup LOGIN SUPERUSER PASSWORD 'wireup'"
+                  sudo -u postgres createdb -O wireup wireup
+                  mysql -h 127.0.0.1 -uroot -proot -e "ALTER USER 'root'@'localhost' IDENTIFIED BY 'wireup'; CREATE DATABASE wireup"
+                  pg_dump --version
+                  mysqldump --version
 
             - name: Test on SQLite
               run: cargo coverage-run
