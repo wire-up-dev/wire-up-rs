@@ -80,6 +80,8 @@ fn versions_compare_by_number_and_notes_drop_headings_and_bullets() {
 async fn a_check_offers_the_newest_release_with_files_and_lists_its_notes(app: Application) {
     let http = releases_fake(200);
     let owner = owner().await;
+    let before = props(&app, &owner, "/admin/pages").await;
+    assert_eq!(before["admin"]["update_available"], false);
 
     let checked = app.post("/admin/settings/updates/check").acting_as(&owner).await;
     assert_eq!(checked.session("toast").unwrap()["text"], "Checked for updates.");
@@ -101,6 +103,7 @@ async fn a_check_offers_the_newest_release_with_files_and_lists_its_notes(app: A
 
     let dashboard = props(&app, &owner, "/admin").await;
     assert_eq!(dashboard["update_available"], "v98.1.0");
+    assert_eq!(dashboard["admin"]["update_available"], true);
     let system = dashboard["admin"]["settings"]
         .as_array()
         .unwrap()
@@ -113,7 +116,9 @@ async fn a_check_offers_the_newest_release_with_files_and_lists_its_notes(app: A
     assert_eq!(system["tabs"][1]["badge"], Value::Null);
 
     let editor = editor().await;
-    assert_eq!(props(&app, &editor, "/admin").await["update_available"], Value::Null);
+    let editor_dashboard = props(&app, &editor, "/admin").await;
+    assert_eq!(editor_dashboard["update_available"], Value::Null);
+    assert_eq!(editor_dashboard["admin"]["update_available"], false);
 }
 
 #[laravel::test]

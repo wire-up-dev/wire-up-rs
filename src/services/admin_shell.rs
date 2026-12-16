@@ -190,6 +190,7 @@ pub async fn navigation(user: &User, photo_url: Option<String>) -> laravel::Resu
     items.push(json!({ "label": t("Media").await, "icon": "photo", "href": null, "action": "media", "badge": null }));
 
     let mut settings = Vec::new();
+    let mut update_available = false;
     if access.can("settings.view") {
         items.push(item("Redirects", "arrow-uturn-right", "/admin/redirects").await);
 
@@ -198,6 +199,7 @@ pub async fn navigation(user: &User, photo_url: Option<String>) -> laravel::Resu
         } else {
             None
         };
+        update_available = update.is_some();
         let sections = settings_sections(&access).await?;
         let shows_errors = sections
             .iter()
@@ -241,7 +243,7 @@ pub async fn navigation(user: &User, photo_url: Option<String>) -> laravel::Resu
         "favicon": favicon,
         "items": items,
         "settings": settings,
-        "update_available": false,
+        "update_available": update_available,
         "version": env!("CARGO_PKG_VERSION"),
     }))
 }
