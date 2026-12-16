@@ -125,6 +125,14 @@ function save(): void {
     form.transform((data) => payload(data.roles)).put('/admin/settings/roles', {
         preserveScroll: true,
         onSuccess: () => {
+            const known = new Set(form.roles.map((role) => role.id));
+            const created = props.roles.filter((role) => !known.has(role.id)).sort((a, b) => a.id - b.id);
+
+            form.roles
+                .filter((role) => role.id === null)
+                .forEach((role, index) => {
+                    role.id = created[index]?.id ?? null;
+                });
             saved.value = JSON.stringify(payload(form.roles));
         },
     });
