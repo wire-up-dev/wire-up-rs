@@ -12,7 +12,7 @@ use laravel::storage;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
-mod support;
+use crate::support;
 
 const HOST: &str = "93.184.216.34";
 

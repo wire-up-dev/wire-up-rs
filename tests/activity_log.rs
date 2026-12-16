@@ -8,7 +8,7 @@ use laravel::prelude::ToSpan;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
-mod support;
+use crate::support;
 
 async fn user_with(key: &str, name: &str) -> User {
     let role = Role::preset(key).await.unwrap();

@@ -2,7 +2,7 @@ use app::http::middleware::bot_block::{self, MONITOR_HEADER};
 use app::models::Redirect;
 use laravel::testing::prelude::*;
 
-mod support;
+use crate::support;
 
 const VISITOR: [u8; 4] = [8, 8, 8, 8];
 

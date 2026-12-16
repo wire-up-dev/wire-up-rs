@@ -17,7 +17,7 @@ use laravel::queue;
 use laravel::testing::prelude::*;
 use serde_json::{Map, Value, json};
 
-mod support;
+use crate::support;
 
 async fn page_with(block_type: &str, content: Value) -> (Page, Block) {
     let page = Page::factory().published().create().await.unwrap();

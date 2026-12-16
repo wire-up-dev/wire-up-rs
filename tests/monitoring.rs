@@ -7,7 +7,7 @@ use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
-mod support;
+use crate::support;
 
 const DSN: &str = "https://public123@o42.ingest.sentry.io/4507";
 const ENVELOPE: &str = "https://o42.ingest.sentry.io/api/4507/envelope/";

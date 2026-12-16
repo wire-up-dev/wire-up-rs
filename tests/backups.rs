@@ -480,7 +480,7 @@ async fn a_database_backup_from_before_an_update_can_be_restored_on_its_own(app:
     );
 }
 
-mod support;
+use crate::support;
 
 fn untouched_app() -> Application {
     app_with_folder("never-created")
