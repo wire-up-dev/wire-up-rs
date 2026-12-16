@@ -114,6 +114,9 @@ async fn search_finds_what_the_user_may_open(app: Application) {
     let places = app.get("/admin/search?q=permissions").acting_as(&editor).await.json();
     assert!(group(&places, "Go to").is_none());
 
+    let help = app.get("/admin/search?q=help").acting_as(&editor).await.json();
+    assert_eq!(labels(group(&help, "Go to").unwrap()), ["Help"]);
+
     let everything = app.get("/admin/search").acting_as(&editor).await.json();
     assert_eq!(everything["groups"].as_array().unwrap().len(), 2);
     let actions = group(&everything, "Actions").unwrap();

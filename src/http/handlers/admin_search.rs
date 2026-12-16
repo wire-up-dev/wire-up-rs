@@ -335,14 +335,6 @@ async fn places(access: &Access, record_types: &[RecordType]) -> laravel::Result
 
     places.extend([
         place(
-            t("Help").await,
-            "",
-            "question-mark-circle",
-            "docs documentation guide support",
-            "/admin/help",
-            true,
-        ),
-        place(
             t("Your profile").await,
             &account,
             "user-circle",
