@@ -368,10 +368,6 @@ async fn unusable_files_and_thumbnails_are_refused(_: Application) {
         Err(UploadError::Unsupported)
     ));
     assert!(matches!(
-        store(incoming("photo.heic", "image/heic", b"heic"), None).await,
-        Err(UploadError::Heic)
-    ));
-    assert!(matches!(
         store(missing("gone.mp4", "video/mp4"), None).await,
         Err(UploadError::Failed(_))
     ));
@@ -514,4 +510,81 @@ fn app_with_an_upload_limit() -> Application {
 fn a_configured_upload_limit_lowers_the_cap(_: Application) {
     assert_eq!(media_store::upload_cap_kilobytes(&[MediaKind::Image]), 100);
     assert_eq!(media_store::upload_cap_kilobytes(&[MediaKind::Video]), 100);
+}
+
+fn jpeg(width: u32, height: u32) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    image::RgbImage::new(width, height)
+        .write_to(&mut std::io::Cursor::new(&mut bytes), image::ImageFormat::Jpeg)
+        .unwrap();
+
+    bytes
+}
+
+#[laravel::test]
+async fn heic_photos_are_converted_to_jpg_with_the_first_converter_the_server_has(_: Application) {
+    use laravel::process::{self, Invocation};
+
+    let disk = storage::fake("public").unwrap();
+    let written = std::sync::Arc::new(std::sync::Mutex::new(String::new()));
+    let output = written.clone();
+    let processes = process::fake()
+        .with(
+            "heif-convert *",
+            process::result().failed_to_start(std::io::ErrorKind::NotFound),
+        )
+        .with("magick *", move |process: &Invocation| {
+            let target = process.arguments().last().unwrap().clone();
+            std::fs::write(&target, jpeg(40, 30)).unwrap();
+            *output.lock().unwrap() = target.to_string_lossy().into_owned();
+            process::result()
+        })
+        .prevent_stray_processes();
+
+    let media = media_store::store(
+        &incoming("Holiday photo.heic", "image/heic", b"heic bytes"),
+        UploadDetails::default(),
+        false,
+    )
+    .await
+    .unwrap();
+
+    assert_eq!(media.mime_type.as_deref(), Some("image/jpeg"));
+    assert_eq!(media.filename.as_deref(), Some("Holiday photo.jpg"));
+    assert!(media.source.ends_with(".jpg"));
+    assert_eq!((media.width, media.height), (Some(40), Some(30)));
+    assert_eq!(disk.get(&media.source).await.unwrap(), jpeg(40, 30));
+    processes.assert_ran_where(|process| process.program() == "magick" && process.arguments()[1] == "-quality");
+    let target = written.lock().unwrap().clone();
+    assert!(target.ends_with(".jpg"));
+    assert!(!std::path::Path::new(&target).exists());
+}
+
+#[laravel::test]
+async fn a_heic_photo_is_refused_when_no_converter_works(_: Application) {
+    use laravel::process;
+
+    let _disk = storage::fake("public").unwrap();
+    let processes = process::fake()
+        .with(
+            "heif-convert *",
+            process::result().failed_to_start(std::io::ErrorKind::NotFound),
+        )
+        .with(
+            "magick *",
+            process::result().error_output("no decode delegate").exit_code(1),
+        )
+        .with("sips *", process::result())
+        .prevent_stray_processes();
+
+    let refused = media_store::store(
+        &incoming("photo.heic", "image/heic", b"heic"),
+        UploadDetails::default(),
+        false,
+    )
+    .await;
+
+    assert!(matches!(refused, Err(UploadError::Heic)));
+    assert_eq!(Media::query().count().await.unwrap(), 0);
+    processes.assert_ran_where(|process| process.program() == "sips");
 }

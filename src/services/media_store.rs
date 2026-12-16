@@ -1,6 +1,7 @@
 use laravel::http::UploadedFile;
 use laravel::model::{create, update};
 use laravel::prelude::*;
+use laravel::process::Process;
 use laravel::storage::{self, Bytes};
 use md5::{Digest, Md5};
 use std::path::{Path, PathBuf};
@@ -128,7 +129,7 @@ pub enum UploadError {
     Unsupported,
     #[error("This SVG file could not be read.")]
     InvalidSvg,
-    #[error("HEIC photos can’t be converted yet. Upload it as a JPG or PNG instead.")]
+    #[error("The image could not be converted. Upload it as a JPG or PNG instead.")]
     Heic,
     #[error("The file could not be stored.")]
     Failed(laravel::Error),
@@ -374,6 +375,59 @@ async fn image_size(path: &std::path::Path) -> Option<(u32, u32)> {
     Some((u32::try_from(size.width).ok()?, u32::try_from(size.height).ok()?))
 }
 
+struct ConvertedFile {
+    path: PathBuf,
+    size: u64,
+}
+
+impl Drop for ConvertedFile {
+    fn drop(&mut self) {
+        std::fs::remove_file(&self.path).ok();
+    }
+}
+
+async fn converted_heic(source: &Path) -> Result<ConvertedFile, UploadError> {
+    let mut converted = ConvertedFile {
+        path: std::env::temp_dir().join(format!("wireup-heic-{}.jpg", laravel::str::uuid())),
+        size: 0,
+    };
+    let input = source.display().to_string();
+    let output = converted.path.display().to_string();
+    let converters = [
+        vec!["heif-convert", "-q", "85", &input, &output],
+        vec!["magick", &input, "-quality", "85", &output],
+        vec![
+            "sips",
+            "-s",
+            "format",
+            "jpeg",
+            "-s",
+            "formatOptions",
+            "85",
+            &input,
+            "--out",
+            &output,
+        ],
+    ];
+
+    for converter in converters {
+        let Ok(result) = Process::new(converter).run().await else {
+            continue;
+        };
+        let size = tokio::fs::metadata(&converted.path)
+            .await
+            .map(|metadata| metadata.len())
+            .unwrap_or_default();
+
+        if result.successful() && size > 0 {
+            converted.size = size;
+            return Ok(converted);
+        }
+    }
+
+    Err(UploadError::Heic)
+}
+
 pub async fn store_upload(
     file: &UploadedFile,
     details: UploadDetails<'_>,
@@ -398,9 +452,15 @@ pub async fn store(file: &IncomingFile, details: UploadDetails<'_>, private: boo
     if !allows_mime(&mime_type, &MediaKind::ALL) {
         return Err(UploadError::Unsupported);
     }
-    if matches!(mime_type.as_str(), "image/heic" | "image/heif") {
-        return Err(UploadError::Heic);
-    }
+    let converted = if matches!(mime_type.as_str(), "image/heic" | "image/heif") {
+        Some(converted_heic(&file.path).await?)
+    } else {
+        None
+    };
+    let (path, file_size, mime_type) = match &converted {
+        Some(jpeg) => (jpeg.path.clone(), jpeg.size, "image/jpeg".to_owned()),
+        None => (file.path.clone(), file.size, mime_type),
+    };
 
     let kind = MediaKind::from_mime(&mime_type);
     let private = private && kind == MediaKind::Document;
@@ -421,7 +481,7 @@ pub async fn store(file: &IncomingFile, details: UploadDetails<'_>, private: boo
     let mut height = details.height;
 
     let size = if is_svg {
-        let bytes = tokio::fs::read(&file.path).await?;
+        let bytes = tokio::fs::read(&path).await?;
         let text = std::str::from_utf8(&bytes).map_err(|_| UploadError::InvalidSvg)?;
         let clean = svg_sanitizer::sanitize(text).map_err(|_| UploadError::InvalidSvg)?;
         let size = clean.len() as u64;
@@ -430,14 +490,14 @@ pub async fn store(file: &IncomingFile, details: UploadDetails<'_>, private: boo
     } else {
         if width.is_none()
             && kind == MediaKind::Image
-            && let Some((detected_width, detected_height)) = image_size(&file.path).await
+            && let Some((detected_width, detected_height)) = image_size(&path).await
         {
             width = Some(detected_width);
             height = Some(detected_height);
         }
-        disk.write_stream(&source, chunks(tokio::fs::File::open(&file.path).await?))
+        disk.write_stream(&source, chunks(tokio::fs::File::open(&path).await?))
             .await?;
-        file.size
+        file_size
     };
 
     let thumbnail = match details.thumbnail {
