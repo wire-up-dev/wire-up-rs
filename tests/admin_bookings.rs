@@ -835,3 +835,54 @@ async fn availability_settings_explain_bad_end_times_breaks_and_missing_closed_d
         ]);
     assert!(settings::uncached(&["booking_hours"]).await.unwrap().is_empty());
 }
+
+#[laravel::test]
+async fn moving_or_cancelling_a_booking_clears_its_clash(app: Application) {
+    app.travel_to(at("2026-11-16 08:00"));
+    open_booking_hours().await;
+    let _mail = mail::fake();
+    let moving = booking("Ada", "2026-11-18 10:00").await;
+    let cancelling = booking("Grace", "2026-11-19 10:00").await;
+    for clashing in [&moving, &cancelling] {
+        let mut flagged = clashing.clone();
+        update!(flagged { clashed: true }).await.unwrap();
+    }
+    assert!(reload(&moving).await.unwrap().clashed);
+
+    let moved = booking_actions::reschedule(
+        &reload(&moving).await.unwrap(),
+        at("2026-11-18 14:00"),
+        BookingActor::Owner,
+    )
+    .await
+    .unwrap();
+    assert!(
+        booking_actions::cancel(&reload(&cancelling).await.unwrap(), BookingActor::Owner)
+            .await
+            .unwrap()
+    );
+
+    assert!(!moved.clashed);
+    assert!(!reload(&cancelling).await.unwrap().clashed);
+}
+
+#[laravel::test]
+async fn a_booking_cancelled_in_the_meantime_cannot_be_moved(app: Application) {
+    app.travel_to(at("2026-11-16 08:00"));
+    open_booking_hours().await;
+    let _mail = mail::fake();
+    let opened = booking("Ada", "2026-11-18 10:00").await;
+    assert!(booking_actions::cancel(&opened, BookingActor::Customer).await.unwrap());
+
+    let refused = booking_actions::reschedule(&opened, at("2026-11-18 14:00"), BookingActor::Owner)
+        .await
+        .unwrap_err();
+
+    assert!(
+        refused.to_string().contains("This booking can no longer be moved."),
+        "{refused}"
+    );
+    let kept = reload(&opened).await.unwrap();
+    assert_eq!(kept.status, BookingStatus::Cancelled);
+    assert_eq!(kept.starts_at, at("2026-11-18 10:00"));
+}

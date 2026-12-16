@@ -1313,3 +1313,24 @@ async fn booking_alerts_skip_slack_without_a_webhook_and_report_a_refusal(app: A
     assert!(error.to_string().starts_with("Slack webhook failed: "));
     http.assert_sent_count(1);
 }
+
+#[laravel::test]
+async fn the_cancellation_email_has_no_link_to_change_the_booking(_app: Application) {
+    let booking = create!(Booking::factory() {
+        service_name: "Intro call",
+        status: BookingStatus::Cancelled,
+        starts_at: at("2026-11-20 15:00"),
+        ends_at: at("2026-11-20 16:00"),
+    })
+    .await
+    .unwrap();
+    let current = SiteSettings::current().await.unwrap();
+
+    let email = mail::render(BookingUpdate::new(&booking, Update::Cancelled, &current).await.unwrap()).unwrap();
+    let html = email.html().unwrap_or_default();
+
+    assert_eq!(email.subject(), "Your booking is cancelled: Intro call");
+    assert!(html.contains("Your booking is cancelled"));
+    assert!(html.contains(booking.reference.as_str()));
+    assert!(!html.contains("/booking/manage/"));
+}

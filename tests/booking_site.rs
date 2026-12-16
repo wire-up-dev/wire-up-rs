@@ -3,7 +3,8 @@ use std::collections::BTreeMap;
 use app::localization;
 use app::models::behaviours::{BlockInput, HasBlocks};
 use app::models::{
-    Block, Booking, BookingActor, BookingStatus, HasSlugs, HasTranslations, Locale, Page, Record, RecordType,
+    Block, Booking, BookingActor, BookingStatus, HasSlugs, HasTranslations, Locale, Page, Record, RecordType, Role,
+    User,
 };
 use app::services::settings;
 use app::services::site_forms;
@@ -640,4 +641,154 @@ async fn a_failed_turnstile_check_stops_the_booking(app: Application) {
         .await
         .assert_invalid_messages(&[("form", "Please confirm you’re human and try again.")]);
     assert_eq!(Booking::query().count().await.unwrap(), 0);
+}
+
+#[laravel::test]
+async fn a_signed_in_members_booking_is_linked_to_their_account(app: Application) {
+    app.travel_to(at("2026-11-16 08:00"));
+    open_booking_hours().await;
+    let massage = bookable_service("Massage").await;
+    let (_, block) = booking_page(json!({ "recordIds": [massage.id] })).await;
+    let member = create!(User::factory().role(&Role::preset("member").await.unwrap()) {})
+        .await
+        .unwrap();
+    let started = site_forms::started_token();
+    app.travel(5.seconds());
+
+    app.post(format!("/booking/{}", block.id))
+        .acting_as(&member)
+        .json(booking_form(&massage, "2026-11-17T10:00:00Z", &started, json!({})))
+        .await
+        .assert_ok();
+
+    assert_eq!(Booking::query().sole().await.unwrap().user_id, Some(member.id));
+}
+
+#[laravel::test]
+async fn staff_viewing_the_site_as_a_member_cannot_book(app: Application) {
+    app.travel_to(at("2026-11-16 08:00"));
+    open_booking_hours().await;
+    let massage = bookable_service("Massage").await;
+    let (_, block) = booking_page(json!({ "recordIds": [massage.id] })).await;
+    let admin = create!(User::factory().role(&Role::preset("admin").await.unwrap()) {})
+        .await
+        .unwrap();
+    let member = create!(User::factory().role(&Role::preset("member").await.unwrap()) {})
+        .await
+        .unwrap();
+    let viewing = app
+        .post(format!("/admin/users/{}/impersonate", member.id))
+        .acting_as(&admin)
+        .await;
+    let started = site_forms::started_token();
+    app.travel(5.seconds());
+
+    app.post(format!("/booking/{}", block.id))
+        .with_cookies_from(&viewing)
+        .json(booking_form(&massage, "2026-11-17T10:00:00Z", &started, json!({})))
+        .await
+        .assert_invalid_messages(&[("form", "Sorry, your booking could not be made. Please try again.")]);
+
+    assert_eq!(Booking::query().count().await.unwrap(), 0);
+}
+
+#[laravel::test]
+async fn the_calendar_stays_within_the_months_that_can_be_booked(app: Application) {
+    app.travel_to(at("2026-11-16 08:00"));
+    open_booking_hours().await;
+    let massage = bookable_service("Massage").await;
+    let (_, block) = booking_page(json!({ "recordIds": [massage.id] })).await;
+    app.travel(1.minutes());
+    let slots = |month: &str| {
+        format!(
+            "/booking/{}/slots?service={}&timezone=UTC&month={month}",
+            block.id, massage.id
+        )
+    };
+
+    app.get(slots("2027-06"))
+        .await
+        .assert_json_path("month", "2027-01")
+        .assert_json_path("can_go_forward", false);
+    app.get(slots("2025-01"))
+        .await
+        .assert_json_path("month", "2026-11")
+        .assert_json_path("can_go_back", false);
+}
+
+#[laravel::test]
+async fn the_heading_is_centred_only_when_the_block_asks_for_it(app: Application) {
+    let massage = bookable_service("Massage").await;
+    let (_, block) = booking_page(json!({ "recordIds": [massage.id], "heading": { "en": "Book a session" } })).await;
+
+    let left = app.get("/book").await.assert_ok().assert_see("Book a session").text();
+    assert!(!left.contains("space-y-4 text-center"));
+
+    let mut centred = block;
+    let mut content = centred.content.clone().unwrap();
+    content["align"] = json!("center");
+    update!(centred { content: Some(content) }).await.unwrap();
+
+    assert!(app.get("/book").await.text().contains("space-y-4 text-center"));
+}
+
+#[laravel::test]
+async fn no_times_are_offered_until_the_availability_is_saved(app: Application) {
+    app.travel_to(at("2026-11-16 08:00"));
+    let massage = bookable_service("Massage").await;
+    let (_, block) = booking_page(json!({ "recordIds": [massage.id] })).await;
+    app.travel(1.minutes());
+
+    app.get(format!(
+        "/booking/{}/slots?service={}&timezone=UTC",
+        block.id, massage.id
+    ))
+    .await
+    .assert_ok()
+    .assert_json_path("days", json!([]));
+
+    open_booking_hours().await;
+    app.get(format!(
+        "/booking/{}/slots?service={}&timezone=UTC",
+        block.id, massage.id
+    ))
+    .await
+    .assert_json_path("days.0.date", "2026-11-16");
+}
+
+#[laravel::test]
+async fn an_older_time_zone_name_from_the_browser_is_kept(app: Application) {
+    app.travel_to(at("2026-11-16 08:00"));
+    open_booking_hours().await;
+    let massage = bookable_service("Massage").await;
+    let (_, block) = booking_page(json!({ "recordIds": [massage.id] })).await;
+    app.travel(1.minutes());
+
+    app.get(format!(
+        "/booking/{}/slots?service={}&timezone=Asia/Calcutta",
+        block.id, massage.id
+    ))
+    .await
+    .assert_json_path("timezone", "Asia/Calcutta");
+
+    let started = site_forms::started_token();
+    app.travel(5.seconds());
+    app.post(format!("/booking/{}", block.id))
+        .json(booking_form(
+            &massage,
+            "2026-11-17T10:00:00Z",
+            &started,
+            json!({ "timezone": "Asia/Calcutta" }),
+        ))
+        .await
+        .assert_ok();
+    assert_eq!(Booking::query().sole().await.unwrap().timezone, "Asia/Calcutta");
+}
+
+#[laravel::test]
+fn an_unknown_phone_setting_leaves_the_phone_optional() {
+    assert_eq!(booking_block::phone_mode(&json!({ "phone": "sometimes" })), "optional");
+    assert_eq!(booking_block::phone_mode(&json!({})), "optional");
+    assert_eq!(booking_block::phone_mode(&json!({ "phone": "required" })), "required");
+    assert_eq!(booking_block::phone_mode(&json!({ "phone": "off" })), "off");
 }

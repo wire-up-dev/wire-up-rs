@@ -1,4 +1,6 @@
-use app::models::{Booking, Media, Order, OrderStatus, Page, PageView, Record, RecordType, Role, Submission, User};
+use app::models::{
+    Booking, BookingStatus, Media, Order, OrderStatus, Page, PageView, Record, RecordType, Role, Submission, User,
+};
 use app::services::{settings, system_health, visitor_counter};
 use laravel::db::{self, Json, values};
 use laravel::model::create;
@@ -264,6 +266,16 @@ async fn bookings_orders_and_messages_appear_for_staff_who_can_see_them(app: App
         .create()
         .await
         .unwrap();
+    create!(Booking::factory().starting(laravel::now().timestamp() + 24.hours(), 60) {
+        status: BookingStatus::Cancelled,
+    })
+    .await
+    .unwrap();
+    Booking::factory()
+        .starting(laravel::now().timestamp() - 48.hours(), 60)
+        .create()
+        .await
+        .unwrap();
     create!(Order::factory() {
         reference: "PAID0001",
         status: OrderStatus::Paid,
@@ -434,4 +446,19 @@ async fn orders_stay_off_the_dashboard_until_the_shop_is_in_use(app: Application
     let dashboard = visit(&app, &user_with("owner").await).await;
 
     assert_eq!(dashboard["orders"], Value::Null);
+    assert_eq!(dashboard["bookings"], Value::Null);
+}
+
+#[laravel::test]
+async fn the_bookings_card_is_empty_while_bookings_are_open_but_none_are_coming(app: Application) {
+    create!(RecordType::factory() { bookable: true }).await.unwrap();
+    Booking::factory()
+        .starting(laravel::now().timestamp() - 48.hours(), 60)
+        .create()
+        .await
+        .unwrap();
+
+    let dashboard = visit(&app, &user_with("owner").await).await;
+
+    assert_eq!(dashboard["bookings"], json!([]));
 }
