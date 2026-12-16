@@ -376,3 +376,15 @@ async fn the_check_says_up_to_date_on_the_newest_release(app: Application) {
         .assert_output_contains(&format!("Latest version   {current}"))
         .assert_error_output_contains("Up to date.");
 }
+
+#[laravel::test]
+async fn each_release_is_queued_once_while_its_update_waits(_app: Application) {
+    let queue = queue::fake();
+
+    for tag in ["v98.1.0", "v98.1.0", "v98.2.0"] {
+        RunSystemUpdate { tag: tag.to_owned() }.dispatch().await.unwrap();
+    }
+
+    queue.assert_pushed_times::<RunSystemUpdate>(2);
+    queue.assert_pushed_where::<RunSystemUpdate>(|job| job.tag == "v98.2.0");
+}

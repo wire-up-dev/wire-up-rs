@@ -7,8 +7,12 @@ pub struct RunSystemUpdate {
     pub tag: String,
 }
 
-#[job(queue = "system", tries = 1, timeout = 180.minutes())]
+#[job(queue = "system", tries = 1, timeout = 180.minutes(), unique_for = 190.minutes())]
 impl RunSystemUpdate {
+    fn unique_id(&self) -> String {
+        self.tag.clone()
+    }
+
     async fn handle(self) -> laravel::Result<()> {
         let state = updates::state().await;
         if state.status != "pending" || state.tag.as_deref() != Some(self.tag.as_str()) {

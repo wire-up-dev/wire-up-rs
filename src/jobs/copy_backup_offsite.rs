@@ -10,7 +10,7 @@ pub struct CopyBackupOffsite {
     pub file: String,
 }
 
-#[job(queue = "system", tries = 1, timeout = 60.minutes())]
+#[job(queue = "system", tries = 1, timeout = 60.minutes(), unique_for = 70.minutes())]
 impl CopyBackupOffsite {
     async fn handle(self) -> laravel::Result<()> {
         let settings = SiteSettings::current().await?;

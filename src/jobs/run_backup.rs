@@ -10,7 +10,7 @@ pub struct RunBackup {
     pub user_id: Option<i64>,
 }
 
-#[job(queue = "system", tries = 1, timeout = 60.minutes())]
+#[job(queue = "system", tries = 1, timeout = 60.minutes(), unique_for = 70.minutes())]
 impl RunBackup {
     async fn handle(self) -> laravel::Result<()> {
         if backups::state().await.status != "pending" {

@@ -14,7 +14,7 @@ pub struct RunSiteImport {
     pub delete_bundle: bool,
 }
 
-#[job(queue = "system", tries = 1, timeout = 60.minutes())]
+#[job(queue = "system", tries = 1, timeout = 60.minutes(), unique_for = 70.minutes())]
 impl RunSiteImport {
     async fn handle(self) -> laravel::Result<()> {
         let bundle = self.bundle();

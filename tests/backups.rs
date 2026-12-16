@@ -1405,3 +1405,31 @@ async fn a_failed_manual_backup_is_logged_without_an_email(app: Application) {
     mail.assert_nothing_sent();
     assert!(logged("system.backup_failed").await);
 }
+
+#[laravel::test]
+async fn a_backup_copy_or_import_already_on_the_queue_is_not_queued_again(_app: Application) {
+    use app::jobs::{CopyBackupOffsite, RunBackup, RunSiteImport};
+    use laravel::queue;
+
+    let queue = queue::fake();
+    let import = || RunSiteImport {
+        path: "bundle.zip".to_owned(),
+        owner_id: None,
+        delete_bundle: false,
+    };
+
+    for _ in 0..2 {
+        RunBackup { user_id: None }.dispatch().await.unwrap();
+        CopyBackupOffsite {
+            file: "backup-2026-12-16-031500-automatic.zip".to_owned(),
+        }
+        .dispatch()
+        .await
+        .unwrap();
+        import().dispatch().await.unwrap();
+    }
+
+    queue.assert_pushed_times::<RunBackup>(1);
+    queue.assert_pushed_times::<CopyBackupOffsite>(1);
+    queue.assert_pushed_times::<RunSiteImport>(1);
+}

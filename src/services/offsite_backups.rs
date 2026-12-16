@@ -22,6 +22,10 @@ const TEST_DISK: &str = "offsite";
 
 const PROBE: &str = ".wire-up-connection-test";
 
+pub const CONNECT_TIMEOUT_SECONDS: i64 = 10;
+
+pub const REQUEST_TIMEOUT_MINUTES: i64 = 5;
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Connection {
     pub endpoint: String,
@@ -66,7 +70,10 @@ impl Connection {
         }
 
         let region = if self.region.is_empty() { "auto" } else { &self.region };
-        let mut disk = S3Disk::new(&self.bucket, region).credentials(&self.access_key, &self.secret_key);
+        let mut disk = S3Disk::new(&self.bucket, region)
+            .credentials(&self.access_key, &self.secret_key)
+            .connect_timeout(CONNECT_TIMEOUT_SECONDS.seconds())
+            .timeout(REQUEST_TIMEOUT_MINUTES.minutes());
 
         if !self.endpoint.is_empty() {
             disk = disk.endpoint(&self.endpoint).path_style();
