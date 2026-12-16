@@ -9,6 +9,13 @@ autotests = false
 # Keep `app` as the library name when renaming the package.
 [lib]
 name = "app"
+test = false
+doctest = false
+
+[[bin]]
+name = "wireup"
+path = "src/main.rs"
+test = false
 
 [[test]]
 name = "suite"
