@@ -1,3 +1,4 @@
+use app::http::handlers::passkeys::PASSWORD_INCORRECT;
 use app::http::middleware::mcp_token::{INVALID, TOO_MANY};
 use app::models::{AccessToken, Role, User};
 use app::services::access_tokens::{self, TokenAccess};
@@ -54,19 +55,19 @@ async fn staff_with_the_mcp_ability_make_tokens_with_their_password(app: Applica
         .from("/admin/account/security")
         .form(form("wrong", "owner", "7"))
         .await
-        .assert_invalid(&["access"]);
+        .assert_invalid_messages(&[("access", "The selected access is invalid.")]);
     app.post("/admin/account/tokens")
         .acting_as(&admin)
         .from("/admin/account/security")
         .form(form("wrong", "edit", "7"))
         .await
-        .assert_invalid(&["days"]);
+        .assert_invalid_messages(&[("days", "The selected expiry is invalid.")]);
     app.post("/admin/account/tokens")
         .acting_as(&admin)
         .from("/admin/account/security")
         .form(form("wrong", "edit", "90"))
         .await
-        .assert_invalid(&["password"]);
+        .assert_invalid_messages(&[("password", PASSWORD_INCORRECT)]);
     assert_eq!(AccessToken::query().count().await.unwrap(), 0);
 
     let created = app

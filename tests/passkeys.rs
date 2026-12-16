@@ -101,6 +101,7 @@ struct FakeAuthenticator {
     credential_id: Vec<u8>,
     user_handle: Vec<u8>,
     counter: u32,
+    origin: String,
 }
 
 impl FakeAuthenticator {
@@ -110,6 +111,7 @@ impl FakeAuthenticator {
             credential_id: vec![seed; 16],
             user_handle: Vec::new(),
             counter: 0,
+            origin: origin(),
         }
     }
 
@@ -142,7 +144,7 @@ impl FakeAuthenticator {
         let client_data = json!({
             "type": "webauthn.create",
             "challenge": options["challenge"],
-            "origin": origin(),
+            "origin": self.origin,
             "crossOrigin": false,
         })
         .to_string();
@@ -170,7 +172,7 @@ impl FakeAuthenticator {
         let client_data = json!({
             "type": "webauthn.get",
             "challenge": options["challenge"],
-            "origin": origin(),
+            "origin": self.origin,
             "crossOrigin": false,
         })
         .to_string();
@@ -557,4 +559,57 @@ async fn passkeys_need_a_site_address_with_a_host(app: Application) {
             .text()
             .contains("Passkeys are not configured for APP_URL: no host")
     );
+}
+
+#[laravel::test]
+async fn a_passkey_must_answer_this_sites_own_challenge(app: Application) {
+    let member = user_with("member").await;
+    let options_for = || async {
+        app.post("/user/passkeys/options")
+            .acting_as(&member)
+            .form([("password", "password")])
+            .await
+    };
+    let save = |credential: String, options: Option<TestResponse>| {
+        let request = app.post("/user/passkeys").acting_as(&member).from("/account");
+        let request = match &options {
+            Some(options) => request.with_cookies_from(options),
+            None => request,
+        };
+
+        request.form([("name", "Phone".to_owned()), ("credential", credential)])
+    };
+
+    let asked = options_for().await;
+    let credential = FakeAuthenticator::new(21).register(&asked.json());
+    save(credential.clone(), None)
+        .await
+        .assert_invalid_messages(&[("credential", FAILED)]);
+
+    let elsewhere = options_for().await;
+    let mut for_another_site = elsewhere.json();
+    for_another_site["rp"]["id"] = json!("another-site.example");
+    save(FakeAuthenticator::new(22).register(&for_another_site), Some(elsewhere))
+        .await
+        .assert_invalid_messages(&[("credential", FAILED)]);
+    assert_eq!(Passkey::query().count().await.unwrap(), 0);
+
+    save(credential, Some(asked)).await.assert_redirect_to("/account");
+    assert_eq!(Passkey::query().count().await.unwrap(), 1);
+}
+
+#[laravel::test]
+async fn a_passkey_sign_in_from_another_origin_is_refused(app: Application) {
+    let member = user_with("member").await;
+    let mut authenticator = FakeAuthenticator::new(23);
+    add_passkey(&app, &member, &mut authenticator, "Phone")
+        .await
+        .assert_redirect();
+
+    authenticator.origin = "https://another-site.example".to_owned();
+
+    sign_in(&app, &mut authenticator)
+        .await
+        .assert_invalid_messages(&[("credential", FAILED)])
+        .assert_guest();
 }

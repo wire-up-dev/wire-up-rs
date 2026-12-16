@@ -141,3 +141,16 @@ async fn only_user_editors_impersonate_active_members(app: Application) {
         .await
         .assert_redirect_to("/account");
 }
+
+#[laravel::test]
+async fn a_member_who_signed_in_themselves_sees_no_banner(app: Application) {
+    about_page().await;
+    let member = user_with("member").await;
+
+    app.get("/about")
+        .acting_as(&member)
+        .await
+        .assert_ok()
+        .assert_dont_see("Viewing the site as")
+        .assert_dont_see("Back to the admin");
+}

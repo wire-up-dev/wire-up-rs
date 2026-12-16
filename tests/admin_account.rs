@@ -231,6 +231,12 @@ async fn the_security_page_lists_passkeys_and_tokens(app: Application) {
     access_tokens::create(&owner, "Agent", TokenAccess::Edit, 30)
         .await
         .unwrap();
+    let admin = create!(User::factory().role(&Role::preset("admin").await.unwrap()) {})
+        .await
+        .unwrap();
+    access_tokens::create(&admin, "Someone else's agent", TokenAccess::Full, 7)
+        .await
+        .unwrap();
 
     app.get("/admin/account/security")
         .acting_as(&owner)
@@ -284,4 +290,20 @@ async fn the_profile_form_checks_the_email_live(app: Application) {
         .await
         .assert_status(422)
         .assert_invalid_messages(&[("email", "The email address has already been taken.")]);
+}
+
+#[laravel::test]
+async fn staff_without_the_mcp_ability_see_no_tokens(app: Application) {
+    settings::set([("remote_mcp_enabled".to_owned(), json!(true))])
+        .await
+        .unwrap();
+    let editor = create!(User::factory().role(&Role::preset("editor").await.unwrap()) {})
+        .await
+        .unwrap();
+
+    app.get("/admin/account/security")
+        .acting_as(&editor)
+        .await
+        .assert_inertia()
+        .equals("tokens", Value::Null);
 }

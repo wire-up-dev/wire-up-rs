@@ -109,7 +109,7 @@ async fn general_settings_save_languages_and_site_options(app: Application) {
             "contact_email": " hello@example.com ",
             "currency": "EUR",
             "allow_registration": true,
-            "require_two_factor": false,
+            "require_two_factor": true,
             "page_cache": false,
         }))
         .await
@@ -122,6 +122,7 @@ async fn general_settings_save_languages_and_site_options(app: Application) {
     assert_eq!(stored("contact_email").await, json!("hello@example.com"));
     assert_eq!(stored("currency").await, json!("EUR"));
     assert_eq!(stored("allow_registration").await, json!(true));
+    assert_eq!(stored("require_two_factor").await, json!(true));
     assert_eq!(stored("page_cache").await, json!(false));
 
     let events: Vec<String> = Activity::query()

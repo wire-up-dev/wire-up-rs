@@ -1065,3 +1065,32 @@ async fn the_newsletter_job_leaves_missing_addressless_and_synced_submissions_al
     http.assert_nothing_sent();
     assert_eq!(Submission::find(addressless.id).await.unwrap().unwrap().metadata, None);
 }
+
+#[laravel::test]
+async fn a_contact_message_goes_through_once_cloudflare_accepts_the_token(app: Application) {
+    let _mail = mail::fake();
+    let _queue = queue::fake();
+    save(json!({ "turnstile_site_key": "site-key", "turnstile_secret_key": " secret-key " })).await;
+    let (_, block) = page_with("contact-form", contact_content(json!({}))).await;
+    let http = client::fake().with(
+        turnstile::VERIFY_URL,
+        client::response().json(json!({ "success": true })),
+    );
+    let started = site_forms::started_token();
+    app.travel(5.seconds());
+
+    send(
+        &app,
+        &block,
+        submission(&started, json!({ "cf-turnstile-response": "good-token" })),
+    )
+    .await;
+
+    assert_eq!(Submission::query().count().await.unwrap(), 1);
+    let asked = http.sent();
+    assert_eq!(asked.len(), 1);
+    assert_eq!(
+        asked[0].data(),
+        json!({ "secret": "secret-key", "response": "good-token", "remoteip": "127.0.0.1" })
+    );
+}

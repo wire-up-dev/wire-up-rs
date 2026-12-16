@@ -161,11 +161,17 @@ async fn turnstile_keys_are_checked_and_tested_with_cloudflare(app: Application)
 
     let connected = app
         .put("/admin/settings/integrations/turnstile")
-        .json(json!({ "turnstile_site_key": "0x4AAAsite", "turnstile_secret_key": "0x4AAAsecret" }))
+        .json(json!({ "turnstile_site_key": " 0x4AAAsite ", "turnstile_secret_key": "0x4AAAsecret" }))
         .acting_as(&owner)
         .await;
     assert_eq!(toast(&connected)["text"], "Cloudflare Turnstile connected.");
     assert_eq!(saved("turnstile_site_key").await, "0x4AAAsite");
+    let integrations = app.get("/admin/settings/integrations").acting_as(&owner).await;
+    assert!(!integrations.text().contains("0x4AAAsecret"));
+    integrations
+        .assert_inertia()
+        .equals("cards.turnstile.connected", true)
+        .equals("cards.turnstile.hint", "…cret");
 
     let _http = client::fake().with(
         turnstile::VERIFY_URL,
@@ -599,4 +605,40 @@ async fn the_newsletter_test_reports_an_unreachable_service(_: Application) {
         .unwrap_err();
 
     assert!(reason.starts_with("Could not reach Kit: "), "{reason}");
+}
+
+#[laravel::test]
+async fn disconnecting_turnstile_clears_both_keys(app: Application) {
+    let owner = owner().await;
+    settings::set([
+        ("turnstile_site_key".to_owned(), json!("0x4AAAsite")),
+        ("turnstile_secret_key".to_owned(), json!("0x4AAAsecret")),
+    ])
+    .await
+    .unwrap();
+
+    app.delete("/admin/settings/integrations/turnstile")
+        .acting_as(&owner)
+        .await
+        .assert_redirect();
+
+    assert_eq!(saved("turnstile_site_key").await, "");
+    assert_eq!(saved("turnstile_secret_key").await, "");
+}
+
+#[laravel::test]
+async fn an_unknown_newsletter_service_does_not_count_as_connected(app: Application) {
+    let owner = owner().await;
+    settings::set([
+        ("newsletter_provider".to_owned(), json!("aweber")),
+        ("newsletter_api_key".to_owned(), json!("some-key")),
+    ])
+    .await
+    .unwrap();
+
+    app.get("/admin/settings/integrations")
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .equals("cards.newsletter.connected", false);
 }

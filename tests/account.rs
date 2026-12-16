@@ -359,3 +359,21 @@ async fn a_new_password_is_checked_live_before_the_current_one_is_asked_for(app:
         .await
         .assert_successful_precognition();
 }
+
+#[laravel::test]
+async fn a_new_password_needs_a_matching_confirmation(app: Application) {
+    let member = member().await;
+
+    app.post("/account/password")
+        .acting_as(&member)
+        .from("/account")
+        .form([
+            ("current_password", "password"),
+            ("password", "a-long-new-password"),
+            ("password_confirmation", "something-else"),
+        ])
+        .await
+        .assert_invalid(&["password"]);
+
+    assert!(hash::check("password", fresh(&member).await.password.as_str()).await);
+}

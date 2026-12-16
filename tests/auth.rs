@@ -7,6 +7,7 @@ use laravel::auth::{MustVerifyEmail, ResetPasswordEmail, VerificationEmail};
 use laravel::http::client;
 use laravel::mail;
 use laravel::model::{create, update};
+use laravel::prelude::ToSpan;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
@@ -773,4 +774,268 @@ async fn an_unreadable_proxy_list_trusts_only_this_machine(app: Application) {
             .map(|ip| ip.to_string()),
         Some("203.0.113.9".to_owned())
     );
+}
+
+#[laravel::test]
+async fn a_successful_login_clears_earlier_failures(app: Application) {
+    let member = member().await;
+
+    for _ in 0..2 {
+        for _ in 0..4 {
+            app.post("/login")
+                .form(credentials(&member, "wrong-password"))
+                .await
+                .assert_invalid_messages(&[("email", FAILED)]);
+        }
+
+        app.post("/login")
+            .form(credentials(&member, "password"))
+            .await
+            .assert_authenticated_as(&member);
+    }
+}
+
+#[laravel::test]
+async fn a_locked_email_leaves_other_accounts_free_to_sign_in(app: Application) {
+    let locked = member_with_password("locked@example.com").await;
+    let other = member_with_password("other@example.com").await;
+
+    for _ in 0..5 {
+        app.post("/login").form(credentials(&locked, "wrong-password")).await;
+    }
+
+    app.post("/login")
+        .form(credentials(&locked, "password"))
+        .await
+        .assert_invalid_messages(&[("email", "Too many attempts. Please try again in ")]);
+    app.post("/login")
+        .form(credentials(&other, "password"))
+        .await
+        .assert_authenticated_as(&other);
+}
+
+#[laravel::test]
+async fn reset_and_sign_up_forms_need_every_field_and_a_matching_confirmation(app: Application) {
+    open_registration(false).await;
+    let mismatched = [
+        ("password", "a-long-password"),
+        ("password_confirmation", "another-password"),
+    ];
+
+    app.post("/reset-password")
+        .from("/reset-password/token")
+        .form([("token", ""), ("email", ""), ("password", "")])
+        .await
+        .assert_invalid(&["token", "email", "password"]);
+    app.post("/reset-password")
+        .form(
+            [
+                [("token", "token"), ("email", "ada@example.com")].as_slice(),
+                &mismatched,
+            ]
+            .concat(),
+        )
+        .await
+        .assert_invalid(&["password"]);
+    app.post("/reset-password")
+        .form([
+            ("token", "token"),
+            ("email", "ada@example.com"),
+            ("password", "a-long-password"),
+        ])
+        .await
+        .assert_invalid(&["password"]);
+
+    app.post("/register")
+        .from("/register")
+        .form([("name", ""), ("email", ""), ("password", "")])
+        .await
+        .assert_invalid(&["name", "email", "password"]);
+    app.post("/register")
+        .form([[("name", "Ada"), ("email", "not-an-email")].as_slice(), &mismatched].concat())
+        .await
+        .assert_invalid(&["email", "password"]);
+    app.post("/register")
+        .form([
+            ("name", "Ada"),
+            ("email", "ada@example.com"),
+            ("password", "a-long-password"),
+        ])
+        .await
+        .assert_invalid(&["password"]);
+
+    assert_eq!(User::query().count().await.unwrap(), 0);
+}
+
+#[laravel::test]
+async fn a_reset_for_an_unknown_email_is_refused(app: Application) {
+    app.post("/reset-password")
+        .form([
+            ("token", "some-token"),
+            ("email", "nobody@example.com"),
+            ("password", "a-new-password"),
+            ("password_confirmation", "a-new-password"),
+        ])
+        .await
+        .assert_invalid_messages(&[("email", RESET_LINK_INVALID)]);
+}
+
+#[laravel::test]
+async fn reset_links_and_resets_pause_after_five_tries(app: Application) {
+    let _mail = mail::fake();
+    let member = member().await;
+
+    for _ in 0..5 {
+        app.post("/forgot-password")
+            .form([("email", member.email.as_str())])
+            .await
+            .assert_session_has("status", RESET_LINK_SENT);
+    }
+    app.post("/forgot-password")
+        .form([("email", member.email.as_str())])
+        .await
+        .assert_invalid_messages(&[("email", "Too many attempts. Please try again in ")]);
+
+    let attempt = [
+        ("token", "not-a-token"),
+        ("email", member.email.as_str()),
+        ("password", "a-new-password"),
+        ("password_confirmation", "a-new-password"),
+    ];
+    for _ in 0..5 {
+        app.post("/reset-password")
+            .form(attempt)
+            .await
+            .assert_invalid_messages(&[("email", RESET_LINK_INVALID)]);
+    }
+    app.post("/reset-password")
+        .form(attempt)
+        .await
+        .assert_invalid_messages(&[("email", "Too many attempts. Please try again in ")]);
+}
+
+#[laravel::test]
+async fn a_password_reset_signs_out_remembered_devices(app: Application) {
+    let mail = mail::fake();
+    let member = member().await;
+    let remembered = app
+        .post("/login")
+        .form([
+            ("email", member.email.as_str()),
+            ("password", "password"),
+            ("remember", "1"),
+        ])
+        .await;
+    let remember_cookie = remembered
+        .headers()
+        .get_all("set-cookie")
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .find(|cookie| cookie.starts_with("remember_"))
+        .and_then(|cookie| cookie.split(';').next())
+        .unwrap()
+        .to_owned();
+
+    app.get("/account")
+        .header("cookie", remember_cookie.as_str())
+        .await
+        .assert_ok()
+        .assert_authenticated_as(&member);
+
+    app.post("/forgot-password")
+        .form([("email", member.email.as_str())])
+        .await;
+    let token = mail.queued::<ResetPasswordEmail>()[0].mailable().token.clone();
+    app.post("/reset-password")
+        .form([
+            ("token", token.as_str()),
+            ("email", member.email.as_str()),
+            ("password", "a-new-password"),
+            ("password_confirmation", "a-new-password"),
+        ])
+        .await
+        .assert_redirect_to("/login");
+
+    app.get("/account")
+        .header("cookie", remember_cookie.as_str())
+        .await
+        .assert_redirect_to("/login")
+        .assert_guest();
+}
+
+#[laravel::test]
+async fn an_invitation_link_lasts_a_week(app: Application) {
+    let invitee = invitee().await;
+    let token = invitations::create(&invitee).await.unwrap().unwrap();
+
+    app.travel(6.days());
+
+    app.post("/reset-password")
+        .form(accept(&invitee, &token))
+        .await
+        .assert_redirect_to("/login");
+}
+
+#[laravel::test]
+async fn an_invitation_link_expires_after_a_week(app: Application) {
+    let invitee = invitee().await;
+    let token = invitations::create(&invitee).await.unwrap().unwrap();
+
+    app.travel(169.hours());
+
+    app.post("/reset-password")
+        .form(accept(&invitee, &token))
+        .await
+        .assert_invalid_messages(&[("email", INVITATION_EXPIRED)]);
+}
+
+#[laravel::test]
+async fn someone_who_has_signed_in_gets_the_usual_one_hour_reset_link(app: Application) {
+    let mail = mail::fake();
+    let mut invitee = invitee().await;
+    update!(invitee {
+        last_seen_at: Some(laravel::now().datetime())
+    })
+    .await
+    .unwrap();
+
+    app.post("/forgot-password")
+        .form([("email", invitee.email.as_str())])
+        .await;
+    let token = mail.queued::<ResetPasswordEmail>()[0].mailable().token.clone();
+
+    app.travel(61.minutes());
+
+    app.post("/reset-password")
+        .form(accept(&invitee, &token))
+        .await
+        .assert_invalid_messages(&[("email", RESET_LINK_INVALID)]);
+}
+
+#[laravel::test]
+async fn verification_links_send_staff_to_the_admin_work_twice_and_refuse_tampering(app: Application) {
+    let mail = mail::fake();
+    let role = Role::preset("editor").await.unwrap();
+    let editor = User::factory().role(&role).unverified().create().await.unwrap();
+    let member = create!(User::factory().unverified() { active: true }).await.unwrap();
+
+    for (user, landing) in [(&editor, "/admin?verified=1"), (&member, "/?verified=1")] {
+        app.post("/account/verification").acting_as(user).await;
+        let url = mail
+            .queued::<VerificationEmail>()
+            .into_iter()
+            .map(|queued| queued.mailable().url.clone())
+            .last()
+            .unwrap();
+
+        app.get(url.replace("signature=", "signature=0"))
+            .acting_as(user)
+            .await
+            .assert_forbidden();
+        assert!(!User::find(user.id).await.unwrap().unwrap().has_verified_email());
+
+        app.get(&url).acting_as(user).await.assert_redirect_to(landing);
+        app.get(&url).acting_as(user).await.assert_redirect_to(landing);
+        assert!(User::find(user.id).await.unwrap().unwrap().has_verified_email());
+    }
 }

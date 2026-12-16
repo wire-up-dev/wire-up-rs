@@ -406,3 +406,16 @@ async fn content_cards_only_show_what_the_viewer_may_open(app: Application) {
 
     assert_eq!(keys, [record_type.key.as_str()]);
 }
+
+#[laravel::test]
+async fn every_staff_role_reaches_the_dashboard(app: Application) {
+    RecordType::factory().create().await.unwrap();
+
+    for preset in ["owner", "admin", "developer", "editor", "author"] {
+        app.get("/admin")
+            .acting_as(&user_with(preset).await)
+            .await
+            .assert_inertia()
+            .component("Dashboard");
+    }
+}

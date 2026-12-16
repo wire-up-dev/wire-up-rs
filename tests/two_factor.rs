@@ -272,3 +272,58 @@ async fn an_unusable_secret_or_account_name_is_reported(_: Application) {
     let error = two_factor::qr_code_url(&user).unwrap_err();
     assert!(error.to_string().starts_with("The two-factor secret is unreadable"));
 }
+
+#[laravel::test]
+async fn setting_up_again_keeps_the_secret_unless_forced(_: Application) {
+    let mut user = user_with("member").await;
+    two_factor::enable(&mut user, false).await.unwrap();
+    let secret = two_factor::secret(&user).unwrap().unwrap();
+    let codes = two_factor::recovery_codes(&user).unwrap();
+
+    two_factor::enable(&mut user, false).await.unwrap();
+    assert_eq!(two_factor::secret(&user).unwrap().unwrap(), secret);
+
+    two_factor::enable(&mut user, true).await.unwrap();
+    assert_ne!(two_factor::secret(&user).unwrap().unwrap(), secret);
+    assert_ne!(two_factor::recovery_codes(&user).unwrap(), codes);
+}
+
+#[laravel::test]
+async fn turning_off_two_factor_that_was_never_on_changes_nothing(_: Application) {
+    let mut user = user_with("member").await;
+
+    two_factor::disable(&mut user).await.unwrap();
+
+    let fresh = User::find(user.id).await.unwrap().unwrap();
+    assert!(fresh.two_factor_secret.is_none() && fresh.two_factor_recovery_codes.is_none());
+    assert!(!fresh.has_enabled_two_factor());
+}
+
+#[laravel::test]
+async fn empty_answers_and_missing_recovery_codes_never_pass(_: Application) {
+    let mut secured = with_two_factor(user_with("member").await).await;
+    let mut plain = user_with("member").await;
+
+    assert!(!two_factor::verify(&mut secured, "", "").await.unwrap());
+    assert!(!two_factor::verify(&mut secured, "   ", "").await.unwrap());
+    assert!(
+        !two_factor::verify(&mut plain, "", "abcdefghij-klmnopqrst")
+            .await
+            .unwrap()
+    );
+}
+
+#[laravel::test]
+async fn members_are_never_sent_to_set_up_two_factor(app: Application) {
+    settings::set([("require_two_factor".to_owned(), json!(true))])
+        .await
+        .unwrap();
+    let member = user_with("member").await;
+
+    app.get("/account").acting_as(&member).await.assert_ok();
+    app.post("/login")
+        .form(credentials(&member))
+        .await
+        .assert_redirect_to("/")
+        .assert_authenticated_as(&member);
+}

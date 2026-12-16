@@ -821,3 +821,45 @@ async fn saving_content_bumps_the_page_cache_version(_: Application) {
     assert!(after_create > before);
     assert!(page_cache::version().await.unwrap() > after_create);
 }
+
+#[laravel::test]
+async fn deleting_a_record_removes_its_slugs_translations_and_blocks(_: Application) {
+    let record = Record::factory().create().await.unwrap();
+    record
+        .store_translations(&texts(&[("title", &[("en", "Deletable")])]))
+        .await
+        .unwrap();
+    record.set_slugs().await.unwrap();
+    record
+        .update_blocks(&[BlockInput {
+            id: None,
+            r#type: "text".into(),
+            content: Map::new(),
+        }])
+        .await
+        .unwrap();
+    let id = record.id;
+    assert_eq!(
+        Slug::query().filter(Slug::sluggable_id.eq(id)).count().await.unwrap(),
+        1
+    );
+
+    record.delete().await.unwrap();
+
+    assert_eq!(
+        Translation::query()
+            .filter(Translation::translatable_id.eq(id))
+            .count()
+            .await
+            .unwrap(),
+        0
+    );
+    assert_eq!(
+        Slug::query().filter(Slug::sluggable_id.eq(id)).count().await.unwrap(),
+        0
+    );
+    assert_eq!(
+        Block::query().filter(Block::blockable_id.eq(id)).count().await.unwrap(),
+        0
+    );
+}
