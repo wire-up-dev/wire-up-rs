@@ -33,7 +33,7 @@ pub struct McpTokens;
 impl RequestGuard for McpTokens {
     type User = User;
 
-    async fn user(&self, request: &Request) -> laravel::Result<Option<User>> {
+    async fn user(&self, request: &mut Request) -> laravel::Result<Option<User>> {
         Ok(request.extension::<McpCaller>().map(|caller| caller.user.clone()))
     }
 }

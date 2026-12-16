@@ -31,7 +31,7 @@ pub struct RedirectForm {
     from: String,
     #[validate(required, max_length(2048), label = "new address")]
     to: String,
-    #[validate(required, one_of("301", "302"), label = "type")]
+    #[validate(required, one_of(["301", "302"]), label = "type")]
     status_code: u16,
 }
 
