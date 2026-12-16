@@ -2,7 +2,9 @@ use app::jobs::RunSystemUpdate;
 use app::models::{ErrorLog, Role, User};
 use app::services::settings;
 use app::services::site_settings::SiteSettings;
-use app::services::updates::{self, CHECKSUMS, SIGNATURE};
+use app::services::updates::{self, CHECKSUMS, Latest, SIGNATURE};
+use laravel::cache;
+use laravel::db::Json;
 use laravel::http::client::{self, HttpFake, Request};
 use laravel::model::create;
 use laravel::queue;
@@ -220,6 +222,7 @@ async fn with_no_releases_the_check_warns_and_the_update_command_refuses(app: Ap
         .assert_successful()
         .assert_output_contains("unknown")
         .assert_error_output_contains("No release tags found.");
+    assert_eq!(updates::cached().await.version, None);
     app.command("wireup:update")
         .await
         .assert_exit_code(1)
@@ -387,4 +390,212 @@ async fn each_release_is_queued_once_while_its_update_waits(_app: Application) {
 
     queue.assert_pushed_times::<RunSystemUpdate>(2);
     queue.assert_pushed_where::<RunSystemUpdate>(|job| job.tag == "v98.2.0");
+}
+
+fn listing(releases: Value) -> HttpFake {
+    client::fake()
+        .with(RELEASES, move |_: &Request| {
+            client::response().status(200).json(releases.clone())
+        })
+        .prevent_stray_requests()
+}
+
+fn complete() -> Vec<String> {
+    vec![updates::archive_name(), CHECKSUMS.to_owned(), SIGNATURE.to_owned()]
+}
+
+fn ready(tag: &str) -> Value {
+    release(
+        tag,
+        "- Ready",
+        &complete().iter().map(String::as_str).collect::<Vec<_>>(),
+    )
+}
+
+async fn settings_viewer() -> User {
+    let role = create!(Role::factory() {
+        key: "settings-viewer",
+        name: "Settings viewer",
+        abilities: Json(vec!["settings.view".to_owned()]),
+    })
+    .await
+    .unwrap();
+
+    create!(User::factory().role(&role) {}).await.unwrap()
+}
+
+#[laravel::test]
+async fn staff_who_may_only_view_settings_see_updates_but_cannot_act_on_them(app: Application) {
+    let offered = releases_fake(200);
+    updates::check().await;
+    drop(offered);
+    let http = client::fake().prevent_stray_requests();
+    let queue = queue::fake();
+    let viewer = settings_viewer().await;
+
+    let page = props(&app, &viewer, "/admin/settings/updates").await;
+    assert_eq!(page["available"], "v98.1.0");
+    assert_eq!(page["can_edit"], false);
+
+    app.post("/admin/settings/updates/check")
+        .acting_as(&viewer)
+        .await
+        .assert_forbidden();
+    app.post("/admin/settings/updates/run")
+        .acting_as(&viewer)
+        .await
+        .assert_forbidden();
+    app.put("/admin/settings/updates/auto")
+        .acting_as(&viewer)
+        .json(json!({ "enabled": true }))
+        .await
+        .assert_forbidden();
+    updates::write_state("failed", "v98.1.0", Some("update"), None, false, None)
+        .await
+        .unwrap();
+    app.delete("/admin/settings/updates/state")
+        .acting_as(&viewer)
+        .await
+        .assert_forbidden();
+
+    http.assert_nothing_sent();
+    queue.assert_nothing_pushed();
+    assert_eq!(updates::state().await.status, "failed");
+    assert!(!SiteSettings::current().await.unwrap().flag("auto_update", false));
+}
+
+#[laravel::test]
+async fn the_tab_shows_an_update_underway_and_how_a_failure_left_the_site(app: Application) {
+    let owner = owner().await;
+    let state = async || props(&app, &owner, "/admin/settings/updates").await["state"].clone();
+
+    updates::write_state("pending", "v98.1.0", None, None, false, None)
+        .await
+        .unwrap();
+    assert_eq!(
+        state().await,
+        json!({ "status": "pending", "tag": "v98.1.0", "step": null, "output": null, "site_down": false, "rolled_back_to": null })
+    );
+
+    updates::write_state("running", "v98.1.0", Some("Downloading the release"), None, false, None)
+        .await
+        .unwrap();
+    let running = state().await;
+    assert_eq!(running["status"], "running");
+    assert_eq!(running["step"], "Downloading the release");
+
+    updates::write_state(
+        "failed",
+        "v98.1.0",
+        Some("Checking the signature"),
+        Some("Not signed by a trusted key."),
+        false,
+        None,
+    )
+    .await
+    .unwrap();
+    let failed = state().await;
+    assert_eq!(failed["status"], "failed");
+    assert_eq!(failed["output"], "Not signed by a trusted key.");
+    assert_eq!(failed["site_down"], false);
+    assert_eq!(failed["rolled_back_to"], Value::Null);
+}
+
+#[laravel::test]
+async fn a_queued_update_that_never_starts_is_called_stalled_after_ten_minutes(app: Application) {
+    updates::write_state("pending", "v98.1.0", None, None, false, None)
+        .await
+        .unwrap();
+
+    app.travel(9.minutes());
+    assert_eq!(updates::state().await.status, "pending");
+
+    app.travel(2.minutes());
+    assert_eq!(updates::state().await.status, "stalled");
+    assert!(!updates::updating().await);
+}
+
+#[laravel::test]
+async fn the_dashboard_has_no_update_callout_on_the_newest_release(app: Application) {
+    let _http = listing(json!([ready(&updates::current_version())]));
+    updates::check().await;
+    let owner = owner().await;
+
+    let dashboard = props(&app, &owner, "/admin").await;
+
+    assert_eq!(dashboard["update_available"], Value::Null);
+    assert_eq!(dashboard["admin"]["update_available"], false);
+}
+
+#[laravel::test]
+async fn missing_or_unreadable_saved_answers_count_as_nothing_known(_: Application) {
+    assert_eq!(updates::cached().await, Latest::default());
+    assert_eq!(updates::available().await, None);
+
+    for junk in [json!("junk"), json!({ "version": 7, "notes": "x" })] {
+        cache::put(updates::LATEST_KEY, &junk, 1.hours()).await.unwrap();
+        assert_eq!(updates::cached().await, Latest::default());
+    }
+
+    for junk in [json!("junk"), json!({ "status": 5, "tag": [] })] {
+        cache::put(updates::STATE_KEY, &junk, 1.hours()).await.unwrap();
+        let state = updates::state().await;
+        assert_eq!(state.status, "idle");
+        assert_eq!(state.tag, None);
+    }
+}
+
+#[laravel::test]
+async fn a_newer_release_held_back_starts_its_own_wait_and_signing_clears_it(app: Application) {
+    let _http = releases_fake(200);
+    updates::check().await;
+    app.travel(20.hours());
+
+    let _http = listing(json!([ready("v99.0.0"), release("v99.1.0", "- Next", &[CHECKSUMS])]));
+    updates::check().await;
+    assert_eq!(updates::cached().await.held_back.as_deref(), Some("v99.1.0"));
+    app.travel(5.hours());
+    updates::check().await;
+    assert!(reported_alerts().await.is_empty());
+
+    let _http = listing(json!([ready("v99.0.0"), ready("v99.1.0")]));
+    updates::check().await;
+    assert_eq!(updates::cached().await.held_back, None);
+    assert_eq!(updates::available().await.as_deref(), Some("v99.1.0"));
+}
+
+#[laravel::test]
+async fn the_update_job_does_nothing_when_no_update_is_waiting(_: Application) {
+    let http = client::fake().prevent_stray_requests();
+
+    RunSystemUpdate::dispatch_sync(RunSystemUpdate {
+        tag: "v98.1.0".to_owned(),
+    })
+    .await
+    .unwrap();
+
+    assert_eq!(updates::state().await.status, "idle");
+    http.assert_nothing_sent();
+}
+
+#[laravel::test]
+async fn a_release_can_be_queued_again_once_its_earlier_job_could_no_longer_be_running(app: Application) {
+    let queue = queue::fake();
+    let dispatch = async || {
+        RunSystemUpdate {
+            tag: "v98.1.0".to_owned(),
+        }
+        .dispatch()
+        .await
+        .unwrap();
+    };
+
+    dispatch().await;
+    app.travel(189.minutes());
+    dispatch().await;
+    queue.assert_pushed_times::<RunSystemUpdate>(1);
+
+    app.travel(2.minutes());
+    dispatch().await;
+    queue.assert_pushed_times::<RunSystemUpdate>(2);
 }

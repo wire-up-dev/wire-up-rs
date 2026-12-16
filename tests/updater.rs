@@ -2,11 +2,13 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use app::jobs::RunSystemUpdate;
+use app::models::{Role, User};
 use app::services::settings;
 use app::services::updater::{self, UpdateCompletedEmail};
 use app::services::updates::{self, CHECKSUMS, SIGNATURE};
 use laravel::http::client::{self, FakeHandler, HttpFake};
 use laravel::mail;
+use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::json;
 use sha2::{Digest, Sha256};
@@ -584,6 +586,28 @@ async fn signatures_are_checked_against_the_signers_file_or_the_built_in_key(_ap
 
     trust(&root(), &site_key);
     assert_eq!(updater::verify_signature(TAG, checksums, &signature).await, Ok(()));
+    assert!(
+        updater::verify_signature("v99.0.1", checksums, &signature)
+            .await
+            .is_err()
+    );
+    assert!(
+        updater::verify_signature(TAG, "abd  wireup.tar.gz\n", &signature)
+            .await
+            .is_err()
+    );
+    let message = root().join("other-namespace");
+    write(&message, &updater::signed_message(TAG, checksums));
+    run(Command::new("ssh-keygen")
+        .args(["-q", "-Y", "sign", "-n", "file", "-f"])
+        .arg(&site_key)
+        .arg(&message));
+    let other_namespace = std::fs::read_to_string(message.with_extension("sig")).unwrap();
+    assert!(
+        updater::verify_signature(TAG, checksums, &other_namespace)
+            .await
+            .is_err()
+    );
     assert_eq!(
         updater::verify_signature(TAG, checksums, " \n").await,
         Err("The v99.0.0 release is not signed by a trusted key, so the update did not start.".to_owned())
@@ -804,6 +828,24 @@ async fn a_release_that_cannot_be_downloaded_or_trusted_changes_nothing(_app: Ap
     assert_eq!(
         output,
         format!("{archive_name} does not hold wireup, public/build and resources/views.")
+    );
+
+    reset().await;
+    let unbuilt = package(&[
+        ("wireup", "#!/bin/sh\n"),
+        ("public/build/assets/app.js", "new script"),
+        ("resources/views/new.html", "new"),
+    ]);
+    let checksums = checksum_line(&unbuilt);
+    let (step, output) = failure_after(github(signed(unbuilt, checksums, true))).await;
+    assert_eq!(step, "Unpacking the release");
+    assert_eq!(
+        output,
+        format!("{archive_name} does not hold wireup, public/build and resources/views.")
+    );
+    assert_eq!(
+        std::fs::read_to_string(updater::build_path().join("manifest.json")).unwrap(),
+        "{\"old\":true}"
     );
 }
 
@@ -1177,4 +1219,97 @@ async fn the_update_command_says_when_a_failed_update_was_rolled_back(app: Appli
             "The update failed, so Wire Up was put back on {}. The site is live again.",
             updates::current_version()
         ));
+}
+
+fn run_locked_app() -> Application {
+    app_in("run-locked")
+}
+
+#[laravel::test(app = run_locked_app)]
+async fn update_now_waits_while_another_site_on_the_server_is_updating(app: Application) {
+    let _mail = prepare().await;
+    updates::clear_state().await.unwrap();
+    laravel::cache::put(
+        updates::LATEST_KEY,
+        &updates::Latest {
+            version: Some(TAG.to_owned()),
+            ..updates::Latest::default()
+        },
+        1.hours(),
+    )
+    .await
+    .unwrap();
+    let queue = laravel::queue::fake();
+    let owner = create!(User::factory().role(&Role::preset("owner").await.unwrap()) {})
+        .await
+        .unwrap();
+    let held = updater::ServerLock::try_acquire().unwrap();
+    assert!(held.is_some());
+
+    let refused = app.post("/admin/settings/updates/run").acting_as(&owner).await;
+    assert_eq!(
+        refused.session("toast").unwrap()["text"],
+        "An update is already running."
+    );
+    queue.assert_nothing_pushed();
+    assert_eq!(updates::state().await.status, "idle");
+
+    drop(held);
+    app.post("/admin/settings/updates/run")
+        .acting_as(&owner)
+        .await
+        .assert_redirect();
+    queue.assert_pushed_where::<RunSystemUpdate>(|job| job.tag == TAG);
+}
+
+fn failure_email_app() -> Application {
+    app_in("failure-email")
+}
+
+#[laravel::test(app = failure_email_app)]
+async fn the_failure_email_names_the_step_and_shows_only_the_end_of_the_output(_: Application) {
+    let mail = prepare().await;
+    updates::write_state("running", TAG, Some("Downloading the release"), None, false, None)
+        .await
+        .unwrap();
+
+    updater::record_job_failure(TAG, "").await;
+    mail.assert_sent_where::<UpdateCompletedEmail>(|sent| {
+        let html = sent.html().unwrap_or_default();
+        html.contains("Downloading the release")
+            && html.contains("your site is still live on the version it had")
+            && !html.contains("Last output:")
+    });
+
+    updates::write_state("pending", TAG, None, None, false, None)
+        .await
+        .unwrap();
+    updater::record_job_failure(TAG, &format!("{}the real error", "x".repeat(3000))).await;
+
+    let output = updates::state().await.output.unwrap_or_default();
+    assert_eq!(output.chars().count(), 2000);
+    assert!(output.ends_with("the real error"));
+    mail.assert_sent_where::<UpdateCompletedEmail>(|sent| {
+        let html = sent.html().unwrap_or_default();
+        html.contains("Last output:") && html.contains("the real error") && !html.contains(&"x".repeat(587))
+    });
+}
+
+fn rollback_email_app() -> Application {
+    app_in("rollback-email")
+}
+
+#[laravel::test(app = rollback_email_app)]
+async fn the_failure_email_says_the_site_was_put_back_after_a_rollback(_app: Application) {
+    let mail = prepare().await;
+    let _http = github(release(1, true));
+
+    updater::run(TAG).await.unwrap();
+
+    let version = updates::current_version();
+    mail.assert_sent_where::<UpdateCompletedEmail>(|sent| {
+        let html = sent.html().unwrap_or_default();
+        html.contains(&format!("so your site was put back on {version} and is live again"))
+            && !html.contains("still live on the version it had")
+    });
 }
