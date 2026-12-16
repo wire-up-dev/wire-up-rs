@@ -586,3 +586,35 @@ async fn saved_cookie_notice_text_is_shown_and_long_messages_are_refused(app: Ap
         .await
         .assert_invalid_messages(&[("message.en", "The message may not exceed 1000 characters.")]);
 }
+
+#[laravel::test]
+async fn a_draft_homepage_is_listed_preselected_and_can_be_kept(app: Application) {
+    let editor = editor().await;
+    let home = Page::factory().create().await.unwrap();
+    let published = Page::factory().published().create().await.unwrap();
+    let other_draft = Page::factory().create().await.unwrap();
+    settings::update([("home_page_id".to_owned(), json!(home.id))])
+        .await
+        .unwrap();
+
+    let page = app.get("/admin/settings/general").acting_as(&editor).await;
+    let props = serde_json::to_value(&page.assert_inertia().page().props).unwrap();
+    let listed: Vec<i64> = props["pages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|page| page["id"].as_i64().unwrap())
+        .collect();
+
+    assert_eq!(props["form"]["home_page_id"], home.id);
+    assert!(listed.contains(&home.id));
+    assert!(listed.contains(&published.id));
+    assert!(!listed.contains(&other_draft.id));
+
+    app.put("/admin/settings/general")
+        .acting_as(&editor)
+        .json(json!({ "languages": ["en"], "home_page_id": home.id, "currency": "EUR" }))
+        .await
+        .assert_redirect();
+    assert_eq!(stored("home_page_id").await, json!(home.id));
+}

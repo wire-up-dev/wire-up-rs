@@ -42,9 +42,9 @@ async fn is_email(value: &str) -> bool {
         .is_ok()
 }
 
-async fn published_pages() -> laravel::Result<Vec<Value>> {
+async fn homepage_options(configured: Option<i64>) -> laravel::Result<Vec<Value>> {
     let ids: Vec<i64> = Page::query()
-        .filter(Page::published())
+        .filter(Page::published() | Page::id.eq(configured.unwrap_or_default()))
         .get()
         .await?
         .into_iter()
@@ -82,6 +82,7 @@ pub async fn edit(auth: Auth<User>) -> laravel::Result<InertiaPage> {
             json!({ "code": locale.code, "label": label })
         })
         .collect();
+    let home_page_id = settings.home_page(false).await?.map(|page| page.id);
     let currencies: Vec<Value> = CURRENCIES
         .iter()
         .map(|currency| {
@@ -97,7 +98,7 @@ pub async fn edit(auth: Auth<User>) -> laravel::Result<InertiaPage> {
         props! {
             form => json!({
                 "languages": languages,
-                "home_page_id": settings.home_page_id().await?,
+                "home_page_id": home_page_id,
                 "contact_email": settings.contact_email(),
                 "currency": settings.currency().await?,
                 "allow_registration": settings.allows_registration(),
@@ -105,7 +106,7 @@ pub async fn edit(auth: Auth<User>) -> laravel::Result<InertiaPage> {
                 "page_cache": settings.caches_pages(),
             }),
             locales => all_locales,
-            pages => published_pages().await?,
+            pages => homepage_options(home_page_id).await?,
             currencies => currencies,
             can_edit => viewer.may("settings.edit").await?,
         },
