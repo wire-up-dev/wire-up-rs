@@ -11,8 +11,8 @@ The import copies content, media and settings as they were, so blocks and record
 2. **Find PHP-only hooks.** The Rust app renders no Livewire, Alpine or Flux markup, so rules and scripts that rely on them no longer match:
    - Livewire attributes such as `wire:name`, `wire:id`, `wire:key` or `wire:snapshot`, written in CSS as `[wire\:name="pages::page"]`.
    - The Livewire wrapper div. PHP renders `main > div > article` on pages and `main > div > section` on content type lists. Rust renders `main > article` and `main > section`. Record pages are `main > div[data-record]` in both.
-   - Alpine attributes such as `x-data`, `x-show` and `[x-cloak]`, and scripts that use `Alpine`, `Livewire`, `livewire:init` or `livewire:navigated`. The Rust site loads each page in full, so `DOMContentLoaded` is enough.
-   - Flux markup such as `[data-flux-button]`, `[data-flux-icon]`, `ui-disclosure` and `ui-toast`. Accordions are now `<details>` inside `.site-accordion`, and buttons carry `.wire-btn`.
+   - Alpine attributes such as `x-data`, `x-show` and `[x-cloak]`, and scripts that use `Alpine`, `Livewire`, `livewire:init` or `livewire:navigated`. The Rust site loads each page in full, so `DOMContentLoaded` is enough and listeners for Livewire events can be removed.
+   - Flux markup such as `[data-flux-button]`, `[data-flux-icon]`, `ui-disclosure` and `ui-toast`. Buttons carry `.wire-btn`. Accordions are `<details>` inside `.site-accordion`: `[data-flux-accordion-item]`, `[data-flux-accordion-heading]` and `[data-flux-accordion-content]` become `[data-accordion-item]`, `[data-accordion-heading]` and `[data-accordion-content]`.
    - Signed image URLs (`/img/...?signature=`) pasted into CSS or HTML. They were signed with the old site's key and now return 404. Point them at the original file under `/storage/`, such as `/storage/media/photo.jpg`.
 3. **Rewrite against stable hooks.** These exist in both apps:
    - `[data-record]`, or `[data-record="<content type key>"]` for one type, for record pages.
