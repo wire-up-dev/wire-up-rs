@@ -3,6 +3,7 @@ use laravel::axum::http::header::COOKIE;
 use laravel::time::civil;
 use laravel::time::tz::TimeZone;
 
+use crate::services::bookings;
 use crate::services::redirects::raw_decode;
 
 pub const COOKIE_NAME: &str = "admin_timezone";
@@ -15,7 +16,7 @@ pub fn zone(headers: &HeaderMap) -> TimeZone {
         .flat_map(|value| value.split(';'))
         .filter_map(|pair| pair.trim().split_once('='))
         .find(|(name, _)| *name == COOKIE_NAME)
-        .and_then(|(_, value)| TimeZone::get(&raw_decode(value)).ok())
+        .and_then(|(_, value)| bookings::named_zone(&raw_decode(value)))
         .unwrap_or(TimeZone::UTC)
 }
 

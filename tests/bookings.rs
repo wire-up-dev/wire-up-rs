@@ -1334,3 +1334,25 @@ async fn the_cancellation_email_has_no_link_to_change_the_booking(_app: Applicat
     assert!(html.contains(booking.reference.as_str()));
     assert!(!html.contains("/booking/manage/"));
 }
+
+#[laravel::test]
+fn older_zone_names_that_browsers_still_report_keep_their_offset() {
+    let noon = at("2026-11-20 12:00");
+
+    for name in ["Asia/Calcutta", "Europe/Kiev", "Asia/Saigon"] {
+        assert!(bookings::valid_timezone(name), "{name}");
+        assert_ne!(bookings::zone(name), laravel::time::tz::TimeZone::UTC, "{name}");
+    }
+    assert_eq!(
+        bookings::zone("Asia/Calcutta").to_offset(noon).seconds(),
+        5 * 3600 + 30 * 60
+    );
+
+    let mut headers = laravel::axum::http::HeaderMap::new();
+    headers.insert("cookie", "admin_timezone=Asia%2FCalcutta".parse().unwrap());
+    assert_eq!(
+        app::services::viewer_clock::zone(&headers).to_offset(noon).seconds(),
+        5 * 3600 + 30 * 60
+    );
+    assert!(!bookings::valid_timezone("Nowhere/Else"));
+}

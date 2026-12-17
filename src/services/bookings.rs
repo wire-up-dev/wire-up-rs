@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, HashSet};
 
-use laravel::time::tz::{AmbiguousOffset, TimeZone};
+use laravel::time::tz::{AmbiguousOffset, TimeZone, TimeZoneDatabase};
 use laravel::time::{Timestamp, ToSpan, civil};
 use serde::Serialize;
 use serde_json::Value;
@@ -90,7 +90,7 @@ impl BookingSettings<'_> {
 
     pub fn timezone(&self) -> String {
         match self.0.get("booking_timezone") {
-            Some(Value::String(name)) if TimeZone::get(name).is_ok() => name.clone(),
+            Some(Value::String(name)) if named_zone(name).is_some() => name.clone(),
             _ => "UTC".to_owned(),
         }
     }
@@ -246,8 +246,14 @@ fn to_minutes(clock: &str) -> i64 {
     hours * 60 + minutes
 }
 
+pub fn named_zone(name: &str) -> Option<TimeZone> {
+    TimeZone::get(name)
+        .or_else(|_| TimeZoneDatabase::bundled().get(name))
+        .ok()
+}
+
 pub fn zone(name: &str) -> TimeZone {
-    TimeZone::get(name).unwrap_or(TimeZone::UTC)
+    named_zone(name).unwrap_or(TimeZone::UTC)
 }
 
 pub fn instant(day: civil::Date, minute: i64, zone: &TimeZone) -> Option<Timestamp> {
@@ -551,7 +557,7 @@ pub fn can_change(booking: &Booking, settings: &SiteSettings) -> bool {
 }
 
 pub fn valid_timezone(name: &str) -> bool {
-    !name.is_empty() && TimeZone::get(name).is_ok()
+    !name.is_empty() && named_zone(name).is_some()
 }
 
 pub fn format_clock(instant: Timestamp, timezone: &str, locale: &str) -> String {
