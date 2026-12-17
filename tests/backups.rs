@@ -629,7 +629,7 @@ async fn a_backup_is_refused_when_the_last_one_would_not_fit_again(_app: Applica
 }
 
 #[laravel::test(app = app::testing::create_on_sqlite)]
-async fn databases_are_named_by_driver_and_dump_urls_keep_only_connection_options(_app: Application) {
+async fn databases_are_named_by_driver_and_mysql_urls_are_read(_app: Application) {
     use laravel::db::Driver;
 
     assert_eq!(backups::driver_label(Driver::Sqlite), "sqlite");
@@ -658,90 +658,25 @@ async fn databases_are_named_by_driver_and_dump_urls_keep_only_connection_option
     );
     assert_eq!(backups::mysql_target("mysql://root@localhost/"), None);
     assert_eq!(backups::mysql_target("not a url"), None);
-    assert_eq!(
-        backups::dump_url("postgres://app:secret@db/app?sslmode=require&pool_max=5&application_name=wire"),
-        "postgres://app:secret@db/app?sslmode=require&application_name=wire"
-    );
-    assert_eq!(backups::dump_url("postgres://db/app?pool_max=5"), "postgres://db/app");
-    assert_eq!(backups::postgres_url().as_deref(), Some("sqlite::memory:"));
 }
 
 #[laravel::test(app = app::testing::create_on_sqlite)]
-async fn postgres_is_dumped_and_loaded_with_its_own_tools(_app: Application) {
-    use laravel::process;
+async fn other_databases_are_backed_up_and_restored_by_hand(_app: Application) {
+    let dump = std::env::temp_dir().join("wireup-unsupported.sql");
 
-    let folder = std::env::temp_dir().join(format!("wireup-pg-{}", laravel::str::random(8)));
-    std::fs::create_dir_all(&folder).unwrap();
-    let dump = folder.join("dump.sql");
-    let processes = process::fake()
-        .with(
-            "pg_dump *",
-            process::sequence([
-                process::result(),
-                process::result()
-                    .error_output("server closed the connection")
-                    .exit_code(1),
-                process::result()
-                    .output("partial")
-                    .error_output("connection refused")
-                    .exit_code(1),
-                process::result().failed_to_start(std::io::ErrorKind::NotFound),
-            ]),
-        )
-        .with(
-            "psql *",
-            process::sequence([
-                process::result(),
-                process::result().error_output("syntax error\n").exit_code(3),
-                process::result().failed_to_start(std::io::ErrorKind::NotFound),
-            ]),
-        )
-        .prevent_stray_processes();
-
-    backups::dump_database_for("pgsql", &dump).await.unwrap();
-    std::fs::write(&dump, b"earlier").unwrap();
-    let kept = backups::dump_database_for("pgsql", &dump).await.unwrap_err();
-    assert_eq!(std::fs::read(&dump).unwrap(), b"earlier");
-    std::fs::remove_file(&dump).unwrap();
-    let failed = backups::dump_database_for("pgsql", &dump).await.unwrap_err();
-    let missing = backups::dump_database_for("pgsql", &dump).await.unwrap_err();
-    let unsupported = backups::dump_database_for("oracle", &dump).await.unwrap_err();
-
-    assert_eq!(kept.to_string(), "server closed the connection");
-    assert_eq!(failed.to_string(), "partial\nconnection refused");
-    assert!(missing.to_string().starts_with("pg_dump could not start: "));
-    assert_eq!(
-        unsupported.to_string(),
-        "Automatic backups support MySQL, MariaDB, PostgreSQL and SQLite — not \"oracle\". Back up the database manually."
-    );
+    for driver in ["pgsql", "oracle"] {
+        assert_eq!(
+            backups::dump_database_for(driver, &dump).await.unwrap_err().to_string(),
+            format!(
+                "Automatic backups support MySQL, MariaDB and SQLite — not \"{driver}\". Back up the database manually."
+            )
+        );
+        assert_eq!(
+            backups::load_database_for(driver, &dump).await.unwrap_err(),
+            format!("Restoring supports MySQL, MariaDB and SQLite — not \"{driver}\". Restore the database manually.")
+        );
+    }
     assert!(!dump.exists());
-
-    backups::load_database_for("pgsql", &dump).await.unwrap();
-    assert_eq!(
-        backups::load_database_for("pgsql", &dump).await.unwrap_err(),
-        "syntax error"
-    );
-    assert!(
-        backups::load_database_for("pgsql", &dump)
-            .await
-            .unwrap_err()
-            .starts_with("Restoring the database needs the psql command on the server: ")
-    );
-    assert_eq!(
-        backups::load_database_for("oracle", &dump).await.unwrap_err(),
-        "Restoring supports MySQL, MariaDB, PostgreSQL and SQLite — not \"oracle\". Restore the database manually."
-    );
-    processes
-        .assert_ran_where(|process| {
-            process.command().starts_with("pg_dump --no-owner ")
-                && process.command().ends_with(" '--dbname=sqlite::memory:'")
-        })
-        .assert_ran_where(|process| {
-            process
-                .command()
-                .starts_with("psql --quiet --single-transaction '--set=ON_ERROR_STOP=1'")
-        });
-    let _ = std::fs::remove_dir_all(folder);
 }
 
 fn mysql_target() -> backups::MysqlTarget {
@@ -908,20 +843,19 @@ fn typed_database_app() -> Application {
 }
 
 #[laravel::test(app = typed_database_app)]
-async fn postgres_tools_need_the_connection_as_a_url(_app: Application) {
+async fn mysql_tools_need_the_connection_as_a_url(_app: Application) {
     let path = std::env::temp_dir().join("wireup-typed.sql");
 
-    assert_eq!(backups::postgres_url(), None);
     assert_eq!(
-        backups::dump_database_for("pgsql", &path)
+        backups::dump_database_for("mysql", &path)
             .await
             .unwrap_err()
             .to_string(),
-        "Backups need the PostgreSQL connection given as DATABASE_URL."
+        "Backups need the MySQL connection given as DATABASE_URL."
     );
     assert_eq!(
-        backups::load_database_for("pgsql", &path).await.unwrap_err(),
-        "Restoring needs the PostgreSQL connection given as DATABASE_URL."
+        backups::load_database_for("mysql", &path).await.unwrap_err(),
+        "Restoring needs the MySQL connection given as DATABASE_URL."
     );
 }
 

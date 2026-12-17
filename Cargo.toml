@@ -31,7 +31,6 @@ image = { version = "0.25.10", default-features = false, features = ["jpeg", "pn
 imagesize = "0.15.0"
 laravel-rust = { version = "0.4", features = [
     "database-sqlite",
-    "database-postgres",
     "database-mysql",
     "redis",
     "s3",

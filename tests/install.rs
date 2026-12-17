@@ -310,7 +310,7 @@ fn the_sqlite_folder_is_created_only_for_file_databases() {
     let base = scratch_folder();
     std::fs::write(base.join("blocked"), "").unwrap();
 
-    assert!(!create_sqlite_folder("postgres://localhost/wireup", &base));
+    assert!(!create_sqlite_folder("mysql://localhost/wireup", &base));
     assert!(!create_sqlite_folder("sqlite::memory:", &base));
     assert!(!create_sqlite_folder("sqlite://?mode=rwc", &base));
     assert!(!create_sqlite_folder("sqlite:blocked/data/app.sqlite", &base));

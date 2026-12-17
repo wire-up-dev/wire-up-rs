@@ -432,10 +432,9 @@ pub async fn dump_database_for(driver: &str, path: &Path) -> laravel::Result<()>
 
             Ok(())
         }
-        "pgsql" => dump_postgres(path).await,
         "mysql" | "mariadb" => dump_mysql(path).await,
         other => Err(laravel::Error::msg(format!(
-            "Automatic backups support MySQL, MariaDB, PostgreSQL and SQLite — not \"{other}\". Back up the database manually."
+            "Automatic backups support MySQL, MariaDB and SQLite — not \"{other}\". Back up the database manually."
         ))),
     }
 }
@@ -449,10 +448,6 @@ fn connection_url() -> Option<String> {
     };
 
     Some(url.clone())
-}
-
-pub fn postgres_url() -> Option<String> {
-    connection_url().map(|url| dump_url(&url))
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -508,46 +503,6 @@ fn decoded(text: &str) -> String {
 
 fn current_mysql_target() -> Option<MysqlTarget> {
     connection_url().and_then(|url| mysql_target(&url))
-}
-
-pub fn dump_url(url: &str) -> String {
-    let (base, query) = url.split_once('?').unwrap_or((url, ""));
-    let kept = query
-        .split('&')
-        .filter(|pair| {
-            let key = pair.split('=').next().unwrap_or_default();
-
-            [
-                "sslmode",
-                "sslrootcert",
-                "sslcert",
-                "sslkey",
-                "application_name",
-                "options",
-            ]
-            .contains(&key)
-        })
-        .collect::<Vec<_>>()
-        .join("&");
-
-    if kept.is_empty() {
-        base.to_owned()
-    } else {
-        format!("{base}?{kept}")
-    }
-}
-
-async fn dump_postgres(path: &Path) -> laravel::Result<()> {
-    let url = postgres_url()
-        .ok_or_else(|| laravel::Error::msg("Backups need the PostgreSQL connection given as DATABASE_URL."))?;
-    let process = Process::new([
-        "pg_dump".to_owned(),
-        "--no-owner".to_owned(),
-        format!("--file={}", path.display()),
-        format!("--dbname={url}"),
-    ]);
-
-    run_dump(process, "pg_dump", path).await
 }
 
 async fn dump_mysql(path: &Path) -> laravel::Result<()> {
@@ -865,10 +820,9 @@ pub async fn load_database(path: &Path) -> Result<(), String> {
 pub async fn load_database_for(driver: &str, path: &Path) -> Result<(), String> {
     match driver {
         "sqlite" => load_sqlite(path).await.map_err(error_text),
-        "pgsql" => load_postgres(path).await,
         "mysql" | "mariadb" => load_mysql(path).await,
         other => Err(format!(
-            "Restoring supports MySQL, MariaDB, PostgreSQL and SQLite — not \"{other}\". Restore the database manually."
+            "Restoring supports MySQL, MariaDB and SQLite — not \"{other}\". Restore the database manually."
         )),
     }
 }
@@ -948,31 +902,6 @@ async fn load_sqlite(path: &Path) -> laravel::Result<()> {
     live.query(db::AssertSqlSafe(script.join(";\n"))).unprepared().await?;
 
     Ok(())
-}
-
-async fn load_postgres(path: &Path) -> Result<(), String> {
-    let url = postgres_url().ok_or("Restoring needs the PostgreSQL connection given as DATABASE_URL.")?;
-    let output = Process::new([
-        "psql".to_owned(),
-        "--quiet".to_owned(),
-        "--single-transaction".to_owned(),
-        "--set=ON_ERROR_STOP=1".to_owned(),
-        "--command=DROP SCHEMA public CASCADE; CREATE SCHEMA public;".to_owned(),
-        format!("--file={}", path.display()),
-        format!("--dbname={url}"),
-    ])
-    .forever()
-    .run()
-    .await
-    .map_err(|error| format!("Restoring the database needs the psql command on the server: {error}"))?;
-
-    if output.successful() {
-        Ok(())
-    } else {
-        Err(format!("{}\n{}", output.output(), output.error_output())
-            .trim()
-            .to_owned())
-    }
 }
 
 async fn load_mysql(path: &Path) -> Result<(), String> {

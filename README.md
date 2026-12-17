@@ -18,7 +18,7 @@ The port is close to complete but has no release yet.
 
 - Done: content model, public site, sign-in with two-factor and passkeys, the admin editors, media, forms and inbox, shop and bookings, self-update, backups and analytics. Every PHP admin page has a Rust version except Settings → Assistant and Remote MCP.
 - Waiting for Laravel for Rust's AI SDK: the MCP server and the in-admin AI assistant. `/mcp` answers 501 until then.
-- Not yet supported: MySQL, and HEIC uploads.
+- Not yet supported: HEIC uploads.
 
 ## Key features
 
@@ -48,12 +48,12 @@ For development:
 
 - Rust 1.99 or newer
 - [Bun](https://bun.sh) 1.4 or newer, and Node.js 22.18+ or 24.11+ to run the frontend tools
-- SQLite (built in) or PostgreSQL
+- SQLite (built in) or MySQL
 
 On a server:
 
 - Linux on x86_64 or aarch64
-- SQLite or PostgreSQL. PostgreSQL backups need `pg_dump` and `psql`.
+- SQLite, or MySQL or MariaDB. MySQL backups need `mysqldump` and `mysql`.
 - `ssh-keygen` (part of OpenSSH) to check release signatures
 - A reverse proxy for HTTPS, such as Caddy or nginx
 - A process manager that restarts the app when it stops, such as systemd
@@ -78,9 +78,9 @@ cargo test
 cargo coverage
 ```
 
-The tests use the database in `DATABASE_URL`, SQLite by default. Set it to a PostgreSQL or MySQL database to run them there; each test works on its own numbered copy, so the user needs permission to create databases.
+The tests use the database in `DATABASE_URL`, SQLite by default. Set it to a MySQL database to run them there; each test works on its own numbered copy, so the user needs permission to create databases.
 
-`cargo coverage` runs the whole suite under [cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov). CI runs it on SQLite, PostgreSQL and MySQL, backs up and restores both servers with their own tools, and fails if more lines go untested than the limit set in `.cargo/config.toml`. The limit only goes down: new code needs tests. To check the limit yourself, run `cargo coverage-run` once for each database and then `cargo coverage-report`. CI also runs `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, and the frontend checks:
+`cargo coverage` runs the whole suite under [cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov). CI runs it on SQLite and MySQL, backs up and restores MySQL with its own tools, and fails if more lines go untested than the limit set in `.cargo/config.toml`. The limit only goes down: new code needs tests. To check the limit yourself, run `cargo coverage-run` once for each database and then `cargo coverage-report`. CI also runs `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, and the frontend checks:
 
 ```bash
 bun run types:check

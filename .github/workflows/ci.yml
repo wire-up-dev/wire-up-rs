@@ -22,7 +22,6 @@ jobs:
             # Override .cargo/config.toml's shared local build-dir for rust-cache...
             CARGO_BUILD_BUILD_DIR: '{workspace-root}/target'
             DATABASE_URL: 'sqlite::memory:'
-            POSTGRES_URL: 'postgres://wireup:wireup@127.0.0.1:5432'
             MYSQL_URL: 'mysql://root:wireup@127.0.0.1:3306'
         steps:
             - uses: actions/checkout@v7
@@ -43,37 +42,27 @@ jobs:
             - name: Lint
               run: cargo clippy --all-targets -- -D warnings
 
-            - name: Start PostgreSQL and MySQL
+            - name: Start MySQL
               run: |
-                  sudo systemctl start postgresql.service mysql.service
-                  sudo -u postgres psql -qc "CREATE ROLE wireup LOGIN SUPERUSER PASSWORD 'wireup'"
-                  sudo -u postgres createdb -O wireup wireup
+                  sudo systemctl start mysql.service
                   mysql -h 127.0.0.1 -uroot -proot -e "ALTER USER 'root'@'localhost' IDENTIFIED BY 'wireup'; CREATE DATABASE wireup"
-                  pg_dump --version
                   mysqldump --version
 
             - name: Test on SQLite
               run: cargo coverage-run
-
-            - name: Test on PostgreSQL
-              run: cargo coverage-run
-              env:
-                  DATABASE_URL: ${{ env.POSTGRES_URL }}/wireup
 
             - name: Test on MySQL
               run: cargo coverage-run
               env:
                   DATABASE_URL: ${{ env.MYSQL_URL }}/wireup
 
-            - name: Back up and restore PostgreSQL and MySQL
+            - name: Back up and restore MySQL
               env:
                   APP_KEY: 'base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='
-                  PGPASSWORD: wireup
                   MYSQL_PWD: wireup
               run: |
                   set -euo pipefail
                   wireup() { cargo llvm-cov run --no-report --bin wireup -- "$@"; }
-                  pgsql() { psql -h 127.0.0.1 -U wireup -d wireup_roundtrip -qtA -v ON_ERROR_STOP=1 -c "$1"; }
                   mysql() { command mysql -h 127.0.0.1 -uroot -N -B wireup_roundtrip -e "$1"; }
                   roundtrip() {
                       export DATABASE_URL="$1" WIREUP_BACKUP_PATH="$RUNNER_TEMP/backups-$2"
@@ -87,9 +76,7 @@ jobs:
                       test "$($2 "SELECT note FROM kept")" = before
                       ! $2 "SELECT id FROM stray" 2>/dev/null
                   }
-                  createdb -h 127.0.0.1 -U wireup wireup_roundtrip
                   command mysql -h 127.0.0.1 -uroot -e "CREATE DATABASE wireup_roundtrip"
-                  roundtrip "$POSTGRES_URL/wireup_roundtrip" pgsql
                   roundtrip "$MYSQL_URL/wireup_roundtrip" mysql
 
             - name: Check coverage

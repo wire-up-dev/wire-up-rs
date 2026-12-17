@@ -220,7 +220,7 @@ async fn replace(site: &Value, owner_id: Option<i64>, keep_private_settings: boo
             insert(table, &columns, &prepared).await?;
         }
 
-        site_bundle::reset_sequences(&TABLES).await
+        Ok(())
     })
     .await
 }

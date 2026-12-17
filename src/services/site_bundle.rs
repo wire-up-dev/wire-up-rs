@@ -1,6 +1,6 @@
 use std::borrow::Cow;
 
-use laravel::db::{self, Driver, Row, Value as DbValue, Values};
+use laravel::db::{self, Row, Value as DbValue, Values};
 use laravel::time::{Timestamp, civil, tz};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
@@ -253,29 +253,6 @@ pub async fn read_table(table: &str) -> laravel::Result<Vec<Map<String, Value>>>
         .await?;
 
     rows.iter().map(|row| columns.read(row)).collect()
-}
-
-pub async fn reset_sequences(tables: &[&str]) -> laravel::Result<()> {
-    let connection = db::default_connection()?;
-
-    if connection.driver() != Driver::Postgres {
-        return Ok(());
-    }
-
-    for table in tables {
-        if !TableColumns::of(table).await?.has("id") {
-            continue;
-        }
-
-        connection
-            .query(db::AssertSqlSafe(format!(
-                "SELECT setval(pg_get_serial_sequence('{table}', 'id'), GREATEST(COALESCE((SELECT MAX(id) FROM {table}), 0) + 1, nextval(pg_get_serial_sequence('{table}', 'id'))), false)"
-            )))
-            .select()
-            .await?;
-    }
-
-    Ok(())
 }
 
 fn read_value(row: &Row, name: &str, kind: ColumnKind) -> laravel::Result<Value> {
