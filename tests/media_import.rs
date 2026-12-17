@@ -260,3 +260,21 @@ async fn the_import_command_names_files_it_refuses(app: Application) {
 
     std::fs::remove_dir_all(root).unwrap();
 }
+
+#[laravel::test]
+async fn the_import_command_keeps_going_after_a_missing_file(app: Application) {
+    storage::fake("public").unwrap();
+    let root = folder();
+    let notes = write(&root, "notes.txt", b"Opening hours");
+
+    app.command(&format!("wireup:media:import /nowhere/missing.png {}", notes.display()))
+        .await
+        .assert_exit_code(1)
+        .assert_error_output_contains("missing.png");
+
+    let imported = Media::query().get().await.unwrap();
+    assert_eq!(imported.len(), 1);
+    assert_eq!(imported[0].filename.as_deref(), Some("notes.txt"));
+
+    std::fs::remove_dir_all(root).unwrap();
+}

@@ -1600,3 +1600,95 @@ async fn a_bundle_from_an_older_install_is_accepted(_: Application) {
 
     assert!(site_bundle::incompatibilities(&older).await.unwrap().is_empty());
 }
+
+#[laravel::test]
+async fn bundles_in_another_format_are_refused_and_a_missing_migration_count_is_fine(_: Application) {
+    for format in [json!(0), Value::Null, json!("1")] {
+        let mut manifest = json!({ "app": site_bundle::APP, "migrations": 1 });
+        if !format.is_null() {
+            manifest["format"] = format.clone();
+        }
+        let problems = site_bundle::incompatibilities(&manifest).await.unwrap();
+        assert_eq!(problems.len(), 1, "{format}");
+        assert!(problems[0].contains("format"), "{format}: {}", problems[0]);
+    }
+
+    let unnumbered = json!({ "format": 1, "app": site_bundle::APP });
+    assert!(site_bundle::incompatibilities(&unnumbered).await.unwrap().is_empty());
+}
+
+#[test]
+fn bundle_tables_put_parents_before_the_rows_that_point_at_them() {
+    let at = |table: &str| {
+        TABLES
+            .iter()
+            .position(|name| *name == table)
+            .unwrap_or_else(|| panic!("{table}"))
+    };
+
+    for (parent, child) in [
+        ("record_types", "records"),
+        ("media", "mediables"),
+        ("locales", "slugs"),
+        ("locales", "translations"),
+        ("locales", "mediables"),
+        ("categories", "categorizables"),
+        ("pages", "blocks"),
+    ] {
+        assert!(at(parent) < at(child), "{parent} before {child}");
+    }
+}
+
+#[laravel::test]
+async fn a_corrupt_transfer_state_reads_as_idle_and_a_failure_keeps_its_end(_: Application) {
+    laravel::cache::put(
+        transfers::CACHE_KEY,
+        json!("nonsense"),
+        laravel::time::ToSpan::minutes(5),
+    )
+    .await
+    .unwrap();
+    assert_eq!(transfers::state().await.status, "idle");
+
+    transfers::mark_failed("bundle.zip", &format!("{}THE-END", "a".repeat(2500)))
+        .await
+        .unwrap();
+    let output = transfers::state().await.output.unwrap();
+    assert_eq!(output.chars().count(), 2000);
+    assert!(output.ends_with("THE-END"));
+}
+
+#[laravel::test]
+async fn only_one_site_import_is_queued_at_a_time(_: Application) {
+    let queue = queue::fake();
+    let import = || RunSiteImport {
+        path: "/tmp/bundle.zip".to_owned(),
+        owner_id: None,
+        delete_bundle: false,
+    };
+
+    queue::dispatch(import()).await.unwrap();
+    queue::dispatch(import()).await.unwrap();
+
+    queue.assert_pushed_times::<RunSiteImport>(1);
+}
+
+#[laravel::test]
+async fn the_export_command_says_whether_secrets_are_included(app: Application) {
+    let _public = storage::fake("public").unwrap();
+    let folder = scratch_dir();
+
+    app.command(&format!("wireup:export --path={}", folder.join("plain.zip").display()))
+        .await
+        .assert_successful()
+        .assert_output_contains("Secrets        excluded");
+    app.command(&format!(
+        "wireup:export --path={} --with-secrets",
+        folder.join("full.zip").display()
+    ))
+    .await
+    .assert_successful()
+    .assert_output_contains("Secrets        included");
+
+    std::fs::remove_dir_all(folder).unwrap();
+}

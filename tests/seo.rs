@@ -1101,3 +1101,20 @@ async fn a_product_with_nothing_left_in_stock_is_out_of_stock(_: Application) {
 
     assert_eq!(product["offers"]["availability"], "https://schema.org/OutOfStock");
 }
+
+#[laravel::test]
+async fn members_only_pages_are_never_indexed_and_members_can_read_them_as_markdown(app: Application) {
+    page_with(&[("title", "en", "Members area")], json!({ "members_only": true })).await;
+    let member = app::models::User::factory().create().await.unwrap();
+
+    let html = app.get("/members-area").acting_as(&member).await.assert_ok().text();
+    assert!(html.contains(r#"<meta name="robots" content="noindex, nofollow">"#));
+
+    app.get("/members-area")
+        .header("accept", "text/markdown")
+        .acting_as(&member)
+        .await
+        .assert_ok()
+        .assert_header("content-type", "text/markdown; charset=UTF-8")
+        .assert_see("# Members area");
+}

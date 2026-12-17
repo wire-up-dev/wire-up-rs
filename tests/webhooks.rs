@@ -676,3 +676,32 @@ async fn a_rolled_back_submission_sends_no_webhook(_: Application) {
     assert!(deliveries_of(&forms).await.is_empty());
     assert_eq!(Submission::query().count().await.unwrap(), 0);
 }
+
+#[laravel::test]
+async fn deleting_a_webhook_removes_its_delivery_log(app: Application) {
+    let owner = owner().await;
+    let hook = webhook("CRM", &["submission.created"], true).await;
+    let other = webhook("Other", &["submission.created"], true).await;
+    for (target, uuid) in [
+        (&hook, "6f1c5c1e-0000-4000-8000-000000000011"),
+        (&hook, "6f1c5c1e-0000-4000-8000-000000000012"),
+        (&other, "6f1c5c1e-0000-4000-8000-000000000013"),
+    ] {
+        create!(WebhookDelivery {
+            uuid: uuid,
+            webhook_id: target.id,
+            event: "submission.created",
+            attempts: 1,
+            payload: json!({}),
+        })
+        .await
+        .unwrap();
+    }
+
+    app.delete(format!("/admin/settings/webhooks/{}", hook.id))
+        .acting_as(&owner)
+        .await;
+
+    assert!(deliveries_of(&hook).await.is_empty());
+    assert_eq!(deliveries_of(&other).await.len(), 1);
+}
