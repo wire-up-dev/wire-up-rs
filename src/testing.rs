@@ -40,5 +40,9 @@ pub fn configure() -> ApplicationBuilder {
             "WIREUP_OG_PATH",
             format!("storage/framework/testing/og/{}", laravel::str::random(16)),
         )
+        .with_env(
+            "WIREUP_IMAGE_CACHE_PATH",
+            format!("storage/framework/testing/images/{}", laravel::str::random(16)),
+        )
         .refresh_database()
 }

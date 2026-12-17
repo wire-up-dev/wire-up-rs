@@ -12,6 +12,8 @@ pub struct MediaUploads {
     pub max_upload_kilobytes: Option<u64>,
     #[env("MEDIA_TRANSFORM_CACHE_MAX_MEGABYTES")]
     pub transform_cache_max_megabytes: Option<u64>,
+    #[env("WIREUP_IMAGE_CACHE_PATH")]
+    pub transform_cache_path: Option<String>,
 }
 
 #[derive(Debug, Clone, Section)]

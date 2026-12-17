@@ -11,6 +11,7 @@ use laravel::rate_limit::{self, Limit};
 use laravel::storage;
 use sha2::{Digest, Sha256};
 
+use crate::config::services::MediaUploads;
 use crate::models::behaviours::image_format_for;
 use crate::services::site_bundle::media_disk;
 use crate::services::site_settings::SiteSettings;
@@ -147,7 +148,12 @@ async fn svg(source: &str) -> laravel::Result<Response> {
 }
 
 pub fn cache_root() -> PathBuf {
-    laravel::config().app.storage_path("framework/images")
+    laravel::config()
+        .section::<MediaUploads>()
+        .transform_cache_path
+        .clone()
+        .filter(|path| !path.is_empty())
+        .map_or_else(|| laravel::config().app.storage_path("framework/images"), PathBuf::from)
 }
 
 pub fn source_cache_dir(source: &str) -> PathBuf {

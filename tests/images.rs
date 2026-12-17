@@ -519,3 +519,14 @@ async fn an_oversized_crop_is_clamped_to_the_picture(app: Application) {
     assert_eq!((image.width(), image.height()), (100, 80));
     image_service::purge(&source).await;
 }
+
+#[laravel::test]
+fn tests_keep_transformed_images_out_of_the_site_image_cache(_: Application) {
+    let root = image_service::cache_root();
+
+    assert!(
+        root.starts_with("storage/framework/testing/images"),
+        "{}",
+        root.display()
+    );
+}
