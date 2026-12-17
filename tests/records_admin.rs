@@ -1354,3 +1354,151 @@ async fn every_record_save_checks_the_edit_and_category_abilities_again(app: App
         .await
         .assert_forbidden();
 }
+
+#[laravel::test]
+async fn the_record_editor_keeps_an_active_language_and_refuses_records_of_another_type(app: Application) {
+    laravel::model::update!(app::models::Locale::query().filter(app::models::Locale::code.eq("fr")) { active: true })
+        .await
+        .unwrap();
+    app::localization::flush_locales().await;
+    let products = record_type("products", false, json!([])).await;
+    let bundles = record_type("bundles", false, json!([])).await;
+    let editor = user_with("editor").await;
+    let mug = record(&products, "Mug", json!({})).await;
+    let set = record(&bundles, "Set", json!({})).await;
+
+    app.get(format!("/admin/records/products/{}/edit?locale=fr", mug.id))
+        .acting_as(&editor)
+        .await
+        .assert_inertia()
+        .equals("locale", "fr");
+    app.get(format!("/admin/records/products/{}/edit?locale=ro", mug.id))
+        .acting_as(&editor)
+        .await
+        .assert_inertia()
+        .equals("locale", "en");
+
+    app.get(format!("/admin/records/products/{}/edit", set.id))
+        .acting_as(&editor)
+        .await
+        .assert_not_found();
+    app.put(format!("/admin/records/products/{}", set.id))
+        .json(editor_form(&set, json!({})).await)
+        .acting_as(&editor)
+        .await
+        .assert_not_found();
+}
+
+#[laravel::test]
+async fn record_slugs_refuse_slashes_and_odd_characters(app: Application) {
+    let products = record_type("products", false, json!([])).await;
+    let editor = user_with("editor").await;
+    let mug = record(&products, "Mug", json!({})).await;
+
+    for slug in ["a/b", "Bad Slug!"] {
+        let mut form = editor_form(&mug, json!({})).await;
+        form["slugs"] = json!({ "en": slug });
+        app.put(format!("/admin/records/products/{}", mug.id))
+            .json(form)
+            .acting_as(&editor)
+            .await
+            .assert_invalid(&["slugs.en"]);
+    }
+    assert_eq!(mug.slug().await.unwrap(), "mug");
+}
+
+#[laravel::test]
+async fn saving_a_record_links_chosen_and_new_categories_and_saves_its_layout(app: Application) {
+    let products = record_type("products", false, json!([])).await;
+    let developer = user_with("developer").await;
+    let mug = record(&products, "Mug", json!({})).await;
+    let wall = Media::factory()
+        .state(|media, _| media.source("media/wall.jpg").width(1600u32))
+        .create()
+        .await
+        .unwrap();
+    let news = Category::factory().create().await.unwrap();
+    let mut form = editor_form(&mug, json!({})).await;
+    form["categories"] = json!([news.id]);
+    form["new_categories"] = json!(["Team"]);
+    form["layout"] = json!({
+        "hideHeader": true,
+        "hideFooter": false,
+        "backgroundColor": "#001122",
+        "backgroundImage": { "id": wall.id },
+        "backgroundFixed": true,
+        "customCss": ".mug { color: red; }",
+        "structuredData": "",
+        "sidebar": { "menus": [] },
+    });
+
+    app.put(format!("/admin/records/products/{}", mug.id))
+        .json(form)
+        .from(&format!("/admin/records/products/{}/edit", mug.id))
+        .acting_as(&developer)
+        .await
+        .assert_redirect_back_without_errors();
+
+    let team = Category::query()
+        .filter(Category::id.ne(news.id))
+        .first()
+        .await
+        .unwrap()
+        .unwrap();
+    let mut linked = mug.category_ids().await.unwrap();
+    linked.sort_unstable();
+    assert_eq!(linked, [news.id, team.id]);
+    let saved = Record::find(mug.id).await.unwrap().unwrap();
+    let layout = saved.resolved_layout();
+    assert!(layout.hide_header && !layout.hide_footer && layout.background_fixed);
+    assert_eq!(layout.background_color.as_deref(), Some("#001122"));
+    assert!(layout.background_image.unwrap().contains("/media/wall.jpg"));
+    assert_eq!(layout.custom_css, ".mug { color: red; }");
+
+    let mut expected = vec![news.id, team.id];
+    expected.sort_unstable();
+    app.get(format!("/admin/records/products/{}/edit", mug.id))
+        .acting_as(&developer)
+        .await
+        .assert_inertia()
+        .satisfies::<Vec<i64>>("form.categories", move |mut categories| {
+            categories.sort_unstable();
+            categories == expected
+        });
+}
+
+#[laravel::test]
+async fn stock_is_ignored_on_a_type_that_does_not_sell(app: Application) {
+    let notes = record_type("notes", false, json!([])).await;
+    let editor = user_with("editor").await;
+    let note = record(&notes, "Note", json!({})).await;
+
+    app.put(format!("/admin/records/notes/{}", note.id))
+        .json(with_stock(editor_form(&note, json!({})).await, "9"))
+        .from(&format!("/admin/records/notes/{}/edit", note.id))
+        .acting_as(&editor)
+        .await
+        .assert_redirect_back_without_errors();
+
+    assert_eq!(Record::find(note.id).await.unwrap().unwrap().stock, None);
+}
+
+#[laravel::test]
+async fn the_records_list_combines_field_filters_status_and_search(app: Application) {
+    let products = record_type("products", false, product_fields()).await;
+    let editor = user_with("editor").await;
+    record(&products, "Sold Live", json!({ "featured": true })).await;
+    record(&products, "Sold Plain", json!({ "featured": false })).await;
+    record(&products, "Kept Live", json!({ "featured": true })).await;
+    let draft = record(&products, "Sold Draft", json!({ "featured": true })).await;
+    update!(Record::query().filter(Record::id.eq(draft.id)) { status: ContentStatus::Draft })
+        .await
+        .unwrap();
+
+    app.get("/admin/records/products?f[featured]=1&status=published&q=sold")
+        .acting_as(&editor)
+        .await
+        .assert_inertia()
+        .has_count("records.data", 1)
+        .equals("records.data.0.title", "Sold Live");
+}

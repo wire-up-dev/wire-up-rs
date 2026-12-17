@@ -642,3 +642,30 @@ async fn an_unknown_newsletter_service_does_not_count_as_connected(app: Applicat
         .assert_inertia()
         .equals("cards.newsletter.connected", false);
 }
+
+#[laravel::test]
+async fn a_blank_maps_key_or_turnstile_secret_keeps_the_saved_one(app: Application) {
+    let owner = owner().await;
+
+    for (uri, body) in [
+        (
+            "/admin/settings/integrations/google-maps",
+            json!({ "key": "maps-key-9876" }),
+        ),
+        (
+            "/admin/settings/integrations/turnstile",
+            json!({ "turnstile_site_key": "0x4AAAsite", "turnstile_secret_key": "0x4AAAsecret" }),
+        ),
+        ("/admin/settings/integrations/google-maps", json!({ "key": "" })),
+        (
+            "/admin/settings/integrations/turnstile",
+            json!({ "turnstile_site_key": "0x4AAAother", "turnstile_secret_key": "" }),
+        ),
+    ] {
+        app.put(uri).json(body).acting_as(&owner).await.assert_redirect();
+    }
+
+    assert_eq!(saved("google_maps_api_key").await, "maps-key-9876");
+    assert_eq!(saved("turnstile_site_key").await, "0x4AAAother");
+    assert_eq!(saved("turnstile_secret_key").await, "0x4AAAsecret");
+}

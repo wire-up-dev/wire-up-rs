@@ -559,3 +559,28 @@ async fn an_ssl_test_send_reports_why_it_failed(app: Application) {
         "{toast}"
     );
 }
+
+#[laravel::test]
+async fn a_blank_password_tests_with_the_saved_one_only_for_the_same_host(app: Application) {
+    let editor = user_with_abilities(&["settings.view", "settings.edit"]).await;
+    save_smtp(closed_port()).await;
+
+    let response = app
+        .post("/admin/settings/integrations/mail/test")
+        .acting_as(&editor)
+        .json(form(json!({ "password": "" })))
+        .await;
+    response.assert_valid(&["password"]);
+    assert!(
+        response.session("toast").unwrap()["text"]
+            .as_str()
+            .unwrap()
+            .starts_with("Sending failed: ")
+    );
+
+    app.post("/admin/settings/integrations/mail/test")
+        .acting_as(&editor)
+        .json(form(json!({ "password": "", "host": "smtp.example.com" })))
+        .await
+        .assert_invalid_messages(&[("password", "Enter the password or API key.")]);
+}

@@ -286,3 +286,30 @@ async fn protected_roles_survive_being_left_out_of_a_save(app: Application) {
         0
     );
 }
+
+#[laravel::test]
+async fn a_roles_manager_can_take_away_access_including_access_that_no_longer_exists(app: Application) {
+    let manager = custom(
+        "Manager",
+        &["roles.view", "roles.create", "roles.edit", "roles.delete", "pages.view"],
+    )
+    .await;
+    let actor = user_with(&manager).await;
+    let retired = custom("Retired", &["pages.view", "records.retired.view"]).await;
+    user_with(&retired).await;
+
+    let mut rows = rows_except(&[]).await;
+    for role in &mut rows {
+        if role["id"] == retired.id {
+            role["abilities"] = json!([]);
+        }
+    }
+    app.put("/admin/settings/roles")
+        .acting_as(&actor)
+        .json(json!({ "roles": rows }))
+        .await
+        .assert_redirect()
+        .assert_session_missing("errors");
+
+    assert!(Role::find(retired.id).await.unwrap().unwrap().abilities.0.is_empty());
+}

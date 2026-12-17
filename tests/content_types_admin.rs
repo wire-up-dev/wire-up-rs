@@ -513,3 +513,72 @@ async fn other_active_languages_are_offered_for_type_names(app: Application) {
         .assert_inertia()
         .equals("extra_locales", json!([{ "code": "fr", "name": "French" }]));
 }
+
+#[laravel::test]
+async fn bookings_and_selling_stay_apart_and_field_placements_are_saved(app: Application) {
+    let editor = user_with_abilities(&["settings.view", "settings.edit"]).await;
+    let mut both = kind(None, "class", "Classes", "classes", vec![]);
+    both["sellable"] = json!(true);
+    both["bookable"] = json!(true);
+    let mut hidden = kind(None, "room", "Rooms", "rooms", vec![]);
+    hidden["admin_only"] = json!(true);
+    hidden["bookable"] = json!(true);
+    let mut story = field("story", "rich-text", "Story");
+    story["placement"] = json!("main");
+    let notes = kind(
+        None,
+        "note",
+        "Notes",
+        "notes",
+        vec![field("byline", "text", "Byline"), story],
+    );
+
+    app.put("/admin/settings/content-types")
+        .acting_as(&editor)
+        .json(json!({ "types": [both, hidden, notes] }))
+        .await
+        .assert_redirect();
+
+    let saved = types().await;
+    assert!(saved[0].bookable && !saved[0].sellable);
+    let keys: Vec<String> = saved[0].field_list().iter().map(app::models::field_key).collect();
+    for key in [
+        "duration_minutes",
+        "charge_when_booking",
+        "booking_location",
+        "current_price",
+    ] {
+        assert!(keys.contains(&key.to_owned()), "{key} in {keys:?}");
+    }
+    assert!(saved[1].admin_only && !saved[1].bookable);
+    let fields = saved[2].field_list();
+    assert_eq!(fields[0]["placement"], "sidebar");
+    assert_eq!(fields[1]["placement"], "main");
+}
+
+#[laravel::test]
+async fn stored_fields_show_where_they_sit_and_new_rich_text_goes_in_the_main_column(app: Application) {
+    let editor = user_with_abilities(&["settings.view", "settings.edit"]).await;
+    RecordType::factory()
+        .state(|record_type, _| {
+            record_type.key("pc_builds").fields(Some(json!([
+                { "key": "heading", "type": "text", "label": { "en": "Title" } },
+                { "key": "cpu", "type": "text", "label": { "en": "CPU" } },
+            ])))
+        })
+        .create()
+        .await
+        .unwrap();
+
+    app.get("/admin/settings/content-types")
+        .acting_as(&editor)
+        .await
+        .assert_inertia()
+        .equals("types.0.fields.0.placement", "main")
+        .equals("types.0.fields.1.placement", "hidden")
+        .satisfies::<Vec<Value>>("field_types", |kinds| {
+            kinds
+                .iter()
+                .any(|kind| kind["value"] == "rich-text" && kind["placement"] == "main")
+        });
+}

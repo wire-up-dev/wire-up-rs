@@ -225,3 +225,33 @@ async fn warning_and_status_flashes_show_as_toasts(app: Application) {
         .equals("toast.text", "Saved.")
         .equals("toast.variant", "success");
 }
+
+#[laravel::test]
+async fn the_settings_menu_hides_sections_and_tabs_a_role_cannot_use(app: Application) {
+    let role = create!(Role::factory() {
+        key: "site-keeper",
+        name: "Site keeper",
+        abilities: Json(vec!["settings.view".to_owned(), "settings.edit".to_owned()]),
+    })
+    .await
+    .unwrap();
+    let keeper = create!(User::factory().role(&role) {}).await.unwrap();
+
+    app.get("/admin")
+        .acting_as(&keeper)
+        .await
+        .assert_inertia()
+        .satisfies::<Vec<Value>>("admin.settings", |sections| {
+            let keys: Vec<&str> = sections
+                .iter()
+                .map(|section| section["key"].as_str().unwrap())
+                .collect();
+            let integrations = sections
+                .iter()
+                .find(|section| section["key"] == "integrations")
+                .map(|section| labels(section["tabs"].as_array().unwrap()))
+                .unwrap_or_default();
+            keys == ["site", "design", "content", "integrations", "system"]
+                && integrations == ["App Integrations", "Webhooks"]
+        });
+}

@@ -189,3 +189,22 @@ async fn types_with_a_photo_field_show_a_thumbnail(app: Application) {
     assert_eq!(listed["items"][0]["thumbnail"], Value::Null);
     assert!(listed["items"][1]["thumbnail"].as_str().unwrap().contains("w=200"));
 }
+
+#[laravel::test]
+async fn chosen_ids_from_another_type_are_left_out(app: Application) {
+    let books = record_type("books", false).await;
+    let notes = record_type("notes", false).await;
+    let staff = user_with_abilities(&["records.books.view", "records.notes.view"]).await;
+    let dune = record(&books, "Dune", "Herbert").await;
+    let memo = record(&notes, "Memo", "").await;
+
+    let chosen = app
+        .get(format!(
+            "/admin/record-library?type={}&ids={},{}",
+            books.id, dune.id, memo.id
+        ))
+        .acting_as(&staff)
+        .await;
+
+    assert_eq!(titles(&chosen.json()), vec!["Dune"]);
+}

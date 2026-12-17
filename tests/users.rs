@@ -578,3 +578,77 @@ async fn the_developer_role_is_never_handed_out_but_a_developer_keeps_it(app: Ap
     assert_eq!(kept.name, "Dev Renamed");
     assert_eq!(kept.role_id, Some(developer_role));
 }
+
+#[laravel::test]
+async fn a_short_new_password_is_refused(app: Application) {
+    let owner = user_with("owner", "Olive").await;
+    let editor = user_with("editor", "Edna").await;
+
+    app.put(format!("/admin/users/{}", editor.id))
+        .acting_as(&owner)
+        .json(json!({
+            "name": "Edna",
+            "email": editor.email,
+            "role_id": role_id("editor").await,
+            "active": true,
+            "password": "123",
+            "password_confirmation": "123",
+        }))
+        .await
+        .assert_invalid(&["password"]);
+
+    let kept = User::find(editor.id).await.unwrap().unwrap();
+    assert!(hash::check("password", kept.password.as_str()).await);
+}
+
+#[laravel::test]
+async fn removing_one_users_photo_leaves_other_photos_alone(app: Application) {
+    let disk = storage::fake("public").unwrap();
+    let owner = user_with("owner", "Olive").await;
+    let mut edna = user_with("editor", "Edna").await;
+    let mut bob = user_with("editor", "Bob").await;
+    disk.put("users/edna.png", b"png".to_vec()).await.unwrap();
+    disk.put("users/bob.png", b"png".to_vec()).await.unwrap();
+    update!(edna {
+        photo: Some("users/edna.png".to_owned())
+    })
+    .await
+    .unwrap();
+    update!(bob {
+        photo: Some("users/bob.png".to_owned())
+    })
+    .await
+    .unwrap();
+
+    app.put(format!("/admin/users/{}", edna.id))
+        .acting_as(&owner)
+        .json(json!({ "name": "Edna", "email": edna.email, "role_id": role_id("editor").await, "active": true, "remove_photo": true }))
+        .await
+        .assert_redirect();
+
+    disk.assert_missing("users/edna.png").await;
+    disk.assert_exists("users/bob.png").await;
+    assert_eq!(
+        User::find(bob.id).await.unwrap().unwrap().photo.as_deref(),
+        Some("users/bob.png")
+    );
+}
+
+#[laravel::test]
+async fn resending_an_invitation_emails_it_and_stamps_the_date(app: Application) {
+    let mail = mail::fake();
+    configure_mail().await;
+    let owner = user_with("owner", "Olive").await;
+    let editor = user_with("editor", "Edna").await;
+    assert!(editor.invited_at.is_none());
+
+    let response = app
+        .post(format!("/admin/users/{}/invitation", editor.id))
+        .acting_as(&owner)
+        .await;
+
+    response.assert_redirect();
+    assert_eq!(toast_text(&response), INVITATION_SENT.replace(":email", &editor.email));
+    assert!(User::find(editor.id).await.unwrap().unwrap().invited_at.is_some());
+    assert_eq!(mail.queued::<InvitationEmail>().len(), 1);
+}

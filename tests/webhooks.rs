@@ -632,3 +632,20 @@ async fn an_unreachable_endpoint_is_retried_later(app: Application) {
     assert!(recorded.error.is_some_and(|error| !error.is_empty()));
     assert!(reload(&hook).await.last_error.is_some());
 }
+
+#[laravel::test]
+async fn editing_a_webhook_can_switch_it_off_and_keeps_its_secret(app: Application) {
+    let owner = owner().await;
+    let hook = webhook("CRM", &["submission.created"], true).await;
+
+    app.put(format!("/admin/settings/webhooks/{}", hook.id))
+        .json(json!({ "name": "Sales CRM", "url": ENDPOINT, "events": ["submission.created"], "active": false }))
+        .acting_as(&owner)
+        .await
+        .assert_redirect();
+
+    let saved = reload(&hook).await;
+    assert_eq!(saved.name, "Sales CRM");
+    assert!(!saved.active);
+    assert_eq!(saved.plain_secret(), "whsec_test");
+}

@@ -619,3 +619,95 @@ async fn a_draft_homepage_is_listed_preselected_and_can_be_kept(app: Application
         .assert_redirect();
     assert_eq!(stored("home_page_id").await, json!(home.id));
 }
+
+#[laravel::test]
+async fn saving_languages_turns_off_the_ones_left_out_and_refreshes_the_cached_list(app: Application) {
+    let editor = editor().await;
+    let home = Page::factory().published().create().await.unwrap();
+    update!(Locale::query().filter(Locale::code.eq("fr")) { active: true })
+        .await
+        .unwrap();
+    localization::flush_locales().await;
+    assert!(
+        localization::active_locale_codes()
+            .await
+            .unwrap()
+            .contains(&"fr".to_owned())
+    );
+
+    app.put("/admin/settings/general")
+        .acting_as(&editor)
+        .from("/admin/settings/general")
+        .json(json!({
+            "languages": ["en", "nl"],
+            "home_page_id": home.id,
+            "contact_email": "",
+            "currency": "USD",
+        }))
+        .await
+        .assert_redirect_back_without_errors();
+
+    assert_eq!(active_codes().await, ["en", "nl"]);
+    let cached = laravel::cache::get::<Value>("site-locales").await.unwrap();
+    assert!(cached.is_none_or(|locales| !locales.to_string().contains("\"fr\"")));
+    app.get("/admin/settings/general")
+        .acting_as(&editor)
+        .await
+        .assert_inertia()
+        .satisfies::<Vec<String>>("form.languages", |mut codes| {
+            codes.sort();
+            codes == ["en", "nl"]
+        });
+}
+
+#[laravel::test]
+async fn identity_shows_the_saved_search_engine_switch_and_keeps_the_share_image(app: Application) {
+    let editor = editor().await;
+    let share = Media::factory().create().await.unwrap();
+
+    app.put("/admin/settings/identity")
+        .acting_as(&editor)
+        .json(json!({
+            "title": { "en": "Acme Studio" },
+            "default_og_image": { "id": share.id },
+            "noindex": true,
+        }))
+        .await
+        .assert_redirect();
+
+    assert_eq!(stored("default_og_image").await["id"], json!(share.id));
+    assert_eq!(stored("default_og_image").await["source"], json!(share.source));
+    app.get("/admin/settings/identity")
+        .acting_as(&editor)
+        .await
+        .assert_inertia()
+        .equals("form.noindex", true)
+        .equals("form.default_og_image.id", share.id);
+}
+
+#[laravel::test]
+async fn a_saved_custom_palette_comes_back_while_a_preset_is_active(app: Application) {
+    let editor = editor().await;
+    let mut colors = default_palette();
+    colors["primary_bg"] = json!("#abcdef");
+
+    app.put("/admin/settings/design")
+        .acting_as(&editor)
+        .json(design(
+            json!({ "theme": "custom", "colors": colors, "colors_dark": default_palette() }),
+        ))
+        .await
+        .assert_redirect();
+    app.put("/admin/settings/design")
+        .acting_as(&editor)
+        .json(design(json!({ "theme": "slate" })))
+        .await
+        .assert_redirect();
+
+    app.get("/admin/settings/design")
+        .acting_as(&editor)
+        .await
+        .assert_inertia()
+        .equals("form.theme", "slate")
+        .equals("form.colors.primary_bg", "#abcdef");
+}
