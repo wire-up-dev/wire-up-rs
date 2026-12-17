@@ -11,7 +11,8 @@
         "ssr": "node bootstrap/ssr/app.js",
         "types:check": "vue-tsc --noEmit",
         "check": "vp check",
-        "check:fix": "vp check --fix"
+        "check:fix": "vp check --fix",
+        "test:browser": "playwright test -c tests/browser"
     },
     "dependencies": {
         "@heroicons/vue": "^2.2.0",
@@ -39,6 +40,7 @@
         "vue-draggable-plus": "^0.6.1"
     },
     "devDependencies": {
+        "@playwright/test": "1.64.1",
         "@types/node": "^22.13.5",
         "@types/spark-md5": "^3.0.5",
         "concurrently": "^10.0.6",
