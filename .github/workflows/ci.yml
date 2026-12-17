@@ -120,3 +120,57 @@ jobs:
 
             - name: Build assets
               run: bun run build
+
+    browser:
+        name: Browser
+        runs-on: ubuntu-latest
+        env:
+            CARGO_TERM_COLOR: always
+            CARGO_INCREMENTAL: 0
+            CARGO_BUILD_BUILD_DIR: '{workspace-root}/target'
+            APP_KEY: 'base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='
+        steps:
+            - uses: actions/checkout@v7
+
+            - uses: dtolnay/rust-toolchain@stable
+
+            - uses: Swatinem/rust-cache@v2
+              with:
+                  key: browser
+                  cache-on-failure: true
+
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: 24
+
+            - uses: oven-sh/setup-bun@v2
+              with:
+                  bun-version-file: package.json
+
+            - name: Install dependencies
+              run: bun install --frozen-lockfile
+
+            - uses: actions/cache@v6
+              with:
+                  path: ~/.cache/ms-playwright
+                  key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+
+            - name: Install Chromium
+              run: bunx playwright install --with-deps chromium
+
+            - name: Build assets
+              run: bun run build
+
+            - name: Build the app
+              run: cargo build --bin wireup
+
+            - name: Run browser tests
+              run: bun run test:browser
+
+            - name: Upload test results
+              if: failure()
+              uses: actions/upload-artifact@v7
+              with:
+                  name: playwright-results
+                  path: storage/framework/testing/browser-results
+                  retention-days: 7
