@@ -660,3 +660,56 @@ async fn a_members_only_flag_stored_as_text_loads_ticked(app: Application) {
         .equals("form.members_only", true)
         .equals("form.noindex", true);
 }
+
+#[laravel::test]
+async fn titles_and_addresses_are_required_only_for_live_languages(app: Application) {
+    update!(Locale::query().filter(Locale::code.eq("fr")) { active: true })
+        .await
+        .unwrap();
+    app::localization::flush_locales().await;
+    let editor = user_with("editor").await;
+    let page = titled("About").await;
+    let path = format!("/admin/pages/{}", page.id);
+
+    app.put(&path)
+        .json(with(
+            form(&page).await,
+            json!({ "title": { "en": "About", "fr": "" }, "slugs": { "en": "about", "fr": "" } }),
+        ))
+        .from(&format!("{path}/edit"))
+        .acting_as(&editor)
+        .await
+        .assert_redirect_back_without_errors();
+
+    let page = Page::find(page.id).await.unwrap().unwrap();
+    app.put(&path)
+        .json(with(
+            form(&page).await,
+            json!({
+                "title": { "en": "About", "fr": "" },
+                "slugs": { "en": "", "fr": "a-propos" },
+                "published_locales": ["en", "fr"],
+            }),
+        ))
+        .acting_as(&editor)
+        .await
+        .assert_invalid_messages(&[
+            ("slugs.en", "The web address field is required."),
+            ("title.fr", "The title field is required."),
+        ]);
+}
+
+#[laravel::test]
+async fn a_preview_opened_for_one_page_does_not_open_another(app: Application) {
+    let editor = user_with("editor").await;
+    let about = titled("About").await;
+    let contact = titled("Contact").await;
+    let url = open_preview(&app, &editor, &about, json!({})).await;
+    let token = url.rsplit('/').next().unwrap();
+
+    app.get(&url).acting_as(&editor).await.assert_ok();
+    app.get(format!("/admin/pages/{}/preview/{token}", contact.id))
+        .acting_as(&editor)
+        .await
+        .assert_status(404);
+}

@@ -348,3 +348,47 @@ async fn the_profile_photo_must_be_a_picture_and_stays_when_none_is_sent(app: Ap
     assert_eq!(kept.photo.as_deref(), Some(photo.as_str()));
     disk.assert_exists(&photo).await;
 }
+
+#[laravel::test]
+async fn the_profile_needs_a_name_and_an_email(app: Application) {
+    let owner = owner().await;
+
+    app.post("/admin/account")
+        .acting_as(&owner)
+        .from("/admin/account")
+        .form([("name", ""), ("email", "")])
+        .await
+        .assert_invalid(&["name", "email"]);
+}
+
+#[laravel::test]
+async fn a_new_photo_replaces_the_old_one_and_keeps_its_real_type(app: Application) {
+    let disk = storage::fake("public").unwrap();
+    let owner = owner().await;
+    let mut jpeg = Vec::new();
+    image::RgbImage::from_pixel(4, 4, image::Rgb([10, 120, 200]))
+        .write_to(&mut std::io::Cursor::new(&mut jpeg), image::ImageFormat::Jpeg)
+        .unwrap();
+
+    app.post("/admin/account")
+        .acting_as(&owner)
+        .attach("photo", Attachment::from_data(PNG.to_vec(), "me.png"))
+        .form([("name", "Owner"), ("email", owner.email.as_str())])
+        .await
+        .assert_redirect();
+    let owner = fresh(&owner).await;
+    let first = owner.photo.clone().unwrap();
+
+    app.post("/admin/account")
+        .acting_as(&owner)
+        .attach("photo", Attachment::from_data(jpeg, "me.png"))
+        .form([("name", "Owner"), ("email", owner.email.as_str())])
+        .await
+        .assert_redirect();
+    let second = fresh(&owner).await.photo.unwrap();
+
+    assert!(second.ends_with(".jpg"), "{second}");
+    assert_ne!(first, second);
+    disk.assert_missing(&first).await;
+    disk.assert_exists(&second).await;
+}

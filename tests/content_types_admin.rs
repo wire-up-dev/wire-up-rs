@@ -582,3 +582,21 @@ async fn stored_fields_show_where_they_sit_and_new_rich_text_goes_in_the_main_co
                 .any(|kind| kind["value"] == "rich-text" && kind["placement"] == "main")
         });
 }
+
+#[laravel::test]
+async fn tags_and_multi_select_fields_are_never_saved_as_translatable(app: Application) {
+    let editor = user_with_abilities(&["settings.view", "settings.edit"]).await;
+    let mut choices = field("colors", "multi-select", "Colors");
+    choices["options"] = json!("Red\nBlue");
+    let fields = vec![field("tags", "tags", "Tags"), choices];
+
+    app.put("/admin/settings/content-types")
+        .acting_as(&editor)
+        .json(json!({ "types": [kind(None, "shirt", "Shirts", "shirts", fields)] }))
+        .await
+        .assert_redirect();
+
+    let stored = types().await[0].field_list();
+    assert_eq!(stored[0]["translatable"], false);
+    assert_eq!(stored[1]["translatable"], false);
+}

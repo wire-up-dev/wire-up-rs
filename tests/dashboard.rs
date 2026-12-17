@@ -1,5 +1,6 @@
 use app::models::{
-    Booking, BookingStatus, Media, Order, OrderStatus, Page, PageView, Record, RecordType, Role, Submission, User,
+    Activity, Block, Booking, BookingStatus, Media, Order, OrderStatus, Page, PageView, Record, RecordType, Role,
+    Submission, User,
 };
 use app::services::{settings, system_health, visitor_counter};
 use laravel::db::{self, Json, values};
@@ -461,4 +462,159 @@ async fn the_bookings_card_is_empty_while_bookings_are_open_but_none_are_coming(
     let dashboard = visit(&app, &user_with("owner").await).await;
 
     assert_eq!(dashboard["bookings"], json!([]));
+}
+
+async fn seen(user: &User, ago: laravel::time::Span) {
+    let at = (laravel::now().timestamp() - ago)
+        .to_zoned_datetime(app::services::bookings::zone("UTC"))
+        .datetime();
+    laravel::model::update!(User::query().filter(User::id.eq(user.id)) { last_seen_at: Some(at) })
+        .await
+        .unwrap();
+}
+
+#[laravel::test]
+async fn online_staff_are_listed_and_developers_only_to_developers(app: Application) {
+    let owner = user_with("owner").await;
+    let recent = user_with("editor").await;
+    let away = user_with("editor").await;
+    let developer = user_with("developer").await;
+    seen(&recent, 2.minutes()).await;
+    seen(&away, 72.hours()).await;
+    seen(&developer, 0.minutes()).await;
+
+    let ids = |dashboard: &Value| -> Vec<i64> {
+        let mut ids: Vec<i64> = dashboard["online_users"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|user| user["id"].as_i64().unwrap())
+            .collect();
+        ids.sort_unstable();
+        ids
+    };
+    assert_eq!(ids(&visit(&app, &owner).await), [owner.id, recent.id]);
+    let mut everyone = vec![owner.id, recent.id, developer.id];
+    everyone.sort_unstable();
+    assert_eq!(ids(&visit(&app, &developer).await), everyone);
+}
+
+#[laravel::test]
+async fn the_activity_panel_lists_the_latest_events_without_sign_ins(app: Application) {
+    let owner = user_with("owner").await;
+    for (event, minutes) in [
+        ("page.published", 3),
+        ("system.backup_created", 2),
+        ("auth.signed_in", 1),
+    ] {
+        create!(Activity {
+            user_id: Some(owner.id),
+            source: "admin",
+            event: event,
+            created_at: laravel::now() - minutes.minutes(),
+        })
+        .await
+        .unwrap();
+    }
+
+    let events: Vec<String> = visit(&app, &owner).await["activity"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|row| row["event"].as_str().unwrap().to_owned())
+        .collect();
+    assert_eq!(events, ["system.backup_created", "page.published"]);
+}
+
+#[laravel::test]
+async fn messages_appear_once_a_page_has_a_form(app: Application) {
+    let owner = user_with("owner").await;
+
+    let quiet = visit(&app, &owner).await;
+    assert_eq!(quiet["shows"]["messages"], false);
+    assert_eq!(quiet["messages"], Value::Null);
+    assert!(!quiet["admin"]["items"].to_string().contains("\"Inbox\""));
+
+    let page = Page::factory().create().await.unwrap();
+    create!(Block {
+        blockable_type: laravel::model::MorphType::of::<Page>(),
+        blockable_id: page.id,
+        r#type: "newsletter",
+        position: 0,
+        content: Some(json!({})),
+    })
+    .await
+    .unwrap();
+
+    let ready = visit(&app, &owner).await;
+    assert_eq!(ready["shows"]["messages"], true);
+    assert_eq!(ready["messages"], json!([]));
+    assert!(ready["admin"]["items"].to_string().contains("\"Inbox\""));
+}
+
+#[laravel::test]
+async fn the_mail_warning_shows_to_settings_editors_until_smtp_is_saved(app: Application) {
+    let owner = user_with("owner").await;
+
+    assert_eq!(visit(&app, &owner).await["mail_missing"], true);
+    assert_eq!(visit(&app, &user_with("editor").await).await["mail_missing"], false);
+
+    settings::set(
+        [
+            ("mail_host", json!("smtp.example.com")),
+            ("mail_port", json!(587)),
+            ("mail_username", json!("mailer")),
+            ("mail_password", json!("secret")),
+            ("mail_from_address", json!("site@example.com")),
+        ]
+        .map(|(key, value)| (key.to_owned(), value)),
+    )
+    .await
+    .unwrap();
+    assert_eq!(visit(&app, &owner).await["mail_missing"], false);
+}
+
+fn resend_app() -> Application {
+    app::testing::configure()
+        .with_env("MAIL_MAILER", "resend")
+        .with_env("RESEND_API_KEY", "re_test_key")
+        .create()
+}
+
+#[laravel::test(app = resend_app)]
+async fn the_mail_warning_stays_off_when_the_server_has_a_mailer(app: Application) {
+    assert_eq!(visit(&app, &user_with("owner").await).await["mail_missing"], false);
+}
+
+async fn failed_job(id: &str, ago: laravel::time::Span) {
+    db::table("failed_jobs")
+        .insert(values! {
+            job_id: id.to_owned(),
+            connection: "database".to_owned(),
+            queue: "default".to_owned(),
+            payload: "{}".to_owned(),
+            error: "boom".to_owned(),
+            failed_at: laravel::now().timestamp() - ago,
+        })
+        .await
+        .unwrap();
+}
+
+#[laravel::test]
+async fn dismissed_failures_stay_hidden_until_another_task_fails(app: Application) {
+    failed_job("recent", 24.hours()).await;
+    failed_job("old", 336.hours()).await;
+    let developer = user_with("developer").await;
+    assert_eq!(visit(&app, &developer).await["health"]["failed_jobs"], 1);
+
+    app.post("/admin/dashboard/dismiss-failed-jobs")
+        .acting_as(&developer)
+        .await
+        .assert_redirect();
+    assert_eq!(visit(&app, &developer).await["health"]["failed_jobs"], 0);
+
+    app.travel(1.minutes());
+    failed_job("new", 0.minutes()).await;
+    assert_eq!(visit(&app, &developer).await["health"]["failed_jobs"], 1);
+    assert_eq!(db::table("failed_jobs").count().await.unwrap(), 3);
 }
