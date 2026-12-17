@@ -479,3 +479,13 @@ async fn imported_rows_need_both_addresses(_app: Application) {
     );
     assert_eq!(summary.added, 0);
 }
+
+#[laravel::test(app = app::testing::create_on_sqlite)]
+async fn a_slug_still_saves_while_the_redirects_cannot_be_read(app: Application) {
+    laravel::db::query!("DROP TABLE redirects").statement().await.unwrap();
+
+    redirects::release(&["/team".to_owned()]).await.unwrap();
+    page("Team").await;
+
+    app.get("/team").await.assert_ok().assert_see("Team");
+}

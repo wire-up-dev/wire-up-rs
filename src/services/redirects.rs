@@ -273,7 +273,9 @@ pub async fn prune_not_found() -> laravel::Result<u64> {
 }
 
 pub async fn release(paths: &[String]) -> laravel::Result<()> {
-    let rules = rules().await?;
+    let Ok(rules) = rules().await else {
+        return Ok(());
+    };
     let claimed: Vec<&str> = paths
         .iter()
         .filter(|path| {
