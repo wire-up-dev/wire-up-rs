@@ -474,3 +474,17 @@ async fn page_content_resolves_page_and_sign_in_links_and_small_spacing(_: Appli
     );
     assert_eq!(content.blocks[1].content, json!({}));
 }
+
+#[test]
+fn template_buttons_drop_links_that_would_run_a_script() {
+    assert_eq!(
+        render(
+            "{{ cta_url(block, 'cta') is none }} {{ cta_url(block, 'other') }}",
+            json!({
+                "cta": { "link": { "type": "url", "value": "\u{a0}javascript:alert(1)" } },
+                "other": { "link": { "type": "url", "value": "https://wire-up.dev" } },
+            })
+        ),
+        "True https://wire-up.dev"
+    );
+}

@@ -1094,3 +1094,34 @@ async fn a_contact_message_goes_through_once_cloudflare_accepts_the_token(app: A
         json!({ "secret": "secret-key", "response": "good-token", "remoteip": "127.0.0.1" })
     );
 }
+
+#[laravel::test]
+async fn links_a_visitor_types_reach_the_inbox_email_as_plain_text(app: Application) {
+    let mail = mail::fake();
+    let _queue = queue::fake();
+    let (_, block) = page_with("contact-form", contact_content(json!({ "formName": "Sales" }))).await;
+    let started = site_forms::started_token();
+    app.travel(5.seconds());
+
+    app.post(format!("/forms/{}", block.id))
+        .from("/contact")
+        .form(submission(
+            &started,
+            json!({
+                "_form": format!("form-{}", block.id),
+                "name": "Ada <a href=\"https://evil.example\">x</a>",
+                "message": "See <img src=\"https://evil.example/p.png\"> <b>Bold</b>",
+            }),
+        ))
+        .await
+        .assert_redirect();
+
+    mail.assert_queued_where::<SubmissionReceived>(|email| {
+        email.html().is_some_and(|html| {
+            !html.contains(r#"href="https://evil.example""#)
+                && !html.contains(r#"src="https://evil.example"#)
+                && !html.contains("<b>Bold</b>")
+                && html.contains("&lt;img")
+        })
+    });
+}

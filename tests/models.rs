@@ -361,3 +361,62 @@ fn short_or_odd_colours_are_never_dark_surfaces() {
     assert!(!is_dark_surface(&palette, "missing"));
     assert!(is_dark_surface(&palette, "dark"));
 }
+
+#[laravel::test]
+async fn a_language_still_used_by_content_cannot_be_deleted(_: Application) {
+    let locale = async |code: &str| {
+        Locale::query()
+            .filter(Locale::code.eq(code))
+            .first()
+            .await
+            .unwrap()
+            .unwrap()
+    };
+    let page = Page::factory().create().await.unwrap();
+    create!(Translation {
+        translatable_type: MorphType::of::<Page>(),
+        translatable_id: page.id,
+        locale: "fr",
+        key: "title",
+        body: "Bonjour",
+    })
+    .await
+    .unwrap();
+    create!(Slug::factory() {
+        locale: "de",
+        sluggable_type: MorphType::of::<Page>(),
+        sluggable_id: page.id,
+    })
+    .await
+    .unwrap();
+    create!(Mediable::factory() {
+        locale: "es",
+        mediable_type: MorphType::of::<Page>(),
+        mediable_id: page.id,
+    })
+    .await
+    .unwrap();
+
+    for code in ["fr", "de", "es"] {
+        assert!(locale(code).await.delete().await.is_err(), "{code}");
+    }
+
+    assert_eq!(
+        Translation::query()
+            .filter(Translation::locale.eq("fr"))
+            .count()
+            .await
+            .unwrap(),
+        1
+    );
+    assert_eq!(Slug::query().filter(Slug::locale.eq("de")).count().await.unwrap(), 1);
+    assert_eq!(
+        Mediable::query()
+            .filter(Mediable::locale.eq("es"))
+            .count()
+            .await
+            .unwrap(),
+        1
+    );
+    assert!(locale("it").await.delete().await.is_ok());
+}

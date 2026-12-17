@@ -261,3 +261,28 @@ async fn custom_role_abilities_change_and_new_keys_never_clash(app: Application)
         "Editor"
     );
 }
+
+#[laravel::test]
+async fn protected_roles_survive_being_left_out_of_a_save(app: Application) {
+    let admin = user_with(&preset("admin").await).await;
+    let owner = preset("owner").await;
+    let member = preset("member").await;
+    let rows = rows_except(&[owner.id, member.id]).await;
+
+    app.put("/admin/settings/roles")
+        .acting_as(&admin)
+        .json(json!({ "roles": rows }))
+        .await
+        .assert_redirect();
+
+    assert!(Role::find(owner.id).await.unwrap().is_some());
+    assert!(Role::find(member.id).await.unwrap().is_some());
+    assert_eq!(
+        Activity::query()
+            .filter(Activity::event.eq("role.deleted"))
+            .count()
+            .await
+            .unwrap(),
+        0
+    );
+}

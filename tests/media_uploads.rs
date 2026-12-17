@@ -5,6 +5,7 @@ use app::services::media_store::{self, IncomingFile, MediaKind, UploadDetails, U
 use laravel::http::client::Attachment;
 use laravel::model::create;
 use laravel::storage;
+use laravel::stream::TryStreamExt as _;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
@@ -587,4 +588,65 @@ async fn a_heic_photo_is_refused_when_no_converter_works(_: Application) {
     assert!(matches!(refused, Err(UploadError::Heic)));
     assert_eq!(Media::query().count().await.unwrap(), 0);
     processes.assert_ran_where(|process| process.program() == "sips");
+}
+
+#[laravel::test]
+async fn web_pages_are_refused_even_when_named_as_a_picture(app: Application) {
+    let disk = storage::fake("public").unwrap();
+    let editor = staff().await;
+    let page = b"<!doctype html><html><body><script>alert(1)</script></body></html>".to_vec();
+
+    for (bytes, name) in [
+        (page.clone(), "page.html"),
+        (page, "logo.svg"),
+        (b"<img src=x onerror=alert(1)>".to_vec(), "logo.svg"),
+    ] {
+        upload(&app, &editor, Attachment::from_data(bytes, name), &[])
+            .await
+            .assert_invalid(&["file"]);
+    }
+
+    assert_eq!(Media::query().count().await.unwrap(), 0);
+    assert!(disk.all_files("").try_next().await.unwrap().is_none());
+}
+
+const GIF: &[u8] = b"GIF89a\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff!\xf9\x04\x01\x00\x00\x01\x00,\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x01L\x00;";
+
+#[laravel::test]
+async fn a_file_is_stored_under_the_kind_its_bytes_show_not_its_name(app: Application) {
+    let disk = storage::fake("public").unwrap();
+    let editor = staff().await;
+    let disguised = [GIF, b"<?php system($_GET['c']); ?>".as_slice()].concat();
+
+    let (media, _) = uploaded(upload(&app, &editor, Attachment::from_data(disguised, "shell.php"), &[]).await).await;
+
+    assert!(media.source.ends_with(".gif"), "{}", media.source);
+    assert_eq!(media.filename.as_deref(), Some("shell.gif"));
+    assert_eq!(media.mime_type.as_deref(), Some("image/gif"));
+    let mut files = disk.all_files("");
+    while let Some(file) = files.try_next().await.unwrap() {
+        assert!(!file.ends_with(".php"), "{file}");
+    }
+}
+
+#[laravel::test]
+async fn a_web_page_named_as_a_phone_photo_is_refused_without_converting_it(app: Application) {
+    let _disk = storage::fake("public").unwrap();
+    let processes = laravel::process::fake().prevent_stray_processes();
+    let editor = staff().await;
+
+    upload(
+        &app,
+        &editor,
+        Attachment::from_data(
+            b"<!doctype html><html><script>alert(1)</script></html>".to_vec(),
+            "page.heic",
+        ),
+        &[],
+    )
+    .await
+    .assert_invalid_messages(&[("file", "This kind of file can’t be uploaded.")]);
+
+    assert_eq!(Media::query().count().await.unwrap(), 0);
+    processes.assert_nothing_ran();
 }

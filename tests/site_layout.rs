@@ -355,6 +355,27 @@ async fn cookie_consent_shows_the_banner_and_holds_back_custom_code(app: Applica
 }
 
 #[laravel::test]
+async fn analytics_waits_for_cookie_consent(app: Application) {
+    page("Home", json!({})).await;
+    configure(json!({ "google_analytics_id": "G-TEST123", "cookie_consent_enabled": true })).await;
+
+    app.get("/")
+        .await
+        .assert_see_in_order(&[
+            r#"<template data-consent="head">"#,
+            "googletagmanager.com/gtag/js?id=G-TEST123",
+            "</template>",
+        ])
+        .assert_see_html(r#"data-consent-choice="accept""#)
+        .assert_see_html(r#"data-consent-choice="decline""#);
+
+    let body = app.get("/").await.text();
+    let template = body.find(r#"<template data-consent="head">"#).unwrap();
+    assert!(body.find("googletagmanager.com").unwrap() > template);
+    assert_eq!(body.matches("googletagmanager.com/gtag/js").count(), 1);
+}
+
+#[laravel::test]
 async fn the_resolver_reads_menus_stored_as_maps_and_odd_page_ids(_: Application) {
     let slugless = Page::factory()
         .published()

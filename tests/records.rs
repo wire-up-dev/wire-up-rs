@@ -1251,3 +1251,143 @@ async fn site_search_reads_sources_in_any_shape_and_skips_hidden_types(_app: App
     );
     assert!(site_search_query::sources_from(&json!({ "sources": null })).is_empty());
 }
+
+#[laravel::test]
+async fn drafts_and_scheduled_records_stay_off_the_site(app: Application) {
+    let events = record_type("event", "events", "Events", json!([])).await;
+    let live = record_at(&events, "Live fair", json!({}), 2).await;
+    let draft = record_at(&events, "Draft fair", json!({}), 1).await;
+    laravel::model::update!(Record::query().filter(Record::id.eq(draft.id)) { status: ContentStatus::Draft })
+        .await
+        .unwrap();
+    let scheduled = record_at(&events, "Future fair", json!({}), 1).await;
+    laravel::model::update!(Record::query().filter(Record::id.eq(scheduled.id)) {
+        published_at: Some(laravel::now() + 24.hours()),
+    })
+    .await
+    .unwrap();
+    let hidden_page = Page::factory().create().await.unwrap();
+    hidden_page
+        .store_translations(&texts(&[("title", "Fair draft page")]))
+        .await
+        .unwrap();
+    hidden_page.set_slugs().await.unwrap();
+    let find = page("Find").await;
+    find.update_blocks(&[
+        input("search", json!({ "sources": ["pages", events.id.to_string()] })),
+        input(
+            "collection",
+            json!({ "recordTypeId": events.id, "source": "latest", "limit": 10 }),
+        ),
+    ])
+    .await
+    .unwrap();
+
+    app.get("/events/live-fair").await.assert_ok();
+    app.get("/events/future-fair").await.assert_not_found();
+
+    let index = html(&app, "/events").await;
+    assert!(index.contains("Live fair"));
+    assert!(!index.contains("Draft fair") && !index.contains("Future fair"));
+
+    assert_eq!(
+        ids(&record_collection_query::resolve(
+            &json!({ "recordTypeId": events.id, "source": "latest", "limit": 10 }),
+            None
+        )
+        .await
+        .unwrap()),
+        [live.id]
+    );
+    let neighbours = record_neighbour_query::for_record(&live, false).await.unwrap();
+    assert!(neighbours.previous.is_none() && neighbours.next.is_none());
+
+    let found = html(&app, "/find?search=fair").await;
+    let collection = chunks(&found, "collection").concat();
+    assert!(collection.contains("Live fair"));
+    assert!(!collection.contains("Draft fair") && !collection.contains("Future fair"));
+    let results = chunks(&found, "search").concat();
+    assert!(results.contains("Live fair"));
+    assert!(
+        !results.contains("Draft fair") && !results.contains("Future fair") && !results.contains("Fair draft page")
+    );
+}
+
+#[laravel::test]
+async fn a_record_is_only_shown_in_the_languages_it_is_live_in(app: Application) {
+    laravel::model::update!(app::models::Locale::query().filter(app::models::Locale::code.eq("fr")) { active: true })
+        .await
+        .unwrap();
+    let events = record_type("event", "events", "Events", json!([])).await;
+    let mut english = record(&events, "Live", json!({})).await;
+    laravel::model::update!(english {
+        metadata: Some(json!({ "published_locales": ["en"] }))
+    })
+    .await
+    .unwrap();
+    let mut both = record(&events, "Both", json!({})).await;
+    laravel::model::update!(both {
+        metadata: Some(json!({ "published_locales": ["en", "fr"] }))
+    })
+    .await
+    .unwrap();
+
+    app.get("/events/live").await.assert_ok();
+    app.get("/fr/events/live").await.assert_not_found();
+    app.get("/fr/events/both").await.assert_ok();
+}
+
+#[laravel::test]
+async fn hidden_records_and_private_files_stay_off_public_record_pages(app: Application) {
+    let internal = RecordType::factory()
+        .state(|record_type, _| record_type.key("supplier").slug_prefix("suppliers").admin_only(true))
+        .create()
+        .await
+        .unwrap();
+    let supplier = record(&internal, "Secret Supplier", json!({})).await;
+    let fields = json!([
+        { "key": "supplier", "type": "relationship", "record_type": "supplier", "placement": "main", "label": { "en": "Supplier" } },
+        { "key": "files", "type": "document", "placement": "main", "label": { "en": "Files" } },
+    ]);
+    let products = record_type("product", "products", "Products", fields).await;
+    let mug = record(&products, "Mug", json!({ "supplier": [supplier.id] })).await;
+    let mut contract = media("document", "private/contract.pdf", None, None).await;
+    laravel::model::update!(contract { is_private: true }).await.unwrap();
+    attach_media(&mug, "files", &contract, None, 0).await;
+    let field = products
+        .field_list()
+        .into_iter()
+        .find(|field| app::models::field_key(field) == "supplier")
+        .unwrap();
+
+    assert!(mug.linked_records(&field, true).await.unwrap().is_empty());
+    assert_eq!(ids(&mug.linked_records(&field, false).await.unwrap()), [supplier.id]);
+
+    let body = html(&app, "/products/mug").await;
+    assert!(body.contains("Mug"));
+    assert!(!body.contains("Secret Supplier"));
+    assert!(!body.contains("contract.pdf"));
+}
+
+#[laravel::test]
+async fn members_only_records_are_searchable_by_members_alone(app: Application) {
+    let events = record_type("event", "events", "Events", json!([])).await;
+    record(&events, "Open fair", json!({})).await;
+    let mut lounge = record(&events, "Lounge fair", json!({})).await;
+    laravel::model::update!(lounge {
+        metadata: Some(json!({ "members_only": true }))
+    })
+    .await
+    .unwrap();
+    let find = page("Find").await;
+    find.update_blocks(&[input("search", json!({ "sources": [events.id.to_string()] }))])
+        .await
+        .unwrap();
+    let member = app::models::User::factory().create().await.unwrap();
+
+    let guest = html(&app, "/find?search=fair").await;
+    assert!(guest.contains("Open fair") && !guest.contains("Lounge fair"));
+
+    let signed_in = app.get("/find?search=fair").acting_as(&member).await.text();
+    assert!(signed_in.contains("Open fair") && signed_in.contains("Lounge fair"));
+}

@@ -373,3 +373,15 @@ fn query_strings_are_decoded_like_a_form() {
         ]
     );
 }
+
+#[laravel::test]
+async fn a_preview_link_only_opens_the_page_it_was_made_for(app: Application) {
+    let draft = page("Draft plan", ContentStatus::Draft, json!({})).await;
+    page("Secret plan", ContentStatus::Draft, json!({})).await;
+    let url = page_preview_url(&draft, None).await.unwrap();
+
+    app.get(path_of(&url)).await.assert_ok();
+    app.get(path_of(&url.replace("/draft-plan?", "/secret-plan?")))
+        .await
+        .assert_not_found();
+}

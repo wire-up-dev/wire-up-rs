@@ -456,3 +456,36 @@ async fn backgrounds_are_found_by_id_or_source(_app: Application) {
         Value::Null
     );
 }
+
+#[laravel::test]
+async fn a_page_save_without_a_media_section_keeps_the_share_image(app: Application) {
+    let editor = editor().await;
+    let page = titled_page("About").await;
+    let cover = media("image", "cover.jpg").await;
+    app.put(format!("/admin/pages/{}", page.id))
+        .json(
+            page_form(
+                &page,
+                json!({ "og_image": { "en": [{ "id": cover.id }] } }),
+                Value::Null,
+            )
+            .await,
+        )
+        .acting_as(&editor)
+        .await
+        .assert_redirect();
+
+    let page = Page::find(page.id).await.unwrap().unwrap();
+    let mut form = page_form(&page, Value::Null, Value::Null).await;
+    form.as_object_mut().unwrap().remove("media");
+    form["status"] = json!("published");
+    app.put(format!("/admin/pages/{}", page.id))
+        .json(form)
+        .acting_as(&editor)
+        .await
+        .assert_redirect();
+
+    let rows = page.mediable_rows().await.unwrap();
+    assert_eq!(attached(&rows, "og_image").len(), 1);
+    assert_eq!(attached(&rows, "og_image")[0].0, cover.id);
+}

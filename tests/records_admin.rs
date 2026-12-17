@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use app::models::behaviours::Content;
 use app::models::{
-    Activity, Block, Category, ContentStatus, HasCategories, HasSlugs, HasTranslations, Media, Mediable,
+    Activity, Block, Category, ContentStatus, HasCategories, HasPublishing, HasSlugs, HasTranslations, Media, Mediable,
     PublishingStatus, Record, RecordType, Role, Translation, User,
 };
 use app::services::content_actions;
@@ -1211,4 +1211,146 @@ async fn a_preview_in_another_language_borrows_the_existing_title_row(app: Appli
         .assert_ok()
         .assert_see("<title>Chaise");
     assert_eq!(chair.translation("title").await.unwrap(), "Chair");
+}
+
+#[laravel::test]
+async fn adding_records_to_a_category_keeps_a_scheduled_one_scheduled(app: Application) {
+    let products = record_type("products", false, json!([])).await;
+    let editor = user_with("editor").await;
+    let mut soon = record(&products, "Soon", json!({})).await;
+    let launch = laravel::now() + 7.days();
+    update!(soon {
+        published_at: launch.clone()
+    })
+    .await
+    .unwrap();
+    let category = Category::factory().create().await.unwrap();
+
+    app.post("/admin/records/products/bulk")
+        .json(json!({ "action": "category", "ids": [soon.id], "category_id": category.id }))
+        .acting_as(&editor)
+        .await
+        .assert_redirect();
+
+    let soon = Record::find(soon.id).await.unwrap().unwrap();
+    assert_eq!(soon.computed_status(), PublishingStatus::Scheduled);
+    assert_eq!(
+        soon.published_at.map(|at| at.as_second()),
+        Some(launch.timestamp().as_second())
+    );
+    assert_eq!(soon.category_ids().await.unwrap(), vec![category.id]);
+}
+
+#[laravel::test]
+async fn the_records_list_shows_only_its_own_type(app: Application) {
+    let products = record_type("products", false, product_fields()).await;
+    let posts = record_type("posts", false, json!([])).await;
+    let editor = user_with("editor").await;
+    record(&products, "Mine", json!({})).await;
+    record(&posts, "Theirs", json!({})).await;
+
+    app.get("/admin/records/products")
+        .acting_as(&editor)
+        .await
+        .assert_inertia()
+        .has_count("records.data", 1)
+        .equals("records.data.0.title", "Mine");
+    app.get("/admin/records/products?q=Theirs")
+        .acting_as(&editor)
+        .await
+        .assert_inertia()
+        .has_count("records.data", 0);
+}
+
+#[laravel::test]
+async fn saving_a_record_keeps_a_typed_seo_title_its_slug_prefix_and_its_layout(app: Application) {
+    let shop = shop_type().await;
+    let editor = user_with("editor").await;
+    let mut shoe = record(&shop, "Shoe", json!({ "subtitle": { "en": "Old" } })).await;
+    update!(shoe {
+        metadata: Some(json!({ "members_only": true, "custom": "keep" }))
+    })
+    .await
+    .unwrap();
+    let shoe = Record::find(shoe.id).await.unwrap().unwrap();
+    let mut form = editor_form(&shoe, json!({ "subtitle": { "en": "Fall Sneakers" } })).await;
+    form["title"] = json!({ "en": "Custom SEO Title" });
+    form["slugs"] = json!({ "en": "slugged" });
+    form["status"] = json!("published");
+    form["published_locales"] = json!(["en"]);
+    form["members_only"] = json!(true);
+    form["layout"] = json!({ "hideHeader": false, "hideFooter": true });
+
+    app.put(format!("/admin/records/shop/{}", shoe.id))
+        .json(form)
+        .from(&format!("/admin/records/shop/{}/edit", shoe.id))
+        .acting_as(&editor)
+        .await
+        .assert_redirect_back_without_errors();
+
+    let shoe = Record::find(shoe.id).await.unwrap().unwrap();
+    assert_eq!(shoe.translation("title").await.unwrap(), "Custom SEO Title");
+    assert_eq!(shoe.slug().await.unwrap(), "slugged");
+    let metadata = shoe.metadata.clone().unwrap();
+    assert_eq!(metadata["members_only"], true);
+    assert_eq!(metadata["layout"]["hideFooter"], true);
+    assert_eq!(metadata["custom"], "keep");
+    app.get("/admin/records/shop")
+        .acting_as(&editor)
+        .await
+        .assert_inertia()
+        .equals("records.data.0.url", "/shop/slugged");
+}
+
+#[laravel::test]
+async fn emptying_the_stock_field_stops_tracking_stock(app: Application) {
+    let shop = shop_type().await;
+    let editor = user_with("editor").await;
+    let mut chair = record(&shop, "Chair", json!({ "subtitle": { "en": "Oak" } })).await;
+    update!(chair { stock: Some(4) }).await.unwrap();
+    let mut form = editor_form(&chair, json!({ "subtitle": { "en": "Oak" } })).await;
+    form["loaded_stock"] = json!(4);
+
+    app.put(format!("/admin/records/shop/{}", chair.id))
+        .json(form)
+        .from(&format!("/admin/records/shop/{}/edit", chair.id))
+        .acting_as(&editor)
+        .await
+        .assert_redirect_back_without_errors();
+
+    assert_eq!(Record::find(chair.id).await.unwrap().unwrap().stock, None);
+}
+
+#[laravel::test]
+async fn every_record_save_checks_the_edit_and_category_abilities_again(app: Application) {
+    let shop = shop_type().await;
+    let mut role = create!(Role::factory() {
+        key: "shop-editor",
+        name: "Shop editor",
+        abilities: laravel::db::Json(vec!["records.shop.view".to_owned(), "records.shop.edit".to_owned()]),
+    })
+    .await
+    .unwrap();
+    let clerk = create!(User::factory().role(&role) {}).await.unwrap();
+    let chair = record(&shop, "Chair", json!({ "subtitle": { "en": "Oak" } })).await;
+    let mut form = editor_form(&chair, json!({ "subtitle": { "en": "Oak" } })).await;
+    form["new_categories"] = json!(["Sneaky"]);
+
+    app.put(format!("/admin/records/shop/{}", chair.id))
+        .json(form.clone())
+        .acting_as(&clerk)
+        .await
+        .assert_invalid_messages(&[("categories", "You don’t have permission to create categories.")]);
+    assert_eq!(Category::query().count().await.unwrap(), 0);
+
+    update!(role {
+        abilities: laravel::db::Json(vec!["records.shop.view".to_owned()])
+    })
+    .await
+    .unwrap();
+    app.put(format!("/admin/records/shop/{}", chair.id))
+        .json(form)
+        .acting_as(&clerk)
+        .await
+        .assert_forbidden();
 }

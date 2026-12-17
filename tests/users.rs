@@ -547,3 +547,34 @@ async fn the_invite_and_edit_forms_check_fields_live_without_saving(app: Applica
 
     assert!(hash::check("password", &User::find(editor.id).await.unwrap().unwrap().password).await);
 }
+
+#[laravel::test]
+async fn the_developer_role_is_never_handed_out_but_a_developer_keeps_it(app: Application) {
+    let owner = user_with("owner", "Olive").await;
+    let developer = user_with("developer", "Dev").await;
+    let developer_role = role_id("developer").await;
+
+    app.get(format!("/admin/users/{}/edit", owner.id))
+        .acting_as(&developer)
+        .await
+        .assert_inertia()
+        .satisfies::<Vec<serde_json::Value>>("roles", |roles| roles.iter().all(|role| role["id"] != developer_role));
+    app.put(format!("/admin/users/{}", owner.id))
+        .acting_as(&developer)
+        .json(json!({ "name": "Olive", "email": owner.email, "role_id": developer_role, "active": true }))
+        .await
+        .assert_invalid(&["role_id"]);
+    assert_eq!(
+        User::find(owner.id).await.unwrap().unwrap().role_id,
+        Some(role_id("owner").await)
+    );
+
+    app.put(format!("/admin/users/{}", developer.id))
+        .acting_as(&developer)
+        .json(json!({ "name": "Dev Renamed", "email": developer.email, "role_id": developer_role, "active": true }))
+        .await
+        .assert_redirect();
+    let kept = User::find(developer.id).await.unwrap().unwrap();
+    assert_eq!(kept.name, "Dev Renamed");
+    assert_eq!(kept.role_id, Some(developer_role));
+}

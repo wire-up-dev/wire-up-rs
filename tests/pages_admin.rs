@@ -439,3 +439,53 @@ async fn the_pages_list_offers_languages_and_filters_published_pages(app: Applic
         .assert_inertia()
         .has_count("pages.data", 0);
 }
+
+#[laravel::test]
+async fn bulk_unpublish_turns_scheduled_pages_into_drafts_and_categories_leave_status_alone(app: Application) {
+    let editor = user_with("editor").await;
+    let draft = titled("Draft").await;
+    let mut live = titled("Live").await;
+    let went_live = laravel::now() - 1.days();
+    update!(live {
+        status: ContentStatus::Published,
+        published_at: went_live.clone()
+    })
+    .await
+    .unwrap();
+    let mut scheduled = titled("Soon").await;
+    update!(scheduled {
+        status: ContentStatus::Published,
+        published_at: laravel::now() + 1.days()
+    })
+    .await
+    .unwrap();
+    let news = category("News").await;
+
+    let added = app
+        .post("/admin/pages/bulk")
+        .json(json!({ "action": "category", "ids": [draft.id, live.id], "category_id": news.id }))
+        .acting_as(&editor)
+        .await;
+    assert_eq!(toast(&added).0, "2 pages added to News.");
+    let live = Page::find(live.id).await.unwrap().unwrap();
+    assert_eq!(live.status, ContentStatus::Published);
+    assert_eq!(
+        live.published_at.map(|at| at.as_second()),
+        Some(went_live.timestamp().as_second())
+    );
+    assert_eq!(
+        Page::find(draft.id).await.unwrap().unwrap().status,
+        ContentStatus::Draft
+    );
+
+    let unpublished = app
+        .post("/admin/pages/bulk")
+        .json(json!({ "action": "unpublish", "ids": [live.id, scheduled.id] }))
+        .acting_as(&editor)
+        .await;
+    assert_eq!(toast(&unpublished).0, "2 pages unpublished.");
+    let scheduled = Page::find(scheduled.id).await.unwrap().unwrap();
+    assert_eq!(scheduled.status, ContentStatus::Draft);
+    assert!(scheduled.published_at.is_none());
+    assert_eq!(Page::find(live.id).await.unwrap().unwrap().status, ContentStatus::Draft);
+}

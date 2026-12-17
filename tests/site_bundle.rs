@@ -1531,3 +1531,22 @@ async fn the_import_command_can_be_declined_and_defaults_to_the_first_user(app: 
     .assert_successful();
     assert_eq!(Page::find(500).await.unwrap().unwrap().created_by, Some(chosen.id));
 }
+
+#[test]
+fn a_site_bundle_never_carries_accounts_or_other_per_install_tables() {
+    for table in [
+        "users",
+        "roles",
+        "sessions",
+        "submissions",
+        "migrations",
+        "revisions",
+        "password_reset_tokens",
+        "personal_access_tokens",
+        "jobs",
+        "failed_jobs",
+        "cache",
+    ] {
+        assert!(!TABLES.contains(&table), "{table}");
+    }
+}

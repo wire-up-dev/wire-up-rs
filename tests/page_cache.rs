@@ -305,3 +305,27 @@ async fn copies_saved_outside_a_visit_keep_their_headers_and_skip_broken_bodies(
     );
     assert!(page_cache::get("unscheduled").await.unwrap().is_none());
 }
+
+fn csrf_of(body: &str) -> String {
+    let start = body.find(r#"<meta name="pan" content=""#).unwrap() + r#"<meta name="pan" content=""#.len();
+    body[start..start + body[start..].find('"').unwrap()].to_owned()
+}
+
+#[laravel::test]
+async fn a_saved_copy_carries_each_visitors_own_form_token(app: Application) {
+    cached_page("Cached Test Page").await;
+
+    let first = app.get("/cached-test-page").await;
+    first.assert_header("x-page-cache", "miss");
+    let first_token = csrf_of(&first.text());
+
+    let second = app.get("/cached-test-page").await;
+    second.assert_header("x-page-cache", "hit");
+    let body = second.text();
+    let second_token = csrf_of(&body);
+
+    assert!(!first_token.is_empty() && !second_token.is_empty());
+    assert_ne!(first_token, second_token);
+    assert!(!body.contains(&first_token));
+    assert!(!body.contains("__page_cache_csrf_token__"));
+}

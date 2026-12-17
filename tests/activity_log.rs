@@ -419,3 +419,28 @@ async fn entries_take_the_request_details_and_never_fail_the_caller(_app: Applic
     entry(ActivityEvent::PageCreated).record().await;
     assert_eq!(logs.lines_containing("unable to record an activity entry").len(), 1);
 }
+
+#[laravel::test]
+async fn settings_changes_log_which_keys_changed_never_their_values(_: Application) {
+    let values = || {
+        [
+            ("site_name".to_owned(), json!("Wire Up")),
+            ("mail_password".to_owned(), json!("hunter2-secret")),
+        ]
+    };
+
+    settings::update(values()).await.unwrap();
+    settings::update(values()).await.unwrap();
+
+    let logged = Activity::query()
+        .filter(Activity::event.eq("settings.updated"))
+        .get()
+        .await
+        .unwrap();
+    assert_eq!(logged.len(), 1);
+    let properties = logged[0].properties.clone().unwrap();
+    let mut keys: Vec<String> = serde_json::from_value(properties["keys"].clone()).unwrap();
+    keys.sort();
+    assert_eq!(keys, ["mail_password", "site_name"]);
+    assert!(!serde_json::to_string(&logged[0]).unwrap().contains("hunter2"));
+}

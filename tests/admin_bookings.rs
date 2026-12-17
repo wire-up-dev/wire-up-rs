@@ -886,3 +886,27 @@ async fn a_booking_cancelled_in_the_meantime_cannot_be_moved(app: Application) {
     assert_eq!(kept.status, BookingStatus::Cancelled);
     assert_eq!(kept.starts_at, at("2026-11-18 10:00"));
 }
+
+#[laravel::test]
+async fn admin_search_leaves_bookings_out_until_used_and_from_roles_without_access(app: Application) {
+    open_booking_hours().await;
+    let owner = owner().await;
+
+    let before: Value = app.get("/admin/search?q=book").acting_as(&owner).await.json();
+    assert!(!before.to_string().contains("/admin/bookings"));
+    let hours: Value = app.get("/admin/search?q=availability").acting_as(&owner).await.json();
+    assert!(!hours.to_string().contains("/admin/settings/bookings"));
+
+    bookable_service().await;
+    booking("Grace Hopper", "2026-12-20 10:00").await;
+
+    let found: Value = app.get("/admin/search?q=grace").acting_as(&owner).await.json();
+    assert!(found.to_string().contains("Grace Hopper"));
+    let hidden: Value = app
+        .get("/admin/search?q=grace")
+        .acting_as(&user_with(&["pages.view"]).await)
+        .await
+        .json();
+    assert!(!hidden.to_string().contains("Grace Hopper"));
+    assert!(!hidden.to_string().contains("/admin/bookings"));
+}

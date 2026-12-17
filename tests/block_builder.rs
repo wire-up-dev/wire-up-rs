@@ -430,3 +430,35 @@ async fn block_sources_search_list_and_copy_by_staff_access(app: Application) {
         .await
         .assert_json_path("groups.0.heading", "Events");
 }
+
+#[laravel::test]
+async fn blocks_cannot_be_copied_from_pages_the_viewer_may_not_open(app: Application) {
+    let role = create!(Role::factory() {
+        key: "inbox-only",
+        name: "Inbox only",
+        abilities: laravel::db::Json(vec!["inbox.view".to_owned()]),
+    })
+    .await
+    .unwrap();
+    let reader = create!(User::factory().role(&role) {}).await.unwrap();
+    let source = page_with(
+        "Welcome",
+        &[block("rich-text", json!({ "body": { "en": "<p>Private</p>" } }))],
+    )
+    .await;
+    let block_id = source.block_entries().await.unwrap()[0].id;
+
+    app.get(format!("/admin/block-sources/page/{}", source.id))
+        .acting_as(&reader)
+        .await
+        .assert_status(404);
+    app.get(format!("/admin/blocks/{block_id}"))
+        .acting_as(&reader)
+        .await
+        .assert_status(404);
+
+    app.get(format!("/admin/blocks/{block_id}"))
+        .acting_as(&user_with("editor").await)
+        .await
+        .assert_ok();
+}

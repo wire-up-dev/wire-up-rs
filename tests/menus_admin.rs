@@ -293,3 +293,38 @@ async fn the_register_page_is_offered_once_sign_ups_are_open(app: Application) {
             ]),
         );
 }
+
+#[laravel::test]
+async fn menu_links_must_be_a_url_a_path_or_an_anchor(app: Application) {
+    let editor = user_with_abilities(&["settings.view", "settings.edit"]).await;
+    let message = "Enter a full URL (https://…), a path (/about), or an anchor link (#contact).";
+
+    app.put("/admin/settings/menus")
+        .acting_as(&editor)
+        .from("/admin/settings/menus")
+        .json(json!({
+            "menus": [
+                { "key": "header", "name": "Header", "display": {}, "items": { "en": [
+                    item(json!({ "label": "Script", "type": "link", "url": "javascript:alert(1)" })),
+                    item(json!({ "label": "Word", "type": "link", "url": "contact" })),
+                    item(json!({ "label": "Space", "type": "link", "url": "/foo bar" })),
+                    item(json!({ "label": "Data", "type": "link", "url": "data:text/html,hi" })),
+                    item(json!({ "label": "Fine", "type": "link", "url": "https://wire-up.dev" })),
+                    item(json!({ "label": "Path", "type": "link", "url": "/about" })),
+                    item(json!({ "label": "Anchor", "type": "link", "url": "#contact" })),
+                ] } },
+            ]
+        }))
+        .await
+        .assert_invalid_messages(&[
+            ("menus.0.items.en.0.url", message),
+            ("menus.0.items.en.1.url", message),
+            ("menus.0.items.en.2.url", message),
+            ("menus.0.items.en.3.url", message),
+        ])
+        .assert_valid(&[
+            "menus.0.items.en.4.url",
+            "menus.0.items.en.5.url",
+            "menus.0.items.en.6.url",
+        ]);
+}

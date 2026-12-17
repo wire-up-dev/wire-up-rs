@@ -6,6 +6,7 @@ use app::services::{settings, two_factor};
 use laravel::http::client::Attachment;
 use laravel::model::create;
 use laravel::storage;
+use laravel::stream::TryStreamExt as _;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 use totp_rs::{Builder, Secret};
@@ -306,4 +307,44 @@ async fn staff_without_the_mcp_ability_see_no_tokens(app: Application) {
         .await
         .assert_inertia()
         .equals("tokens", Value::Null);
+}
+
+#[laravel::test]
+async fn the_profile_photo_must_be_a_picture_and_stays_when_none_is_sent(app: Application) {
+    let disk = storage::fake("public").unwrap();
+    let owner = owner().await;
+
+    app.post("/admin/account")
+        .acting_as(&owner)
+        .from("/admin/account")
+        .attach(
+            "photo",
+            Attachment::from_data(b"%PDF-1.4 not a picture".to_vec(), "me.png"),
+        )
+        .form([("name", "Owner"), ("email", owner.email.as_str())])
+        .await
+        .assert_invalid(&["photo"]);
+    assert!(fresh(&owner).await.photo.is_none());
+    assert!(disk.all_files("users").try_next().await.unwrap().is_none());
+
+    app.post("/admin/account")
+        .acting_as(&owner)
+        .from("/admin/account")
+        .attach("photo", Attachment::from_data(PNG.to_vec(), "me.png"))
+        .form([("name", "Owner"), ("email", owner.email.as_str())])
+        .await
+        .assert_redirect_to("/admin/account");
+    let photo = fresh(&owner).await.photo.unwrap();
+
+    app.post("/admin/account")
+        .acting_as(&owner)
+        .from("/admin/account")
+        .form([("name", "Renamed"), ("email", owner.email.as_str())])
+        .await
+        .assert_redirect_to("/admin/account");
+
+    let kept = fresh(&owner).await;
+    assert_eq!(kept.name, "Renamed");
+    assert_eq!(kept.photo.as_deref(), Some(photo.as_str()));
+    disk.assert_exists(&photo).await;
 }
