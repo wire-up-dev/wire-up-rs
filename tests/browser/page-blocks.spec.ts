@@ -4,6 +4,7 @@ import {
     blockCards,
     collectErrors,
     createPage,
+    publishPage,
     savePage,
     storedBlocks,
     translatedField,
@@ -111,5 +112,28 @@ test('a duplicated block gets fresh ids and edits to it leave the original alone
     await expect(blockCards(page).nth(0).getByText('Original question', { exact: true })).toBeVisible();
     await expect(blockCards(page).nth(1).getByText('Copied question', { exact: true })).toBeVisible();
 
+    expect(errors).toEqual([]);
+});
+
+test('published blocks are spaced by the default block gap', async ({ page }) => {
+    const errors = collectErrors(page);
+
+    await createPage(page, uniqueTitle('Block spacing'));
+    for (const text of ['First section', 'Second section']) {
+        await addBlock(page, 'Rich Text');
+        await translatedField(blockCards(page).last(), 'Text').locator('[contenteditable="true"]').fill(text);
+    }
+    const path = await publishPage(page);
+
+    await page.goto(path);
+    const article = page.locator('main article');
+    const blocks = article.locator(':scope > [data-block]');
+    await expect(blocks).toHaveCount(2);
+
+    expect(await article.evaluate((element) => getComputedStyle(element).rowGap)).toBe('64px');
+    expect(await article.evaluate((element) => getComputedStyle(element).marginBottom)).toBe('128px');
+    const first = await blocks.nth(0).boundingBox();
+    const second = await blocks.nth(1).boundingBox();
+    expect(Math.round(second!.y - (first!.y + first!.height))).toBe(64);
     expect(errors).toEqual([]);
 });

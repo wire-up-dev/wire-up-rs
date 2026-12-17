@@ -3,6 +3,7 @@
 @source '../views/site';
 @source '../views/auth';
 @source '../js/booking';
+@source '../../src';
 
 @custom-variant dark (&:where(.dark, .dark *));
 
