@@ -1193,3 +1193,60 @@ async fn mailchimp_subscribes_straight_away_when_confirmation_is_off(app: Applic
             .is_ok_and(|body| body["status_if_new"] == "subscribed")
     });
 }
+
+fn form_html(html: &str) -> &str {
+    let start = html.find("<form").unwrap();
+    let end = html[start..].find("</form>").unwrap();
+
+    &html[start..start + end]
+}
+
+fn in_order(html: &str, labels: &[&str]) -> bool {
+    let mut from = 0;
+    labels
+        .iter()
+        .all(|label| match html[from..].find(&format!(">{label}")) {
+            Some(found) => {
+                from += found + 1;
+                true
+            }
+            None => false,
+        })
+}
+
+#[laravel::test]
+async fn split_forms_fill_each_column_by_the_fields_choice(app: Application) {
+    let mut content = app::blocks::BlockType::ContactForm.default_content();
+    content["layout"] = json!("split");
+    content["fields"]["name"]["column"] = json!("left");
+    content["fields"]["email"]["column"] = json!("right");
+    content["fields"]["message"]["column"] = json!("left");
+    page_with("contact-form", content).await;
+
+    let html = app.get("/contact").await.assert_ok().text();
+
+    assert!(
+        in_order(form_html(&html), &["Name", "Message", "Email"]),
+        "{}",
+        form_html(&html)
+    );
+    assert!(!in_order(form_html(&html), &["Name", "Email", "Message"]));
+}
+
+#[laravel::test]
+async fn a_custom_field_can_come_before_the_built_in_ones(app: Application) {
+    let mut content = app::blocks::BlockType::ContactForm.default_content();
+    content["fieldOrder"] = json!(["ref", "name", "email", "message"]);
+    content["customFields"] = json!([
+        { "id": "ref", "label": { "en": "Reference code" }, "type": "text", "required": false, "options": "" },
+    ]);
+    page_with("contact-form", content).await;
+
+    let html = app.get("/contact").await.assert_ok().text();
+
+    assert!(
+        in_order(form_html(&html), &["Reference code", "Name", "Email", "Message"]),
+        "{}",
+        form_html(&html)
+    );
+}

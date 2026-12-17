@@ -473,3 +473,62 @@ async fn logout_items_post_a_form_with_the_csrf_token_in_the_header_and_sidebars
         assert!(form.contains(r#"name="_token""#), "{form}");
     }
 }
+
+fn sidebar_html(html: &str) -> &str {
+    let start = html.find("<aside data-site-sidebar").expect("sidebar");
+    let end = html[start..].find("</aside>").unwrap();
+
+    &html[start..start + end]
+}
+
+#[laravel::test]
+async fn a_sidebar_follows_its_menus_display_settings(app: Application) {
+    page("Home", json!({})).await;
+    page("Handbook", json!({ "sidebar": { "menus": ["docs-nav"] } })).await;
+    configure(json!({ "menus": [{
+        "key": "docs-nav",
+        "display": { "background": false, "position": "right", "sticky": true, "mobile": "hide" },
+        "items": { "en": [
+            { "type": "link", "appearance": "link", "target": "_self", "label": "Installation", "url": "https://example.com/install", "icon": "home", "badge": "New", "badgeColor": "green" },
+        ] },
+    }] }))
+    .await;
+
+    let html = app.get("/handbook").await.assert_ok().text();
+    let sidebar = sidebar_html(&html);
+
+    assert!(sidebar.contains("Installation"));
+    assert!(sidebar.contains(r#"href="https://example.com/install""#));
+    assert!(sidebar.contains("New"));
+    assert!(sidebar.contains("md:sticky"));
+    assert!(sidebar.contains("hidden md:block"));
+    assert!(!sidebar.contains("bg-(--wire-card-bg)"));
+    assert!(!sidebar.contains("md:hidden"));
+    assert!(html.contains(r#"<main class="flex-1 flex flex-col">"#));
+}
+
+#[laravel::test]
+async fn a_sidebar_marks_the_current_page_and_stacks_links_on_phones(app: Application) {
+    page("Home", json!({})).await;
+    let handbook = page("Handbook", json!({ "sidebar": { "menus": ["docs-nav"] } })).await;
+    configure(json!({ "menus": [{
+        "key": "docs-nav",
+        "display": { "background": true, "position": "left", "sticky": false, "mobile": "collapse" },
+        "items": { "en": [
+            { "type": "page", "appearance": "link", "target": "_self", "label": "This page", "page_id": handbook.id },
+            { "type": "link", "appearance": "link", "target": "_self", "label": "Installation", "url": "https://example.com/install" },
+        ] },
+    }] }))
+    .await;
+
+    let html = app.get("/handbook").await.assert_ok().text();
+    let sidebar = sidebar_html(&html);
+
+    assert!(sidebar.contains(r#"aria-current="page""#));
+    let phones = &sidebar[sidebar
+        .find(r#"<nav class="flex flex-wrap items-center gap-x-6 gap-y-2 md:hidden"#)
+        .expect("phone nav")..];
+    assert!(phones.contains("Installation"));
+    assert!(phones.contains(r#"aria-current="page""#));
+    assert!(sidebar.contains("bg-(--wire-card-bg)"));
+}

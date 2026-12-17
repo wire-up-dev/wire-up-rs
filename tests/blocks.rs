@@ -555,3 +555,275 @@ async fn only_pages_with_a_code_block_load_the_highlighter(_: Application) {
             .has_code
     );
 }
+
+fn chunks(html: &str, block_type: &str) -> Vec<String> {
+    html.split(&format!(r#"data-block="{block_type}""#))
+        .skip(1)
+        .map(|chunk| chunk.split("data-block=").next().unwrap_or_default().to_owned())
+        .collect()
+}
+
+#[laravel::test]
+async fn headings_in_body_copy_and_code_blocks_render_as_written(app: Application) {
+    let html = render(
+        &app,
+        vec![
+            input(
+                "rich-text",
+                json!({ "body": { "en": "<h2>A section inside the copy</h2><p>Body copy.</p>" } }),
+            ),
+            input(
+                "code",
+                json!({ "code": "<?php\necho 'hi <script>';", "language": "php", "filename": "app/Demo.php", "wrap": false }),
+            ),
+        ],
+    )
+    .await;
+
+    assert!(html.contains("<h2>A section inside the copy</h2>"));
+    assert!(html.contains("wire-prose"));
+    let code = &chunks(&html, "code")[0];
+    assert!(code.contains(r#"class="language-php""#));
+    assert!(code.contains("data-highlight"));
+    assert!(code.contains("app/Demo.php"));
+    assert!(code.contains("&lt;?php"));
+    assert!(code.contains("&lt;script&gt;"));
+    assert!(!code.contains("<script>"));
+    assert!(code.contains("Copy"));
+}
+
+#[laravel::test]
+async fn heroes_without_images_or_working_buttons_render_cleanly(app: Application) {
+    let html = render(
+        &app,
+        vec![
+            input(
+                "hero",
+                json!({
+                    "heading": { "en": "Imageless hero" },
+                    "anchor": "contact",
+                    "ctaPrimary": { "enabled": false, "text": { "en": "Hidden cta" }, "link": { "type": "anchor", "value": "x" } },
+                    "ctaSecondary": { "enabled": true, "text": { "en": "Linkless cta" }, "link": { "type": "url", "value": "" } },
+                }),
+            ),
+            input("text-image", json!({ "body": { "en": "<p>Just words</p>" } })),
+        ],
+    )
+    .await;
+
+    let wrapper = chunks(&html, "hero")[0].split_once('>').unwrap().0.to_owned();
+    assert!(wrapper.contains(r#"id="contact""#), "{wrapper}");
+    assert!(html.contains("Imageless hero"));
+    assert!(html.contains("Just words"));
+    let blocks = format!("{}{}", chunks(&html, "hero")[0], chunks(&html, "text-image")[0]);
+    assert!(!blocks.contains("<img"));
+    assert!(!blocks.contains("background-image:url("));
+    assert!(!html.contains("Hidden cta"));
+    assert!(!html.contains("Linkless cta"));
+}
+
+#[laravel::test]
+async fn a_boxed_hero_shows_its_image_inline(app: Application) {
+    let html = render(
+        &app,
+        vec![input(
+            "hero",
+            json!({
+                "heading": { "en": "Boxed hero" },
+                "width": "container",
+                "height": "auto",
+                "background": { "type": "image", "image": { "source": "uploads/box.jpg", "crop": [], "metadata": { "alt": "Boxed art" } } },
+            }),
+        )],
+    )
+    .await;
+
+    let hero = &chunks(&html, "hero")[0];
+    assert!(hero.contains("<img"));
+    assert!(hero.contains(r#"alt="Boxed art""#));
+    assert!(hero.contains("max-w-(--wire-container) my-12"));
+}
+
+#[laravel::test]
+async fn heroes_and_photos_serve_separate_phone_crops(app: Application) {
+    let html = render(
+        &app,
+        vec![
+            input(
+                "hero",
+                json!({
+                    "heading": { "en": "Responsive hero" },
+                    "height": "screen",
+                    "background": { "type": "image", "image": {
+                        "source": "uploads/hero.jpg",
+                        "crop": {
+                            "desktop": { "crop_w": 1920, "crop_h": 1080, "crop_x": 0, "crop_y": 0 },
+                            "mobile": { "crop_w": 1080, "crop_h": 1350, "crop_x": 5, "crop_y": 10 },
+                        },
+                    } },
+                }),
+            ),
+            input(
+                "photo",
+                json!({ "image": { "source": "media/p.jpg", "crop": {
+                    "desktop": { "crop_w": 1600, "crop_h": 900, "crop_x": 0, "crop_y": 0 },
+                    "mobile": { "crop_w": 800, "crop_h": 1000, "crop_x": 10, "crop_y": 20 },
+                } } }),
+            ),
+        ],
+    )
+    .await;
+
+    for (block, desktop, mobile) in [
+        ("hero", "crop=1920-1080-0-0", "crop=1080-1350-5-10"),
+        ("photo", "crop=1600-900-0-0", "crop=800-1000-10-20"),
+    ] {
+        let chunk = &chunks(&html, block)[0];
+        assert!(chunk.contains("<picture"), "{block}");
+        assert!(chunk.contains(r#"media="(max-width: 767px)""#), "{block}");
+        assert!(chunk.contains(desktop), "{block}");
+        assert!(chunk.contains(mobile), "{block}");
+    }
+}
+
+#[laravel::test]
+async fn a_photo_links_out_in_a_new_tab_at_full_width(app: Application) {
+    let html = render(
+        &app,
+        vec![input(
+            "photo",
+            json!({
+                "image": { "source": "media/banner.jpg", "crop": [] },
+                "width": "full",
+                "imageLink": { "link": { "type": "url", "value": "https://example.test", "newTab": true } },
+            }),
+        )],
+    )
+    .await;
+
+    let photo = &chunks(&html, "photo")[0];
+    assert!(photo.contains("media/banner.jpg"));
+    assert!(photo.contains(r#"href="https://example.test""#));
+    assert!(photo.contains(r#"target="_blank""#));
+}
+
+#[laravel::test]
+async fn the_location_block_embeds_a_keyless_map_with_contact_details(app: Application) {
+    let html = render(
+        &app,
+        vec![input(
+            "location",
+            json!({
+                "heading": { "en": "<p>Find us</p>" },
+                "map": "123 Main St, Springfield",
+                "name": { "en": "Acme HQ" },
+                "address": { "en": "123 Main St\nSpringfield" },
+                "hours": { "en": "<ul><li><strong>Mon</strong> 9–5</li></ul>" },
+                "phone": "+1 555 123 4567",
+                "email": "hello@example.com",
+            }),
+        )],
+    )
+    .await;
+
+    assert!(html.contains("Find us"));
+    assert!(html.contains("Acme HQ"));
+    assert!(html.contains("q=123+Main+St%2C+Springfield"));
+    assert!(html.contains("output=embed"));
+    assert!(html.contains(r#"href="tel:+15551234567""#));
+    assert!(html.contains(r#"href="mailto:hello@example.com""#));
+    assert!(html.contains("<ul><li><strong>Mon</strong> 9–5</li></ul>"));
+}
+
+#[laravel::test]
+async fn a_gallery_without_a_lightbox_plays_video_inline(app: Application) {
+    let html = render(
+        &app,
+        vec![input(
+            "gallery",
+            json!({ "lightbox": false, "media": [
+                { "id": 1, "source": "media/clip.mp4", "mime_type": "video/mp4", "thumbnail": "media/clip-thumb.jpg" },
+            ] }),
+        )],
+    )
+    .await;
+
+    let gallery = &chunks(&html, "gallery")[0];
+    assert!(gallery.contains("<video"));
+    assert!(gallery.contains(r#"src="/storage/media/clip.mp4""#));
+    assert!(!gallery.contains("data-gallery-open"));
+    assert!(!html.contains("bg-black/90"));
+}
+
+#[laravel::test]
+async fn a_sponsor_logo_links_out_in_a_new_tab_with_its_name(app: Application) {
+    let html = render(
+        &app,
+        vec![input(
+            "sponsors",
+            json!({ "showNames": true, "items": [
+                { "id": "a", "logo": { "source": "media/logo-a.png", "crop": [] }, "name": { "en": "Acme Corp" }, "link": "https://acme.test" },
+            ] }),
+        )],
+    )
+    .await;
+
+    let sponsors = &chunks(&html, "sponsors")[0];
+    assert!(sponsors.contains(r#"href="https://acme.test""#));
+    assert!(sponsors.contains(r#"target="_blank""#));
+    assert!(sponsors.contains("<figcaption"));
+    assert!(sponsors.contains("Acme Corp"));
+}
+
+fn feature_card(link_cards: bool, cta_enabled: bool) -> BlockInput {
+    input(
+        "feature-cards",
+        json!({ "linkCards": link_cards, "items": [{
+            "id": "a",
+            "title": { "en": "Prairie Schooler" },
+            "body": { "en": "<p>See the <a href=\"https://example.com/chart\">chart</a>.</p>" },
+            "cta": {
+                "enabled": cta_enabled,
+                "text": { "en": "See patterns" },
+                "link": { "type": "url", "value": "https://example.com/prairie-schooler", "newTab": false },
+            },
+        }] }),
+    )
+}
+
+#[laravel::test]
+async fn feature_cards_become_one_link_only_when_asked_and_they_have_a_button(app: Application) {
+    let html = render(
+        &app,
+        vec![
+            feature_card(true, true),
+            feature_card(true, false),
+            feature_card(false, true),
+            input(
+                "feature-cards",
+                json!({ "items": [{
+                    "id": "b",
+                    "title": { "en": "Learn" },
+                    "body": { "en": "<p>More</p>" },
+                    "cta": { "enabled": true, "text": { "en": "Read more" }, "link": { "type": "url", "value": "https://example.test", "newTab": true } },
+                }] }),
+            ),
+        ],
+    )
+    .await;
+    let cards = chunks(&html, "feature-cards");
+    let stretched = |chunk: &str| {
+        (
+            chunk.contains("after:absolute after:inset-0"),
+            chunk.contains("group relative transition hover:shadow-md"),
+        )
+    };
+
+    assert_eq!(stretched(&cards[0]), (true, true));
+    assert!(cards[0].contains("pointer-events-none relative z-10 [&_a]:pointer-events-auto"));
+    assert_eq!(stretched(&cards[1]), (false, false));
+    assert_eq!(stretched(&cards[2]), (false, false));
+    assert!(cards[3].contains("Read more"));
+    assert!(cards[3].contains(r#"href="https://example.test""#));
+    assert!(cards[3].contains(r#"target="_blank""#));
+}
