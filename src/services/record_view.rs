@@ -265,6 +265,7 @@ async fn field_view(
                         "label": caption(item).filter(|caption| !caption.is_empty())
                             .or_else(|| item.media.filename.clone().filter(|filename| !filename.is_empty())),
                         "size": item.media.size.filter(|size| *size > 0),
+                        "filename": item.media.filename.clone().filter(|filename| !filename.is_empty()),
                     })
                 })
                 .collect();

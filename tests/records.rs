@@ -860,6 +860,7 @@ async fn record_details_describe_media_prices_and_values(_: Application) {
         (brochure["label"].as_str(), brochure["poster"].is_null()),
         (Some("Brochure"), true)
     );
+    assert_eq!(brochure["filename"], "brochure.pdf");
 
     assert_eq!(view("labels")["items"], json!(["Outdoor"]));
     assert_eq!(view("duration_minutes")["text"], "45 min");
@@ -1354,6 +1355,14 @@ async fn hidden_records_and_private_files_stay_off_public_record_pages(app: Appl
     let mut contract = media("document", "private/contract.pdf", None, None).await;
     laravel::model::update!(contract { is_private: true }).await.unwrap();
     attach_media(&mug, "files", &contract, None, 0).await;
+    let price_list = media("document", "media/a1b2c3.pdf", None, None).await;
+    laravel::model::update!(Media::query().filter(Media::id.eq(price_list.id)) {
+        filename: Some("Price list \"2026\".pdf".to_owned()),
+    })
+    .await
+    .unwrap();
+    let price_list = Media::find(price_list.id).await.unwrap().unwrap();
+    attach_media(&mug, "files", &price_list, None, 1).await;
     let field = products
         .field_list()
         .into_iter()
@@ -1367,6 +1376,8 @@ async fn hidden_records_and_private_files_stay_off_public_record_pages(app: Appl
     assert!(body.contains("Mug"));
     assert!(!body.contains("Secret Supplier"));
     assert!(!body.contains("contract.pdf"));
+    assert!(body.contains(r#"href="/storage/media/a1b2c3.pdf""#));
+    assert!(body.contains(r#"download="Price list &quot;2026&quot;.pdf""#));
 }
 
 #[laravel::test]

@@ -395,6 +395,7 @@ async fn media_blocks_build_image_and_file_urls(app: Application) {
     assert!(!html.contains("1200w"));
     assert!(html.contains(r#"alt="From the library""#));
     assert!(html.contains(r#"href="/storage/media/guide.pdf""#));
+    assert!(html.contains(r#"download="guide.pdf""#));
     assert!(html.contains("1.5 MB"));
     assert!(!html.contains("secret.pdf"));
     assert!(html.contains(r#"<source src="/storage/media/song.mp3" type="audio/mpeg" />"#));

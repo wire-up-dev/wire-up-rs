@@ -11,6 +11,7 @@
         "name": plain(block, path ~ ".metadata.caption") or plain(block, path ~ ".filename") or t("Download"),
         "size": field(block, path ~ ".size"),
         "icon": plain(block, path ~ ".icon", "document"),
+        "filename": plain(block, path ~ ".filename"),
     } %}
     {% if entry.url is not none %}{% set ns.files = ns.files + [entry] %}{% endif %}
 {% endfor %}
@@ -26,7 +27,7 @@
                     <li>
                         <a
                             href="{{ file.url }}"
-                            download
+                            download{% if file.filename %}="{{ file.filename }}"{% endif %}
                             class="group flex items-center gap-4 rounded-(--wire-radius) border border-current/15 p-4 transition hover:bg-current/5"
                         >
                             {{ icon(file.icon, class="size-8 shrink-0 opacity-60") }}

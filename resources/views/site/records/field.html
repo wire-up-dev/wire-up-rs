@@ -110,7 +110,7 @@
             {% else %}
                 <a
                     href="{{ item.url }}"
-                    download
+                    download{% if item.filename %}="{{ item.filename }}"{% endif %}
                     class="group flex items-center gap-4 rounded-(--wire-radius) border border-current/15 p-4 transition hover:bg-current/5"
                 >
                     {{ icon("document", class="size-8 shrink-0 opacity-60") }}
