@@ -532,3 +532,98 @@ async fn a_sidebar_marks_the_current_page_and_stacks_links_on_phones(app: Applic
     assert!(phones.contains(r#"aria-current="page""#));
     assert!(sidebar.contains("bg-(--wire-card-bg)"));
 }
+
+async fn french_site() {
+    update!(Locale::query().filter(Locale::code.eq("fr")) { active: true })
+        .await
+        .unwrap();
+    localization::flush_locales().await;
+}
+
+#[laravel::test]
+async fn french_visitors_get_the_french_menu_and_only_pages_live_in_french(app: Application) {
+    french_site().await;
+    page("Home", json!({})).await;
+    let english_only = Page::factory()
+        .published()
+        .state(|page, _| page.metadata(Some(json!({ "published_locales": ["en"] }))))
+        .create()
+        .await
+        .unwrap();
+    english_only
+        .store_translations(&BTreeMap::from([(
+            "title".to_owned(),
+            BTreeMap::from([("en".to_owned(), "Pricing".to_owned())]),
+        )]))
+        .await
+        .unwrap();
+    english_only.set_slugs().await.unwrap();
+    configure(json!({ "menus": [{
+        "key": "header",
+        "items": {
+            "en": [
+                { "type": "link", "label": "Contact us", "url": "/contact" },
+                { "type": "page", "label": "Pricing page", "page_id": english_only.id },
+            ],
+            "fr": [
+                { "type": "link", "label": "Nous joindre", "url": "/fr/contact" },
+                { "type": "page", "label": "Page tarifs", "page_id": english_only.id },
+            ],
+        },
+    }] }))
+    .await;
+
+    let english = app.get("/").await.assert_ok().text();
+    assert!(english.contains("Contact us") && english.contains("Pricing page"));
+
+    let french = app.get("/fr").await.assert_ok().text();
+    assert!(french.contains("Nous joindre"));
+    assert!(!french.contains("Contact us"));
+    assert!(!french.contains("Page tarifs"));
+}
+
+#[laravel::test]
+async fn the_language_switcher_points_at_each_languages_own_address(app: Application) {
+    french_site().await;
+    page("Home", json!({})).await;
+    let about = Page::factory()
+        .published()
+        .state(|page, _| page.metadata(Some(json!({ "published_locales": ["en", "fr"] }))))
+        .create()
+        .await
+        .unwrap();
+    about
+        .store_translations(&BTreeMap::from([(
+            "title".to_owned(),
+            BTreeMap::from([
+                ("en".to_owned(), "About".to_owned()),
+                ("fr".to_owned(), "A propos".to_owned()),
+            ]),
+        )]))
+        .await
+        .unwrap();
+    about.set_slugs().await.unwrap();
+
+    app.get("/about")
+        .await
+        .assert_ok()
+        .assert_see_html(r#"href="http://localhost/fr/a-propos" hreflang="fr""#)
+        .assert_dont_see_html(r#"href="http://localhost/fr" hreflang="fr""#);
+}
+
+#[laravel::test]
+async fn analytics_load_straight_away_unless_consent_is_on(app: Application) {
+    page("Home", json!({})).await;
+    configure(json!({ "google_analytics_id": "G-TEST123" })).await;
+    let tag = r#"<script async src="https://www.googletagmanager.com/gtag/js?id=G-TEST123"></script>"#;
+
+    let open = app.get("/").await.assert_ok().text();
+    assert!(open.contains(tag));
+    assert!(!open.contains("<template data-consent"));
+
+    configure(json!({ "cookie_consent_enabled": true })).await;
+    let held = app.get("/").await.assert_ok().text();
+    let template = &held[held.find(r#"<template data-consent="head">"#).expect("held back")..];
+    assert!(template[..template.find("</template>").unwrap()].contains(tag));
+    assert_eq!(held.matches(tag).count(), 1);
+}

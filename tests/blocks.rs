@@ -827,3 +827,41 @@ async fn feature_cards_become_one_link_only_when_asked_and_they_have_a_button(ap
     assert!(cards[3].contains(r#"href="https://example.test""#));
     assert!(cards[3].contains(r#"target="_blank""#));
 }
+
+#[laravel::test]
+async fn blocks_keep_the_hooks_custom_css_targets(app: Application) {
+    let html = render(
+        &app,
+        vec![
+            input(
+                "rich-text",
+                json!({ "anchor": "intro", "heading": { "en": "<p>Hi</p>" }, "body": { "en": "<p>Copy</p>" } }),
+            ),
+            input(
+                "feature-cards",
+                json!({ "items": [{ "id": "a", "title": { "en": "Fast" } }] }),
+            ),
+            input(
+                "testimonials",
+                json!({ "items": [{ "quote": { "en": "<p>Great</p>" }, "author": { "en": "Ana" } }] }),
+            ),
+            input(
+                "stats",
+                json!({ "layout": "cards", "items": [{ "value": { "en": "10" }, "label": { "en": "Years" } }] }),
+            ),
+        ],
+    )
+    .await;
+
+    let rich_text = chunks(&html, "rich-text").remove(0);
+    assert!(rich_text.contains(r#"id="intro""#));
+    assert!(rich_text.contains("text-(length:--wire-heading-size) tracking-tight"));
+    assert!(rich_text.contains(r#"<div class="wire-prose "#));
+    for hook in [
+        "wire-card wire-card--feature",
+        "wire-card wire-card--testimonial",
+        "wire-card wire-card--stat",
+    ] {
+        assert!(html.contains(hook), "{hook}");
+    }
+}

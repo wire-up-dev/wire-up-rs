@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use app::jobs::{DeliverWebhook, PostSubmissionToSlack, SubscribeToNewsletter};
 use app::models::behaviours::{BlockInput, HasBlocks};
-use app::models::{Block, HasSlugs, HasTranslations, Page, Role, Submission, User, Webhook, WebhookDelivery};
+use app::models::{Block, HasSlugs, HasTranslations, Locale, Page, Role, Submission, User, Webhook, WebhookDelivery};
 use app::services::newsletter::{self, Outcome};
 use app::services::site_forms;
 use app::services::site_settings::SiteSettings;
@@ -1249,4 +1249,122 @@ async fn a_custom_field_can_come_before_the_built_in_ones(app: Application) {
         "{}",
         form_html(&html)
     );
+}
+
+#[laravel::test]
+async fn each_queued_job_reads_the_settings_saved_since_the_last_one(app: Application) {
+    save(json!({ "newsletter_provider": "buttondown", "newsletter_api_key": "first-key" })).await;
+    let http = client::fake().with(
+        "https://api.buttondown.com/v1/subscribers",
+        client::response().json(json!({ "id": "x" })),
+    );
+    let sign_up = |email: &'static str| async move {
+        Submission::factory()
+            .state(move |submission, _| {
+                submission
+                    .r#type("newsletter")
+                    .email(Some(email.to_owned()))
+                    .metadata(Some(
+                        json!({ "newsletter": { "provider": "buttondown", "status": "pending" } }),
+                    ))
+            })
+            .create()
+            .await
+            .unwrap()
+    };
+
+    let first = sign_up("ada@example.com").await;
+    app.job(SubscribeToNewsletter {
+        submission_id: first.id,
+    })
+    .await
+    .assert_succeeded();
+    save(json!({ "newsletter_api_key": "second-key" })).await;
+    let second = sign_up("grace@example.com").await;
+    app.job(SubscribeToNewsletter {
+        submission_id: second.id,
+    })
+    .await
+    .assert_succeeded();
+
+    http.assert_sent(|request| {
+        request.header("authorization") == Some("Token first-key")
+            && request
+                .json::<Value>()
+                .is_ok_and(|body| body["email_address"] == "ada@example.com")
+    });
+    http.assert_sent(|request| {
+        request.header("authorization") == Some("Token second-key")
+            && request
+                .json::<Value>()
+                .is_ok_and(|body| body["email_address"] == "grace@example.com")
+    });
+}
+
+fn app_without_a_sender() -> Application {
+    app::testing::configure()
+        .with_config(|config, _| config.mail.from = mail::Address::new(""))
+        .create()
+}
+
+#[laravel::test(app = app_without_a_sender)]
+async fn a_submission_with_nowhere_to_go_is_still_kept(app: Application) {
+    let mail = mail::fake();
+    let (_, block) = page_with("contact-form", contact_content(json!({ "recipient": "" }))).await;
+    let started = site_forms::started_token();
+    app.travel(5.seconds());
+
+    send(&app, &block, submission(&started, json!({}))).await;
+
+    assert_eq!(Submission::query().count().await.unwrap(), 1);
+    mail.assert_not_sent::<SubmissionReceived>();
+    mail.assert_queued_times::<SubmissionReceived>(0);
+}
+
+#[laravel::test]
+async fn the_auto_reply_speaks_the_visitors_language_and_never_repeats_their_words(app: Application) {
+    laravel::model::update!(Locale::query().filter(Locale::code.eq("fr")) { active: true })
+        .await
+        .unwrap();
+    app::localization::flush_locales().await;
+    let mail = mail::fake();
+    save(json!({
+        "mail_host": "smtp.acme.test",
+        "mail_username": "postmaster",
+        "mail_password": "secret-12345678",
+        "mail_from_address": "owner@acme.test",
+    }))
+    .await;
+    let (_, block) = page_with(
+        "contact-form",
+        contact_content(json!({
+            "autoReply": true,
+            "autoReplySubject": { "en": "We got it", "fr": "Bien reçu" },
+            "autoReplyMessage": { "en": "<p>Talk soon.</p>", "fr": "<p>À bientôt.</p>" },
+        })),
+    )
+    .await;
+    let started = site_forms::started_token();
+    app.travel(5.seconds());
+
+    send(
+        &app,
+        &block,
+        submission(
+            &started,
+            json!({ "_locale": "fr", "name": "Spammy Sender", "message": "Buy cheap pills at spam.example" }),
+        ),
+    )
+    .await;
+
+    mail.assert_queued_times::<SubmissionAutoReply>(1);
+    mail.assert_queued_where::<SubmissionAutoReply>(|email| {
+        email.subject() == "Bien reçu"
+            && email.html().is_some_and(|html| {
+                html.contains("À bientôt.") && !html.contains("Spammy Sender") && !html.contains("spam.example")
+            })
+            && email
+                .text()
+                .is_none_or(|text| !text.contains("Spammy Sender") && !text.contains("spam.example"))
+    });
 }

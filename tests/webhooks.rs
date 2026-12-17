@@ -649,3 +649,30 @@ async fn editing_a_webhook_can_switch_it_off_and_keeps_its_secret(app: Applicati
     assert!(!saved.active);
     assert_eq!(saved.plain_secret(), "whsec_test");
 }
+
+#[laravel::test]
+async fn a_rolled_back_submission_sends_no_webhook(_: Application) {
+    let queue = queue::fake();
+    let forms = webhook("Forms", &["submission.created"], true).await;
+
+    let rolled_back: laravel::Result<()> = laravel::db::transaction(async |_| {
+        submissions::create(
+            NewSubmission {
+                r#type: Submission::CONTACT,
+                name: Some("Ada".to_owned()),
+                email: Some("ada@example.com".to_owned()),
+                message: Some("Hello".to_owned()),
+                ..NewSubmission::default()
+            },
+            &[],
+        )
+        .await?;
+        Err(laravel::Error::msg("roll back"))
+    })
+    .await;
+
+    assert!(rolled_back.is_err());
+    queue.assert_nothing_pushed();
+    assert!(deliveries_of(&forms).await.is_empty());
+    assert_eq!(Submission::query().count().await.unwrap(), 0);
+}

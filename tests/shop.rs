@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use app::jobs::{DeliverWebhook, PostOrderToSlack};
 use app::models::{
     Activity, ContentStatus, HasSlugs, HasTranslations, Locale, Order, OrderItem, OrderStatus, Page, Record,
-    RecordType, User, Webhook,
+    RecordType, User, Webhook, WebhookDelivery,
 };
 use app::services::orders::{self, OrderConfirmation, OrderReceived};
 use app::services::settings;
@@ -1591,4 +1591,87 @@ async fn returned_stock_clears_saved_pages_only_when_an_item_was_sold_out(app: A
     orders::release(&second).await.unwrap();
     assert_eq!(stock_of(&sold_out).await, Some(1));
     app.get("/shop").await.assert_header("x-page-cache", "miss");
+}
+
+#[laravel::test]
+async fn the_buy_box_stays_when_the_price_is_hidden_and_joins_the_sidebar_when_there_is_one(app: Application) {
+    connect_stripe().await;
+    let hidden_only = sellable_type(
+        Some(json!([
+            { "key": "heading", "type": "text", "translatable": true, "label": { "en": "Heading" }, "placement": "hidden" },
+            { "key": "current_price", "type": "money", "label": { "en": "Price" }, "placement": "hidden" },
+        ])),
+        true,
+    )
+    .await;
+    let with_sidebar = sellable_type(
+        Some(json!([
+            { "key": "current_price", "type": "money", "label": { "en": "Price" }, "placement": "hidden" },
+            { "key": "sku", "type": "text", "label": { "en": "SKU" }, "placement": "sidebar" },
+        ])),
+        true,
+    )
+    .await;
+    let lamp = sellable_in(&hidden_only, json!({ "current_price": "12.50" }), Some(4)).await;
+    let chair = sellable_in(&with_sidebar, json!({ "current_price": "40", "sku": "ABC-1" }), Some(2)).await;
+
+    let alone = app
+        .get(format!("/{}/{}", hidden_only.slug_prefix, lamp.slug().await.unwrap()))
+        .await
+        .assert_ok()
+        .text();
+    assert!(alone.contains("data-buy-box"));
+    assert!(!alone.contains(r#"data-field="current_price""#));
+
+    let beside = app
+        .get(format!("/{}/{}", with_sidebar.slug_prefix, chair.slug().await.unwrap()))
+        .await
+        .assert_ok()
+        .text();
+    let sidebar = beside.find(r#"data-placement="sidebar""#).expect("sidebar");
+    let sku = beside.find("ABC-1").expect("sku");
+    let buy_box = beside.find("data-buy-box").expect("buy box");
+    assert!(sidebar < sku && sku < buy_box);
+}
+
+#[laravel::test]
+async fn an_order_webhook_fires_once_for_each_real_status_change(_app: Application) {
+    connect_stripe().await;
+    let hook = create!(Webhook::factory() {
+        name: "CRM",
+        url: "https://93.184.216.34/hooks/crm",
+        secret: webhooks::encrypted_secret("whsec_orders").unwrap(),
+        events: Json(vec!["order.paid".to_owned(), "order.refunded".to_owned()]),
+        active: true,
+    })
+    .await
+    .unwrap();
+    let _queue = queue::fake();
+    let _http = fake_stripe(vec![(
+        "GET",
+        "/v1/checkout/sessions/cs_status",
+        200,
+        checkout_session("cs_status", json!({})),
+    )]);
+    let order = order_with(json!({ "stripe_session_id": "cs_status", "reference": "HOOK0001" })).await;
+    item_for(&order, None, 1, 0).await;
+
+    orders::fulfil("cs_status").await.unwrap();
+    let paid = reload(&order).await;
+    let intent = paid.stripe_payment_intent.clone().expect("payment intent");
+    orders::record_refund(&intent, paid.total_amount, true).await.unwrap();
+    orders::record_refund(&intent, paid.total_amount, true).await.unwrap();
+
+    let deliveries = WebhookDelivery::query()
+        .filter(WebhookDelivery::webhook_id.eq(hook.id))
+        .order_by(WebhookDelivery::id.asc())
+        .get()
+        .await
+        .unwrap();
+    let events: Vec<&str> = deliveries.iter().map(|delivery| delivery.event.as_str()).collect();
+    assert_eq!(events, ["order.paid", "order.refunded"]);
+    let data = &deliveries[1].payload["data"];
+    assert_eq!(data["reference"], "HOOK0001");
+    assert_eq!(data["status"], "refunded");
+    assert_eq!(data["amounts"]["refunded"], paid.total_amount);
 }

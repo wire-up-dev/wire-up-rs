@@ -1543,3 +1543,30 @@ async fn the_record_editor_saves_members_only_and_offers_it_only_while_sign_ups_
         .assert_inertia()
         .equals("form.members_only", true);
 }
+
+#[laravel::test]
+async fn linked_records_are_saved_once_each_in_the_order_chosen(app: Application) {
+    let products = record_type("products", false, json!([])).await;
+    let bundles = record_type(
+        "bundles",
+        false,
+        json!([{ "key": "items", "type": "relationship", "record_type": "products", "multiple": true }]),
+    )
+    .await;
+    let editor = user_with("editor").await;
+    let mug = record(&products, "Mug", json!({})).await;
+    let cap = record(&products, "Cap", json!({})).await;
+    let bundle = record(&bundles, "Starter", json!({})).await;
+
+    app.put(format!("/admin/records/bundles/{}", bundle.id))
+        .json(editor_form(&bundle, json!({ "items": [cap.id, mug.id, cap.id] })).await)
+        .from(&format!("/admin/records/bundles/{}/edit", bundle.id))
+        .acting_as(&editor)
+        .await
+        .assert_redirect_back_without_errors();
+
+    assert_eq!(
+        Record::find(bundle.id).await.unwrap().unwrap().data.unwrap()["items"],
+        json!([cap.id, mug.id])
+    );
+}

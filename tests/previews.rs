@@ -385,3 +385,14 @@ async fn a_preview_link_only_opens_the_page_it_was_made_for(app: Application) {
         .await
         .assert_not_found();
 }
+
+#[laravel::test]
+async fn a_shared_draft_link_opens_a_members_only_page_for_guests(app: Application) {
+    let draft = page("Members plan", ContentStatus::Draft, json!({ "members_only": true })).await;
+    let url = page_preview_url(&draft, None).await.unwrap();
+
+    app.get(path_of(&url))
+        .await
+        .assert_ok()
+        .assert_see("This page is not published");
+}

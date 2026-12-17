@@ -754,3 +754,32 @@ async fn private_documents_link_to_the_admin_and_are_deleted_from_the_private_di
     private.assert_missing(&thumbnail).await;
     assert!(Media::find(document.id).await.unwrap().is_none());
 }
+
+#[laravel::test]
+async fn a_png_named_heic_is_kept_as_the_png_it_is(app: Application) {
+    use laravel::process;
+
+    let disk = storage::fake("public").unwrap();
+    let processes = process::fake().prevent_stray_processes();
+    let mut png = Vec::new();
+    image::RgbImage::new(20, 10)
+        .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+        .unwrap();
+
+    let (media, _) = uploaded(
+        upload(
+            &app,
+            &staff().await,
+            Attachment::from_data(png.clone(), "photo.heic"),
+            &[],
+        )
+        .await,
+    )
+    .await;
+
+    assert_eq!(media.mime_type.as_deref(), Some("image/png"));
+    assert_eq!(media.filename.as_deref(), Some("photo.png"));
+    assert!(media.source.ends_with(".png"));
+    assert_eq!(disk.get(&media.source).await.unwrap(), png);
+    processes.assert_nothing_ran();
+}

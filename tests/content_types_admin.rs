@@ -617,3 +617,43 @@ async fn hidden_types_are_saved_and_never_sell(app: Application) {
     let saved = &types().await[0];
     assert!(saved.admin_only && !saved.sellable);
 }
+
+#[laravel::test]
+async fn a_type_other_types_link_to_is_kept_but_one_that_only_links_to_itself_can_go(app: Application) {
+    let editor = user_with_abilities(&["settings.view", "settings.edit"]).await;
+    let services = RecordType::factory()
+        .state(|record_type, _| record_type.key("services"))
+        .create()
+        .await
+        .unwrap();
+    RecordType::factory()
+        .state(|record_type, _| {
+            record_type.key("staff").fields(Some(json!([
+                { "key": "offers", "type": "relationship", "label": { "en": "Offers" }, "record_type": "services" },
+            ])))
+        })
+        .create()
+        .await
+        .unwrap();
+    let topics = RecordType::factory()
+        .state(|record_type, _| {
+            record_type.key("topics").fields(Some(json!([
+                { "key": "related", "type": "relationship", "label": { "en": "Related" }, "record_type": "topics" },
+            ])))
+        })
+        .create()
+        .await
+        .unwrap();
+
+    app.delete(format!("/admin/settings/content-types/{}", services.id))
+        .acting_as(&editor)
+        .await
+        .assert_redirect();
+    assert!(RecordType::find(services.id).await.unwrap().is_some());
+
+    app.delete(format!("/admin/settings/content-types/{}", topics.id))
+        .acting_as(&editor)
+        .await
+        .assert_redirect();
+    assert!(RecordType::find(topics.id).await.unwrap().is_none());
+}

@@ -1049,3 +1049,44 @@ async fn languages_without_a_slug_get_no_alternate_link(app: Application) {
     let french = app.get("/fr/bonjour").await.text();
     assert!(french.contains(r#"<link rel="alternate" hreflang="x-default" href="http://localhost/fr/bonjour">"#));
 }
+
+#[laravel::test]
+async fn drafts_hidden_and_members_only_records_stay_out_of_the_sitemap(app: Application) {
+    page("Home").await;
+    let events = record_type("event", "events", json!([])).await;
+    record(&events, "Summer fair", json!({}), json!({})).await;
+    let hidden = record(&events, "Hidden fair", json!({}), json!({ "noindex": true })).await;
+    record(&events, "Members fair", json!({}), json!({ "members_only": true })).await;
+    let draft = record(&events, "Draft fair", json!({}), json!({})).await;
+    update!(Record::query().filter(Record::id.eq(draft.id)) { status: ContentStatus::Draft })
+        .await
+        .unwrap();
+
+    let xml = app.get("/sitemap.xml").await.text();
+    assert!(xml.contains("/events/summer-fair"));
+    for missing in ["hidden-fair", "members-fair", "draft-fair"] {
+        assert!(!xml.contains(missing), "{missing}");
+    }
+
+    let html = app
+        .get(format!("/events/{}", hidden.slug().await.unwrap()))
+        .await
+        .assert_ok()
+        .text();
+    assert!(html.contains(r#"<meta name="robots" content="noindex, nofollow">"#));
+}
+
+#[laravel::test]
+async fn pages_live_only_in_another_language_stay_out_of_llms_txt(app: Application) {
+    activate_french().await;
+    page_with(&[("title", "en", "Home")], json!({ "published_locales": ["en"] })).await;
+    page_with(
+        &[("title", "en", "Rentree"), ("title", "fr", "Rentrée")],
+        json!({ "published_locales": ["fr"] }),
+    )
+    .await;
+
+    let llms = app.get("/llms.txt").await.assert_ok().text();
+    assert!(llms.contains("[Home]"));
+    assert!(!llms.contains("Rentree") && !llms.contains("Rentrée"), "{llms}");
+}

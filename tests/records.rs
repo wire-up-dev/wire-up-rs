@@ -1426,3 +1426,89 @@ async fn record_pages_show_a_breadcrumb_when_their_type_asks_for_one(app: Applic
     let plain = html(&app, &format!("/news/{}", story.slug().await.unwrap())).await;
     assert!(!plain.contains(r#"aria-label="Breadcrumb""#));
 }
+
+#[laravel::test]
+async fn record_pages_follow_their_own_layout_settings(app: Application) {
+    page("Home").await;
+    let news = record_type("news", "news", "News", json!([])).await;
+    let plain = record(&news, "Plain story", json!({})).await;
+    let styled = record(&news, "Styled story", json!({})).await;
+    laravel::model::update!(Record::query().filter(Record::id.eq(styled.id)) {
+        metadata: Some(json!({ "layout": {
+            "hideHeader": true,
+            "hideFooter": true,
+            "backgroundColor": "#112233",
+            "backgroundImage": { "source": "media/wall.jpg" },
+            "backgroundFixed": true,
+            "customCss": ".story { color: red; }</style><script>alert(1)</script>",
+        } })),
+    })
+    .await
+    .unwrap();
+
+    let shown = html(&app, &format!("/news/{}", plain.slug().await.unwrap())).await;
+    assert!(shown.contains("data-site-header") && shown.contains("data-site-footer"));
+
+    let styled = html(&app, &format!("/news/{}", styled.slug().await.unwrap())).await;
+    assert!(!styled.contains("<header data-site-header"));
+    assert!(!styled.contains("<footer data-site-footer"));
+    assert!(styled.contains("background-color:#112233"));
+    assert!(styled.contains("background-attachment:fixed"));
+    assert!(styled.contains("/img/w=1920"));
+    assert!(styled.contains(".story { color: red; }"));
+    assert!(!styled.contains("</style><script>"));
+}
+
+#[laravel::test]
+async fn a_record_only_opens_under_its_own_types_prefix(app: Application) {
+    let events = record_type("events", "events", "Events", json!([])).await;
+    let people = record_type("people", "people", "People", json!([])).await;
+    let gala = record(&events, "Gala", json!({})).await;
+    record(&people, "Ada", json!({})).await;
+    let slug = gala.slug().await.unwrap();
+
+    app.get(format!("/events/{slug}")).await.assert_ok();
+    app.get(format!("/people/{slug}")).await.assert_not_found();
+}
+
+#[laravel::test]
+async fn products_show_a_sold_badge_when_sold_or_out_of_stock(app: Application) {
+    let products = record_type(
+        "products",
+        "products",
+        "Products",
+        json!([
+            { "key": "current_price", "type": "money", "placement": "main" },
+            { "key": "sold", "type": "boolean", "placement": "hidden" },
+        ]),
+    )
+    .await;
+    let badge = r#"text-(--wire-accent)">Sold</span>"#;
+    let sold = record(&products, "Sold lamp", json!({ "current_price": 20, "sold": true })).await;
+    let available = record(&products, "Spare lamp", json!({ "current_price": 20, "sold": false })).await;
+    let unpriced = record(&products, "Free lamp", json!({ "sold": true })).await;
+    let empty = record(&products, "Empty lamp", json!({ "current_price": 20 })).await;
+    laravel::model::update!(Record::query().filter(Record::id.eq(empty.id)) { stock: Some(0) })
+        .await
+        .unwrap();
+
+    for (product, shown) in [(&sold, true), (&available, false), (&unpriced, true), (&empty, true)] {
+        let page = html(&app, &format!("/products/{}", product.slug().await.unwrap())).await;
+        assert_eq!(page.contains(badge), shown, "{}", product.id);
+    }
+}
+
+#[laravel::test]
+async fn collection_cards_carry_their_own_css_hook(app: Application) {
+    let news = record_type("news", "news", "News", json!([])).await;
+    record(&news, "Launch day", json!({})).await;
+    let listing = page("Home").await;
+    listing
+        .update_blocks(&[input("collection", json!({ "recordTypeId": news.id }))])
+        .await
+        .unwrap();
+
+    let shown = html(&app, "/").await;
+    assert!(shown.contains("wire-card wire-card--collection"));
+    assert!(shown.contains("Launch day"));
+}
