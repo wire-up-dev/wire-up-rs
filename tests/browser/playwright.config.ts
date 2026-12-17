@@ -1,5 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
+declare const process: { env: Record<string, string | undefined> };
+
 const port = Number(process.env.BROWSER_PORT ?? 8123);
 
 export default defineConfig({

@@ -91,7 +91,10 @@ export async function publishPage(page: Page): Promise<string> {
         await status.click();
     }
 
-    await page.getByRole('button', { name: 'Show popup' }).filter({ hasText: /^Draft$/ }).click();
+    await page
+        .getByRole('button', { name: 'Show popup' })
+        .filter({ hasText: /^Draft$/ })
+        .click();
     await page.locator('[role="option"]:visible').filter({ hasText: 'Published' }).click();
     await expect(status).toContainText('Published');
     await savePage(page);
