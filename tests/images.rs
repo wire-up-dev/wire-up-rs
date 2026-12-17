@@ -167,6 +167,21 @@ async fn staff_preview_images_without_a_signature(app: Application) {
 }
 
 #[laravel::test]
+async fn the_design_preview_logo_url_returns_the_cropped_logo(app: Application) {
+    let source = photo().await;
+
+    let response = app
+        .get(format!("/admin/img/h=160,q=80,fm=png,crop=30-20-5-5/{source}"))
+        .acting_as(&staff().await)
+        .await;
+    response.assert_ok().assert_header("content-type", "image/png");
+    let logo = image::load_from_memory(response.bytes()).unwrap();
+    assert_eq!((logo.width(), logo.height()), (30, 20));
+
+    image_service::purge(&source).await;
+}
+
+#[laravel::test]
 async fn images_are_served_without_cookies(app: Application) {
     let source = photo().await;
 

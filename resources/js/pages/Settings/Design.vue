@@ -196,8 +196,23 @@ const logoClass = computed(
 const navClass = computed(
     () => ({ sm: 'text-[9px]', md: 'text-[10px]', lg: 'text-[11px]' })[form.header_nav_size] ?? 'text-[10px]',
 );
-const headerLogo = computed(() => form.logo_header?.preview_url ?? form.logo_header?.thumbnail_url ?? null);
-const footerLogo = computed(() => form.logo_footer?.preview_url ?? form.logo_footer?.thumbnail_url ?? null);
+const logoSrc = (logo: MediaValue | null): string | null => {
+    if (!logo) {
+        return null;
+    }
+
+    const crop = logo.crop?.default;
+    if (logo.source && crop && crop.crop_w > 0 && crop.crop_h > 0) {
+        const area = [crop.crop_w, crop.crop_h, crop.crop_x, crop.crop_y].map(Math.round).join('-');
+        const path = logo.source.split('/').map(encodeURIComponent).join('/');
+
+        return `/admin/img/h=160,q=80,fm=png,crop=${area}/${path}`;
+    }
+
+    return logo.preview_url ?? logo.thumbnail_url ?? null;
+};
+const headerLogo = computed(() => logoSrc(form.logo_header));
+const footerLogo = computed(() => logoSrc(form.logo_footer));
 const showToggle = computed(() => form.header_theme_toggle && form.theme_dark);
 const button = (kind: 'primary' | 'secondary' | 'input'): string =>
     `background:${c.value[`${kind}_bg`]}; color:${c.value[`${kind}_text`]}; border:${borderWidth.value} solid ${c.value[`${kind}_border`]}; border-radius:${radius.value}`;
