@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
-import { collectErrors, createPage, labelledField, publishPage, uniqueTitle } from './support';
+import { expect, test, type Locator } from '@playwright/test';
+import { addFrench, collectErrors, createPage, labelledField, publishPage, removeFrench, uniqueTitle } from './support';
 
 test('a new menu item asks for a page instead of picking one', async ({ page }) => {
     const errors = collectErrors(page);
@@ -28,4 +28,79 @@ test('a new menu item asks for a page instead of picking one', async ({ page }) 
 
     await expect(picker).toHaveText('Choose a page...');
     expect(errors).toEqual([]);
+});
+
+const itemCards = (menu: Locator) => menu.locator('xpath=.//div[./div/button[@data-item-handle]]');
+const itemTitle = (item: Locator) => item.locator('xpath=./div[./button[@data-item-handle]]/button[not(@aria-label)]');
+
+test('removing a menu item happens at once and Undo brings it back', async ({ page }) => {
+    const errors = collectErrors(page);
+    await page.goto('/admin/settings/menus');
+
+    const header = page.locator('section').filter({ hasText: 'Header menu' });
+    await header.getByRole('button', { name: 'Add item' }).click();
+    const item = itemCards(header).last();
+    await item.getByLabel('Label', { exact: true }).fill('Temporary link');
+    await expect(itemTitle(item)).toHaveText('Temporary link');
+    const count = await itemCards(header).count();
+
+    await item.getByRole('button', { name: 'Remove' }).click();
+    await expect(itemCards(header)).toHaveCount(count - 1);
+    await expect(page.getByText('Temporary link removed.')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(itemCards(header)).toHaveCount(count);
+    await expect(itemTitle(itemCards(header).last())).toHaveText('Temporary link');
+
+    expect(errors).toEqual([]);
+});
+
+test('switching the edit language alone leaves the menus unchanged, and a hidden error is brought into view', async ({
+    page,
+}) => {
+    const errors = collectErrors(page);
+    await addFrench(page);
+
+    try {
+        await page.goto('/admin/settings/menus');
+        const dialogs: string[] = [];
+        page.on('dialog', async (dialog) => {
+            dialogs.push(dialog.message());
+            await dialog.dismiss();
+        });
+
+        const header = page.locator('section').filter({ hasText: 'Header menu' });
+        await header.getByRole('button', { name: 'EN', exact: true }).click();
+        await expect(header.getByRole('button', { name: 'FR', exact: true })).toBeVisible();
+
+        await page.getByRole('link', { name: 'Dashboard', exact: true }).click();
+        await expect(page).toHaveURL(/\/admin$/);
+        expect(dialogs).toEqual([]);
+
+        await page.goto('/admin/settings/menus');
+        const menus = page.locator('section').filter({ hasText: 'Header menu' });
+        await menus.getByRole('button', { name: 'EN', exact: true }).click();
+        await menus.getByRole('button', { name: 'Add item' }).click();
+        const french = itemCards(menus).last();
+        await french.getByRole('button', { name: 'Toggle' }).click();
+        await expect(french.getByLabel('Label', { exact: true })).toBeHidden();
+        await menus.getByRole('button', { name: 'FR', exact: true }).click();
+        await expect(menus.getByRole('button', { name: 'EN', exact: true })).toBeVisible();
+
+        await page.getByRole('link', { name: 'Dashboard', exact: true }).click();
+        expect(dialogs).toEqual(['You have unsaved changes. Leave anyway?']);
+        await expect(page).toHaveURL(/\/admin\/settings\/menus$/);
+
+        await page.getByRole('button', { name: 'Update', exact: true }).click();
+        await expect(menus.getByRole('button', { name: 'FR', exact: true })).toBeVisible();
+        const revealed = itemCards(menus).last();
+        await expect(revealed.getByLabel('Label', { exact: true })).toBeVisible();
+        await expect(revealed.getByText('Choose a page for this menu item.')).toBeVisible();
+
+        expect(errors).toEqual([]);
+    } finally {
+        page.removeAllListeners('dialog');
+        page.on('dialog', (dialog) => dialog.accept());
+        await removeFrench(page);
+    }
 });

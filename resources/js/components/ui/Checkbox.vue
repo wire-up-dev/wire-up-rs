@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { CheckboxIndicator, CheckboxRoot } from 'reka-ui';
-import { computed, useId } from 'vue';
+import { computed, useAttrs, useId } from 'vue';
 import { cn } from '@/lib/cn';
 import Description from './Description.vue';
 import Icon from './Icon.vue';
+
+defineOptions({ inheritAttrs: false });
 
 const props = defineProps<{
     value?: string | number;
@@ -17,6 +19,12 @@ const props = defineProps<{
 const model = defineModel<boolean | Array<string | number>>({ default: false });
 
 const id = useId();
+const attrs = useAttrs();
+const wrapperAttrs = computed(() => {
+    const { 'aria-label': _label, ...rest } = attrs;
+
+    return rest;
+});
 
 const checked = computed<boolean | 'indeterminate'>(() => {
     if (props.indeterminate) {
@@ -46,9 +54,10 @@ function update(next: boolean | 'indeterminate') {
 </script>
 
 <template>
-    <div :class="cn('flex items-start gap-3', props.class)">
+    <div v-bind="wrapperAttrs" :class="cn('flex items-start gap-3', props.class)">
         <CheckboxRoot
             :id="id"
+            :aria-label="attrs['aria-label'] as string | undefined"
             :model-value="checked"
             :disabled="disabled"
             :class="

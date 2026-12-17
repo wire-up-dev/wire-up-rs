@@ -42,7 +42,8 @@ export async function addBlock(page: Page, label: string): Promise<void> {
     await page.getByRole('button', { name: 'Add block' }).click();
 
     const dialog = page.getByRole('dialog', { name: 'Add a block' });
-    await dialog.getByRole('button', { name: new RegExp(`^${label}\\b`) }).click();
+    const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    await dialog.getByRole('button', { name: new RegExp(`^${escaped}\\b`) }).click();
     await expect(dialog).toBeHidden();
 }
 
@@ -112,4 +113,40 @@ export async function saveSettings(page: Page, path: string, button?: Locator): 
 
     await (button ?? page.getByRole('button', { name: 'Update', exact: true })).click();
     expect((await response).status()).toBeLessThan(400);
+}
+
+export async function addFrench(page: Page): Promise<void> {
+    const title = uniqueTitle('Identity home');
+    await createPage(page, title);
+    await publishPage(page);
+    await page.goto('/admin/settings/general');
+
+    const homepage = labelledField(page, 'Homepage').getByRole('button', { name: 'Show popup' });
+    if ((await homepage.textContent())?.includes('Select a page')) {
+        await homepage.click();
+        await page.locator('[role="option"]:visible').filter({ hasText: title }).click();
+        await expect(homepage).toContainText(title);
+    }
+
+    await page.getByLabel('Languages').click();
+    await page.getByLabel('Languages').fill('French');
+    await page.locator('[role="option"]:visible').filter({ hasText: 'French (Français)' }).click();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('button', { name: 'French (Français)' })).toBeVisible();
+    await saveSettings(page, '/admin/settings/general');
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'French (Français)' })).toBeVisible();
+}
+
+export async function removeFrench(page: Page): Promise<void> {
+    await page.goto('/admin/settings/general');
+    const tag = page.getByRole('button', { name: 'French (Français)' });
+
+    if ((await tag.count()) === 0) {
+        return;
+    }
+
+    await tag.click();
+    await expect(tag).toHaveCount(0);
+    await saveSettings(page, '/admin/settings/general');
 }

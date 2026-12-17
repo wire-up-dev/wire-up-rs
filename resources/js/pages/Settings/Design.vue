@@ -29,7 +29,6 @@ import {
     Switch,
     Text,
     Textarea,
-    Tooltip,
 } from '@/components/ui';
 
 type Palette = Record<string, string | null>;
@@ -316,26 +315,24 @@ function update(): void {
             <div class="order-2 md:sticky md:top-4 md:col-span-2">
                 <Text class="mb-6">Design the look of your public site — colours, fonts, and shape.</Text>
                 <div v-if="form.theme_dark" class="mb-2 flex items-center justify-end gap-1">
-                    <Tooltip content="Light preview">
-                        <Button
-                            type="button"
-                            size="sm"
-                            variant="subtle"
-                            icon="sun"
-                            :class="previewDark ? '' : 'text-accent'"
-                            @click="previewDark = false"
-                        />
-                    </Tooltip>
-                    <Tooltip content="Dark preview">
-                        <Button
-                            type="button"
-                            size="sm"
-                            variant="subtle"
-                            icon="moon"
-                            :class="previewDark ? 'text-accent' : ''"
-                            @click="previewDark = true"
-                        />
-                    </Tooltip>
+                    <Button
+                        type="button"
+                        size="sm"
+                        variant="subtle"
+                        icon="sun"
+                        tooltip="Light preview"
+                        :class="previewDark ? '' : 'text-accent'"
+                        @click="previewDark = false"
+                    />
+                    <Button
+                        type="button"
+                        size="sm"
+                        variant="subtle"
+                        icon="moon"
+                        tooltip="Dark preview"
+                        :class="previewDark ? 'text-accent' : ''"
+                        @click="previewDark = true"
+                    />
                 </div>
 
                 <div class="overflow-hidden rounded-xl border border-zinc-200 select-none dark:border-zinc-700">
