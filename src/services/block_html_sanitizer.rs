@@ -85,6 +85,58 @@ fn is_dangerous_url(value: &str) -> bool {
     scheme && !normalized.starts_with("data:image/")
 }
 
+fn decoded(value: &str) -> String {
+    if !value.contains('&') {
+        return value.to_owned();
+    }
+
+    let mut output = String::with_capacity(value.len());
+    let mut rest = value;
+
+    while let Some(start) = rest.find('&') {
+        output.push_str(&rest[..start]);
+        rest = &rest[start + 1..];
+
+        match entity(rest) {
+            Some((character, length)) => {
+                output.push(character);
+                rest = &rest[length..];
+            }
+            None => output.push('&'),
+        }
+    }
+
+    output.push_str(rest);
+
+    output
+}
+
+fn entity(text: &str) -> Option<(char, usize)> {
+    if let Some(number) = text.strip_prefix('#') {
+        let (digits, radix, prefix) = match number.strip_prefix(['x', 'X']) {
+            Some(hex) => (hex, 16, 2),
+            None => (number, 10, 1),
+        };
+        let length = digits.find(|c: char| !c.is_digit(radix)).unwrap_or(digits.len());
+        let code = u32::from_str_radix(&digits[..length], radix).ok()?;
+        let semicolon = usize::from(digits[length..].starts_with(';'));
+
+        return Some((char::from_u32(code).unwrap_or('\u{FFFD}'), prefix + length + semicolon));
+    }
+
+    let length = text.find(|c: char| !c.is_ascii_alphanumeric()).unwrap_or(text.len());
+    let character = match &text[..length] {
+        "colon" => ':',
+        "Tab" => '\t',
+        "NewLine" => '\n',
+        "nbsp" | "NonBreakingSpace" => '\u{a0}',
+        "amp" => '&',
+        _ => return None,
+    };
+
+    Some((character, length + usize::from(text[length..].starts_with(';'))))
+}
+
 fn without_dangerous_markup(value: &str) -> String {
     let removed = Cell::new(false);
     let settings = RewriteStrSettings::new().append_element_content_handler(element!("*", |element| {
@@ -104,7 +156,9 @@ fn without_dangerous_markup(value: &str) -> String {
         let dangerous = element
             .attributes()
             .iter()
-            .filter(|attribute| is_script_attribute(&attribute.name()) || is_dangerous_url(&attribute.value()))
+            .filter(|attribute| {
+                is_script_attribute(&attribute.name()) || is_dangerous_url(&decoded(&attribute.value()))
+            })
             .map(|attribute| attribute.name())
             .collect::<Vec<_>>();
 

@@ -863,3 +863,135 @@ async fn deleting_a_record_removes_its_slugs_translations_and_blocks(_: Applicat
         0
     );
 }
+
+#[laravel::test]
+fn script_links_written_with_html_entities_are_removed() {
+    for link in [
+        "&#106;avascript:alert(1)",
+        "&#x6A;avascript&colon;alert(1)",
+        "&nbsp;javascript:alert(1)",
+        "&#xFEFF;javascript:alert(1)",
+        "java&Tab;script:alert(1)",
+        "&#0000106avascript:alert(1)",
+    ] {
+        assert_eq!(
+            block_html_sanitizer::value(&format!("<a href=\"{link}\">x</a>")),
+            "<a>x</a>",
+            "{link}"
+        );
+    }
+
+    for safe in [
+        "<a href=\"https://wire-up.dev/?a=1&amp;b=2\">x</a>",
+        "<a href=\"&amp;nbsp;javascript:alert(1)\">x</a>",
+        "<a href=\"/search?q=&#128512;\">x</a>",
+    ] {
+        assert_eq!(block_html_sanitizer::value(safe), safe);
+    }
+}
+
+#[laravel::test]
+fn every_kind_of_executable_markup_is_removed() {
+    for (input, expected) in [
+        (r#"<p>a</p><script>bad()</script>"#, r#"<p>a</p>"#),
+        (r#"<SCRIPT>bad()</SCRIPT>"#, r#""#),
+        (r#"<svg><script>bad()</script></svg>"#, r#"<svg></svg>"#),
+        (r#"<iframe src="//evil.test"></iframe>"#, r#""#),
+        (r#"<object data="//evil.test"></object>"#, r#""#),
+        (r#"<p>a</p><embed src="//evil.test">"#, r#"<p>a</p>"#),
+        (r#"<applet code="x"></applet>"#, r#""#),
+        (r#"<link rel="stylesheet" href="//evil.test">"#, r#""#),
+        (r#"<meta http-equiv="refresh" content="0;url=//evil.test">"#, r#""#),
+        (r#"<base href="//evil.test/">"#, r#""#),
+        (r#"<noscript><p>x</p></noscript>"#, r#""#),
+        (r#"<style>body{display:none}</style><p>a</p>"#, r#"<p>a</p>"#),
+        (r#"<img src="x" onerror="alert(1)">"#, r#"<img src="x">"#),
+        (r#"<p OnMouseOver="alert(1)">a</p>"#, r#"<p>a</p>"#),
+        (r#"<a href="javascript:alert(1)">x</a>"#, r#"<a>x</a>"#),
+        (r#"<a href="vbscript:msgbox(1)">x</a>"#, r#"<a>x</a>"#),
+        (r#"<img src="data:text/html;base64,PHN2Zz4=">"#, r#"<img>"#),
+        (r#"<img src="x"onerror="alert(1)">"#, r#"<img src="x">"#),
+        (r#"<a href="&#106;avascript:alert(1)">x</a>"#, r#"<a>x</a>"#),
+        (r#"<a href="&#x6A;avascript&colon;alert(1)">x</a>"#, r#"<a>x</a>"#),
+        ("<a href=\"java\tscript:alert(1)\">x</a>", r#"<a>x</a>"#),
+        ("<a href=\" \n javascript:alert(1)\">x</a>", r#"<a>x</a>"#),
+        (r#"<a href="&nbsp;javascript:alert(1)">x</a>"#, r#"<a>x</a>"#),
+        (
+            r#"<div><template shadowrootmode="open"><img src=x onerror=alert(1)></template></div>"#,
+            r#"<div></div>"#,
+        ),
+        (
+            r#"<template data-consent="body"><script>bad()</script></template><p>a</p>"#,
+            r#"<p>a</p>"#,
+        ),
+        (r#"<p x-data x-init="fetch(1)">a</p>"#, r#"<p>a</p>"#),
+        (r#"<p @click="bad()" :class="bad()">a</p>"#, r#"<p>a</p>"#),
+        (r#"<button wire:click="delete">x</button>"#, r#"<button>x</button>"#),
+        (
+            r#"<svg><a xlink:href="javascript:alert(1)"><text>x</text></a></svg>"#,
+            r#"<svg><a><text>x</text></a></svg>"#,
+        ),
+        (
+            r#"<svg><a><animate attributeName="href" values="javascript:alert(1)"/><text>x</text></a></svg>"#,
+            r#"<svg><a><text>x</text></a></svg>"#,
+        ),
+        (
+            r#"<svg><set attributeName="xlink:href" to="0;javascript:alert(1)"/></svg>"#,
+            r#"<svg></svg>"#,
+        ),
+        (
+            r#"<svg><animateMotion attributeName="href" values="javascript:alert(1)"/></svg>"#,
+            r#"<svg></svg>"#,
+        ),
+        (
+            r#"<svg><animateTransform attributeName="href" values="javascript:alert(1)"/></svg>"#,
+            r#"<svg></svg>"#,
+        ),
+        (
+            r#"<script>bad()</script><img src="x" onerror="alert(1)">"#,
+            r#"<img src="x">"#,
+        ),
+        (
+            r#"<form><input name="q"></form><img src="x" onerror="alert(1)">"#,
+            r#"<img src="x">"#,
+        ),
+        ("\n<p onclick=\"x\">Hi</p>", "\n<p>Hi</p>"),
+        (
+            r#"<p>ok</p></div><img src=x onerror=alert(1)>"#,
+            r#"<p>ok</p></div><img src=x>"#,
+        ),
+        (r#"<body onload=alert(1)><p>x</p>"#, r#"<body><p>x</p>"#),
+        (
+            r#"<p>a</p><form action="//evil.test"><input name="password" onfocus="alert(1)"></form>"#,
+            r#"<p>a</p>"#,
+        ),
+    ] {
+        assert_eq!(block_html_sanitizer::value(input), expected, "{input}");
+    }
+
+    assert_eq!(block_html_sanitizer::value("\u{a0}javascript:alert(1)"), "");
+    assert_eq!(block_html_sanitizer::safe_url("\u{feff}javascript:alert(1)"), "");
+    assert_eq!(
+        block_html_sanitizer::safe_url("https://wire-up.dev"),
+        "https://wire-up.dev"
+    );
+}
+
+#[laravel::test]
+fn a_code_block_keeps_its_code_but_cleans_its_heading_and_intro() {
+    let cleaned = block_html_sanitizer::for_block(
+        "code",
+        json!({
+            "code": "<script>kept()</script>",
+            "heading": { "en": "Install<script>bad()</script>" },
+            "intro": { "en": "<p>Run it.</p><iframe src=//evil.test></iframe>" },
+        })
+        .as_object()
+        .cloned()
+        .unwrap(),
+    );
+
+    assert_eq!(cleaned["code"], "<script>kept()</script>");
+    assert_eq!(cleaned["heading"]["en"], "Install");
+    assert_eq!(cleaned["intro"]["en"], "<p>Run it.</p>");
+}
