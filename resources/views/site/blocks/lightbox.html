@@ -31,9 +31,12 @@
         </button>
     {% endif %}
 
-    <div class="flex max-h-[90vh] w-full max-w-5xl flex-col items-center justify-center gap-3">
+    <div class="relative flex max-h-[90vh] w-full max-w-5xl flex-col items-center justify-center gap-3">
+        <span class="pointer-events-none absolute inset-0 z-10 hidden items-center justify-center" data-gallery-loading>
+            <span class="size-10 animate-spin rounded-full border-2 border-white/25 border-t-white"></span>
+        </span>
         <video class="hidden max-h-[80vh] w-auto rounded-[calc(var(--wire-radius)*1.5)]" controls data-gallery-video></video>
-        <img class="hidden max-h-[80vh] w-auto rounded-[calc(var(--wire-radius)*1.5)] object-contain" alt="" data-gallery-image />
+        <img class="hidden max-h-[80vh] w-auto rounded-[calc(var(--wire-radius)*1.5)] object-contain transition-opacity duration-200" alt="" data-gallery-image />
         <p class="hidden text-center text-sm text-white/80" data-gallery-caption></p>
     </div>
 </dialog>

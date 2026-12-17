@@ -91,6 +91,52 @@ type GalleryState = { items: HTMLElement[]; index: number };
 
 const galleries = new WeakMap<HTMLDialogElement, GalleryState>();
 
+const galleryImages = new Map<string, Promise<boolean>>();
+
+const loadGalleryImage = (url: string): Promise<boolean> => {
+    let loaded = galleryImages.get(url);
+    if (!loaded) {
+        const image = new Image();
+        image.src = url;
+        loaded = image.decode().then(
+            () => true,
+            () => {
+                galleryImages.delete(url);
+
+                return false;
+            },
+        );
+        galleryImages.set(url, loaded);
+    }
+
+    return loaded;
+};
+
+const preloadGalleryNeighbours = (state: GalleryState): void => {
+    [1, -1].forEach((direction) => {
+        const neighbour = state.items[(state.index + direction + state.items.length) % state.items.length];
+        if (neighbour && !neighbour.hasAttribute('data-video') && neighbour.dataset.full) {
+            void loadGalleryImage(neighbour.dataset.full);
+        }
+    });
+};
+
+const setGalleryLoading = (dialog: HTMLDialogElement, loading: boolean): void => {
+    const indicator = dialog.querySelector<HTMLElement>('[data-gallery-loading]');
+    indicator?.classList.toggle('hidden', !loading);
+    indicator?.classList.toggle('flex', loading);
+    dialog.querySelector('[data-gallery-image]')?.classList.toggle('opacity-40', loading);
+    dialog.toggleAttribute('data-gallery-busy', loading);
+};
+
+const showGalleryCaption = (dialog: HTMLDialogElement, item: HTMLElement): void => {
+    const caption = dialog.querySelector<HTMLElement>('[data-gallery-caption]');
+    if (caption) {
+        caption.textContent = item.dataset.caption ?? '';
+        caption.classList.toggle('hidden', !item.dataset.caption);
+    }
+};
+
 const showGalleryItem = (dialog: HTMLDialogElement): void => {
     const state = galleries.get(dialog);
     const item = state?.items[state.index];
@@ -100,26 +146,36 @@ const showGalleryItem = (dialog: HTMLDialogElement): void => {
 
     const image = dialog.querySelector<HTMLImageElement>('[data-gallery-image]');
     const video = dialog.querySelector<HTMLVideoElement>('[data-gallery-video]');
-    const caption = dialog.querySelector<HTMLElement>('[data-gallery-caption]');
     const isVideo = item.hasAttribute('data-video');
     const full = item.dataset.full ?? '';
+    const index = state.index;
 
     video?.pause();
-    image?.classList.toggle('hidden', isVideo);
-    video?.classList.toggle('hidden', !isVideo);
 
     if (isVideo && video) {
+        setGalleryLoading(dialog, false);
+        image?.classList.add('hidden');
+        video.classList.remove('hidden');
         video.src = full;
         void video.play().catch(() => undefined);
+        showGalleryCaption(dialog, item);
     } else if (image) {
-        image.src = full;
-        image.alt = item.dataset.alt ?? '';
+        setGalleryLoading(dialog, true);
+        void loadGalleryImage(full).then(() => {
+            if (galleries.get(dialog) !== state || state.index !== index) {
+                return;
+            }
+
+            video?.classList.add('hidden');
+            image.src = full;
+            image.alt = item.dataset.alt ?? '';
+            image.classList.remove('hidden');
+            showGalleryCaption(dialog, item);
+            setGalleryLoading(dialog, false);
+        });
     }
 
-    if (caption) {
-        caption.textContent = item.dataset.caption ?? '';
-        caption.classList.toggle('hidden', !item.dataset.caption);
-    }
+    preloadGalleryNeighbours(state);
 };
 
 const stepGallery = (dialog: HTMLDialogElement, direction: number): void => {
@@ -131,6 +187,35 @@ const stepGallery = (dialog: HTMLDialogElement, direction: number): void => {
     state.index = (state.index + direction + state.items.length) % state.items.length;
     showGalleryItem(dialog);
 };
+
+const lightboxImageFor = (opener: HTMLElement): string | undefined => {
+    const index = Number(opener.dataset.galleryOpen ?? 0);
+    const item =
+        opener.closest('[data-gallery]')?.querySelectorAll<HTMLElement>('[data-gallery-item]')[index] ?? opener;
+
+    return item.hasAttribute('data-video') ? undefined : item.dataset.full || undefined;
+};
+
+const prefetchLightboxImage = (target: EventTarget | null): void => {
+    const opener = target instanceof Element ? target.closest<HTMLElement>('[data-gallery-open]') : null;
+    const url = opener ? lightboxImageFor(opener) : undefined;
+    if (url) {
+        void loadGalleryImage(url);
+    }
+};
+
+let hoverPrefetch: number | undefined;
+
+document.addEventListener(
+    'pointerover',
+    (event) => {
+        window.clearTimeout(hoverPrefetch);
+        hoverPrefetch = window.setTimeout(() => prefetchLightboxImage(event.target), 120);
+    },
+    { passive: true },
+);
+
+document.addEventListener('focusin', (event) => prefetchLightboxImage(event.target));
 
 const openDialogGallery = (): HTMLDialogElement | null =>
     document.querySelector<HTMLDialogElement>('dialog[data-gallery-lightbox][open]');
@@ -274,12 +359,14 @@ document.addEventListener('keydown', (event) => {
     }
 });
 
-let swipeStart: number | null = null;
+let swipeStart: { x: number; y: number } | null = null;
 
 document.addEventListener(
     'touchstart',
     (event) => {
-        swipeStart = openDialogGallery() ? (event.touches[0]?.clientX ?? null) : null;
+        const touch = event.touches[0];
+        swipeStart =
+            openDialogGallery() && touch && event.touches.length === 1 ? { x: touch.clientX, y: touch.clientY } : null;
     },
     { passive: true },
 );
@@ -288,13 +375,48 @@ document.addEventListener(
     'touchend',
     (event) => {
         const dialog = openDialogGallery();
-        const end = event.changedTouches[0]?.clientX;
-        if (dialog && swipeStart !== null && end !== undefined && Math.abs(end - swipeStart) > 50) {
-            stepGallery(dialog, end < swipeStart ? 1 : -1);
+        const touch = event.changedTouches[0];
+        if (dialog && swipeStart && touch) {
+            const distance = touch.clientX - swipeStart.x;
+            if (Math.abs(distance) > 50 && Math.abs(distance) > Math.abs(touch.clientY - swipeStart.y)) {
+                stepGallery(dialog, distance < 0 ? 1 : -1);
+            }
         }
         swipeStart = null;
     },
     { passive: true },
+);
+
+let wheelDistance = 0;
+let wheelGestureUsed = false;
+let wheelGestureEnd: number | undefined;
+
+document.addEventListener(
+    'wheel',
+    (event) => {
+        const dialog = openDialogGallery();
+        if (!dialog || event.ctrlKey) {
+            return;
+        }
+
+        event.preventDefault();
+        window.clearTimeout(wheelGestureEnd);
+        wheelGestureEnd = window.setTimeout(() => {
+            wheelDistance = 0;
+            wheelGestureUsed = false;
+        }, 200);
+
+        if (wheelGestureUsed) {
+            return;
+        }
+
+        wheelDistance += Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+        if (Math.abs(wheelDistance) >= 40) {
+            stepGallery(dialog, wheelDistance > 0 ? 1 : -1);
+            wheelGestureUsed = true;
+        }
+    },
+    { passive: false },
 );
 
 const updateCarousel = (carousel: Element): void => {
