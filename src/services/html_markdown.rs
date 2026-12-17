@@ -147,7 +147,8 @@ fn parse(html: &str) -> Vec<Node> {
             continue;
         }
 
-        let next = rest[1..].find('<').map_or(rest.len(), |offset| offset + 1);
+        let first = rest.chars().next().map_or(1, char::len_utf8);
+        let next = rest[first..].find('<').map_or(rest.len(), |offset| offset + first);
         append(&mut root, &mut stack, Node::Text(decode_entities(&rest[..next])));
         rest = &rest[next..];
     }

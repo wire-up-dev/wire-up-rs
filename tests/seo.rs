@@ -134,6 +134,10 @@ fn unusual_html_still_converts_like_league_html_to_markdown() {
         ("<pre><code>a</code><span>b</span></pre>", "```\nab\n```"),
         ("<ol start=\"-5\"><li>x</li></ol>", "1. x"),
         ("<ol start=\"100\"><li>a<br>b</li></ol>", "100. a  \n     b"),
+        (
+            "<p>🔥 Hot deal</p><p><strong>Sold</strong>é and ü</p>",
+            "🔥 Hot deal\n\n**Sold**é and ü",
+        ),
     ];
 
     for (html, markdown) in cases {
