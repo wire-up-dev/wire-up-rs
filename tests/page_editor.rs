@@ -620,3 +620,43 @@ async fn the_editor_offers_custom_menus_and_keeps_the_background_color(app: Appl
         .equals("form.layout.backgroundColor", "#123456")
         .equals("form.layout.sidebar.menus", json!(["docs"]));
 }
+
+#[laravel::test]
+async fn saving_a_page_keeps_metadata_the_form_does_not_send(app: Application) {
+    let editor = user_with("editor").await;
+    let mut page = titled("About").await;
+    update!(page {
+        metadata: Some(json!({ "published_locales": ["en"], "custom": "keep" })),
+    })
+    .await
+    .unwrap();
+    let page = Page::find(page.id).await.unwrap().unwrap();
+
+    app.put(format!("/admin/pages/{}", page.id))
+        .json(with(form(&page).await, json!({ "noindex": true })))
+        .acting_as(&editor)
+        .await
+        .assert_redirect();
+
+    let metadata = Page::find(page.id).await.unwrap().unwrap().metadata.unwrap();
+    assert_eq!(metadata["custom"], "keep");
+    assert_eq!(metadata["noindex"], true);
+}
+
+#[laravel::test]
+async fn a_members_only_flag_stored_as_text_loads_ticked(app: Application) {
+    let editor = user_with("editor").await;
+    let mut page = titled("Lounge").await;
+    update!(page {
+        metadata: Some(json!({ "members_only": "1", "noindex": 1 }))
+    })
+    .await
+    .unwrap();
+
+    app.get(format!("/admin/pages/{}/edit", page.id))
+        .acting_as(&editor)
+        .await
+        .assert_inertia()
+        .equals("form.members_only", true)
+        .equals("form.noindex", true);
+}

@@ -8,7 +8,7 @@ use sha2::{Digest, Sha256};
 use crate::localization;
 use crate::models::behaviours::{
     BlockInput, Content, HasBlocks, HasCategories, HasMedia, HasPublishing, HasSlugs, HasTranslations, PageLayout,
-    PublishingStatus, RESERVED_PAGE_SLUGS, TranslatedTexts, normalize_layout,
+    PublishingStatus, RESERVED_PAGE_SLUGS, TranslatedTexts, normalize_layout, truthy,
 };
 use crate::models::{Category, Slug};
 use crate::services::site_settings::SiteSettings;
@@ -543,12 +543,7 @@ pub async fn form_json<C: HasTranslations + HasSlugs + HasCategories + HasPublis
 }
 
 pub async fn apply_metadata(form: &mut Value, metadata: Option<&Value>, menu_keys: &[String]) -> laravel::Result<()> {
-    let flag = |key: &str| {
-        metadata
-            .and_then(|metadata| metadata.get(key))
-            .and_then(Value::as_bool)
-            .unwrap_or(false)
-    };
+    let flag = |key: &str| metadata.and_then(|metadata| metadata.get(key)).is_some_and(truthy);
     let raw_layout = metadata.and_then(|metadata| metadata.get("layout"));
     let layout = raw_layout.map_or_else(PageLayout::default, normalize_layout);
 
