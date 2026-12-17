@@ -222,7 +222,7 @@ async fn booking_block(services: &[&Record]) -> Block {
     .await
     .unwrap();
 
-    Block::query().get().await.unwrap().into_iter().last().unwrap()
+    Block::query().latest(Block::id).first().await.unwrap().unwrap()
 }
 
 fn setup(app: &Application) {

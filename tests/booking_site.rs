@@ -86,7 +86,7 @@ async fn booking_page(content: Value) -> (Page, Block) {
     }])
     .await
     .unwrap();
-    let block = Block::query().get().await.unwrap().into_iter().last().unwrap();
+    let block = Block::query().latest(Block::id).first().await.unwrap().unwrap();
 
     (page, block)
 }
@@ -227,7 +227,7 @@ async fn the_slots_endpoint_lists_a_month_in_the_visitors_time_zone(app: Applica
         }])
         .await
         .unwrap();
-        (page, Block::query().get().await.unwrap().into_iter().last().unwrap())
+        (page, Block::query().latest(Block::id).first().await.unwrap().unwrap())
     };
     app.get(format!("/booking/{}/slots?service={}", contact.id, massage.id))
         .await

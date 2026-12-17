@@ -35,7 +35,7 @@ async fn page_with(block_type: &str, content: Value) -> (Page, Block) {
     }])
     .await
     .unwrap();
-    let block = Block::query().get().await.unwrap().into_iter().last().unwrap();
+    let block = Block::query().latest(Block::id).first().await.unwrap().unwrap();
 
     (page, block)
 }
