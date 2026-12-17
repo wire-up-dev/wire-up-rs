@@ -1502,3 +1502,44 @@ async fn the_records_list_combines_field_filters_status_and_search(app: Applicat
         .has_count("records.data", 1)
         .equals("records.data.0.title", "Sold Live");
 }
+
+#[laravel::test]
+async fn the_record_editor_saves_members_only_and_offers_it_only_while_sign_ups_are_on(app: Application) {
+    let products = record_type("products", false, json!([])).await;
+    let editor = user_with("editor").await;
+    let mug = record(&products, "Mug", json!({})).await;
+    let edit = format!("/admin/records/products/{}/edit", mug.id);
+
+    app.get(&edit)
+        .acting_as(&editor)
+        .await
+        .assert_inertia()
+        .equals("members", false);
+    app::services::settings::set([("allow_registration".to_owned(), json!(true))])
+        .await
+        .unwrap();
+    app.get(&edit)
+        .acting_as(&editor)
+        .await
+        .assert_inertia()
+        .equals("members", true);
+
+    let mut form = editor_form(&mug, json!({})).await;
+    form["members_only"] = json!(true);
+    app.put(format!("/admin/records/products/{}", mug.id))
+        .json(form)
+        .from(&edit)
+        .acting_as(&editor)
+        .await
+        .assert_redirect_back_without_errors();
+
+    assert_eq!(
+        Record::find(mug.id).await.unwrap().unwrap().metadata.unwrap()["members_only"],
+        true
+    );
+    app.get(&edit)
+        .acting_as(&editor)
+        .await
+        .assert_inertia()
+        .equals("form.members_only", true);
+}

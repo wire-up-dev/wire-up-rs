@@ -720,3 +720,37 @@ async fn a_converted_phone_photo_is_stored_upright_without_an_orientation_tag(_:
     assert!(upright.get_pixel(16, 4)[0] > 200 && upright.get_pixel(16, 4)[2] < 60);
     assert!(upright.get_pixel(16, 60)[2] > 200);
 }
+
+#[laravel::test]
+async fn private_documents_link_to_the_admin_and_are_deleted_from_the_private_disk(app: Application) {
+    storage::fake("public").unwrap();
+    let private = storage::fake("local").unwrap();
+    let editor = staff().await;
+
+    let (document, json) = uploaded(
+        app.post("/admin/media")
+            .attach("file", Attachment::from_data(pdf(), "Menu.pdf"))
+            .attach("thumbnail", Attachment::fake_image("page.png", 4, 4))
+            .form([("private", "1")])
+            .acting_as(&editor)
+            .await,
+    )
+    .await;
+    let thumbnail = document.thumbnail.clone().unwrap();
+    assert!(document.is_private);
+    assert_eq!(json["url"], format!("/admin/media/{}/file", document.id));
+    assert_eq!(json["thumbnail_url"], Value::Null);
+    assert_eq!(json["preview_url"], Value::Null);
+    private.assert_exists(&document.source).await;
+    private.assert_exists(&thumbnail).await;
+
+    app.post("/admin/media/delete")
+        .json(json!({ "ids": [document.id] }))
+        .acting_as(&editor)
+        .await
+        .assert_ok();
+
+    private.assert_missing(&document.source).await;
+    private.assert_missing(&thumbnail).await;
+    assert!(Media::find(document.id).await.unwrap().is_none());
+}

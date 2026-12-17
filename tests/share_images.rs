@@ -400,3 +400,68 @@ async fn the_generate_command_covers_records_and_counts_what_it_skips(app: Appli
     );
     share_images::forget("record", record.id);
 }
+
+#[laravel::test]
+async fn the_job_makes_an_image_for_each_live_language_of_a_page_or_record(app: Application) {
+    update!(app::models::Locale::query().filter(app::models::Locale::code.eq("fr")) { active: true })
+        .await
+        .unwrap();
+    app::localization::flush_locales().await;
+    let page = page("Opening hours", json!({ "published_locales": ["en", "fr"] })).await;
+    page.store_translations(&BTreeMap::from([(
+        "title".to_owned(),
+        BTreeMap::from([("fr".to_owned(), "Horaires".to_owned())]),
+    )]))
+    .await
+    .unwrap();
+    let record_type = RecordType::factory()
+        .state(|record_type, _| record_type.has_detail_page(true))
+        .create()
+        .await
+        .unwrap();
+    let id = unique_id();
+    let record = Record::factory()
+        .for_(Record::record_type, &record_type)
+        .state(move |record, _| {
+            record
+                .id(id)
+                .status(ContentStatus::Published)
+                .published_at(laravel::now() - 1.hours())
+                .metadata(Some(published()))
+        })
+        .create()
+        .await
+        .unwrap();
+    record
+        .store_translations(&BTreeMap::from([(
+            "title".to_owned(),
+            BTreeMap::from([("en".to_owned(), "Sourdough".to_owned())]),
+        )]))
+        .await
+        .unwrap();
+    let before = services::page_cache::version().await.unwrap();
+
+    app.job(GenerateShareImage {
+        kind: "page".to_owned(),
+        id: page.id,
+    })
+    .await
+    .assert_succeeded();
+    app.job(GenerateShareImage {
+        kind: "record".to_owned(),
+        id: record.id,
+    })
+    .await
+    .assert_succeeded();
+
+    for locale in ["en", "fr"] {
+        let file = share_images::file(Crumbable::Page(&page), locale).await.unwrap();
+        assert!(file.is_some_and(|file| file.exists()), "{locale}");
+    }
+    let file = share_images::file(Crumbable::Record(&record), "en").await.unwrap();
+    assert!(file.is_some_and(|file| file.exists()));
+    assert!(services::page_cache::version().await.unwrap() > before);
+
+    share_images::forget("page", page.id);
+    share_images::forget("record", record.id);
+}

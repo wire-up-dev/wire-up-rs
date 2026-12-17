@@ -377,3 +377,42 @@ async fn a_new_password_needs_a_matching_confirmation(app: Application) {
 
     assert!(hash::check("password", fresh(&member).await.password.as_str()).await);
 }
+
+#[laravel::test]
+async fn the_account_lists_only_upcoming_confirmed_bookings_with_a_link_to_change_them(app: Application) {
+    use app::models::{Booking, BookingStatus};
+    use laravel::time::ToSpan;
+
+    let member = member().await;
+    let now = laravel::now().timestamp();
+    let upcoming = create!(Booking::factory().starting(now + 48.hours(), 60) {
+        user_id: Some(member.id),
+        service_name: "Future coaching",
+    })
+    .await
+    .unwrap();
+    create!(Booking::factory().starting(now - 48.hours(), 60) {
+        user_id: Some(member.id),
+        service_name: "Past coaching",
+    })
+    .await
+    .unwrap();
+    let cancelled = create!(Booking::factory().starting(now + 72.hours(), 60) {
+        user_id: Some(member.id),
+        service_name: "Cancelled coaching",
+        status: BookingStatus::Cancelled,
+    })
+    .await
+    .unwrap();
+
+    app.get("/account")
+        .acting_as(&member)
+        .await
+        .assert_ok()
+        .assert_see("Upcoming bookings")
+        .assert_see("Future coaching")
+        .assert_see(&format!("/booking/manage/{}", upcoming.manage_token))
+        .assert_dont_see("Past coaching")
+        .assert_dont_see("Cancelled coaching")
+        .assert_dont_see(&format!("/booking/manage/{}", cancelled.manage_token));
+}

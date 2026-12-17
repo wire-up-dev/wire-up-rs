@@ -1402,3 +1402,27 @@ async fn members_only_records_are_searchable_by_members_alone(app: Application) 
     let signed_in = app.get("/find?search=fair").acting_as(&member).await.text();
     assert!(signed_in.contains("Open fair") && signed_in.contains("Lounge fair"));
 }
+
+#[laravel::test]
+async fn record_pages_show_a_breadcrumb_when_their_type_asks_for_one(app: Application) {
+    let news = record_type("news", "news", "News", json!([])).await;
+    let story = record(&news, "Launch day", json!({})).await;
+    page("Home").await;
+    page("News").await;
+
+    let shown = html(&app, &format!("/news/{}", story.slug().await.unwrap())).await;
+    let trail = &shown[shown.find(r#"<nav aria-label="Breadcrumb">"#).expect("breadcrumb nav")..];
+    let trail = &trail[..trail.find("</nav>").unwrap()];
+
+    let home = trail.find(r#"<a href="/""#).expect("home link");
+    let landing = trail.find(r#"<a href="/news""#).expect("landing link");
+    let current = trail.find(r#"aria-current="page">Launch day"#).expect("record title");
+    assert!(home < landing && landing < current, "{trail}");
+
+    laravel::model::update!(RecordType::query().filter(RecordType::id.eq(news.id)) { breadcrumbs: false })
+        .await
+        .unwrap();
+    app::services::page_cache::flush().await.unwrap();
+    let plain = html(&app, &format!("/news/{}", story.slug().await.unwrap())).await;
+    assert!(!plain.contains(r#"aria-label="Breadcrumb""#));
+}

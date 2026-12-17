@@ -489,3 +489,15 @@ async fn a_slug_still_saves_while_the_redirects_cannot_be_read(app: Application)
 
     app.get("/team").await.assert_ok().assert_see("Team");
 }
+
+#[laravel::test]
+async fn the_chosen_homepage_address_redirects_home_and_a_page_called_home_still_opens(app: Application) {
+    let about = page("About").await;
+    page("Home").await;
+    settings::set(vec![("home_page_id".to_owned(), json!(about.id))])
+        .await
+        .unwrap();
+
+    app.get("/about").await.assert_status(301).assert_redirect_to("/");
+    app.get("/home").await.assert_ok().assert_see("Home");
+}

@@ -713,3 +713,24 @@ async fn a_preview_opened_for_one_page_does_not_open_another(app: Application) {
         .await
         .assert_status(404);
 }
+
+#[laravel::test]
+async fn the_page_editor_offers_members_only_while_sign_ups_are_on(app: Application) {
+    let editor = user_with("editor").await;
+    let page = titled("About").await;
+    let edit = format!("/admin/pages/{}/edit", page.id);
+
+    app.get(&edit)
+        .acting_as(&editor)
+        .await
+        .assert_inertia()
+        .equals("members", false);
+    settings::set([("allow_registration".to_owned(), json!(true))])
+        .await
+        .unwrap();
+    app.get(&edit)
+        .acting_as(&editor)
+        .await
+        .assert_inertia()
+        .equals("members", true);
+}

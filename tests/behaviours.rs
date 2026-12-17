@@ -995,3 +995,30 @@ fn a_code_block_keeps_its_code_but_cleans_its_heading_and_intro() {
     assert_eq!(cleaned["heading"]["en"], "Install");
     assert_eq!(cleaned["intro"]["en"], "<p>Run it.</p>");
 }
+
+#[test]
+fn harmless_block_html_is_left_byte_for_byte() {
+    for value in [
+        "<p>Tips &amp; Tricks</p>",
+        r#"<div class="wu-prose wu-h2" id="v0-1-1"><p>hi</p></div>"#,
+        "Tips & Tricks",
+        "#ffffff",
+        r#"<a href="https://wire-up.dev" class="wu-link">docs</a>"#,
+        r#"<img src="/media/shot.png" alt="a shot">"#,
+        "<p>Learn javascript: the good parts</p>",
+        "",
+        "<p class=lead>Fish<br/>chips</p>",
+        "<P>Upper</P>",
+        r#"<svg><animate attributeName="opacity" values="0;1" dur="1s"/></svg>"#,
+        r#"<svg><animate dur="1s"/></svg>"#,
+    ] {
+        assert_eq!(block_html_sanitizer::value(value), value);
+    }
+}
+
+#[test]
+fn sanitizing_block_html_twice_changes_nothing_more() {
+    let once = block_html_sanitizer::value("<p>Tips & Tricks</p><script>bad()</script>");
+
+    assert_eq!(block_html_sanitizer::value(&once), once);
+}

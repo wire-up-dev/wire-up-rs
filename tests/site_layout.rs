@@ -451,3 +451,25 @@ async fn left_sidebars_backgrounds_credits_and_language_names(app: Application) 
         .assert_see("French")
         .assert_see_html(r#"hreflang="zz""#);
 }
+
+#[laravel::test]
+async fn logout_items_post_a_form_with_the_csrf_token_in_the_header_and_sidebars(app: Application) {
+    page("Home", json!({})).await;
+    page("Guide", json!({ "sidebar": { "menus": ["docs"] } })).await;
+    configure(json!({ "menus": [
+        menu("header", json!([{ "type": "account" }])),
+        menu("docs", json!([{ "type": "account" }])),
+    ] }))
+    .await;
+    let member = User::factory().create().await.unwrap();
+
+    let html = app.get("/guide").acting_as(&member).await.assert_ok().text();
+    let forms: Vec<&str> = html.split(r#"<form method="POST" action="/logout""#).skip(1).collect();
+
+    assert!(forms.len() >= 2, "{}", forms.len());
+    assert!(forms.iter().any(|form| form.contains("-ms-px flex w-full")));
+    for form in forms {
+        let form = &form[..form.find("</form>").unwrap()];
+        assert!(form.contains(r#"name="_token""#), "{form}");
+    }
+}

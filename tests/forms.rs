@@ -1125,3 +1125,71 @@ async fn links_a_visitor_types_reach_the_inbox_email_as_plain_text(app: Applicat
         })
     });
 }
+
+async fn mailchimp_sign_up(double_opt_in: bool) -> Submission {
+    save(json!({
+        "newsletter_provider": "mailchimp",
+        "newsletter_api_key": "abc-us21",
+        "newsletter_list_id": "list1",
+        "newsletter_double_opt_in": double_opt_in,
+    }))
+    .await;
+
+    Submission::factory()
+        .state(|submission, _| {
+            submission
+                .r#type("newsletter")
+                .email(Some("ada@example.com".to_owned()))
+                .metadata(Some(
+                    json!({ "newsletter": { "provider": "mailchimp", "status": "pending" } }),
+                ))
+        })
+        .create()
+        .await
+        .unwrap()
+}
+
+#[laravel::test]
+async fn an_outage_is_retried_with_growing_pauses_then_recorded_as_failed(app: Application) {
+    let submission = mailchimp_sign_up(true).await;
+    let _http = client::fake().with(
+        "https://us21.api.mailchimp.com/3.0/lists/list1/members/*",
+        client::response().status(503),
+    );
+    let job = || SubscribeToNewsletter {
+        submission_id: submission.id,
+    };
+
+    app.job(job()).attempt(1).await.assert_released_after(60.seconds());
+    app.job(job()).attempt(2).await.assert_released_after(300.seconds());
+    app.job(job()).attempt(4).await.assert_released_after(3600.seconds());
+    app.job(job()).attempt(5).await.assert_failed();
+
+    let failed = Submission::find(submission.id).await.unwrap().unwrap();
+    assert_eq!(failed.newsletter_status(), Some("failed"));
+    assert_eq!(
+        failed.metadata.unwrap()["newsletter"]["error"],
+        "The service answered with HTTP 503."
+    );
+}
+
+#[laravel::test]
+async fn mailchimp_subscribes_straight_away_when_confirmation_is_off(app: Application) {
+    let submission = mailchimp_sign_up(false).await;
+    let http = client::fake().with(
+        "https://us21.api.mailchimp.com/3.0/lists/list1/members/*",
+        client::response().json(json!({ "id": "x" })),
+    );
+
+    app.job(SubscribeToNewsletter {
+        submission_id: submission.id,
+    })
+    .await
+    .assert_succeeded();
+
+    http.assert_sent(|request| {
+        request
+            .json::<Value>()
+            .is_ok_and(|body| body["status_if_new"] == "subscribed")
+    });
+}

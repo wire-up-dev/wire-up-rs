@@ -599,3 +599,14 @@ async fn reopening_open_errors_or_unknown_bulk_actions_change_nothing(app: Appli
         .assert_status(422);
     assert!(!reload(&open).await.is_resolved());
 }
+
+#[laravel::test]
+async fn a_visitor_asking_for_a_missing_page_is_never_reported(app: Application) {
+    let mail = mail::fake();
+    save(json!({ "error_report_email": "dev@example.com" })).await;
+
+    app.get("/nope").await.assert_not_found();
+
+    assert_eq!(ErrorLog::query().count().await.unwrap(), 0);
+    mail.assert_nothing_sent();
+}

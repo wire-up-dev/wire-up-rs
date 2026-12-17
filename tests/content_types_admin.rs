@@ -600,3 +600,20 @@ async fn tags_and_multi_select_fields_are_never_saved_as_translatable(app: Appli
     assert_eq!(stored[0]["translatable"], false);
     assert_eq!(stored[1]["translatable"], false);
 }
+
+#[laravel::test]
+async fn hidden_types_are_saved_and_never_sell(app: Application) {
+    let editor = user_with_abilities(&["settings.view", "settings.edit"]).await;
+    let mut internal = kind(None, "stock_note", "Stock notes", "stock-notes", vec![]);
+    internal["admin_only"] = json!(true);
+    internal["sellable"] = json!(true);
+
+    app.put("/admin/settings/content-types")
+        .acting_as(&editor)
+        .json(json!({ "types": [internal] }))
+        .await
+        .assert_redirect();
+
+    let saved = &types().await[0];
+    assert!(saved.admin_only && !saved.sellable);
+}
