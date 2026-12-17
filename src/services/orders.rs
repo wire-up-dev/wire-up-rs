@@ -237,6 +237,19 @@ async fn any_sold_out(record_ids: &[i64]) -> laravel::Result<bool> {
         .await
 }
 
+async fn order_record_ids(order: &Order) -> laravel::Result<Vec<i64>> {
+    Ok(order
+        .line_items()
+        .await?
+        .iter()
+        .filter_map(|item| item.record_id)
+        .collect())
+}
+
+async fn restock_changes_listing(record_ids: &[i64], sold_out_before: bool) -> laravel::Result<bool> {
+    Ok(!record_ids.is_empty() && (sold_out_before || any_sold_out(record_ids).await?))
+}
+
 pub async fn fulfil(session_id: &str) -> laravel::Result<Option<Order>> {
     let Some(order) = Order::query()
         .filter(Order::stripe_session_id.eq(session_id.to_owned()))
@@ -253,6 +266,7 @@ pub async fn fulfil(session_id: &str) -> laravel::Result<Option<Order>> {
         checkout["payment_status"].as_str(),
         Some("paid" | "no_payment_required")
     );
+    let sold_out_before = any_sold_out(&order_record_ids(&order).await?).await?;
     let mut restocked = Vec::new();
 
     let order = db::transaction(async |_| {
@@ -302,7 +316,7 @@ pub async fn fulfil(session_id: &str) -> laravel::Result<Option<Order>> {
     })
     .await?;
 
-    if !restocked.is_empty() {
+    if restock_changes_listing(&restocked, sold_out_before).await? {
         page_cache::flush().await?;
     }
     if order.paid_at.is_some() {
@@ -409,6 +423,7 @@ async fn reserve_again(order: &Order, restocked: &mut Vec<i64>) -> laravel::Resu
 }
 
 pub async fn release(order: &Order) -> laravel::Result<()> {
+    let sold_out_before = any_sold_out(&order_record_ids(order).await?).await?;
     let mut restocked = Vec::new();
     let released = db::transaction(async |_| {
         let mut locked = Order::query().lock_for_update().find_or_fail(order.id).await?;
@@ -451,7 +466,7 @@ pub async fn release(order: &Order) -> laravel::Result<()> {
     let Some(released) = released else {
         return Ok(());
     };
-    if !restocked.is_empty() {
+    if restock_changes_listing(&restocked, sold_out_before).await? {
         page_cache::flush().await?;
     }
 
@@ -513,7 +528,8 @@ pub async fn issue_refund(order: &Order, amount: i64, restock: bool) -> laravel:
 
     stripe::refund(payment_intent, amount, order.refunded_amount).await?;
 
-    let mut restocked = false;
+    let sold_out_before = any_sold_out(&order_record_ids(order).await?).await?;
+    let mut restocked = Vec::new();
     let refunded = db::transaction(async |_| {
         let mut locked = Order::query().lock_for_update().find_or_fail(order.id).await?;
         let restocking = restock && locked.restocked_at.is_none();
@@ -527,7 +543,9 @@ pub async fn issue_refund(order: &Order, amount: i64, restock: bool) -> laravel:
                     .filter(Record::stock.is_not_null())
                     .update_values(values! { stock: col("stock") + i64::from(item.quantity) })
                     .await?;
-                restocked |= changed > 0;
+                if changed > 0 {
+                    restocked.push(record_id);
+                }
             }
         }
         let status = if amount == refundable {
@@ -551,7 +569,7 @@ pub async fn issue_refund(order: &Order, amount: i64, restock: bool) -> laravel:
     })
     .await?;
 
-    if restocked {
+    if restock_changes_listing(&restocked, sold_out_before).await? {
         page_cache::flush().await?;
     }
     activity_log::entry(ActivityEvent::OrderRefunded)

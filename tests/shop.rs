@@ -2,8 +2,8 @@ use std::collections::BTreeMap;
 
 use app::jobs::{DeliverWebhook, PostOrderToSlack};
 use app::models::{
-    Activity, ContentStatus, HasSlugs, HasTranslations, Locale, Order, OrderItem, OrderStatus, Record, RecordType,
-    User, Webhook,
+    Activity, ContentStatus, HasSlugs, HasTranslations, Locale, Order, OrderItem, OrderStatus, Page, Record,
+    RecordType, User, Webhook,
 };
 use app::services::orders::{self, OrderConfirmation, OrderReceived};
 use app::services::settings;
@@ -1563,4 +1563,32 @@ async fn a_delayed_payment_that_clears_completes_the_order(app: Application) {
         .assert_ok();
 
     assert_eq!(reload(&order).await.status, OrderStatus::Paid);
+}
+
+#[laravel::test]
+async fn returned_stock_clears_saved_pages_only_when_an_item_was_sold_out(app: Application) {
+    let shop = Page::factory().published().create().await.unwrap();
+    shop.store_translations(&BTreeMap::from([(
+        "title".to_owned(),
+        BTreeMap::from([("en".to_owned(), "Shop".to_owned())]),
+    )]))
+    .await
+    .unwrap();
+    shop.set_slugs().await.unwrap();
+    let in_stock = lamp("5", Some(3)).await;
+    let sold_out = lamp("5", Some(0)).await;
+    let first = order_with(json!({ "stripe_session_id": "cs_first" })).await;
+    item_for(&first, Some(&in_stock), 1, 1).await;
+    let second = order_with(json!({ "stripe_session_id": "cs_second" })).await;
+    item_for(&second, Some(&sold_out), 1, 1).await;
+    app.get("/shop").await.assert_header("x-page-cache", "miss");
+    app.get("/shop").await.assert_header("x-page-cache", "hit");
+
+    orders::release(&first).await.unwrap();
+    assert_eq!(stock_of(&in_stock).await, Some(4));
+    app.get("/shop").await.assert_header("x-page-cache", "hit");
+
+    orders::release(&second).await.unwrap();
+    assert_eq!(stock_of(&sold_out).await, Some(1));
+    app.get("/shop").await.assert_header("x-page-cache", "miss");
 }
