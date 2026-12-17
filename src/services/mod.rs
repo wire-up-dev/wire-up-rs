@@ -23,6 +23,7 @@ pub mod default_content;
 pub mod editor_media;
 pub mod error_reports;
 pub mod google_analytics;
+pub mod html_entities;
 pub mod html_markdown;
 pub mod image_service;
 pub mod impersonation;

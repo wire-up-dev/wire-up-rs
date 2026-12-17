@@ -9,7 +9,6 @@ use crate::models::{
     DURATION_FIELD, Field, FieldType, HasMedia, HasTranslations, Record, RecordType, field_key, field_type, is_numeric,
     is_translatable,
 };
-use crate::services::html_markdown::decode_entities;
 use crate::services::site_settings::SiteSettings;
 
 pub const EMPTY: &str = "—";
@@ -222,7 +221,7 @@ pub async fn export(record: &Record, field: &Field) -> laravel::Result<String> {
             .await
         }
         Some(FieldType::Datetime) => text.replace('T', " "),
-        Some(FieldType::RichText) => decode_entities(&strip_tags(&space_after_blocks(&text))).squish(),
+        Some(FieldType::RichText) => strip_tags(&space_after_blocks(&text)).squish(),
         _ => text,
     })
 }

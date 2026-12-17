@@ -22,13 +22,7 @@ pub fn strip_tags(html: &str) -> String {
         }
     }
 
-    text.replace("&nbsp;", " ")
-        .replace("&amp;", "&")
-        .replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&quot;", "\"")
-        .replace("&#039;", "'")
-        .replace("&#39;", "'")
+    crate::services::html_markdown::decode_entities(&text).replace('\u{00A0}', " ")
 }
 
 const PROSE_FIELDS: [&str; 16] = [

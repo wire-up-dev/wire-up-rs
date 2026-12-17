@@ -1,4 +1,5 @@
 use crate::models::behaviours::strip_tags;
+use crate::services::html_entities;
 
 const VOID_TAGS: [&str; 14] = [
     "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr",
@@ -246,12 +247,15 @@ pub fn decode_entities(text: &str) -> String {
         decoded.push_str(&rest[..start]);
         rest = &rest[start..];
 
-        let entity = rest[1..].find(';').filter(|end| *end <= 10).map(|end| &rest[1..=end]);
-        let character = entity.and_then(entity_character);
+        let entity = rest[1..]
+            .find(';')
+            .filter(|end| *end <= html_entities::LONGEST_NAME)
+            .map(|end| &rest[1..=end]);
+        let text = entity.and_then(entity_text);
 
-        match (entity, character) {
-            (Some(entity), Some(character)) => {
-                decoded.push(character);
+        match (entity, text) {
+            (Some(entity), Some(text)) => {
+                decoded.push_str(&text);
                 rest = &rest[entity.len() + 2..];
             }
             _ => {
@@ -265,59 +269,16 @@ pub fn decode_entities(text: &str) -> String {
     decoded
 }
 
-fn entity_character(entity: &str) -> Option<char> {
+fn entity_text(entity: &str) -> Option<String> {
     if let Some(number) = entity.strip_prefix('#') {
         let code = match number.strip_prefix(['x', 'X']) {
             Some(hex) => u32::from_str_radix(hex, 16).ok()?,
             None => number.parse().ok()?,
         };
-        return char::from_u32(code);
+        return char::from_u32(code).map(String::from);
     }
 
-    Some(match entity {
-        "amp" => '&',
-        "lt" => '<',
-        "gt" => '>',
-        "quot" => '"',
-        "apos" => '\'',
-        "nbsp" => '\u{00A0}',
-        "copy" => '©',
-        "reg" => '®',
-        "trade" => '™',
-        "hellip" => '…',
-        "mdash" => '—',
-        "ndash" => '–',
-        "lsquo" => '‘',
-        "rsquo" => '’',
-        "ldquo" => '“',
-        "rdquo" => '”',
-        "laquo" => '«',
-        "raquo" => '»',
-        "middot" => '·',
-        "bull" => '•',
-        "euro" => '€',
-        "pound" => '£',
-        "yen" => '¥',
-        "cent" => '¢',
-        "deg" => '°',
-        "times" => '×',
-        "eacute" => 'é',
-        "egrave" => 'è',
-        "ecirc" => 'ê',
-        "aacute" => 'á',
-        "agrave" => 'à',
-        "acirc" => 'â',
-        "auml" => 'ä',
-        "ouml" => 'ö',
-        "uuml" => 'ü',
-        "ccedil" => 'ç',
-        "iacute" => 'í',
-        "oacute" => 'ó',
-        "uacute" => 'ú',
-        "ntilde" => 'ñ',
-        "szlig" => 'ß',
-        _ => return None,
-    })
+    html_entities::named(entity).map(str::to_owned)
 }
 
 struct Context<'a> {

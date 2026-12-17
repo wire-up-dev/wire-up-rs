@@ -7,7 +7,7 @@ use crate::models::behaviours::{strip_tags, truthy};
 use crate::models::{
     Field, FieldPlacement, FieldType, HasTranslations, Page, Record, RecordType, field_key, field_type, is_translatable,
 };
-use crate::services::html_markdown::{decode_entities, from_html};
+use crate::services::html_markdown::from_html;
 use crate::services::site_settings::SiteSettings;
 
 pub enum Subject<'a> {
@@ -160,7 +160,7 @@ async fn field_line(record: &Record, record_type: &RecordType, field: &Field) ->
         }
         Some(FieldType::Date) => text.chars().take(10).collect(),
         Some(FieldType::Datetime) => text.replace('T', " ").chars().take(16).collect(),
-        Some(FieldType::RichText) => decode_entities(&strip_tags(&text)).squish(),
+        Some(FieldType::RichText) => strip_tags(&text).squish(),
         _ => text,
     };
 

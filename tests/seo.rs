@@ -135,6 +135,10 @@ fn unusual_html_still_converts_like_league_html_to_markdown() {
         ("<ol start=\"-5\"><li>x</li></ol>", "1. x"),
         ("<ol start=\"100\"><li>a<br>b</li></ol>", "100. a  \n     b"),
         (
+            "<p>Settings &rarr; Identity &mdash; caf&eacute; &NotEqualTilde; &amp;rarr; &CounterClockwiseContourIntegral; &bogus;</p>",
+            "Settings → Identity — café ≂̸ &amp;rarr; ∳ &amp;bogus;",
+        ),
+        (
             "<p>🔥 Hot deal</p><p><strong>Sold</strong>é and ü</p>",
             "🔥 Hot deal\n\n**Sold**é and ü",
         ),

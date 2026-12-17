@@ -182,9 +182,7 @@ impl HasSeo for Record {
             .and_then(|data| data.get("overview"))
             .and_then(|overview| overview.get(locale))
         {
-            Some(serde_json::Value::String(overview)) => {
-                crate::services::html_markdown::decode_entities(&behaviours::strip_tags(overview))
-            }
+            Some(serde_json::Value::String(overview)) => behaviours::strip_tags(overview),
             _ => String::new(),
         }
     }

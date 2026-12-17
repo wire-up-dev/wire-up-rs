@@ -219,6 +219,22 @@ async fn record_type_names_and_record_excerpts_prefer_the_current_language(_: Ap
         .await
         .unwrap();
     assert_eq!(record.display_excerpt(50).await.unwrap(), "An overview");
+
+    let entities = Record::factory()
+        .for_(Record::record_type, &record_type)
+        .state(|record, _| {
+            record.data(Some(
+                json!({ "overview": { "en": "<p>A shop&rsquo;s catalogue &mdash; caf&eacute;&nbsp;menu &amp;rarr;</p>" } }),
+            ))
+        })
+        .create()
+        .await
+        .unwrap();
+    assert_eq!(
+        entities.display_excerpt(50).await.unwrap(),
+        "A shop’s catalogue — café menu &rarr;"
+    );
+    assert_eq!(entities.display_excerpt(15).await.unwrap(), "A shop’s catalo...");
 }
 
 #[laravel::test]
