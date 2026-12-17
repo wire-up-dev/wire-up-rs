@@ -1140,6 +1140,14 @@ async fn a_failure_notice_is_emailed_when_mail_works(_app: Application) {
     backups::notify_failure(&current, "disk full", false).await;
 
     mail.assert_sent_times::<BackupFailedEmail>(1);
+    let brand = current.brand_name();
+    mail.assert_sent_where::<BackupFailedEmail>(|sent| {
+        let html = sent.html().unwrap_or_default();
+        sent.subject() == format!("The automatic backup of {brand} failed")
+            && html.contains("did not finish, so no new backup was made")
+            && html.contains("Reason: disk full")
+            && html.contains(&backups::settings_url())
+    });
 
     settings::update([("contact_email".to_owned(), json!(""))])
         .await
@@ -1432,4 +1440,172 @@ async fn a_backup_copy_or_import_already_on_the_queue_is_not_queued_again(_app: 
     queue.assert_pushed_times::<RunBackup>(1);
     queue.assert_pushed_times::<CopyBackupOffsite>(1);
     queue.assert_pushed_times::<RunSiteImport>(1);
+}
+
+fn without_files_app() -> Application {
+    app_with_folder("without-files")
+}
+
+#[laravel::test(app = without_files_app)]
+async fn a_backup_without_files_holds_only_the_database(_app: Application) {
+    fresh_folder();
+    let public = storage::fake("public").unwrap();
+    public.put("2026/12/hero.jpg", "jpeg bytes").await.unwrap();
+    let private = storage::fake("local").unwrap();
+    private.put("media/contract.pdf", "pdf bytes").await.unwrap();
+    settings::update([("backup_include_files".to_owned(), json!(false))])
+        .await
+        .unwrap();
+
+    let archive = backups::create(false).await.unwrap();
+
+    let zip = zip::ZipArchive::new(std::fs::File::open(&archive).unwrap()).unwrap();
+    let mut names = zip
+        .file_names()
+        .map(|name| name.unwrap().into_owned())
+        .collect::<Vec<_>>();
+    names.sort();
+    assert_eq!(names, ["database.sqlite", "manifest.json"]);
+    let manifest: Value = serde_json::from_str(&read_entry(&archive, "manifest.json").unwrap()).unwrap();
+    assert_eq!(manifest["files"], json!({ "count": 0, "bytes": 0 }));
+}
+
+fn private_files_app() -> Application {
+    app_with_folder("private-files")
+}
+
+#[laravel::test(app = private_files_app)]
+async fn private_documents_are_backed_up_and_restored_to_the_private_disk(app: Application) {
+    fresh_folder();
+    let public = storage::fake("public").unwrap();
+    let private = storage::fake("local").unwrap();
+    private.put("media/contract.pdf", "pdf bytes").await.unwrap();
+    private.put("elsewhere/notes.txt", "not media").await.unwrap();
+    settings::update([("backup_include_files".to_owned(), json!(true))])
+        .await
+        .unwrap();
+    let archive = backups::create(false).await.unwrap();
+    let file = archive.file_name().unwrap().to_string_lossy().into_owned();
+
+    assert_eq!(
+        read_entry(&archive, "private-files/media/contract.pdf").unwrap(),
+        "pdf bytes"
+    );
+    assert_eq!(read_entry(&archive, "private-files/elsewhere/notes.txt"), None);
+    assert_eq!(read_entry(&archive, "files/media/contract.pdf"), None);
+
+    private.delete("media/contract.pdf").await.unwrap();
+    app.command(&format!("wireup:backup:restore {file} --force"))
+        .await
+        .assert_successful();
+
+    assert_eq!(private.get("media/contract.pdf").await.unwrap(), "pdf bytes".as_bytes());
+    assert!(!public.exists("media/contract.pdf").await.unwrap());
+}
+
+fn remote_private_app() -> Application {
+    app::testing::configure_on_sqlite()
+        .with_env("WIREUP_BACKUP_PATH", "storage/framework/testing/backups/remote-private")
+        .with_config(|config, _| {
+            config.filesystems.disks.insert(
+                "local".into(),
+                laravel::config::filesystems::DiskConfig::S3(laravel::config::filesystems::S3Disk::new(
+                    "private", "auto",
+                )),
+            );
+        })
+        .create()
+}
+
+#[laravel::test(app = remote_private_app)]
+async fn private_documents_in_cloud_storage_are_left_out_of_the_archive(_app: Application) {
+    fresh_folder();
+    let public = storage::fake("public").unwrap();
+    public.put("2026/12/hero.jpg", "jpeg bytes").await.unwrap();
+    settings::update([("backup_include_files".to_owned(), json!(true))])
+        .await
+        .unwrap();
+
+    let archive = backups::create(false).await.unwrap();
+
+    let zip = zip::ZipArchive::new(std::fs::File::open(&archive).unwrap()).unwrap();
+    assert!(
+        zip.file_names()
+            .all(|name| !name.unwrap().starts_with("private-files/"))
+    );
+    assert_eq!(read_entry(&archive, "files/2026/12/hero.jpg").unwrap(), "jpeg bytes");
+}
+
+fn command_line_app() -> Application {
+    app_with_folder("command-line")
+}
+
+#[laravel::test(app = command_line_app)]
+async fn a_backup_made_from_the_command_line_is_logged_and_says_where_it_went(app: Application) {
+    let folder = fresh_folder();
+    let mail = mail::fake();
+
+    app.command("wireup:backup:create")
+        .await
+        .assert_successful()
+        .assert_error_output_contains("Backed up to ");
+
+    let made = backups::all();
+    assert_eq!(made.len(), 1);
+    assert_eq!(made[0].kind, "manual");
+    assert!(folder.join(&made[0].file).is_file());
+    assert!(logged("system.backup_created").await);
+    mail.assert_nothing_sent();
+}
+
+fn nightly_app() -> Application {
+    app_with_folder("nightly")
+}
+
+#[laravel::test(app = nightly_app)]
+async fn the_automatic_backup_runs_at_three_at_the_sites_own_minute(app: Application) {
+    fresh_folder();
+    settings::update([("backups_enabled".to_owned(), json!(true))])
+        .await
+        .unwrap();
+    let minute = app::console::stagger_minute(&laravel::config().app.base_path);
+    let due: laravel::time::Timestamp = format!("2030-06-15T03:{minute:02}:00Z").parse().unwrap();
+
+    app.travel_to(due - 1.minutes());
+    app.command("schedule:run").await.assert_successful();
+    assert!(backups::all().is_empty());
+
+    app.travel(1.minutes());
+    app.command("schedule:run").await.assert_successful();
+    let made = backups::all();
+    assert_eq!(made.len(), 1);
+    assert_eq!(made[0].kind, "automatic");
+}
+
+fn restore_unsaved_app() -> Application {
+    app_with_folder("restore-unsaved")
+}
+
+#[laravel::test(app = restore_unsaved_app)]
+async fn a_restore_changes_nothing_when_the_current_database_cannot_be_saved_first(app: Application) {
+    let folder = fresh_folder();
+    let archive = backups::create(false).await.unwrap();
+    let file = archive.file_name().unwrap().to_string_lossy().into_owned();
+    settings::update([("brand_name".to_owned(), json!("Kept"))])
+        .await
+        .unwrap();
+    app.freeze_time();
+    std::fs::create_dir_all(folder.join(format!(
+        "db-backup-{}.sqlite",
+        backups::stamp(laravel::now().timestamp())
+    )))
+    .unwrap();
+
+    app.command(&format!("wireup:backup:restore {file} --force"))
+        .await
+        .assert_failed()
+        .assert_error_output_contains("The current database could not be saved first, so nothing was restored");
+
+    assert_eq!(brand_name().await, "Kept");
+    assert!(!folder.join(".restore.sqlite").exists());
 }

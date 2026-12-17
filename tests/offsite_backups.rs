@@ -4,6 +4,7 @@ use app::models::{Activity, Role, User};
 use app::services::backups::{self, BackupFailedEmail};
 use app::services::offsite_backups;
 use app::services::settings;
+use app::services::site_settings::SiteSettings;
 use laravel::config::filesystems::{DiskConfig, LocalDisk};
 use laravel::mail;
 use laravel::model::create;
@@ -685,4 +686,103 @@ async fn a_manual_backup_warns_about_a_failed_copy_without_emailing(app: Applica
 
     assert_eq!(names_in(&local).len(), 1);
     mail.assert_nothing_sent();
+}
+
+fn defaults_app() -> Application {
+    app_named("defaults")
+}
+
+#[laravel::test(app = defaults_app)]
+async fn the_off_site_form_suggests_the_sites_domain_auto_region_and_fourteen_copies(app: Application) {
+    fresh("defaults");
+    let owner = owner().await;
+    let url = laravel::config().app.url.clone();
+    let host = url
+        .split_once("://")
+        .map_or(url.as_str(), |(_, rest)| rest)
+        .split(['/', ':'])
+        .next()
+        .unwrap()
+        .to_owned();
+
+    let offsite = props(&app, &owner).await["offsite"].clone();
+
+    assert_eq!(offsite["connected"], false);
+    assert_eq!(offsite["keep"], 14);
+    assert_eq!(offsite["form"]["region"], "auto");
+    assert_eq!(offsite["form"]["folder"], host);
+    assert!(!host.is_empty());
+}
+
+fn bucket_root_app() -> Application {
+    app_named("bucket-root")
+}
+
+#[laravel::test(app = bucket_root_app)]
+async fn backups_go_to_the_bucket_root_when_no_folder_is_set(_app: Application) {
+    let (bucket, _) = fresh("bucket-root");
+    connect("", 14).await;
+    let archive = backups::create(false).await.unwrap();
+    let file = archive.file_name().unwrap().to_string_lossy().into_owned();
+    let settings = SiteSettings::current().await.unwrap();
+
+    assert_eq!(offsite_backups::copy_new_backup(&settings, &archive).await, None);
+
+    assert_eq!(names_in(&bucket), [file]);
+    assert_eq!(offsite_backups::Connection::saved(&settings).location(), "wire-up");
+}
+
+fn keep_remote_app() -> Application {
+    app_named("keep-remote")
+}
+
+#[laravel::test(app = keep_remote_app)]
+async fn deleting_a_backup_on_the_server_keeps_its_off_site_copy(app: Application) {
+    let (bucket, local) = fresh("keep-remote");
+    let owner = owner().await;
+    connect("site", 14).await;
+    app.post("/admin/settings/backups/run")
+        .acting_as(&owner)
+        .await
+        .assert_redirect();
+    let file = backups::state().await.file.unwrap();
+
+    app.delete(format!("/admin/settings/backups/{file}"))
+        .acting_as(&owner)
+        .await
+        .assert_redirect();
+
+    assert!(!local.join(&file).exists());
+    assert!(bucket.join("site").join(&file).is_file());
+}
+
+fn unconnected_app() -> Application {
+    app_named("unconnected")
+}
+
+#[laravel::test(app = unconnected_app)]
+async fn nothing_is_copied_while_off_site_storage_is_not_connected(_app: Application) {
+    let (bucket, _) = fresh("unconnected");
+    let archive = backups::create(false).await.unwrap();
+    let settings = SiteSettings::current().await.unwrap();
+
+    assert_eq!(offsite_backups::copy_new_backup(&settings, &archive).await, None);
+
+    assert!(names_in(&bucket).is_empty());
+    assert_eq!(offsite_backups::state().await, None);
+}
+
+#[laravel::test]
+async fn a_copy_that_has_run_for_seventy_minutes_is_called_stalled(app: Application) {
+    offsite_backups::mark_copying("backup-2026-12-10-031500-automatic.zip")
+        .await
+        .unwrap();
+
+    app.travel(69.minutes());
+    assert_eq!(offsite_backups::state().await.unwrap()["status"], "copying");
+
+    app.travel(2.minutes());
+    let state = offsite_backups::state().await.unwrap();
+    assert_eq!(state["status"], "stalled");
+    assert_eq!(state["file"], "backup-2026-12-10-031500-automatic.zip");
 }
