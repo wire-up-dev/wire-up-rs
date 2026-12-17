@@ -506,3 +506,16 @@ async fn the_prune_command_reports_what_it_removed(app: Application) {
 
     std::fs::remove_dir_all(&laravel::config().app.base_path).unwrap();
 }
+
+#[laravel::test]
+async fn an_oversized_crop_is_clamped_to_the_picture(app: Application) {
+    let source = photo().await;
+
+    app.get(image_service::url("crop=5059-3372-255-56,q=80,fm=jpg", &source))
+        .await
+        .assert_ok();
+
+    let image = cached_image(&source);
+    assert_eq!((image.width(), image.height()), (100, 80));
+    image_service::purge(&source).await;
+}

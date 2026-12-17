@@ -595,3 +595,38 @@ async fn a_pexels_photo_keeps_its_own_description(app: Application) {
         .unwrap();
     assert_eq!(media.alt_text.as_deref(), Some("Pine forest at dawn"));
 }
+
+#[laravel::test]
+async fn downloads_ask_for_the_file_uncompressed(_: Application) {
+    let http = client::fake().with(&format!("{HOST}/photo.jpg"), client::response().body(jpeg(1)));
+
+    public_url_guard::get(&format!("http://{HOST}/photo.jpg"), 5, 1024 * 1024)
+        .await
+        .unwrap();
+
+    http.assert_sent(|request| request.header("accept-encoding") == Some("identity"));
+}
+
+#[laravel::test]
+async fn a_pexels_download_that_is_not_an_image_is_refused(app: Application) {
+    let _ = storage::fake("public");
+    settings::set([("pexels_api_key".to_owned(), json!("test-pexels-key"))])
+        .await
+        .unwrap();
+    let _http = client::fake()
+        .with(
+            "api.pexels.com/v1/photos/33",
+            client::response().json(photo(33, "https://images.pexels.com/photos/33/original.jpeg")),
+        )
+        .with(
+            "images.pexels.com/*",
+            client::response().body("<script>alert(1)</script>"),
+        );
+
+    app.post("/admin/media/pexels")
+        .acting_as(&staff().await)
+        .json(json!({ "kind": "image", "id": 33 }))
+        .await
+        .assert_invalid_messages(&[("id", "Pexels sent an unexpected file type.")]);
+    assert_eq!(Media::query().count().await.unwrap(), 0);
+}

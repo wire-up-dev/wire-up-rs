@@ -501,3 +501,65 @@ async fn the_chosen_homepage_address_redirects_home_and_a_page_called_home_still
     app.get("/about").await.assert_status(301).assert_redirect_to("/");
     app.get("/home").await.assert_ok().assert_see("Home");
 }
+
+#[laravel::test]
+async fn the_redirect_being_edited_is_not_counted_as_a_loop(_app: Application) {
+    let editing = redirect("/b", "/a").await;
+
+    assert_eq!(
+        redirects::problems("/a", "/b", None).await.unwrap(),
+        Some(("to", "This would send visitors around in a loop."))
+    );
+    assert_eq!(redirects::problems("/b", "/a2", Some(editing.id)).await.unwrap(), None);
+    assert_eq!(redirects::problems("/a", "/b", Some(editing.id)).await.unwrap(), None);
+}
+
+#[laravel::test]
+async fn only_public_addresses_can_be_redirected(_app: Application) {
+    for path in ["/old-page", "/fr/admin", "/about/team"] {
+        assert!(redirects::is_public_path(path).await, "{path}");
+    }
+    for path in [
+        "/admin/pages",
+        "/livewire/update",
+        "/livewire-3f2a/update",
+        "/img/w=200/media/a.jpg",
+        "/storage/media/a.jpg",
+        "/login",
+        "/account",
+        "/cart",
+        "/checkout/success",
+        "/mcp",
+        "/booking/manage/abc",
+    ] {
+        assert!(!redirects::is_public_path(path).await, "{path}");
+    }
+}
+
+#[laravel::test]
+async fn releasing_a_prefix_clears_it_in_every_active_language(_app: Application) {
+    update!(Locale::query().filter(Locale::code.eq("fr")) { active: true })
+        .await
+        .unwrap();
+    localization::flush_locales().await;
+    for (from, to) in [
+        ("/guides/*", "/docs/*"),
+        ("/guides", "/docs"),
+        ("/fr/guides/*", "/fr/docs/*"),
+        ("/fr/guides", "/fr/docs"),
+        ("/guides/kept-page", "/docs/kept-page"),
+    ] {
+        redirect(from, to).await;
+    }
+
+    redirects::release_prefix("guides").await.unwrap();
+
+    let left: Vec<String> = Redirect::query()
+        .get()
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|redirect| redirect.from)
+        .collect();
+    assert_eq!(left, ["/guides/kept-page"]);
+}

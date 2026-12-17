@@ -3,8 +3,8 @@ use std::collections::BTreeMap;
 use app::http::handlers::pages::{HOME_PAGE_KEPT, PAGE_DELETED};
 use app::models::behaviours::BlockInput;
 use app::models::{
-    Activity, Block, Category, ContentStatus, HasBlocks, HasCategories, HasPublishing, HasSlugs, HasTranslations, Page,
-    Role, Translation, User,
+    Activity, Block, Category, Content, ContentStatus, HasBlocks, HasCategories, HasMedia, HasPublishing, HasSlugs,
+    HasTranslations, Media, Mediable, Page, Role, Translation, User,
 };
 use app::services::settings;
 use laravel::db::Json;
@@ -488,4 +488,97 @@ async fn bulk_unpublish_turns_scheduled_pages_into_drafts_and_categories_leave_s
     assert_eq!(scheduled.status, ContentStatus::Draft);
     assert!(scheduled.published_at.is_none());
     assert_eq!(Page::find(live.id).await.unwrap().unwrap().status, ContentStatus::Draft);
+}
+
+#[laravel::test]
+async fn adding_a_page_to_a_category_keeps_its_other_categories(app: Application) {
+    let editor = user_with("editor").await;
+    let page = titled("Live").await;
+    let news = category("News").await;
+    let guides = category("Guides").await;
+    page.attach_categories(&[news.id]).await.unwrap();
+
+    app.post("/admin/pages/bulk")
+        .json(json!({ "action": "category", "ids": [page.id], "category_id": guides.id }))
+        .acting_as(&editor)
+        .await;
+
+    let mut ids = Page::find(page.id)
+        .await
+        .unwrap()
+        .unwrap()
+        .category_ids()
+        .await
+        .unwrap();
+    ids.sort_unstable();
+    assert_eq!(ids, vec![news.id, guides.id]);
+}
+
+#[laravel::test]
+async fn a_duplicate_page_carries_its_description_layout_media_and_other_languages(app: Application) {
+    update!(app::models::Locale::query().filter(app::models::Locale::code.eq("fr")) { active: true })
+        .await
+        .unwrap();
+    app::localization::flush_locales().await;
+    let editor = user_with("editor").await;
+    let mut source = titled("Pricing").await;
+    update!(source {
+        status: ContentStatus::Published,
+        published_at: laravel::now(),
+        metadata: json!({ "published_locales": ["en", "fr"], "layout": { "hideHeader": true } }),
+    })
+    .await
+    .unwrap();
+    source
+        .store_translations(&BTreeMap::from([
+            (
+                "title".to_owned(),
+                BTreeMap::from([
+                    ("en".to_owned(), "Pricing".to_owned()),
+                    ("fr".to_owned(), "Tarifs".to_owned()),
+                ]),
+            ),
+            (
+                "description".to_owned(),
+                BTreeMap::from([("en".to_owned(), "What it costs".to_owned())]),
+            ),
+        ]))
+        .await
+        .unwrap();
+    let media = Media::factory().create().await.unwrap();
+    create!(Mediable {
+        media_id: media.id,
+        mediable_type: Page::media_owner(),
+        mediable_id: source.id,
+        locale: "en",
+        role: Some("og_image".to_owned()),
+    })
+    .await
+    .unwrap();
+
+    app.post(format!("/admin/pages/{}/duplicate", source.id))
+        .json(json!({ "title": "Pricing 2027" }))
+        .acting_as(&editor)
+        .await;
+    let copy = Page::query().latest(Page::id).first().await.unwrap().unwrap();
+
+    assert_eq!(copy.status, ContentStatus::Draft);
+    assert!(copy.published_at.is_none());
+    assert_eq!(
+        copy.metadata,
+        Some(json!({ "published_locales": ["en", "fr"], "layout": { "hideHeader": true } }))
+    );
+    let titles = copy.translations_for("title").await.unwrap();
+    assert_eq!(titles.get("en").map(String::as_str), Some("Pricing 2027"));
+    assert_eq!(titles.get("fr").map(String::as_str), Some("Copy of Tarifs"));
+    assert_eq!(copy.translation("description").await.unwrap(), "What it costs");
+    let copied = copy.mediable_rows().await.unwrap();
+    assert_eq!(copied.len(), 1);
+    assert_eq!(
+        (copied[0].media_id, copied[0].role.as_deref()),
+        (media.id, Some("og_image"))
+    );
+    let source = Page::find(source.id).await.unwrap().unwrap();
+    assert_eq!(source.status, ContentStatus::Published);
+    assert_eq!(source.translation("title").await.unwrap(), "Pricing");
 }

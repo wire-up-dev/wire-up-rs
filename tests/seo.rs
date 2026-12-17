@@ -1090,3 +1090,14 @@ async fn pages_live_only_in_another_language_stay_out_of_llms_txt(app: Applicati
     assert!(llms.contains("[Home]"));
     assert!(!llms.contains("Rentree") && !llms.contains("Rentrée"), "{llms}");
 }
+
+#[laravel::test]
+async fn a_product_with_nothing_left_in_stock_is_out_of_stock(_: Application) {
+    let products = record_type("product", "shop", json!([{ "key": "current_price", "type": "money" }])).await;
+    let mut empty = record(&products, "Mug", json!({ "current_price": "10" }), json!({})).await;
+    update!(empty { stock: Some(0) }).await.unwrap();
+
+    let product = schema_node(&empty, &products, "A mug").await.unwrap();
+
+    assert_eq!(product["offers"]["availability"], "https://schema.org/OutOfStock");
+}

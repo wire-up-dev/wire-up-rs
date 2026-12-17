@@ -1550,3 +1550,53 @@ fn a_site_bundle_never_carries_accounts_or_other_per_install_tables() {
         assert!(!TABLES.contains(&table), "{table}");
     }
 }
+
+#[laravel::test]
+async fn imported_ids_move_the_postgres_counters_forward_but_never_back(_: Application) {
+    let connection = db::default_connection().unwrap();
+    if connection.driver() != db::Driver::Postgres {
+        return;
+    }
+    let next_id = async || {
+        connection
+            .query(db::AssertSqlSafe(
+                "SELECT nextval(pg_get_serial_sequence('pages', 'id'))".to_owned(),
+            ))
+            .scalar::<i64>()
+            .await
+            .unwrap()
+            .unwrap()
+    };
+    let page = Page::factory().create().await.unwrap();
+    let imported = next_id().await + 500;
+    connection
+        .query(db::AssertSqlSafe(format!(
+            "UPDATE pages SET id = {imported} WHERE id = {}",
+            page.id
+        )))
+        .statement()
+        .await
+        .unwrap();
+
+    site_bundle::reset_sequences(&["pages"]).await.unwrap();
+    assert_eq!(next_id().await, imported + 1);
+
+    connection
+        .query(db::AssertSqlSafe(format!(
+            "SELECT setval(pg_get_serial_sequence('pages', 'id'), {})",
+            imported + 1000
+        )))
+        .select()
+        .await
+        .unwrap();
+    site_bundle::reset_sequences(&["pages"]).await.unwrap();
+    assert!(next_id().await > imported + 1000);
+}
+
+#[laravel::test]
+async fn a_bundle_from_an_older_install_is_accepted(_: Application) {
+    let applied = site_bundle::applied_migrations().await.unwrap();
+    let older = json!({ "format": 1, "app": site_bundle::APP, "migrations": applied - 1 });
+
+    assert!(site_bundle::incompatibilities(&older).await.unwrap().is_empty());
+}

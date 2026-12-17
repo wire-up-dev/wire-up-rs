@@ -2,8 +2,8 @@ use std::collections::BTreeMap;
 
 use app::models::behaviours::Content;
 use app::models::{
-    Activity, Block, Category, ContentStatus, HasCategories, HasPublishing, HasSlugs, HasTranslations, Media, Mediable,
-    PublishingStatus, Record, RecordType, Role, Translation, User,
+    Activity, Block, Category, ContentStatus, HasBlocks, HasCategories, HasMedia, HasPublishing, HasSlugs,
+    HasTranslations, Media, Mediable, PublishingStatus, Record, RecordType, Role, Translation, User,
 };
 use app::services::content_actions;
 use app::services::csv_export;
@@ -1568,5 +1568,169 @@ async fn linked_records_are_saved_once_each_in_the_order_chosen(app: Application
     assert_eq!(
         Record::find(bundle.id).await.unwrap().unwrap().data.unwrap()["items"],
         json!([cap.id, mug.id])
+    );
+}
+
+async fn named_category(name: &str) -> Category {
+    let category = Category::factory().create().await.unwrap();
+    create!(Translation {
+        translatable_type: MorphType::of::<Category>(),
+        translatable_id: category.id,
+        locale: "en",
+        key: "name",
+        body: name,
+    })
+    .await
+    .unwrap();
+
+    category
+}
+
+#[laravel::test]
+async fn new_records_and_duplicates_live_under_the_type_prefix_with_everything_copied(app: Application) {
+    let products = record_type("products", false, product_fields()).await;
+    let editor = user_with("editor").await;
+
+    app.post("/admin/records/products")
+        .json(json!({ "title": "Bottle" }))
+        .acting_as(&editor)
+        .await;
+    let bottle = Record::query().latest(Record::id).first().await.unwrap().unwrap();
+    let slug = app::models::Slug::query()
+        .filter(app::models::Slug::sluggable_id.eq(bottle.id))
+        .filter(app::models::Slug::sluggable_type.eq(Record::sluggable()))
+        .first()
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(slug.base_path, "products");
+    assert_eq!(bottle.metadata, Some(json!({ "published_locales": ["en"] })));
+
+    let source = record(&products, "Mug", json!({ "sku": "B-200" })).await;
+    let mut source = Record::find(source.id).await.unwrap().unwrap();
+    update!(source {
+        metadata: Some(json!({ "noindex": true, "published_locales": ["en"] }))
+    })
+    .await
+    .unwrap();
+    source
+        .store_translations(&BTreeMap::from([(
+            "description".to_owned(),
+            BTreeMap::from([("en".to_owned(), "Stoneware".to_owned())]),
+        )]))
+        .await
+        .unwrap();
+    create!(Block {
+        blockable_type: Record::blockable(),
+        blockable_id: source.id,
+        r#type: "rich-text",
+        position: 0,
+        content: Some(json!({})),
+    })
+    .await
+    .unwrap();
+    let photo = Media::factory().create().await.unwrap();
+    create!(Mediable {
+        media_id: photo.id,
+        mediable_type: Record::media_owner(),
+        mediable_id: source.id,
+        locale: "en",
+        role: Some("gallery".to_owned()),
+    })
+    .await
+    .unwrap();
+    let sale = named_category("Sale").await;
+    source.attach_categories(&[sale.id]).await.unwrap();
+
+    app.post(format!("/admin/records/products/{}/duplicate", source.id))
+        .json(json!({ "title": "Mug 2" }))
+        .acting_as(&editor)
+        .await;
+    let copy = Record::query().latest(Record::id).first().await.unwrap().unwrap();
+
+    assert_eq!(
+        copy.metadata,
+        Some(json!({ "noindex": true, "published_locales": ["en"] }))
+    );
+    assert_eq!(copy.translation("description").await.unwrap(), "Stoneware");
+    assert!(copy.published_at.is_none());
+    assert_eq!(Block::query().filter(copy.block_owner()).count().await.unwrap(), 1);
+    assert_eq!(copy.mediable_rows().await.unwrap().len(), 1);
+    assert_eq!(copy.category_ids().await.unwrap(), vec![sale.id]);
+    assert_eq!(copy.slug().await.unwrap(), "mug-2");
+    let source = Record::find(source.id).await.unwrap().unwrap();
+    assert_eq!(source.status, ContentStatus::Published);
+}
+
+#[laravel::test]
+async fn saving_a_record_replaces_its_categories(app: Application) {
+    let products = record_type("products", false, product_fields()).await;
+    let editor = user_with("editor").await;
+    let mug = record(&products, "Mug", json!({})).await;
+    let sale = named_category("Sale").await;
+    let new = named_category("New").await;
+    mug.attach_categories(&[sale.id, new.id]).await.unwrap();
+
+    let mut form = editor_form(&mug, json!({})).await;
+    form["categories"] = json!([new.id]);
+    app.put(format!("/admin/records/products/{}", mug.id))
+        .json(form)
+        .from(&format!("/admin/records/products/{}/edit", mug.id))
+        .acting_as(&editor)
+        .await
+        .assert_redirect_back_without_errors();
+
+    assert_eq!(
+        Record::find(mug.id)
+            .await
+            .unwrap()
+            .unwrap()
+            .category_ids()
+            .await
+            .unwrap(),
+        vec![new.id]
+    );
+}
+
+#[laravel::test]
+async fn renaming_a_live_record_redirects_only_when_the_type_has_record_pages(app: Application) {
+    let guides = record_type("guides", false, json!([])).await;
+    let notes = RecordType::factory()
+        .state(|record_type, _| {
+            record_type
+                .key("notes".to_owned())
+                .slug_prefix("notes".to_owned())
+                .has_detail_page(false)
+        })
+        .create()
+        .await
+        .unwrap();
+    let editor = user_with("editor").await;
+    let guide = record(&guides, "First steps", json!({})).await;
+    let note = record(&notes, "Memo", json!({})).await;
+
+    for (prefix, item, slug) in [("guides", &guide, "getting-started"), ("notes", &note, "reminder")] {
+        let mut form = editor_form(item, json!({})).await;
+        form["status"] = json!("published");
+        form["published_locales"] = json!(["en"]);
+        form["slugs"] = json!({ "en": slug });
+        app.put(format!("/admin/records/{prefix}/{}", item.id))
+            .json(form)
+            .from(&format!("/admin/records/{prefix}/{}/edit", item.id))
+            .acting_as(&editor)
+            .await
+            .assert_redirect_back_without_errors();
+    }
+
+    let redirects: Vec<(String, String)> = app::models::Redirect::query()
+        .get()
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|redirect| (redirect.from, redirect.to))
+        .collect();
+    assert_eq!(
+        redirects,
+        [("/guides/first-steps".to_owned(), "/guides/getting-started".to_owned())]
     );
 }

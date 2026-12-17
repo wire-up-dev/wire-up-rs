@@ -1512,3 +1512,205 @@ async fn collection_cards_carry_their_own_css_hook(app: Application) {
     assert!(shown.contains("wire-card wire-card--collection"));
     assert!(shown.contains("Launch day"));
 }
+
+#[laravel::test]
+async fn neighbours_break_ties_by_id_and_stay_inside_the_type(_: Application) {
+    let events = record_type("event", "events", "Events", json!([])).await;
+    let people = record_type("person", "people", "People", json!([])).await;
+    let at = laravel::now() - 2.hours();
+    let mut trio = Vec::new();
+    for title in ["First", "Second", "Third"] {
+        let mut item = record(&events, title, json!({})).await;
+        laravel::model::update!(item {
+            published_at: Some(at.clone())
+        })
+        .await
+        .unwrap();
+        trio.push(Record::find(item.id).await.unwrap().unwrap());
+    }
+    record_at(&people, "Newer elsewhere", json!({}), 0).await;
+
+    let middle = record_neighbour_query::for_record(&trio[1], false).await.unwrap();
+    assert_eq!(middle.previous.map(|item| item.id), Some(trio[0].id));
+    assert_eq!(middle.next.map(|item| item.id), Some(trio[2].id));
+
+    let last = record_neighbour_query::for_record(&trio[2], false).await.unwrap();
+    assert!(last.next.is_none());
+}
+
+#[laravel::test]
+async fn a_related_collection_can_point_at_another_type(_: Application) {
+    let events = record_type("event", "events", "Events", json!([])).await;
+    let people = record_type("person", "people", "People", json!([])).await;
+    let category = Category::factory().create().await.unwrap();
+    let current = record(&events, "Gala", json!({})).await;
+    let sibling = record(&events, "Ball", json!({})).await;
+    let host = record(&people, "Ada", json!({})).await;
+    for item in [&current, &sibling, &host] {
+        item.categories().attach(&category).await.unwrap();
+    }
+
+    let related = record_collection_query::resolve(
+        &json!({ "source": "related", "recordTypeId": people.id }),
+        Some(&current),
+    )
+    .await
+    .unwrap();
+
+    assert_eq!(related.iter().map(|item| item.id).collect::<Vec<_>>(), [host.id]);
+}
+
+#[laravel::test]
+async fn site_search_matches_page_titles_and_descriptions(_: Application) {
+    page("Hormone guide").await;
+    let unrelated = page("Unrelated").await;
+    unrelated
+        .store_translations(&texts(&[
+            ("title", "Unrelated"),
+            ("description", "Notes on hormone balance"),
+        ]))
+        .await
+        .unwrap();
+    page("Opening hours").await;
+
+    let found = site_search_query::search("hormone", &["pages".to_owned()], 4, true)
+        .await
+        .unwrap();
+
+    assert_eq!(found[0].total, 2);
+    let mut titles: Vec<&str> = found[0].results.iter().map(|result| result.title.as_str()).collect();
+    titles.sort_unstable();
+    assert_eq!(titles, ["Hormone guide", "Unrelated"]);
+}
+
+#[laravel::test]
+async fn a_records_plain_text_joins_its_overview_and_blocks(_: Application) {
+    let news = record_type(
+        "news",
+        "news",
+        "News",
+        json!([
+            { "key": "overview", "type": "rich-text", "translatable": true },
+        ]),
+    )
+    .await;
+    let story = record(
+        &news,
+        "Story",
+        json!({ "overview": { "en": "<p>Handmade &amp; local.</p>" } }),
+    )
+    .await;
+    story
+        .update_blocks(&[BlockInput {
+            id: None,
+            r#type: "rich-text".to_owned(),
+            content: json!({ "body": { "en": "<p>Built to last.</p>" } })
+                .as_object()
+                .cloned()
+                .unwrap(),
+        }])
+        .await
+        .unwrap();
+
+    assert_eq!(
+        app::models::behaviours::HasSeo::plain_text(&story, Some("en"))
+            .await
+            .unwrap(),
+        "Handmade & local. Built to last."
+    );
+}
+
+#[laravel::test]
+async fn the_primary_image_skips_videos_and_other_fields_and_keeps_its_crop(_: Application) {
+    let kit = record_type(
+        "kit",
+        "kit",
+        "Kit",
+        json!([
+            { "key": "label", "type": "text" },
+            { "key": "odd", "type": "bogus" },
+            { "key": "gallery", "type": "media-gallery" },
+        ]),
+    )
+    .await;
+    let item = record(&kit, "Tent", json!({})).await;
+    let clip = media("video", "media/clip.mp4", Some("media/clip.jpg"), None).await;
+    let tent = media("image", "media/tent.jpg", None, None).await;
+    attach_media(&item, "gallery", &clip, None, 0).await;
+    Mediable::factory()
+        .for_(Mediable::mediable, &item)
+        .for_(Mediable::media, &tent)
+        .state(|row, _| {
+            row.role("gallery").locale("en").position(1u16).crop(Some(
+                json!({ "default": { "crop_w": 400, "crop_h": 300, "crop_x": 5, "crop_y": 10 } }),
+            ))
+        })
+        .create()
+        .await
+        .unwrap();
+
+    let primary = item.primary_image(&kit).await.unwrap().unwrap();
+
+    assert_eq!(primary.media_id, tent.id);
+    assert!(app::services::media_urls::media_image_url(&primary, 400).contains("crop=400-300-5-10"));
+}
+
+#[laravel::test]
+async fn a_price_counts_as_content_when_priced_sold_or_out_of_stock(_: Application) {
+    let shop = record_type(
+        "shop",
+        "shop",
+        "Shop",
+        json!([{ "key": "current_price", "type": "money" }]),
+    )
+    .await;
+    let price = shop.field_by_key("current_price").unwrap();
+    let priced = record(&shop, "Priced", json!({ "current_price": "5.00" })).await;
+    let sold = record(&shop, "Sold", json!({ "sold": true })).await;
+    let mut empty = record(&shop, "Empty", json!({})).await;
+    laravel::model::update!(empty { stock: Some(0) }).await.unwrap();
+    let nothing = record(&shop, "Nothing", json!({})).await;
+
+    for (item, expected) in [(&priced, true), (&sold, true), (&empty, true), (&nothing, false)] {
+        assert_eq!(item.has_field_content(&price).await.unwrap(), expected, "{}", item.id);
+    }
+}
+
+#[laravel::test]
+async fn exports_give_whole_values_and_draft_links(_: Application) {
+    let people = record_type("people", "people", "People", json!([])).await;
+    let mut hidden = record(&people, "Hidden host", json!({})).await;
+    laravel::model::update!(hidden {
+        status: ContentStatus::Draft,
+        published_at: None
+    })
+    .await
+    .unwrap();
+    let services = record_type(
+        "services",
+        "services",
+        "Services",
+        json!([
+            { "key": "summary", "type": "text" },
+            { "key": "tagline", "type": "text", "translatable": true },
+            { "key": "hosts", "type": "relationship", "record_type": "people" },
+        ]),
+    )
+    .await;
+    let long = "a".repeat(120);
+    let item = record(
+        &services,
+        "Massage",
+        json!({ "summary": long, "tagline": { "en": "Relax", "fr": "Détente" }, "hosts": [hidden.id] }),
+    )
+    .await;
+    let export = async |key: &str| {
+        record_field_text::export(&item, &services.field_by_key(key).unwrap())
+            .await
+            .unwrap()
+    };
+
+    assert_eq!(export("summary").await, long);
+    assert_eq!(export("tagline").await, "Relax");
+    assert_eq!(export("hosts").await, "Hidden host");
+}

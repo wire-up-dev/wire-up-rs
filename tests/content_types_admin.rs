@@ -657,3 +657,50 @@ async fn a_type_other_types_link_to_is_kept_but_one_that_only_links_to_itself_ca
         .assert_redirect();
     assert!(RecordType::find(topics.id).await.unwrap().is_none());
 }
+
+#[laravel::test]
+async fn a_new_type_takes_back_the_redirects_on_its_prefix(app: Application) {
+    let editor = user_with_abilities(&["settings.view", "settings.edit"]).await;
+    for (from, to) in [("/stories/*", "/news/*"), ("/stories", "/news"), ("/blog", "/news")] {
+        create!(Redirect {
+            from: from,
+            to: to,
+            status_code: 301u16
+        })
+        .await
+        .unwrap();
+    }
+
+    app.put("/admin/settings/content-types")
+        .acting_as(&editor)
+        .json(json!({ "types": [kind(None, "story", "Stories", "stories", vec![])] }))
+        .await
+        .assert_redirect();
+
+    let left: Vec<String> = Redirect::query()
+        .get()
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|redirect| redirect.from)
+        .collect();
+    assert_eq!(left, ["/blog"]);
+}
+
+#[test]
+fn the_product_preset_sells_with_its_shop_fields() {
+    let product = presets::all()
+        .into_iter()
+        .find(|preset| preset.key == "product")
+        .unwrap();
+    let keys: Vec<&str> = product
+        .fields
+        .iter()
+        .filter_map(|field| field["key"].as_str())
+        .collect();
+
+    assert!(product.sellable);
+    for key in ["current_price", presets::BILLING_FIELD, presets::SHIPPABLE_FIELD] {
+        assert!(keys.contains(&key), "{key}");
+    }
+}

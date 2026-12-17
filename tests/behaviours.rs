@@ -1022,3 +1022,57 @@ fn sanitizing_block_html_twice_changes_nothing_more() {
 
     assert_eq!(block_html_sanitizer::value(&once), once);
 }
+
+#[laravel::test]
+async fn publishing_a_scheduled_page_now_stamps_the_current_time(_: Application) {
+    let scheduled = Page::factory()
+        .published()
+        .state(|page, _| page.published_at(laravel::now() + 7.days()))
+        .create()
+        .await
+        .unwrap();
+
+    let (status, at) = scheduled.publication_attributes(PublishingStatus::Published, None);
+
+    assert_eq!(status, ContentStatus::Published);
+    assert!(at.is_some_and(|at| at <= laravel::now().timestamp()));
+}
+
+#[laravel::test]
+async fn syncing_one_media_slot_leaves_the_others_alone(_: Application) {
+    let page = Page::factory().create().await.unwrap();
+    let banner = image().await;
+    let share = image().await;
+    let item = |id: i64| MediaItemInput {
+        id,
+        crop: None,
+        metadata: None,
+    };
+
+    page.sync_media_for_role("banner", "en", &[item(banner.id)])
+        .await
+        .unwrap();
+    page.sync_media_for_role("og_image", "fr", &[item(banner.id)])
+        .await
+        .unwrap();
+    page.sync_media_for_role("og_image", "en", &[item(share.id)])
+        .await
+        .unwrap();
+
+    let mut rows: Vec<(String, String, i64)> = page
+        .mediable_rows()
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|row| (row.role.unwrap_or_default(), row.locale, row.media_id))
+        .collect();
+    rows.sort();
+    assert_eq!(
+        rows,
+        [
+            ("banner".to_owned(), "en".to_owned(), banner.id),
+            ("og_image".to_owned(), "en".to_owned(), share.id),
+            ("og_image".to_owned(), "fr".to_owned(), banner.id),
+        ]
+    );
+}

@@ -734,3 +734,64 @@ async fn the_page_editor_offers_members_only_while_sign_ups_are_on(app: Applicat
         .assert_inertia()
         .equals("members", true);
 }
+
+#[laravel::test]
+async fn renaming_a_page_redirects_each_live_language_at_its_own_address(app: Application) {
+    update!(Locale::query().filter(Locale::code.eq("fr")) { active: true })
+        .await
+        .unwrap();
+    app::localization::flush_locales().await;
+    let editor = user_with("editor").await;
+    let mut page = Page::factory().create().await.unwrap();
+    page.store_translations(&BTreeMap::from([(
+        "title".to_owned(),
+        BTreeMap::from([
+            ("en".to_owned(), "Team".to_owned()),
+            ("fr".to_owned(), "Equipe".to_owned()),
+        ]),
+    )]))
+    .await
+    .unwrap();
+    page.set_slugs().await.unwrap();
+    update!(page {
+        status: ContentStatus::Published,
+        published_at: Some(laravel::now().timestamp() - 1.hour()),
+        metadata: Some(json!({ "published_locales": ["en", "fr"] })),
+    })
+    .await
+    .unwrap();
+    let page = Page::find(page.id).await.unwrap().unwrap();
+    let renamed = with(
+        form(&page).await,
+        json!({
+            "status": "published",
+            "title": { "en": "Team", "fr": "Equipe" },
+            "description": { "en": "", "fr": "" },
+            "slugs": { "en": "people", "fr": "personnes" },
+            "published_locales": ["en", "fr"],
+        }),
+    );
+
+    let response = app
+        .put(format!("/admin/pages/{}", page.id))
+        .json(renamed)
+        .acting_as(&editor)
+        .await;
+    assert_eq!(toast(&response), saved());
+
+    let mut redirects: Vec<(String, String)> = Redirect::query()
+        .get()
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|redirect| (redirect.from, redirect.to))
+        .collect();
+    redirects.sort();
+    assert_eq!(
+        redirects,
+        [
+            ("/fr/equipe".to_owned(), "/fr/personnes".to_owned()),
+            ("/team".to_owned(), "/people".to_owned()),
+        ]
+    );
+}

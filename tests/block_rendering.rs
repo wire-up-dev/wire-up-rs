@@ -488,3 +488,96 @@ fn template_buttons_drop_links_that_would_run_a_script() {
         "True https://wire-up.dev"
     );
 }
+
+#[laravel::test]
+async fn team_blocks_describe_each_named_person(_: Application) {
+    let team = schema(&view(
+        "team",
+        json!({ "items": [
+            {
+                "name": { "en": "Jane" },
+                "role": { "en": "CEO" },
+                "bio": { "en": "<p>Runs the place.</p>" },
+                "photo": { "source": "media/jane.jpg" },
+                "socials": { "email": "jane@acme.test", "linkedin": "https://linkedin.com/in/jane" },
+            },
+            { "role": { "en": "Nameless" } },
+            "not-an-array",
+        ] }),
+    ));
+
+    assert_eq!(team.len(), 1);
+    assert_eq!(team[0]["@type"], "Person");
+    assert_eq!(team[0]["jobTitle"], "CEO");
+    assert_eq!(team[0]["description"], "Runs the place.");
+    assert_eq!(team[0]["email"], "jane@acme.test");
+    assert_eq!(team[0]["sameAs"], json!(["https://linkedin.com/in/jane"]));
+    assert_eq!(team[0]["worksFor"], json!({ "@id": "https://site.test/#organization" }));
+}
+
+#[laravel::test]
+async fn audio_videos_and_galleries_describe_their_media(_: Application) {
+    let unseen = BlockSchema {
+        page_name: "Home",
+        org_id: "https://site.test/#organization",
+        fallback_image: None,
+        origin: "https://site.test",
+    }
+    .nodes(&view(
+        "video",
+        json!({ "source": "url", "url": "https://cdn.example.com/clip.mp4" }),
+    ));
+    assert!(unseen.is_empty());
+
+    let audio = schema(&view(
+        "audio",
+        json!({ "audio": { "source": "media/song.mp3" }, "heading": { "en": "Listen" }, "intro": { "en": "<p>Our theme.</p>" } }),
+    ));
+    assert_eq!(audio.len(), 1);
+    assert_eq!(audio[0]["@type"], "AudioObject");
+    assert_eq!(audio[0]["name"], "Listen");
+    assert_eq!(audio[0]["description"], "Our theme.");
+    assert!(audio[0]["contentUrl"].as_str().unwrap().ends_with("song.mp3"));
+
+    let gallery = schema(&view(
+        "gallery",
+        json!({ "media": [
+            { "source": "media/a.jpg", "alt_text": "Beach", "metadata": { "caption": "Sunset" } },
+            { "source": "media/clip.mp4", "mime_type": "video/mp4", "type": "video" },
+            { "metadata": { "caption": "Nothing" } },
+        ] }),
+    ));
+    assert_eq!(gallery.len(), 1);
+    assert_eq!(gallery[0]["@type"], "ImageObject");
+    assert!(gallery[0]["contentUrl"].as_str().unwrap().contains("a.jpg"));
+    assert_eq!(gallery[0]["caption"], "Sunset");
+}
+
+#[laravel::test]
+async fn a_button_to_sign_up_only_links_while_registration_is_open(_: Application) {
+    let home = Page::factory().published().create().await.unwrap();
+    let row = BlockRow {
+        id: 1,
+        r#type: "buttons".to_owned(),
+        content: Some(json!({ "items": [{ "link": { "type": "page", "value": "auth:register" } }] })),
+        created_at: laravel::now().timestamp(),
+    };
+    let links = async || {
+        page_content_from(BlockOwner::Page(&home), vec![row.clone()], &SiteRequest::default())
+            .await
+            .unwrap()
+            .blocks[0]
+            .links
+            .clone()
+    };
+
+    assert!(!links().await.contains_key("auth:register"));
+
+    settings::update([("allow_registration".to_owned(), json!(true))])
+        .await
+        .unwrap();
+    assert_eq!(
+        links().await.get("auth:register").map(String::as_str),
+        Some("/register")
+    );
+}

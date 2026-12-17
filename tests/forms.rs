@@ -1368,3 +1368,49 @@ async fn the_auto_reply_speaks_the_visitors_language_and_never_repeats_their_wor
                 .is_none_or(|text| !text.contains("Spammy Sender") && !text.contains("spam.example"))
     });
 }
+
+#[laravel::test]
+async fn slack_hears_about_a_submission_even_with_nobody_to_email(_: Application) {
+    let mail = mail::fake();
+    let queue = queue::fake();
+    save(json!({ "slack_webhook_url": "https://hooks.slack.com/services/T/B/x" })).await;
+
+    submissions::create(
+        NewSubmission {
+            r#type: Submission::CONTACT,
+            email: Some("ada@example.com".to_owned()),
+            ..NewSubmission::default()
+        },
+        &[],
+    )
+    .await
+    .unwrap();
+
+    queue.assert_pushed_times::<PostSubmissionToSlack>(1);
+    mail.assert_queued_times::<SubmissionReceived>(0);
+}
+
+#[laravel::test]
+async fn a_submission_keeps_its_form_only_while_the_block_exists(_: Application) {
+    let (_, block) = page_with("contact-form", contact_content(json!({}))).await;
+    let submit = async || {
+        submissions::create(
+            NewSubmission {
+                block_id: Some(block.id),
+                r#type: Submission::CONTACT,
+                email: Some("ada@example.com".to_owned()),
+                ..NewSubmission::default()
+            },
+            &[],
+        )
+        .await
+        .unwrap()
+    };
+
+    assert_eq!(submit().await.block_id, Some(block.id));
+    Block::query().filter(Block::id.eq(block.id)).delete().await.unwrap();
+    let orphan = submit().await;
+
+    assert_eq!(orphan.block_id, None);
+    assert_eq!(Submission::query().count().await.unwrap(), 2);
+}

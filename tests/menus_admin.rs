@@ -328,3 +328,10 @@ async fn menu_links_must_be_a_url_a_path_or_an_anchor(app: Application) {
             "menus.0.items.en.6.url",
         ]);
 }
+
+#[test]
+fn every_menu_icon_has_an_svg() {
+    for name in app::services::menu_resolver::MENU_ICONS {
+        assert!(app::icons::svg(name, "micro", "").is_some(), "{name}");
+    }
+}
