@@ -1,3 +1,4 @@
+use image::ImageDecoder as _;
 use laravel::http::UploadedFile;
 use laravel::model::{create, update};
 use laravel::prelude::*;
@@ -395,7 +396,7 @@ async fn converted_heic(source: &Path) -> Result<ConvertedFile, UploadError> {
     let output = converted.path.display().to_string();
     let converters = [
         vec!["heif-convert", "-q", "85", &input, &output],
-        vec!["magick", &input, "-quality", "85", &output],
+        vec!["magick", &input, "-orient", "TopLeft", "-quality", "85", &output],
         vec![
             "sips",
             "-s",
@@ -420,12 +421,41 @@ async fn converted_heic(source: &Path) -> Result<ConvertedFile, UploadError> {
             .unwrap_or_default();
 
         if result.successful() && size > 0 {
-            converted.size = size;
+            converted.size = upright(&converted.path).await.unwrap_or(size);
             return Ok(converted);
         }
     }
 
     Err(UploadError::Heic)
+}
+
+async fn upright(path: &Path) -> Option<u64> {
+    let path = path.to_path_buf();
+
+    tokio::task::spawn_blocking(move || {
+        let mut decoder = image::ImageReader::open(&path)
+            .ok()?
+            .with_guessed_format()
+            .ok()?
+            .into_decoder()
+            .ok()?;
+        let orientation = decoder.orientation().ok()?;
+        if orientation == image::metadata::Orientation::NoTransforms {
+            return None;
+        }
+        let mut image = image::DynamicImage::from_decoder(decoder).ok()?;
+        image.apply_orientation(orientation);
+        let mut jpeg = Vec::new();
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 85)
+            .encode_image(&image.to_rgb8())
+            .ok()?;
+        std::fs::write(&path, &jpeg).ok()?;
+
+        Some(jpeg.len() as u64)
+    })
+    .await
+    .ok()
+    .flatten()
 }
 
 pub async fn store_upload(

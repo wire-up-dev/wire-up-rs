@@ -555,7 +555,9 @@ async fn heic_photos_are_converted_to_jpg_with_the_first_converter_the_server_ha
     assert!(media.source.ends_with(".jpg"));
     assert_eq!((media.width, media.height), (Some(40), Some(30)));
     assert_eq!(disk.get(&media.source).await.unwrap(), jpeg(40, 30));
-    processes.assert_ran_where(|process| process.program() == "magick" && process.arguments()[1] == "-quality");
+    processes.assert_ran_where(|process| {
+        process.program() == "magick" && process.arguments()[1..4] == ["-orient", "TopLeft", "-quality"]
+    });
     let target = written.lock().unwrap().clone();
     assert!(target.ends_with(".jpg"));
     assert!(!std::path::Path::new(&target).exists());
@@ -649,4 +651,72 @@ async fn a_web_page_named_as_a_phone_photo_is_refused_without_converting_it(app:
 
     assert_eq!(Media::query().count().await.unwrap(), 0);
     processes.assert_nothing_ran();
+}
+
+fn sideways_phone_photo() -> Vec<u8> {
+    let stored = image::RgbImage::from_fn(64, 32, |x, _| {
+        if x < 16 {
+            image::Rgb([220, 20, 20])
+        } else {
+            image::Rgb([20, 20, 220])
+        }
+    });
+    let mut jpeg = Vec::new();
+    stored
+        .write_to(&mut std::io::Cursor::new(&mut jpeg), image::ImageFormat::Jpeg)
+        .unwrap();
+    let exif = [
+        b"\xff\xe1\x00\x22Exif\x00\x00MM\x00\x2a\x00\x00\x00\x08".as_slice(),
+        b"\x00\x01\x01\x12\x00\x03\x00\x00\x00\x01\x00\x06\x00\x00\x00\x00\x00\x00",
+    ]
+    .concat();
+
+    [&jpeg[..2], &exif, &jpeg[2..]].concat()
+}
+
+#[laravel::test]
+async fn a_converted_phone_photo_is_stored_upright_without_an_orientation_tag(_: Application) {
+    use image::ImageDecoder as _;
+    use laravel::process::{self, Invocation};
+
+    let disk = storage::fake("public").unwrap();
+    let _processes = process::fake()
+        .with(
+            "heif-convert *",
+            process::result().failed_to_start(std::io::ErrorKind::NotFound),
+        )
+        .with("sips *", |process: &Invocation| {
+            std::fs::write(process.arguments().last().unwrap(), sideways_phone_photo()).unwrap();
+            process::result()
+        })
+        .with(
+            "magick *",
+            process::result().failed_to_start(std::io::ErrorKind::NotFound),
+        )
+        .prevent_stray_processes();
+
+    let media = media_store::store(
+        &incoming("portrait.heic", "image/heic", b"heic bytes"),
+        UploadDetails::default(),
+        false,
+    )
+    .await
+    .unwrap();
+
+    assert_eq!((media.width, media.height), (Some(32), Some(64)));
+    let stored = disk.get(&media.source).await.unwrap();
+    assert_eq!(media.size, Some(stored.len() as u64));
+    let mut decoder = image::ImageReader::new(std::io::Cursor::new(stored.to_vec()))
+        .with_guessed_format()
+        .unwrap()
+        .into_decoder()
+        .unwrap();
+    assert_eq!(
+        decoder.orientation().unwrap(),
+        image::metadata::Orientation::NoTransforms
+    );
+    let upright = image::DynamicImage::from_decoder(decoder).unwrap().to_rgb8();
+    assert_eq!(upright.dimensions(), (32, 64));
+    assert!(upright.get_pixel(16, 4)[0] > 200 && upright.get_pixel(16, 4)[2] < 60);
+    assert!(upright.get_pixel(16, 60)[2] > 200);
 }
