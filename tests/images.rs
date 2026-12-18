@@ -213,6 +213,28 @@ async fn transformed_images_are_cached_and_served_again_from_the_cache(app: Appl
 }
 
 #[laravel::test]
+async fn transforms_wait_for_a_free_slot_and_serve_a_variant_made_meanwhile(app: Application) {
+    let source = photo().await;
+    let url = image_service::url("w=40", &source);
+    app.get(&url).await.assert_ok();
+    let file = cached_files(&source).remove(0);
+    std::fs::remove_file(&file).unwrap();
+
+    let slots = u32::try_from(image_service::image_workers()).unwrap();
+    let held = image_service::IMAGE_WORK.acquire_many(slots).await.unwrap();
+    let (response, ()) = tokio::join!(async { app.get(&url).await }, async {
+        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+        std::fs::write(&file, b"made while waiting").unwrap();
+        drop(held);
+    });
+
+    response.assert_ok();
+    assert_eq!(response.text(), "made while waiting");
+
+    image_service::purge(&source).await;
+}
+
+#[laravel::test]
 async fn png_sources_become_webp_unless_another_format_is_asked_for(app: Application) {
     let source = stored("png", picture(ImageFormat::Png, 40, 40)).await;
 

@@ -431,6 +431,7 @@ async fn converted_heic(source: &Path) -> Result<ConvertedFile, UploadError> {
 
 async fn upright(path: &Path) -> Option<u64> {
     let path = path.to_path_buf();
+    let _slot = image_service::IMAGE_WORK.acquire().await;
 
     tokio::task::spawn_blocking(move || {
         let mut decoder = image::ImageReader::open(&path)

@@ -10,6 +10,7 @@ use crate::config::services::ShareImages;
 use crate::models::behaviours::{Content, HasPublishing, HasSeo, HasTranslations, strip_tags};
 use crate::models::{Page, Record, RecordType};
 use crate::services::breadcrumbs::Crumbable;
+use crate::services::image_service;
 use crate::services::site_settings::SiteSettings;
 
 pub const WIDTH: u32 = 1200;
@@ -321,6 +322,7 @@ pub async fn generate(content: Crumbable<'_>, locale: &str) -> laravel::Result<b
         return Ok(true);
     }
 
+    let _slot = image_service::IMAGE_WORK.acquire().await;
     let Some(png) = tokio::task::spawn_blocking(move || render(&card))
         .await
         .map_err(|error| laravel::Error::msg(error.to_string()))?

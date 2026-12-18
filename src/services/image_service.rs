@@ -1,6 +1,7 @@
 use std::io::Cursor;
 use std::net::IpAddr;
 use std::path::{Path, PathBuf};
+use std::sync::LazyLock;
 use std::time::SystemTime;
 
 use image::codecs::jpeg::JpegEncoder;
@@ -10,6 +11,7 @@ use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
 use laravel::storage;
 use sha2::{Digest, Sha256};
+use tokio::sync::Semaphore;
 
 use crate::config::services::MediaUploads;
 use crate::models::behaviours::image_format_for;
@@ -21,7 +23,13 @@ pub const CACHE_SECONDS: u64 = 30 * 86_400;
 pub const TRANSFORMS_PER_MINUTE: u32 = 30;
 pub const PRUNE_MEGABYTES: u64 = 512;
 const SIGNATURE: &str = "signature";
+
+pub static IMAGE_WORK: LazyLock<Semaphore> = LazyLock::new(|| Semaphore::new(image_workers()));
 const KEEP_IN_PATH: &[u8] = b"/@:;,=+!*|?&#%";
+
+pub fn image_workers() -> usize {
+    std::thread::available_parallelism().map_or(1, usize::from)
+}
 
 pub fn url(options: &str, source: &str) -> String {
     let path = format!("/img/{}/{}", encode_path(options), encode_path(source));
@@ -181,6 +189,11 @@ fn touch(file: &Path) {
 }
 
 async fn transform(options: &str, source: &str) -> laravel::Result<Response> {
+    let _slot = IMAGE_WORK.acquire().await;
+    if let Some(response) = cached(options, source).await? {
+        return Ok(response);
+    }
+
     let bytes = source_bytes(source).await?;
     let format = output_format(options, source);
     let parsed = Options::parse(options);
