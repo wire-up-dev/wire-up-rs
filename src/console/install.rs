@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use laravel::console::{Console, command};
+use laravel::console::{Console, PromptError, command};
 
 use crate::console::create_admin::create_admin_user;
 use crate::console::run_self;
@@ -76,8 +76,16 @@ async fn install(console: &mut Console) -> laravel::Result<()> {
 
     if User::query().exists().await? {
         console.info("An admin user already exists, skipping.");
-    } else {
-        create_admin_user(None, None, None, console).await?;
+    } else if let Err(error) = create_admin_user(None, None, None, console).await {
+        if !matches!(
+            error.downcast_ref::<PromptError>(),
+            Some(PromptError::NonInteractive(_))
+        ) {
+            return Err(error);
+        }
+
+        console
+            .warn("No admin user was created without a terminal to ask in. Run `wireup wireup:admin` to create one.");
     }
 
     console.success("Wire Up is installed.");

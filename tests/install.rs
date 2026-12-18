@@ -43,6 +43,26 @@ fn production_app() -> Application {
         .create()
 }
 
+fn production_server_app() -> Application {
+    let folder = scratch_folder();
+
+    app::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_envs([
+            ("APP_ENV", "production"),
+            ("APP_KEY", "base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="),
+            ("CACHE_STORE", "database"),
+            ("QUEUE_CONNECTION", "database"),
+            ("SESSION_DRIVER", "database"),
+        ])
+        .with_env(
+            "DATABASE_URL",
+            format!("sqlite://{}/database.sqlite?mode=rwc", folder.display()),
+        )
+        .with_env("APP_BASE_PATH", folder.display().to_string())
+        .create()
+}
+
 fn base_path() -> PathBuf {
     laravel::config().app.base_path.clone()
 }
@@ -97,6 +117,25 @@ async fn the_installer_refuses_a_cache_or_queue_that_stays_inside_one_process(ap
         .assert_error_output_contains("QUEUE_CONNECTION is \"sync\"");
 
     assert!(!base_path().join(".env").exists());
+}
+
+#[laravel::test(app = production_server_app)]
+async fn the_installer_without_a_terminal_leaves_the_admin_for_later(app: Application) {
+    let base = base_path();
+    app.command("migrate --force").await.assert_successful();
+    let processes = process::fake();
+
+    app.command("wireup:install --no-interaction")
+        .await
+        .assert_successful()
+        .assert_error_output_contains("Run `wireup wireup:admin` to create one.")
+        .assert_error_output_contains("Wire Up is installed.");
+
+    processes.assert_ran("bun run build");
+    assert_eq!(User::query().count().await.unwrap(), 0);
+    assert_eq!(Page::query().count().await.unwrap(), 3);
+
+    std::fs::remove_dir_all(base).unwrap();
 }
 
 #[test]
