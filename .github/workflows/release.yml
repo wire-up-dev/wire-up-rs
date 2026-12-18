@@ -59,6 +59,7 @@ jobs:
                   cp "$(find target -path '*/release/wireup' -type f | head -n 1)" package/wireup
                   cp -R public/build package/public/build
                   cp -R resources/views package/resources/views
+                  cp .env.example package/.env.example
                   tar -czf "wireup-${{ matrix.platform }}.tar.gz" -C package .
 
             - uses: actions/upload-artifact@v5
