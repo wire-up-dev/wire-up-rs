@@ -50,6 +50,10 @@ pub async fn remember_activity_context(
         impersonation::impersonator_id(&session),
     );
 
+    if user_id.is_some() && !impersonation::active(&session) && auth.via_remember().await? {
+        entry(ActivityEvent::SignedIn).by(user_id).record().await;
+    }
+
     Ok(next.run(request).await)
 }
 

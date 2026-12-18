@@ -27,6 +27,44 @@ fn credentials<'a>(user: &'a User, password: &'a str) -> [(&'a str, &'a str); 2]
 }
 
 #[laravel::test]
+async fn a_sign_in_by_remember_cookie_is_recorded_but_a_session_is_not(app: Application) {
+    let editor = user_with("editor", "Edna").await;
+    let remembered = app
+        .post("/login")
+        .form([
+            ("email", editor.email.as_str()),
+            ("password", "password"),
+            ("remember", "1"),
+        ])
+        .await;
+    let remember_cookie = remembered
+        .headers()
+        .get_all("set-cookie")
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .find(|cookie| cookie.starts_with("remember_"))
+        .and_then(|cookie| cookie.split(';').next())
+        .unwrap()
+        .to_owned();
+
+    app.get("/account")
+        .header("cookie", remember_cookie.as_str())
+        .await
+        .assert_authenticated_as(&editor);
+    app.get("/account")
+        .with_cookies_from(&remembered)
+        .await
+        .assert_authenticated_as(&editor);
+
+    let entries = events().await;
+    let kinds: Vec<&str> = entries.iter().map(|activity| activity.event.as_str()).collect();
+
+    assert_eq!(kinds, ["auth.signed_in", "auth.signed_in"]);
+    assert_eq!(entries[1].user_id, Some(editor.id));
+    assert!(entries[1].ip.is_some());
+}
+
+#[laravel::test]
 async fn sign_ins_failures_lockouts_and_sign_outs_are_recorded(app: Application) {
     let editor = user_with("editor", "Edna").await;
 
