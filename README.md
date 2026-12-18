@@ -95,7 +95,7 @@ Install the coverage tool once with `rustup component add llvm-tools-preview` an
 Each release is a `wireup-<platform>.tar.gz` archive holding the `wireup` binary, the built frontend in `public/build` and the templates in `resources/views`. The app reads those folders from disk, so keep them next to the binary.
 
 1. Unpack the archive for your platform into the site's folder.
-2. Create `.env` from `.env.example`. Set `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL` and `DATABASE_URL`. The app listens on `127.0.0.1:8000`; change it with `SERVER_HOST` and `SERVER_PORT`.
+2. Create `.env` from `.env.example`. Set `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL` and `DATABASE_URL`. Keep `CACHE_STORE` and `QUEUE_CONNECTION` on `database` (or Redis): the installer refuses a cache or queue that stays inside one process, because updates and the scheduler would never see each other's work. The app listens on `127.0.0.1:8000`; change it with `SERVER_HOST` and `SERVER_PORT`.
 3. Run the installer:
 
     ```bash
@@ -110,7 +110,7 @@ Each release is a `wireup-<platform>.tar.gz` archive holding the `wireup` binary
     ./wireup schedule:work
     ```
 
-    The first serves the site, the second sends mail, webhooks and newsletter sign-ups, and the third runs the scheduled tasks, backups and updates. Run them as the user that owns the site's folder.
+    The first serves the site, the second sends mail, webhooks and newsletter sign-ups, and the third runs the scheduled tasks, backups and updates. Run them as the user that owns the site's folder. On Linux, set `MALLOC_ARENA_MAX=2` in their environment: it keeps memory near 110 MB while a burst of images is generated, instead of about 170 MB.
 
 5. Point your reverse proxy at the app. Behind Cloudflare or another proxy, set `TRUSTED_PROXIES=*` (or the proxy's address ranges) so rate limits, the activity log and the visitor count see visitors' real addresses.
 
@@ -122,7 +122,7 @@ The scheduler checks GitHub releases daily (`wireup:check`). When a new one is o
 - **From the command line:** `./wireup wireup:update`, with `--tag=vX.Y.Z` or `--force`.
 - **Automatically:** turn on *Automatic updates* on Settings → Updates.
 
-An update checks the release's `SHA256SUMS.sig` against `config/allowed_signers` with `ssh-keygen` and refuses anything unsigned. It then downloads the archive and checks it against the signed checksum, dumps the database to `storage/app/backups`, swaps in the new binary, frontend and templates, and runs the migrations. If the swap or a migration fails, the old files come back, and the database is restored when the migrations had already changed it. The running processes notice the new binary within a few seconds and restart, so the site never goes into maintenance mode.
+An update checks the release's `SHA256SUMS.sig` against `config/allowed_signers` with `ssh-keygen` and refuses anything unsigned. It then downloads the archive and checks it against the signed checksum, dumps the database to `storage/app/backups`, swaps in the new binary, frontend and templates, and runs the migrations. If the swap or a migration fails, the old files come back, and the database is restored when the migrations had already changed it. The running processes notice the new binary within a few seconds and restart, so the site never goes into maintenance mode. Each restart refuses new connections for about 200 ms while the new process starts listening, so a visitor may briefly see your proxy's 502 page.
 
 Only one update runs at a time per server, so several sites on one machine update one after another. An update needs 500 MB of free disk space.
 

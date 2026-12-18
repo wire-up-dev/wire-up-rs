@@ -273,8 +273,8 @@ function plural(count: number, one: string, many: string): string {
                         heading="The scheduler isn’t running"
                         data-scheduler-warning
                     >
-                        Backups, update checks and releasing stock from abandoned checkouts need a cron entry that runs
-                        wireup schedule:run every minute. {{ scheduler }}
+                        Backups, update checks and releasing stock from abandoned checkouts need wireup schedule:work
+                        running on the server. {{ scheduler }}
                     </Callout>
                     <Callout
                         v-if="health.shows_warnings && health.waiting_jobs > 0"

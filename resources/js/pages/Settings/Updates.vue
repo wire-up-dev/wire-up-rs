@@ -235,7 +235,7 @@ function reload(): void {
                 heading="The update has not reported progress."
                 data-update-stalled
             >
-                Check that the scheduler’s cron entry is running on the server.
+                Check that wireup schedule:work is running on the server.
                 <template v-if="can_edit" #actions>
                     <Button size="sm" variant="ghost" @click="dismiss">Dismiss</Button>
                 </template>
