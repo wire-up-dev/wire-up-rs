@@ -180,6 +180,9 @@ fn slugs_spell_letters_in_ascii_and_drop_emoji_and_symbols() {
         ("a\u{200B}b zero width", "a-b-zero-width"),
         ("Don’t stop – believing", "dont-stop-believing"),
         ("中文标题", "zhong-wen-biao-ti"),
+        ("€5 price", "eur5-price"),
+        ("£10 off", "ps10-off"),
+        ("₹ rupee", "rs-rupee"),
     ] {
         assert_eq!(text_slug::slug(text), slug, "{text}");
     }
