@@ -11,7 +11,7 @@ async fn export_site(
     /// Where to write the bundle
     #[arg(long)]
     path: Option<String>,
-    /// Include API keys and mail credentials
+    /// Include secrets, accounts and history
     #[arg(long)]
     with_secrets: bool,
     console: &mut Console,

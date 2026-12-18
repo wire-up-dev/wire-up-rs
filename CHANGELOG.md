@@ -2,6 +2,10 @@
 
 Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the release workflow publishes it as the release's notes, and **Settings → Updates** shows the notes of every release newer than the installed one.
 
+## Unreleased
+
+- `wireup:export --help` says that `--with-secrets` also includes accounts and history, not only API keys and mail credentials.
+
 ## v0.1.1 — 2026-12-18
 
 - An export that includes secrets now moves the whole site: user accounts and roles (passwords and two-factor keep working), the inbox, revisions, the activity log, visitor stats, the 404 list, orders, subscriptions, bookings, webhooks, access tokens and passkeys. Exports without secrets still carry only the site's content.
