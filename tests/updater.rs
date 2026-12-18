@@ -273,7 +273,7 @@ async fn reset() {
 #[laravel::test(app = installed_app)]
 async fn a_signed_release_replaces_the_binary_assets_and_views_and_emails_the_owner(_app: Application) {
     let mail = prepare().await;
-    let _http = github(release(0, true));
+    let http = github(release(0, true));
     let dumps = app::services::backups::directory();
     for day in 1..=5 {
         write(&dumps.join(format!("db-backup-2020-01-0{day}-000000.sqlite")), "");
@@ -318,6 +318,10 @@ async fn a_signed_release_replaces_the_binary_assets_and_views_and_emails_the_ow
             .any(|entry| entry.unwrap().file_name().to_string_lossy().contains("-before-v"))
     );
     mail.assert_sent_where::<UpdateCompletedEmail>(|sent| sent.subject().contains("has been updated to v99.0.0"));
+    http.assert_sent(|request| {
+        request.url().ends_with(&format!("/releases/tags/{TAG}"))
+            && request.has_header("accept", "application/vnd.github+json")
+    });
 }
 
 #[laravel::test(app = unsigned_app)]
