@@ -508,7 +508,7 @@ async fn install(tag: &str) -> Result<(), (Failure, Option<String>)> {
     let label = step(tag, "Backing up the database").await;
     let dump = async {
         let dump = backups::directory().join(format!(
-            "db-backup-{}-before-{current}.{}",
+            "db-backup-{}-before-{tag}.{}",
             backups::stamp(laravel::now().timestamp()),
             backups::dump_extension()?
         ));

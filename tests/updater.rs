@@ -315,7 +315,11 @@ async fn a_signed_release_replaces_the_binary_assets_and_views_and_emails_the_ow
     assert!(
         std::fs::read_dir(app::services::backups::directory())
             .unwrap()
-            .any(|entry| entry.unwrap().file_name().to_string_lossy().contains("-before-v"))
+            .any(|entry| entry
+                .unwrap()
+                .file_name()
+                .to_string_lossy()
+                .contains(&format!("-before-{TAG}.")))
     );
     mail.assert_sent_where::<UpdateCompletedEmail>(|sent| sent.subject().contains("has been updated to v99.0.0"));
     http.assert_sent(|request| {
@@ -912,7 +916,7 @@ async fn an_update_stops_when_the_database_dump_cannot_be_written(app: Applicati
         &app::services::backups::directory().join(format!(
             "db-backup-{}-before-{}.sqlite",
             app::services::backups::stamp(laravel::now().timestamp()),
-            updates::current_version()
+            TAG
         )),
         "taken",
     );
