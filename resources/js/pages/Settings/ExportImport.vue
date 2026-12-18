@@ -35,6 +35,7 @@ interface Transfer {
 
 interface Inspection {
     problems: string[];
+    accounts?: boolean;
     tables: { name: string; count: number }[];
     media: number;
     version?: string | null;
@@ -53,7 +54,10 @@ const base = '/admin/settings/export-import';
 const steps = ['Reading the bundle', 'Replacing site content'];
 const withSecrets = ref(false);
 const fileInput = ref<HTMLInputElement>();
-const check = useForm<{ bundle: File | null; server_path: string }>({ bundle: null, server_path: '' });
+const check = useForm<{ bundle: File | null; server_path: string }>({
+    bundle: null,
+    server_path: '',
+});
 
 const busy = computed(() => props.transfer.status === 'pending' || props.transfer.status === 'running');
 const downloadUrl = computed(() => (withSecrets.value ? `${base}/download?secrets=1` : `${base}/download`));
@@ -129,8 +133,8 @@ function dismiss(): void {
                     v-if="may_include_secrets"
                     v-model="withSecrets"
                     align="left"
-                    label="Include API keys and mail credentials"
-                    description="Off by default — these usually differ per environment."
+                    label="Include secrets, accounts and history"
+                    description="For moving this site. The file then holds passwords and personal data, so keep it private."
                 />
 
                 <Button v-if="can_edit" :href="downloadUrl" variant="primary" icon="arrow-down-tray" download
@@ -143,7 +147,10 @@ function dismiss(): void {
             <section class="space-y-6" data-import>
                 <div>
                     <Heading size="lg">Import a site</Heading>
-                    <Subheading>Replaces everything on this site. Users and submissions are left alone.</Subheading>
+                    <Subheading
+                        >Replaces everything on this site. Accounts and the inbox are replaced only when the bundle
+                        carries them.</Subheading
+                    >
                 </div>
 
                 <Callout v-if="busy" icon="arrow-path" variant="secondary" data-transfer-running>
@@ -299,6 +306,10 @@ function dismiss(): void {
             <Text
                 >Every page, record, media item and setting is deleted and rebuilt from the bundle. This cannot be
                 undone.</Text
+            >
+            <Text v-if="inspection?.accounts" class="mt-3" data-accounts-warning
+                >Every account is replaced too, so you will be signed out. Sign in again with your account from the
+                bundle.</Text
             >
             <div class="mt-6 flex gap-2">
                 <Spacer />

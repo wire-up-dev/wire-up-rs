@@ -362,3 +362,26 @@ async fn uploads_over_the_server_limit_are_refused(app: Application) {
         )]);
     assert_eq!(transfer_root(), laravel::config().app.storage_path("app/transfers"));
 }
+
+#[laravel::test]
+async fn the_check_says_when_a_bundle_replaces_the_accounts(app: Application) {
+    let owner = user_with("owner").await;
+    let admin = user_with("admin").await;
+    let path = laravel::config()
+        .app
+        .storage_path("framework/testing/bundles")
+        .join(format!("{}.zip", laravel::str::random(12)));
+    site_exporter::export(&path, true).await.unwrap();
+
+    for (user, expected) in [(&owner, true), (&admin, false)] {
+        let checked = inspect_path(&app, user, &relative(&path)).await;
+        let screen = props(
+            &app.get("/admin/settings/export-import")
+                .acting_as(user)
+                .with_cookies_from(&checked)
+                .await,
+        );
+
+        assert_eq!(screen["inspection"]["accounts"], json!(expected));
+    }
+}

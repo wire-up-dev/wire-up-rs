@@ -2,6 +2,7 @@ use std::fs::File;
 use std::io::Read;
 use std::path::Path;
 
+use laravel::crypt;
 use laravel::db::{self, Json, Values};
 use laravel::model::update;
 use serde::Serialize;
@@ -12,8 +13,8 @@ use crate::integrations;
 use crate::localization;
 use crate::models::{Media, RecordType, Role};
 use crate::services::role_presets::{RECORD_TYPE_GRANTEES, record_type_actions};
-use crate::services::site_bundle::{self, MANIFEST_ENTRY, SITE_ENTRY, TABLES, TableColumns, USERSTAMP_COLUMNS};
-use crate::services::{block_html_sanitizer, redirects, settings, svg_sanitizer};
+use crate::services::site_bundle::{self, MANIFEST_ENTRY, SITE_ENTRY, TableColumns, USERSTAMP_COLUMNS};
+use crate::services::{block_html_sanitizer, php_passkeys, redirects, settings, svg_sanitizer, webhooks};
 
 const INSERT_CHUNK: usize = 200;
 
@@ -32,6 +33,7 @@ pub struct Report {
     pub problems: Vec<String>,
     pub tables: Vec<(String, usize)>,
     pub media: MediaReport,
+    pub accounts: bool,
     pub imported: bool,
 }
 
@@ -50,8 +52,8 @@ struct MediaAudit {
     refused: Vec<String>,
 }
 
-pub async fn inspect(path: &Path) -> laravel::Result<Report> {
-    run(path, None, true, false, true).await
+pub async fn inspect(path: &Path, keep_private_settings: bool) -> laravel::Result<Report> {
+    run(path, None, true, keep_private_settings, true).await
 }
 
 pub async fn import(path: &Path, owner_id: Option<i64>, keep_private_settings: bool) -> laravel::Result<Report> {
@@ -83,9 +85,10 @@ async fn run(
     let manifest = entry(&mut zip, MANIFEST_ENTRY)?;
     let site = entry(&mut zip, SITE_ENTRY)?;
     let mut problems = site_bundle::incompatibilities_with(&manifest, check_migrations).await?;
-    let tables = TABLES
-        .iter()
-        .map(|table| ((*table).to_owned(), rows_of(&site, table).len()))
+    let accounts = site.get("users").is_some_and(Value::is_array) && !keep_private_settings;
+    let tables = site_bundle::tables(accounts)
+        .into_iter()
+        .map(|table| (table.to_owned(), rows_of(&site, table).len()))
         .collect::<Vec<_>>();
     let audit = audit_media(&zip, rows_of(&site, "media"));
 
@@ -108,6 +111,7 @@ async fn run(
         problems,
         tables,
         media: audit.report,
+        accounts,
         imported: false,
     };
 
@@ -115,7 +119,7 @@ async fn run(
         return Ok(report);
     }
 
-    replace(&site, owner_id, keep_private_settings).await?;
+    replace(&site, owner_id, keep_private_settings, accounts).await?;
     restore_media(&mut zip, &audit.sources).await?;
     grant_record_type_abilities().await?;
     flush_caches().await?;
@@ -182,7 +186,12 @@ fn audit_media(zip: &ZipArchive<File>, media: &[Value]) -> MediaAudit {
     }
 }
 
-async fn replace(site: &Value, owner_id: Option<i64>, keep_private_settings: bool) -> laravel::Result<()> {
+async fn replace(
+    site: &Value,
+    owner_id: Option<i64>,
+    keep_private_settings: bool,
+    accounts: bool,
+) -> laravel::Result<()> {
     db::transaction(async |_| {
         let kept = if keep_private_settings {
             let private = integrations::unexported_keys();
@@ -200,17 +209,33 @@ async fn replace(site: &Value, owner_id: Option<i64>, keep_private_settings: boo
             Vec::new()
         };
 
-        db::table("revisions").delete().await?;
+        let tables = site_bundle::tables(accounts);
 
-        for table in TABLES.iter().rev() {
+        if accounts {
+            db::table("sessions").delete().await?;
+            db::table("password_reset_tokens").delete().await?;
+        } else {
+            db::table("revisions").delete().await?;
+        }
+
+        for table in tables.iter().rev() {
             db::table(*table).delete().await?;
         }
 
-        for table in TABLES {
+        for table in tables {
             let columns = TableColumns::of(table).await?;
-            let mut prepared = rows_of(site, table)
+            let rows = rows_of(site, table)
                 .iter()
-                .map(|row| prepare_row(table, row.as_object().cloned().unwrap_or_default(), owner_id))
+                .map(|row| row.as_object().cloned().unwrap_or_default())
+                .filter_map(|row| {
+                    if table == "passkeys" {
+                        php_passkeys::native_row(row)
+                    } else {
+                        Some(row)
+                    }
+                });
+            let mut prepared = rows
+                .map(|row| prepare_row(table, row, owner_id, accounts))
                 .collect::<laravel::Result<Vec<_>>>()?;
 
             if table == "settings" && keep_private_settings {
@@ -280,13 +305,40 @@ fn numeric_id(row: &Map<String, Value>) -> Option<i64> {
     }
 }
 
-fn prepare_row(table: &str, mut row: Map<String, Value>, owner_id: Option<i64>) -> laravel::Result<Map<String, Value>> {
-    for column in USERSTAMP_COLUMNS {
-        if let Some(value) = row.get_mut(column)
+fn prepare_row(
+    table: &str,
+    mut row: Map<String, Value>,
+    owner_id: Option<i64>,
+    accounts: bool,
+) -> laravel::Result<Map<String, Value>> {
+    for column in USERSTAMP_COLUMNS.iter().filter(|_| !accounts) {
+        if let Some(value) = row.get_mut(*column)
             && !value.is_null()
         {
             *value = json!(owner_id);
         }
+    }
+
+    if table == "users" {
+        for column in ["two_factor_secret", "two_factor_recovery_codes"] {
+            let encrypted = match row.get(column).and_then(Value::as_str) {
+                Some(plain) => json!(crypt::encrypt_string(plain)?),
+                None => Value::Null,
+            };
+
+            row.insert(column.to_owned(), encrypted);
+        }
+
+        row.insert("remember_token".to_owned(), Value::Null);
+    }
+
+    if table == "webhooks" {
+        let secret = match row.get("secret").and_then(Value::as_str) {
+            Some(plain) => plain.to_owned(),
+            None => webhooks::generate_secret(),
+        };
+
+        row.insert("secret".to_owned(), json!(crypt::encrypt_string(&secret)?));
     }
 
     for column in TIMESTAMP_COLUMNS {

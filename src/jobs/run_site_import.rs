@@ -25,7 +25,7 @@ impl RunSiteImport {
 
         transfers::mark_running(&bundle, "Reading the bundle").await?;
 
-        let report = site_importer::inspect(Path::new(&self.path)).await?;
+        let report = site_importer::inspect(Path::new(&self.path), false).await?;
 
         if !report.problems.is_empty() {
             transfers::mark_failed(&bundle, &report.problems.join("\n")).await?;
@@ -42,7 +42,7 @@ impl RunSiteImport {
         transfers::mark_finished(&bundle, &summary(&report)).await?;
         entry(ActivityEvent::SiteImported)
             .label(&bundle)
-            .by(self.owner_id)
+            .by(if report.accounts { None } else { self.owner_id })
             .record()
             .await;
         self.clean_up();

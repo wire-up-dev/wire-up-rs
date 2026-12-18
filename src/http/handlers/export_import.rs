@@ -87,7 +87,7 @@ pub async fn download(auth: Auth<User>, Query(options): Query<ExportOptions>) ->
 }
 
 pub async fn inspect(auth: Auth<User>, session: Session, form: ValidRequest<BundleCheck>) -> laravel::Result<Redirect> {
-    authorize(&auth, "settings.edit").await?;
+    let user = authorize(&auth, "settings.edit").await?;
 
     if transfers::importing().await {
         return Ok(Redirect::back().with(
@@ -129,9 +129,10 @@ pub async fn inspect(auth: Auth<User>, session: Session, form: ValidRequest<Bund
     discard_staged(&session);
     let staged = stage(&source).await?;
 
-    let inspection = match site_importer::inspect(&staged).await {
+    let inspection = match site_importer::inspect(&staged, !includes_secrets(&user).await?).await {
         Ok(report) => json!({
             "problems": report.problems,
+            "accounts": report.accounts,
             "tables": report.tables.iter().filter(|(_, count)| *count > 0).map(|(table, count)| json!({ "name": table.replace('_', " "), "count": count })).collect::<Vec<_>>(),
             "media": report.media.present,
             "version": report.manifest["app_version"],

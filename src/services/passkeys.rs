@@ -10,6 +10,7 @@ use webauthn_rs::{Webauthn, WebauthnBuilder};
 
 use crate::localization;
 use crate::models::{Passkey, User};
+use crate::services::php_passkeys;
 
 pub const SIGN_IN_OPTIONS: &str = "passkey.verification_options";
 pub const REGISTRATION_OPTIONS: &str = "passkey.registration_options";
@@ -36,7 +37,7 @@ fn user_handle(user_id: i64) -> Uuid {
     Uuid::from_u64_pair(0, u64::try_from(user_id).unwrap_or_default())
 }
 
-fn lookup_key(credential_id: &[u8]) -> String {
+pub fn lookup_key(credential_id: &[u8]) -> String {
     hex::encode(Sha256::digest(credential_id))
 }
 
@@ -135,18 +136,21 @@ pub async fn verify(session: &Session, credential: &str) -> laravel::Result<Opti
         return Ok(None);
     };
     let webauthn = webauthn()?;
-    let Ok((handle, credential_id)) = webauthn.identify_discoverable_authentication(&credential) else {
+    let Some(handle) = credential.get_user_unique_id() else {
         return Ok(None);
     };
     let Some(mut passkey) = Passkey::query()
-        .filter(Passkey::credential_id.eq(lookup_key(credential_id)))
+        .filter(Passkey::credential_id.eq(lookup_key(credential.get_credential_id())))
         .first()
         .await?
     else {
         return Ok(None);
     };
 
-    if handle != user_handle(passkey.user_id) {
+    let expected = php_passkeys::user_handle(&passkey.credential)
+        .map_or_else(|| hex::encode(user_handle(passkey.user_id).as_bytes()), str::to_owned);
+
+    if hex::encode(handle) != expected {
         return Ok(None);
     }
 
@@ -159,8 +163,10 @@ pub async fn verify(session: &Session, credential: &str) -> laravel::Result<Opti
     };
 
     stored.update_credential(&result);
+    let mut credential = serde_json::to_value(&stored)?;
+    php_passkeys::keep_user_handle(&passkey.credential, &mut credential);
     update!(passkey {
-        credential: serde_json::to_value(&stored)?,
+        credential: credential,
         last_used_at: Some(laravel::now()),
     })
     .await?;

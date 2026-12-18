@@ -28,6 +28,26 @@ pub const TABLES: [&str; 13] = [
     "redirects",
 ];
 
+pub const ACCOUNT_TABLES: [&str; 2] = ["roles", "users"];
+
+pub const HISTORY_TABLES: [&str; 15] = [
+    "passkeys",
+    "access_tokens",
+    "submissions",
+    "revisions",
+    "activities",
+    "page_views",
+    "element_stats",
+    "not_found_paths",
+    "orders",
+    "order_items",
+    "subscriptions",
+    "subscription_items",
+    "bookings",
+    "booking_claims",
+    "webhooks",
+];
+
 pub const DERIVED_MEDIA_KEYS: [&str; 2] = ["preview", "crop_src"];
 
 pub const USERSTAMP_COLUMNS: [&str; 2] = ["created_by", "updated_by"];
@@ -49,6 +69,14 @@ pub struct MediaManifest {
     pub count: u64,
     pub bytes: u64,
     pub missing: Vec<String>,
+}
+
+pub fn tables(with_accounts: bool) -> Vec<&'static str> {
+    if with_accounts {
+        [ACCOUNT_TABLES.as_slice(), TABLES.as_slice(), HISTORY_TABLES.as_slice()].concat()
+    } else {
+        TABLES.to_vec()
+    }
 }
 
 pub fn is_safe_relative_path(path: &str) -> bool {

@@ -4,9 +4,12 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use app::jobs::RunSiteImport;
 use app::models::behaviours::BlockInput;
-use app::models::{Activity, HasBlocks, HasTranslations, Media, Page, RecordType, Revision, Role, Setting, User};
+use app::models::{
+    Activity, HasBlocks, HasTranslations, Media, Page, Passkey, RecordType, Revision, Role, Setting, Submission, User,
+    Webhook,
+};
 use app::services::site_bundle::{self, MediaManifest, TABLES};
-use app::services::{settings, site_exporter, site_importer, svg_sanitizer, transfers};
+use app::services::{php_passkeys, settings, site_exporter, site_importer, svg_sanitizer, transfers};
 use laravel::db::{self, Json};
 use laravel::model::{create, update};
 use laravel::queue;
@@ -113,7 +116,7 @@ async fn make_bundle(tables: Value, files: &[(&str, &[u8])], overrides: Value) -
     let mut site = Map::new();
     let mut counts = Vec::new();
 
-    for table in TABLES {
+    for table in site_bundle::tables(tables.contains_key("users")) {
         let table_rows = tables.get(table).cloned().unwrap_or_else(|| json!([]));
         counts.push((table, table_rows.as_array().map_or(0, Vec::len)));
         site.insert(table.to_owned(), table_rows);
@@ -253,7 +256,7 @@ async fn inspecting_reports_what_a_bundle_holds_without_writing(_app: Applicatio
     let bundle = make_bundle(json!({ "pages": [page_row(500, None)] }), &[], json!({})).await;
     let before = page_count().await;
 
-    let report = site_importer::inspect(&bundle).await.unwrap();
+    let report = site_importer::inspect(&bundle, false).await.unwrap();
 
     assert!(!report.imported);
     assert!(report.problems.is_empty());
@@ -669,7 +672,7 @@ async fn broken_bundles_fail_with_a_reason(_app: Application) {
         ],
     );
 
-    let error = |path: PathBuf| async move { site_importer::inspect(&path).await.unwrap_err().to_string() };
+    let error = |path: PathBuf| async move { site_importer::inspect(&path, false).await.unwrap_err().to_string() };
 
     assert!(error(garbage).await.starts_with("Unable to read the bundle at "));
     assert_eq!(error(no_manifest).await, "The bundle is missing manifest.json.");
@@ -1533,21 +1536,23 @@ async fn the_import_command_can_be_declined_and_defaults_to_the_first_user(app: 
 }
 
 #[test]
-fn a_site_bundle_never_carries_accounts_or_other_per_install_tables() {
+fn a_plain_bundle_never_carries_accounts_and_no_bundle_carries_per_install_tables() {
+    for table in ["users", "roles", "submissions", "revisions", "passkeys"] {
+        assert!(!site_bundle::tables(false).contains(&table), "{table}");
+    }
+
     for table in [
-        "users",
-        "roles",
         "sessions",
-        "submissions",
         "migrations",
-        "revisions",
         "password_reset_tokens",
         "personal_access_tokens",
         "jobs",
         "failed_jobs",
         "cache",
+        "error_logs",
+        "webhook_deliveries",
     ] {
-        assert!(!TABLES.contains(&table), "{table}");
+        assert!(!site_bundle::tables(true).contains(&table), "{table}");
     }
 }
 
@@ -1577,8 +1582,9 @@ async fn bundles_in_another_format_are_refused_and_a_missing_migration_count_is_
 
 #[test]
 fn bundle_tables_put_parents_before_the_rows_that_point_at_them() {
+    let tables = site_bundle::tables(true);
     let at = |table: &str| {
-        TABLES
+        tables
             .iter()
             .position(|name| *name == table)
             .unwrap_or_else(|| panic!("{table}"))
@@ -1592,6 +1598,15 @@ fn bundle_tables_put_parents_before_the_rows_that_point_at_them() {
         ("locales", "mediables"),
         ("categories", "categorizables"),
         ("pages", "blocks"),
+        ("roles", "users"),
+        ("users", "pages"),
+        ("users", "passkeys"),
+        ("pages", "submissions"),
+        ("blocks", "submissions"),
+        ("orders", "order_items"),
+        ("orders", "bookings"),
+        ("bookings", "booking_claims"),
+        ("subscriptions", "subscription_items"),
     ] {
         assert!(at(parent) < at(child), "{parent} before {child}");
     }
@@ -1649,4 +1664,247 @@ async fn the_export_command_says_whether_secrets_are_included(app: Application) 
     .assert_output_contains("Secrets        included");
 
     std::fs::remove_dir_all(folder).unwrap();
+}
+
+fn base64url(bytes: &[u8]) -> String {
+    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+
+    bytes
+        .chunks(3)
+        .flat_map(|chunk| {
+            let triple = chunk
+                .iter()
+                .enumerate()
+                .fold(0u32, |acc, (index, byte)| acc | (u32::from(*byte) << (16 - 8 * index)));
+
+            (0..=chunk.len()).map(move |position| char::from(ALPHABET[((triple >> (18 - 6 * position)) & 63) as usize]))
+        })
+        .collect()
+}
+
+fn php_passkey_row(user_id: i64) -> Value {
+    let public_key = [
+        vec![0xa5, 0x01, 0x02, 0x03, 0x26, 0x20, 0x01, 0x21, 0x58, 0x20],
+        vec![1; 32],
+        vec![0x22, 0x58, 0x20],
+        vec![2; 32],
+    ]
+    .concat();
+    let record = json!({
+        "publicKeyCredentialId": base64url(&[4; 16]),
+        "type": "public-key",
+        "transports": [],
+        "attestationType": "none",
+        "trustPath": [],
+        "aaguid": "00000000-0000-0000-0000-000000000000",
+        "credentialPublicKey": base64url(&public_key),
+        "userHandle": base64url(&[9; 32]),
+        "counter": 3,
+        "uvInitialized": true,
+    });
+
+    json!({
+        "id": 1, "user_id": user_id, "name": "Phone", "credential_id": base64url(&[4; 16]),
+        "credential": record.to_string(), "last_used_at": null, "created_at": STAMP, "updated_at": STAMP,
+    })
+}
+
+async fn table(name: &str) -> Vec<Value> {
+    site_bundle::read_table(name)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(Value::Object)
+        .collect()
+}
+
+#[laravel::test]
+async fn a_bundle_with_accounts_replaces_them_with_their_secrets_and_history(_app: Application) {
+    let developer = Role::preset("developer").await.unwrap();
+    let moved = create!(User::factory().role(&developer) {}).await.unwrap();
+    Submission::factory().create().await.unwrap();
+    Webhook::factory().create().await.unwrap();
+    let mut users = table("users").await;
+    users[0]["two_factor_secret"] = json!("JBSWY3DPEHPK3PXP");
+    users[0]["two_factor_recovery_codes"] = json!("[\"code-one\"]");
+    users[0]["remember_token"] = json!("remembered");
+    let mut webhooks = table("webhooks").await;
+    webhooks[0]["secret"] = json!("webhook-signing-secret");
+    let bundle = make_bundle(
+        json!({
+            "roles": table("roles").await,
+            "users": users,
+            "pages": [page_row(500, Some(moved.id))],
+            "submissions": table("submissions").await,
+            "webhooks": webhooks,
+            "passkeys": [php_passkey_row(moved.id)],
+        }),
+        &[],
+        json!({}),
+    )
+    .await;
+    let stranger = User::factory().create().await.unwrap();
+    db::table("sessions")
+        .insert(db::values! { id: "stranger", user_id: stranger.id, payload: "", last_activity: laravel::now() })
+        .await
+        .unwrap();
+    db::table("password_reset_tokens")
+        .insert(db::values! { email: stranger.email.clone(), token: "reset" })
+        .await
+        .unwrap();
+
+    let report = site_importer::import(&bundle, Some(stranger.id), false).await.unwrap();
+    let user = User::find(moved.id).await.unwrap().unwrap();
+    let passkey = Passkey::query().first().await.unwrap().unwrap();
+
+    assert!(report.imported && report.accounts, "{:?}", report.problems);
+    assert_eq!(report.table("passkeys"), 1);
+    assert!(User::find(stranger.id).await.unwrap().is_none());
+    assert_eq!(user.role_id, Some(developer.id));
+    assert_eq!(
+        laravel::crypt::decrypt_string(user.two_factor_secret.as_deref().unwrap()).unwrap(),
+        "JBSWY3DPEHPK3PXP"
+    );
+    assert_eq!(app::services::two_factor::recovery_codes(&user).unwrap(), ["code-one"]);
+    assert!(user.remember_token.is_none());
+    assert_eq!(Page::find(500).await.unwrap().unwrap().created_by, Some(moved.id));
+    assert_eq!(Submission::query().count().await.unwrap(), 1);
+    assert_eq!(
+        Webhook::query().first().await.unwrap().unwrap().plain_secret(),
+        "webhook-signing-secret"
+    );
+    assert_eq!(passkey.credential_id.len(), 64);
+    assert_eq!(
+        php_passkeys::user_handle(&passkey.credential),
+        Some("09".repeat(32).as_str())
+    );
+    assert_eq!(db::table("sessions").count().await.unwrap(), 0);
+    assert_eq!(db::table("password_reset_tokens").count().await.unwrap(), 0);
+
+    let full = scratch_dir().join("full.zip");
+    let plain = scratch_dir().join("plain.zip");
+    site_exporter::export(&full, true).await.unwrap();
+    site_exporter::export(&plain, false).await.unwrap();
+    let site = site_entry(&full);
+
+    assert_eq!(rows(&site, "users")[0]["two_factor_secret"], json!("JBSWY3DPEHPK3PXP"));
+    assert_eq!(rows(&site, "users")[0]["remember_token"], Value::Null);
+    assert_eq!(rows(&site, "webhooks")[0]["secret"], json!("webhook-signing-secret"));
+    assert_eq!(
+        rows(&site, "passkeys")[0]["credential_id"],
+        json!(passkey.credential_id)
+    );
+    assert!(!site_entry(&plain).contains_key("users"));
+}
+
+#[laravel::test]
+async fn an_export_leaves_out_secrets_it_cannot_decrypt(_app: Application) {
+    User::factory().create().await.unwrap();
+    Webhook::factory().create().await.unwrap();
+    db::table("users")
+        .update(db::values! { two_factor_secret: "not-encrypted" })
+        .await
+        .unwrap();
+    db::table("webhooks")
+        .update(db::values! { secret: "not-encrypted" })
+        .await
+        .unwrap();
+    let path = scratch_dir().join("full.zip");
+
+    site_exporter::export(&path, true).await.unwrap();
+    let site = site_entry(&path);
+
+    assert_eq!(rows(&site, "users")[0]["two_factor_secret"], Value::Null);
+    assert_eq!(rows(&site, "webhooks")[0]["secret"], Value::Null);
+}
+
+#[laravel::test]
+async fn accounts_and_the_inbox_stay_when_the_importer_may_not_change_secrets(_app: Application) {
+    let staff = User::factory().create().await.unwrap();
+    Submission::factory().create().await.unwrap();
+    let mut users = table("users").await;
+    users[0]["id"] = json!(700);
+    users[0]["email"] = json!("moved@example.com");
+    let bundle = make_bundle(json!({ "users": users }), &[], json!({})).await;
+
+    let inspection = site_importer::inspect(&bundle, true).await.unwrap();
+    let report = site_importer::import(&bundle, Some(staff.id), true).await.unwrap();
+
+    assert!(!inspection.accounts && !report.accounts);
+    assert!(inspection.tables.iter().all(|(table, _)| table != "users"));
+    assert!(User::find(staff.id).await.unwrap().is_some());
+    assert!(User::find(700).await.unwrap().is_none());
+    assert_eq!(Submission::query().count().await.unwrap(), 1);
+}
+
+#[laravel::test]
+async fn an_imported_webhook_without_a_secret_gets_a_new_one(_app: Application) {
+    User::factory().create().await.unwrap();
+    Webhook::factory().create().await.unwrap();
+    let mut webhooks = table("webhooks").await;
+    webhooks[0]["secret"] = Value::Null;
+    let bundle = make_bundle(
+        json!({ "users": table("users").await, "webhooks": webhooks }),
+        &[],
+        json!({}),
+    )
+    .await;
+
+    site_importer::import(&bundle, None, false).await.unwrap();
+
+    assert!(
+        Webhook::query()
+            .first()
+            .await
+            .unwrap()
+            .unwrap()
+            .plain_secret()
+            .starts_with("whsec_")
+    );
+}
+
+#[laravel::test]
+async fn the_import_job_credits_no_one_when_it_replaced_the_accounts(app: Application) {
+    let owner_role = Role::factory().bypass().create().await.unwrap();
+    let owner = User::factory()
+        .state(move |user, _| user.role_id(Some(owner_role.id)))
+        .create()
+        .await
+        .unwrap();
+    let bundle = scratch_dir().join("accounts.zip");
+    site_exporter::export(&bundle, true).await.unwrap();
+    transfers::mark_pending("accounts.zip").await.unwrap();
+
+    app.job(RunSiteImport {
+        path: bundle.display().to_string(),
+        owner_id: Some(owner.id),
+        delete_bundle: false,
+    })
+    .await
+    .assert_succeeded();
+
+    let imported = Activity::query()
+        .get()
+        .await
+        .unwrap()
+        .into_iter()
+        .find(|activity| activity.event == "system.site_imported")
+        .unwrap();
+
+    assert_eq!(imported.user_id, None);
+}
+
+#[laravel::test]
+async fn the_import_command_warns_that_accounts_are_replaced(app: Application) {
+    User::factory().create().await.unwrap();
+    let bundle = scratch_dir().join("accounts.zip");
+    site_exporter::export(&bundle, true).await.unwrap();
+
+    app.command(&format!("wireup:import {}", bundle.display()))
+        .expects_confirmation(
+            "This replaces every page, record, media item, setting and account on this site, and signs everyone out. Continue?",
+            false,
+        )
+        .await
+        .assert_successful();
 }

@@ -11,7 +11,7 @@ use zip::write::SimpleFileOptions;
 
 use crate::integrations;
 use crate::services::settings;
-use crate::services::site_bundle::{self, DERIVED_MEDIA_KEYS, MANIFEST_ENTRY, MediaManifest, SITE_ENTRY, TABLES};
+use crate::services::site_bundle::{self, DERIVED_MEDIA_KEYS, MANIFEST_ENTRY, MediaManifest, SITE_ENTRY};
 use crate::services::site_settings::SiteSettings;
 use crate::services::text_slug;
 
@@ -40,7 +40,7 @@ pub async fn export(path: &Path, with_secrets: bool) -> laravel::Result<Value> {
     let mut site = Map::new();
     let mut counts = Vec::new();
 
-    for table in TABLES {
+    for table in site_bundle::tables(with_secrets) {
         let rows = rows(table, with_secrets).await?;
 
         counts.push((table, rows.len()));
@@ -73,6 +73,14 @@ async fn rows(table: &str, with_secrets: bool) -> laravel::Result<Vec<Map<String
         .map(scrub_row)
         .collect::<Vec<_>>();
 
+    if table == "users" {
+        return Ok(rows.into_iter().map(decrypt_user).collect());
+    }
+
+    if table == "webhooks" {
+        return Ok(rows.into_iter().map(decrypt_webhook).collect());
+    }
+
     if table != "settings" {
         return Ok(rows);
     }
@@ -91,6 +99,33 @@ async fn rows(table: &str, with_secrets: bool) -> laravel::Result<Vec<Map<String
                 .is_some_and(|key| unexported.contains(&key))
         })
         .collect())
+}
+
+fn decrypted(row: &Map<String, Value>, column: &str) -> Value {
+    row.get(column)
+        .and_then(Value::as_str)
+        .and_then(|stored| laravel::crypt::decrypt_string(stored).ok())
+        .map_or(Value::Null, Value::String)
+}
+
+fn decrypt_user(mut row: Map<String, Value>) -> Map<String, Value> {
+    for column in ["two_factor_secret", "two_factor_recovery_codes"] {
+        let plain = decrypted(&row, column);
+
+        row.insert(column.to_owned(), plain);
+    }
+
+    row.insert("remember_token".to_owned(), Value::Null);
+
+    row
+}
+
+fn decrypt_webhook(mut row: Map<String, Value>) -> Map<String, Value> {
+    let plain = decrypted(&row, "secret");
+
+    row.insert("secret".to_owned(), plain);
+
+    row
 }
 
 fn decrypt_setting(mut row: Map<String, Value>) -> Map<String, Value> {

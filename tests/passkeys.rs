@@ -3,6 +3,7 @@ use app::http::handlers::passkeys::PASSWORD_INCORRECT;
 use app::http::middleware::SECURITY_PATH;
 use app::models::{Passkey, Role, User};
 use app::services::passkeys::FAILED;
+use app::services::php_passkeys;
 use app::services::settings;
 use laravel::http::Method;
 use laravel::model::{create, update};
@@ -115,17 +116,22 @@ impl FakeAuthenticator {
         }
     }
 
-    fn register(&mut self, options: &Value) -> String {
-        self.user_handle = from_base64url(options["user"]["id"].as_str().unwrap());
+    fn public_key(&self) -> Vec<u8> {
         let point = self.key.verifying_key().to_sec1_point(false);
         let point = point.as_bytes();
-        let public_key = cbor_map(vec![
+
+        cbor_map(vec![
             (cbor_int(1), cbor_int(2)),
             (cbor_int(3), cbor_int(-7)),
             (cbor_int(-1), cbor_int(1)),
             (cbor_int(-2), cbor_bytes(&point[1..33])),
             (cbor_int(-3), cbor_bytes(&point[33..65])),
-        ]);
+        ])
+    }
+
+    fn register(&mut self, options: &Value) -> String {
+        self.user_handle = from_base64url(options["user"]["id"].as_str().unwrap());
+        let public_key = self.public_key();
         let authenticator_data = [
             sha256(options["rp"]["id"].as_str().unwrap().as_bytes()),
             vec![0x45],
@@ -612,4 +618,92 @@ async fn a_passkey_sign_in_from_another_origin_is_refused(app: Application) {
         .await
         .assert_invalid_messages(&[("credential", FAILED)])
         .assert_guest();
+}
+
+fn php_passkey(authenticator: &FakeAuthenticator, counter: u32) -> serde_json::Map<String, Value> {
+    let record = json!({
+        "publicKeyCredentialId": base64url(&authenticator.credential_id),
+        "type": "public-key",
+        "transports": ["internal", "hybrid"],
+        "attestationType": "none",
+        "trustPath": [],
+        "aaguid": "00000000-0000-0000-0000-000000000000",
+        "credentialPublicKey": base64url(&authenticator.public_key()),
+        "userHandle": base64url(&authenticator.user_handle),
+        "counter": counter,
+        "backupEligible": false,
+        "backupStatus": false,
+        "uvInitialized": true,
+    });
+
+    json!({ "credential_id": base64url(&authenticator.credential_id), "credential": record.to_string() })
+        .as_object()
+        .cloned()
+        .unwrap()
+}
+
+async fn moved_passkey(user: &User, authenticator: &FakeAuthenticator) -> Passkey {
+    let row = php_passkeys::native_row(php_passkey(authenticator, 7)).unwrap();
+
+    create!(Passkey {
+        user_id: user.id,
+        name: "Phone",
+        credential_id: row["credential_id"].as_str().unwrap(),
+        credential: serde_json::from_str::<Value>(row["credential"].as_str().unwrap()).unwrap(),
+    })
+    .await
+    .unwrap()
+}
+
+#[laravel::test]
+async fn a_passkey_moved_from_the_php_app_signs_in_with_its_own_user_handle(app: Application) {
+    let editor = user_with("editor").await;
+    let mut authenticator = FakeAuthenticator::new(5);
+    authenticator.user_handle = vec![9; 32];
+    authenticator.counter = 7;
+    moved_passkey(&editor, &authenticator).await;
+
+    sign_in(&app, &mut authenticator)
+        .await
+        .assert_redirect_to("/admin")
+        .assert_authenticated_as(&editor);
+    sign_in(&app, &mut authenticator)
+        .await
+        .assert_redirect_to("/admin")
+        .assert_authenticated_as(&editor);
+
+    let stored = Passkey::query().first().await.unwrap().unwrap();
+
+    assert_eq!(stored.credential["cred"]["counter"], json!(9));
+    assert_eq!(
+        php_passkeys::user_handle(&stored.credential),
+        Some("09".repeat(32).as_str())
+    );
+}
+
+#[laravel::test]
+async fn a_moved_passkey_answering_with_another_user_handle_is_refused(app: Application) {
+    let editor = user_with("editor").await;
+    let mut authenticator = FakeAuthenticator::new(5);
+    authenticator.user_handle = vec![9; 32];
+    moved_passkey(&editor, &authenticator).await;
+    authenticator.user_handle = vec![8; 32];
+
+    sign_in(&app, &mut authenticator).await.assert_guest();
+}
+
+#[laravel::test]
+async fn php_passkeys_the_app_cannot_read_are_left_out(_app: Application) {
+    let authenticator = FakeAuthenticator::new(5);
+    let mut unreadable_key = php_passkey(&authenticator, 0);
+    let mut record: Value = serde_json::from_str(unreadable_key["credential"].as_str().unwrap()).unwrap();
+    record["credentialPublicKey"] = json!(base64url(&[0xa1, 0x01, 0x05]));
+    unreadable_key.insert("credential".to_owned(), json!(record.to_string()));
+    let native = json!({ "credential_id": "abc", "credential": "{\"cred\":{}}" })
+        .as_object()
+        .cloned()
+        .unwrap();
+
+    assert!(php_passkeys::native_row(unreadable_key).is_none());
+    assert_eq!(php_passkeys::native_row(native.clone()), Some(native));
 }

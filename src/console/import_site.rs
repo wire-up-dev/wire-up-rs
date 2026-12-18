@@ -36,7 +36,7 @@ async fn import_site(
     let report = if skip_version_check {
         site_importer::inspect_any_version(bundle).await?
     } else {
-        site_importer::inspect(bundle).await?
+        site_importer::inspect(bundle, false).await?
     };
 
     summarize(console, &report);
@@ -57,7 +57,11 @@ async fn import_site(
 
     if !force
         && !console
-            .confirm("This replaces every page, record, media item and setting on this site. Continue?")
+            .confirm(if report.accounts {
+                "This replaces every page, record, media item, setting and account on this site, and signs everyone out. Continue?"
+            } else {
+                "This replaces every page, record, media item and setting on this site. Continue?"
+            })
             .default(false)
             .await?
     {
