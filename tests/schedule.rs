@@ -40,6 +40,13 @@ fn each_install_gets_the_same_nightly_minute_as_the_php_app() {
     assert_eq!(stagger_minute(Path::new("/var/www/trifecta")), 55);
 }
 
+#[test]
+fn a_relative_base_path_gets_the_minute_of_the_folder_it_points_to() {
+    let folder = std::env::current_dir().unwrap();
+
+    assert_eq!(stagger_minute(Path::new(".")), stagger_minute(&folder));
+}
+
 #[laravel::test]
 async fn the_nightly_run_prunes_failed_jobs_older_than_thirty_days(app: Application) {
     let minute = stagger_minute(&laravel::config().app.base_path);

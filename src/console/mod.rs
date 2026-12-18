@@ -28,6 +28,8 @@ use crate::services::{activity_log, error_reports, redirects, visitor_stats};
 const FAILED_JOB_DAYS: i64 = 30;
 
 pub fn stagger_minute(base_path: &Path) -> u32 {
+    let base_path = std::fs::canonicalize(base_path).unwrap_or_else(|_| base_path.to_path_buf());
+
     crc32(base_path.to_string_lossy().as_bytes()) % 60
 }
 
