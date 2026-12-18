@@ -5,7 +5,7 @@ use laravel::console::{Console, command};
 use crate::console::create_admin::create_admin_user;
 use crate::console::run_self;
 use crate::models::{Role, User};
-use crate::services::{default_content, role_presets};
+use crate::services::{default_content, role_presets, system_health};
 
 /// Prepare a server install of Wire Up
 #[command("wireup:install")]
@@ -21,6 +21,15 @@ async fn install(console: &mut Console) -> laravel::Result<()> {
             .default(false)
             .await?
     {
+        return Err(laravel::Error::msg("Nothing was installed."));
+    }
+
+    let problems = system_health::configuration_problems();
+    if !problems.is_empty() {
+        for problem in problems {
+            console.error(problem);
+        }
+
         return Err(laravel::Error::msg("Nothing was installed."));
     }
 

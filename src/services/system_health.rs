@@ -16,6 +16,34 @@ async fn store_now(key: &str) -> laravel::Result<()> {
     cache::put(key, laravel::now().timestamp().to_string(), 3650.days()).await
 }
 
+pub fn store_problems(cache_store: &str, queue_connection: &str) -> Vec<String> {
+    let mut problems = Vec::new();
+
+    if !matches!(cache_store, "database" | "redis" | "failover") {
+        problems.push(format!(
+            "CACHE_STORE is \"{cache_store}\", so each process keeps its own cache and updates never start. Set CACHE_STORE=database in .env."
+        ));
+    }
+
+    if !matches!(queue_connection, "database" | "redis" | "sqs" | "cloud") {
+        problems.push(format!(
+            "QUEUE_CONNECTION is \"{queue_connection}\", so emails, webhooks and updates skip the queue worker. Set QUEUE_CONNECTION=database in .env."
+        ));
+    }
+
+    problems
+}
+
+pub fn configuration_problems() -> Vec<String> {
+    let config = laravel::config();
+
+    if !config.app.env.is_production() {
+        return Vec::new();
+    }
+
+    store_problems(&config.cache.default, &config.queue.default)
+}
+
 pub async fn record_heartbeat() -> laravel::Result<()> {
     store_now(HEARTBEAT).await
 }

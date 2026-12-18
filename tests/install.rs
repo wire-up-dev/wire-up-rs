@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use app::console::create_admin::{name_problem, password_problem};
 use app::console::install::{create_sqlite_folder, is_locale_code, with_env_value};
 use app::models::{Page, Role, User};
+use app::services::system_health::store_problems;
 use laravel::hash::{self, Password};
 use laravel::model::create;
 use laravel::process;
@@ -24,6 +25,20 @@ fn scratch_folder() -> PathBuf {
 
 fn install_app() -> Application {
     app::testing::configure()
+        .with_env("APP_BASE_PATH", scratch_folder().display().to_string())
+        .create()
+}
+
+fn production_app() -> Application {
+    app::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_envs([
+            ("APP_ENV", "production"),
+            ("APP_KEY", "base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="),
+            ("CACHE_STORE", "memory"),
+            ("QUEUE_CONNECTION", "sync"),
+            ("SESSION_DRIVER", "memory"),
+        ])
         .with_env("APP_BASE_PATH", scratch_folder().display().to_string())
         .create()
 }
@@ -71,6 +86,30 @@ async fn the_admin_command_refuses_bad_options_before_asking(app: Application) {
 #[laravel::test]
 async fn the_installer_stops_outside_production_unless_confirmed(app: Application) {
     app.command("wireup:install --no-interaction").await.assert_failed();
+}
+
+#[laravel::test(app = production_app)]
+async fn the_installer_refuses_a_cache_or_queue_that_stays_inside_one_process(app: Application) {
+    app.command("wireup:install --no-interaction")
+        .await
+        .assert_failed()
+        .assert_error_output_contains("CACHE_STORE is \"memory\"")
+        .assert_error_output_contains("QUEUE_CONNECTION is \"sync\"");
+
+    assert!(!base_path().join(".env").exists());
+}
+
+#[test]
+fn shared_stores_pass_and_per_process_ones_are_named() {
+    assert!(store_problems("database", "database").is_empty());
+    assert!(store_problems("redis", "redis").is_empty());
+    assert!(store_problems("failover", "sqs").is_empty());
+
+    let problems = store_problems("memory", "discard");
+
+    assert_eq!(problems.len(), 2);
+    assert!(problems[0].starts_with("CACHE_STORE is \"memory\""));
+    assert!(problems[1].starts_with("QUEUE_CONNECTION is \"discard\""));
 }
 
 #[test]

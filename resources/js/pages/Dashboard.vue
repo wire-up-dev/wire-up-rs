@@ -32,6 +32,7 @@ interface Health {
     scheduler_last_ran: string | null;
     waiting_jobs: number;
     failed_jobs: number;
+    configuration_problems: string[];
 }
 
 interface ActivityRow {
@@ -256,6 +257,15 @@ function plural(count: number, one: string, many: string): string {
             <Deferred v-if="shows.health" data="health">
                 <template #fallback />
                 <div v-if="health" class="grid gap-4 empty:hidden">
+                    <Callout
+                        v-if="health.configuration_problems.length > 0"
+                        variant="danger"
+                        icon="exclamation-triangle"
+                        heading="Updates and background tasks can’t run"
+                        data-configuration-problems
+                    >
+                        <p v-for="problem in health.configuration_problems" :key="problem">{{ problem }}</p>
+                    </Callout>
                     <Callout
                         v-if="health.shows_warnings && !health.scheduler_running"
                         variant="warning"

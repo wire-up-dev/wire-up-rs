@@ -51,6 +51,7 @@ pub async fn health() -> laravel::Result<Value> {
         "scheduler_last_ran": system_health::scheduler_last_ran().await?.map(iso),
         "waiting_jobs": system_health::waiting_jobs().await?,
         "failed_jobs": system_health::failed_jobs_this_week().await?,
+        "configuration_problems": system_health::configuration_problems(),
     }))
 }
 

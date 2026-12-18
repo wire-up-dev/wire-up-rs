@@ -170,6 +170,7 @@ async fn only_developers_see_health_warnings_and_can_dismiss_failed_jobs(app: Ap
     assert_eq!(health["scheduler_running"], false);
     assert_eq!(health["scheduler_last_ran"], Value::Null);
     assert_eq!(health["failed_jobs"], 1);
+    assert_eq!(health["configuration_problems"], serde_json::json!([]));
     assert_eq!(visit(&app, &user_with("owner").await).await["health"], Value::Null);
 
     app.post("/admin/dashboard/dismiss-failed-jobs")
