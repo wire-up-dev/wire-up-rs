@@ -87,4 +87,7 @@ jobs:
               env:
                   GH_TOKEN: ${{ github.token }}
                   TAG: ${{ github.ref_name }}
-              run: gh release create "$TAG" archives/* --draft --verify-tag --title "$TAG" --generate-notes
+              run: |
+                  awk -v tag="$TAG" '/^## / { section = ($2 == tag); next } section' CHANGELOG.md | sed -e '/./,$!d' > notes.md
+                  [ -s notes.md ] || { echo "CHANGELOG.md has no ## $TAG section." >&2; exit 1; }
+                  gh release create "$TAG" archives/* --draft --verify-tag --title "$TAG" --notes-file notes.md

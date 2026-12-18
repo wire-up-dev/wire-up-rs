@@ -150,14 +150,14 @@ The bundle format is the same as the PHP app's, so a site exported from PHP Wire
 
 ### Releasing
 
-Bump the version in `Cargo.toml`, then tag and push it:
+Bump the version in `Cargo.toml` and rename `## Unreleased` in `CHANGELOG.md` to `## vX.Y.Z — YYYY-MM-DD`, then tag and push:
 
 ```bash
 git tag -s vX.Y.Z -m vX.Y.Z
 git push --follow-tags
 ```
 
-The `release` workflow builds both Linux archives and a draft release with `SHA256SUMS`. Then sign and publish it:
+The `release` workflow builds both Linux archives and a draft release with `SHA256SUMS`, using the tag's `CHANGELOG.md` section as the release notes, and refuses a tag that has no section. Then sign and publish it:
 
 ```bash
 scripts/sign-release.sh vX.Y.Z
