@@ -4,7 +4,7 @@
 
 **Wire Up** is an open-source, self-hosted CMS for developers who build websites for clients. This repository is the Rust port: the same product rebuilt on [Laravel for Rust](https://laravel.com/rust), with an Inertia and Vue admin and server-rendered MiniJinja pages for the public site. It ships as a single binary that updates itself from signed releases.
 
-The PHP app at [wire-up-dev/wire-up](https://github.com/wire-up-dev/wire-up) stays the main product until this port matches it. Sites move between the two with the same export bundle.
+The PHP app at [wire-up-dev/wire-up](https://github.com/wire-up-dev/wire-up) stays the main product until this port has its MCP server, the last piece it's missing. A site moves from the PHP app to this one with an export bundle, accounts and all.
 
 ### [wire-up.dev](https://wire-up.dev)
 
@@ -14,10 +14,11 @@ The live site has a tour of the [features](https://wire-up.dev/features), the [b
 
 ## Status
 
-v0.1.0 is the first release. See [CHANGELOG.md](CHANGELOG.md) for what each release changes.
+The latest release is v0.1.1. See [CHANGELOG.md](CHANGELOG.md) for what each release changes.
 
-- Done: content model, public site, sign-in with two-factor and passkeys, the admin editors, media, forms and inbox, shop and bookings, self-update, backups and analytics. Every PHP admin page has a Rust version except Settings → Assistant and Remote MCP.
-- Waiting for Laravel for Rust's AI SDK: the MCP server and the in-admin AI assistant. `/mcp` answers 501 until then.
+- Done: content model, public site, sign-in with two-factor and passkeys, the admin editors, media, forms and inbox, shop and bookings, self-update, backups, analytics and moving whole sites from the PHP app. Every PHP admin page has a Rust version except Remote MCP and the AI assistant.
+- Waiting for Laravel for Rust's MCP support: the MCP server, local and remote. `/mcp` answers 501 until then.
+- Not coming: the PHP app's in-admin AI assistant. An agent connected over MCP does the same work.
 
 ## Key features
 
@@ -68,7 +69,7 @@ cargo run -- wireup:install
 bun run dev
 ```
 
-`wireup:install` generates the app key, asks for the default language, creates the SQLite database, runs the migrations, adds the default roles and creates the first admin. `bun run dev` runs the app server, a queue worker and Vite together and restarts the server when Rust files change.
+`wireup:install` generates the app key, asks for the default language, creates the SQLite database, runs the migrations, adds the default roles and creates the first admin. Run without a terminal, it skips the admin; create one later with `wireup:admin`. `bun run dev` runs the app server, a queue worker and Vite together and restarts the server when Rust files change.
 
 ## Testing
 
@@ -93,7 +94,19 @@ Install the coverage tool once with `rustup component add llvm-tools-preview` an
 
 Each release is a `wireup-<platform>.tar.gz` archive holding the `wireup` binary, the built frontend in `public/build` and the templates in `resources/views`. The app reads those folders from disk, so keep them next to the binary.
 
-1. Unpack the archive for your platform into the site's folder.
+1. Download the archive for your platform with `SHA256SUMS` and `SHA256SUMS.sig`, check the signature against the release key in `config/allowed_signers`, check the archive, and unpack it into the site's folder:
+
+    ```bash
+    tag=v0.1.1
+    base=https://github.com/wire-up-dev/wire-up-rs/releases/download/$tag
+    curl -fsSLO $base/wireup-x86_64-linux.tar.gz -O $base/SHA256SUMS -O $base/SHA256SUMS.sig
+    curl -fsSL https://raw.githubusercontent.com/wire-up-dev/wire-up-rs/$tag/config/allowed_signers -o allowed_signers
+    printf '%s\n%s' "$tag" "$(cat SHA256SUMS)" | ssh-keygen -Y verify -f allowed_signers -I release@wire-up.dev -n wireup-release -s SHA256SUMS.sig
+    sha256sum -c --ignore-missing SHA256SUMS
+    tar -xzf wireup-x86_64-linux.tar.gz
+    ```
+
+    The signature check should say `Good "wireup-release" signature` for the key `SHA256:zVxaiSpsQds80iz2tFMdzrKVeAS5jrAq/WoeF5bKWu0`. Updates repeat both checks by themselves.
 2. Create `.env` from `.env.example`. Set `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL` and `DATABASE_URL`. Keep `CACHE_STORE` and `QUEUE_CONNECTION` on `database` (or Redis): the installer refuses a cache or queue that stays inside one process, because updates and the scheduler would never see each other's work. The app listens on `127.0.0.1:8000`; change it with `SERVER_HOST` and `SERVER_PORT`.
 3. Run the installer:
 
@@ -110,6 +123,28 @@ Each release is a `wireup-<platform>.tar.gz` archive holding the `wireup` binary
     ```
 
     The first serves the site, the second sends mail, webhooks and newsletter sign-ups, and the third runs the scheduled tasks, backups and updates. Run them as the user that owns the site's folder. On Linux, set `MALLOC_ARENA_MAX=2` in their environment: it keeps memory near 110 MB while a burst of images is generated, instead of about 170 MB.
+
+    With systemd, one template per process serves every site on the server. For sites in `/home/wireup/sites/<site>`, `/etc/systemd/system/wireup-web@.service`:
+
+    ```ini
+    [Unit]
+    Description=Wire Up %i (web)
+    After=network.target
+
+    [Service]
+    User=wireup
+    Group=wireup
+    WorkingDirectory=/home/wireup/sites/%i
+    ExecStart=/home/wireup/sites/%i/wireup
+    Restart=always
+    RestartSec=1
+    Environment=MALLOC_ARENA_MAX=2
+
+    [Install]
+    WantedBy=multi-user.target
+    ```
+
+    `wireup-queue@.service` and `wireup-schedule@.service` are the same apart from the description and `ExecStart=/home/wireup/sites/%i/wireup queue:work` or `ExecStart=/home/wireup/sites/%i/wireup schedule:work`. Start a site with `systemctl enable --now wireup-web@example wireup-queue@example wireup-schedule@example`.
 
 5. Point your reverse proxy at the app. Behind Cloudflare or another proxy, set `TRUSTED_PROXIES=*` (or the proxy's address ranges) so rate limits, the activity log and the visitor count see visitors' real addresses.
 
@@ -145,7 +180,9 @@ A whole site travels as one zip bundle, from **Settings → Export / Import** or
 ./wireup wireup:import /tmp/site.zip --dry-run
 ```
 
-The bundle format is the same as the PHP app's, so a site exported from PHP Wire Up imports here. API keys and mail credentials are left out unless you pass `--with-secrets`. An import replaces the current site.
+The bundle format is the same as the PHP app's, so a site exported from PHP Wire Up (v0.10.3 or later for everything below) imports here. A plain bundle carries the content, media and settings. With `--with-secrets` it also carries API keys and mail credentials, user accounts and roles with their passwords, two-factor and passkeys, the inbox, revisions, the activity log, visitor stats, orders, subscriptions, bookings, webhooks and access tokens. Keep such a bundle private.
+
+An import replaces the current site. When the bundle carries accounts, they replace every account here and everyone is signed out, so sign in again with your account from the bundle. Only owners and developers can import accounts from the admin.
 
 ### Releasing
 
