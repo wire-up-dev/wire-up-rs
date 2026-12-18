@@ -14,11 +14,10 @@ The live site has a tour of the [features](https://wire-up.dev/features), the [b
 
 ## Status
 
-The port is close to complete but has no release yet.
+v0.1.0 is the first release. See [CHANGELOG.md](CHANGELOG.md) for what each release changes.
 
 - Done: content model, public site, sign-in with two-factor and passkeys, the admin editors, media, forms and inbox, shop and bookings, self-update, backups and analytics. Every PHP admin page has a Rust version except Settings → Assistant and Remote MCP.
 - Waiting for Laravel for Rust's AI SDK: the MCP server and the in-admin AI assistant. `/mcp` answers 501 until then.
-- Not yet supported: HEIC uploads.
 
 ## Key features
 
