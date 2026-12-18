@@ -1,7 +1,6 @@
 use image::ImageDecoder as _;
 use laravel::http::UploadedFile;
 use laravel::model::{create, update};
-use laravel::prelude::*;
 use laravel::process::Process;
 use laravel::storage::{self, Bytes};
 use md5::{Digest, Md5};
@@ -13,6 +12,7 @@ use crate::config::services::MediaUploads;
 use crate::models::Media;
 use crate::services::activity_log::{ActivityEvent, entry};
 use crate::services::site_bundle::media_disk;
+use crate::services::text_slug;
 use crate::services::{image_service, media_usage, svg_sanitizer};
 
 pub const IMAGE_MAX_KILOBYTES: u64 = 10_240;
@@ -496,7 +496,7 @@ pub async fn store(file: &IncomingFile, details: UploadDetails<'_>, private: boo
     let private = private && kind == MediaKind::Document;
     let disk = storage::disk(media_disk(private))?;
     let basename = basename(&file.name);
-    let slug = basename.slug();
+    let slug = text_slug::slug(&basename);
     let slug = if slug.is_empty() { "file".to_owned() } else { slug };
     let original_extension = client_extension(&file.name);
     let is_svg = mime_type == "image/svg+xml";

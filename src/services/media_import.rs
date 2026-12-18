@@ -1,11 +1,11 @@
 use std::path::{Path, PathBuf};
 
-use laravel::prelude::*;
 use serde_json::json;
 
 use crate::models::Media;
 use crate::services::media_store::{self, IncomingFile, UploadDetails, UploadError};
 use crate::services::public_url_guard::{self, UrlError};
+use crate::services::text_slug;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ImportFile {
@@ -170,7 +170,7 @@ pub async fn import_from_url(url: &str, alt_text: Option<String>) -> Result<Medi
                 .file_stem()
                 .map(|stem| stem.to_string_lossy().into_owned())
         })
-        .filter(|stem| !stem.slug().is_empty())
+        .filter(|stem| !text_slug::slug(stem).is_empty())
         .unwrap_or_else(|| "imported".to_owned());
 
     let temporary = TemporaryFile::write(&fetched.bytes).await.map_err(UploadError::from)?;

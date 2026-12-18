@@ -1,7 +1,6 @@
 use laravel::auth::Auth;
 use laravel::hash;
 use laravel::prelude::*;
-use laravel::str::Str;
 use laravel::validation::{ValidRequest, invalid};
 use serde_json::{Value, json};
 
@@ -12,6 +11,7 @@ use crate::services::access_tokens::{self, EXPIRY_DAYS, TokenAccess};
 use crate::services::activity_log::{ActivityEvent, entry};
 use crate::services::impersonation;
 use crate::services::site_settings::SiteSettings;
+use crate::services::text_slug;
 
 #[laravel::input]
 #[validate(anyone)]
@@ -31,7 +31,7 @@ async fn current_user(auth: &Auth<User>) -> laravel::Result<User> {
 }
 
 pub async fn setup_command(plain_text: &str) -> laravel::Result<String> {
-    let server = match SiteSettings::current().await?.brand_name().ascii().slug() {
+    let server = match text_slug::slug(&SiteSettings::current().await?.brand_name()) {
         slug if slug.is_empty() => "wire-up".to_owned(),
         slug => slug,
     };

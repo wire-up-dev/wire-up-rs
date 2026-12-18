@@ -2,7 +2,6 @@ use std::collections::BTreeMap;
 
 use laravel::db::{self, Json};
 use laravel::model::{MorphType, create, update};
-use laravel::str::Str;
 use serde_json::{Value, json};
 
 use crate::models::{Record, RecordType, Role, Slug, Translatable, Translation};
@@ -10,6 +9,7 @@ use crate::services::activity_log::{ActivityEvent, entry};
 use crate::services::editor_media::make_documents_private;
 use crate::services::redirects;
 use crate::services::site_importer::grant_record_type_abilities;
+use crate::services::text_slug;
 
 pub const RESERVED_PREFIXES: [&str; 18] = [
     "admin",
@@ -132,7 +132,7 @@ pub async fn unique_key(base: &str) -> laravel::Result<String> {
 
 pub fn key_base(key: &str, name: &str) -> String {
     if key.is_empty() {
-        name.slug_with("_")
+        text_slug::slug_with(name, "_")
     } else {
         key.to_owned()
     }

@@ -4,7 +4,6 @@ use std::io::Write;
 use std::path::Path;
 
 use laravel::storage;
-use laravel::str::Str;
 use laravel::stream::TryStreamExt;
 use serde_json::{Map, Value};
 use zip::ZipWriter;
@@ -14,6 +13,7 @@ use crate::integrations;
 use crate::services::settings;
 use crate::services::site_bundle::{self, DERIVED_MEDIA_KEYS, MANIFEST_ENTRY, MediaManifest, SITE_ENTRY, TABLES};
 use crate::services::site_settings::SiteSettings;
+use crate::services::text_slug;
 
 pub async fn bundle_name(timestamp: Option<&str>) -> laravel::Result<String> {
     let title: String = SiteSettings::current()
@@ -22,7 +22,7 @@ pub async fn bundle_name(timestamp: Option<&str>) -> laravel::Result<String> {
         .chars()
         .filter(|character| !matches!(character, '\u{3040}'..='\u{30ff}' | '\u{3400}'..='\u{9fff}' | '\u{f900}'..='\u{faff}'))
         .collect();
-    let slug = title.as_str().ascii().slug();
+    let slug = text_slug::slug(&title);
     let name = if slug.is_empty() { "site".to_owned() } else { slug };
     let timestamp = match timestamp {
         Some(timestamp) => timestamp.to_owned(),

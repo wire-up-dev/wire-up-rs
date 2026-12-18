@@ -7,7 +7,7 @@ use app::models::{
     HasTranslations, Locale, Media, MediaItemInput, Mediable, Page, PublishingStatus, Record, RecordType, Revision,
     RevisionSource, Slug, TranslatedTexts, Translation, User,
 };
-use app::services::{block_html_sanitizer, page_cache};
+use app::services::{block_html_sanitizer, page_cache, text_slug};
 use laravel::model::update;
 use laravel::testing::prelude::*;
 use laravel::time::ToSpan;
@@ -144,7 +144,7 @@ async fn pages_order_and_filter_by_the_translated_title(_: Application) {
 async fn slugs_are_set_for_every_active_locale_from_the_title(_: Application) {
     activate(&["es"]).await;
     let page = titled(&[
-        ("en", "Sample Post"),
+        ("en", "Sample Post 🔥"),
         ("es", "Publicación de muestra"),
         ("fr", "Article Exemple"),
     ])
@@ -164,6 +164,26 @@ async fn slugs_are_set_for_every_active_locale_from_the_title(_: Application) {
         localization::with_locale("es", page.slug()).await.unwrap(),
         "publicacion-de-muestra"
     );
+}
+
+#[test]
+fn slugs_spell_letters_in_ascii_and_drop_emoji_and_symbols() {
+    for (text, slug) in [
+        ("Café au lait", "cafe-au-lait"),
+        ("Straße über Äpfel", "strasse-uber-apfel"),
+        ("Hot deals 🔥", "hot-deals"),
+        ("I ❤️ NY", "i-ny"),
+        ("x × y ÷ z", "x-y-z"),
+        ("™ ® ©", ""),
+        ("№ 5", "5"),
+        ("AT&T @ home", "att-at-home"),
+        ("a\u{200B}b zero width", "a-b-zero-width"),
+        ("Don’t stop – believing", "dont-stop-believing"),
+        ("中文标题", "zhong-wen-biao-ti"),
+    ] {
+        assert_eq!(text_slug::slug(text), slug, "{text}");
+    }
+    assert_eq!(text_slug::slug_with("Crème brûlée", "_"), "creme_brulee");
 }
 
 #[laravel::test]

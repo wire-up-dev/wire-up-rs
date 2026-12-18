@@ -5,7 +5,6 @@ use laravel::db::Json;
 use laravel::inertia::{self, Page, props};
 use laravel::model::{create, update};
 use laravel::prelude::*;
-use laravel::str::Str;
 use laravel::validation::{ValidRequest, invalid};
 use serde_json::json;
 
@@ -15,6 +14,7 @@ use crate::models::{Role, User};
 use crate::services::activity_log::{ActivityEvent, entry};
 use crate::services::permissions::{self, CREATE, DELETE, EDIT, USE, VIEW};
 use crate::services::role_presets::DEVELOPER;
+use crate::services::text_slug;
 use crate::services::user_guard::UserGuard;
 
 pub const NAME_REQUIRED: &str = "Give this role a name.";
@@ -223,7 +223,7 @@ pub async fn update(auth: Auth<User>, form: ValidRequest<RolesUpdate>) -> larave
 }
 
 async fn unique_key(name: &str) -> laravel::Result<String> {
-    let slug = name.ascii().slug();
+    let slug = text_slug::slug(name);
     let base = if slug.is_empty() { "role".to_owned() } else { slug };
     let mut key = base.clone();
     let mut suffix = 2;

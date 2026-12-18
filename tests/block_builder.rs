@@ -151,7 +151,7 @@ async fn saving_orders_creates_and_removes_blocks_with_unique_anchors(app: Appli
             form(
                 &page,
                 json!([
-                    { "id": ids[1], "type": "rich-text", "content": { "anchor": "Our Intro" } },
+                    { "id": ids[1], "type": "rich-text", "content": { "anchor": "Our Íntro 🔥" } },
                     { "id": null, "type": "rich-text", "content": { "anchor": "our intro" } },
                     { "id": foreign, "type": "spacer", "content": { "size": "small" } },
                 ]),

@@ -41,16 +41,24 @@ async fn images_are_stored_once_with_their_details(app: Application) {
     let disk = storage::fake("public").unwrap();
     let editor = staff().await;
 
-    let (media, json) =
-        uploaded(upload(&app, &editor, Attachment::fake_image("Team Photo.png", 40, 30), &[]).await).await;
+    let (media, json) = uploaded(
+        upload(
+            &app,
+            &editor,
+            Attachment::fake_image("Équipe Photo 📸.png", 40, 30),
+            &[],
+        )
+        .await,
+    )
+    .await;
 
     assert_eq!(media.r#type, "image");
     assert_eq!(media.mime_type.as_deref(), Some("image/png"));
     assert_eq!((media.width, media.height), (Some(40), Some(30)));
-    assert_eq!(media.filename.as_deref(), Some("Team Photo.png"));
-    assert_eq!(media.alt_text.as_deref(), Some("Team Photo"));
+    assert_eq!(media.filename.as_deref(), Some("Équipe Photo 📸.png"));
+    assert_eq!(media.alt_text.as_deref(), Some("Équipe Photo 📸"));
     assert!(
-        media.source.starts_with("media/") && media.source.ends_with("_team-photo.png"),
+        media.source.starts_with("media/") && media.source.ends_with("_equipe-photo.png"),
         "{}",
         media.source
     );

@@ -1,4 +1,3 @@
-use laravel::str::Str;
 use laravel::view::minijinja::value::{Kwargs, Value, ValueKind};
 use laravel::view::minijinja::{Environment, Error};
 
@@ -7,6 +6,7 @@ use crate::models::behaviours::{ImageRequest, image_format_for, strip_tags};
 use crate::services::block_html_sanitizer;
 use crate::services::menu_resolver::MENU_ICONS;
 use crate::services::site_settings::SOCIAL_PLATFORMS;
+use crate::services::text_slug;
 
 pub fn register(env: &mut Environment<'static>) {
     env.add_function("text", text);
@@ -500,7 +500,7 @@ fn cta_url(block: Value, path: String) -> Value {
 }
 
 fn pan_name(text: String) -> String {
-    let name = strip_tags(&text).as_str().ascii().slug();
+    let name = text_slug::slug(&strip_tags(&text));
 
     name.chars()
         .take(64)

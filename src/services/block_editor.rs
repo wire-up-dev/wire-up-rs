@@ -1,4 +1,3 @@
-use laravel::str::Str;
 use laravel::validation::InvalidInput;
 use serde_json::{Map, Value, json};
 
@@ -11,6 +10,7 @@ use crate::services::block_media;
 use crate::services::menu_resolver::MENU_ICONS;
 use crate::services::settings;
 use crate::services::site_settings::SiteSettings;
+use crate::services::text_slug;
 
 pub fn replace_recursive(base: &Value, replacement: &Value) -> Value {
     match (base, replacement) {
@@ -131,7 +131,7 @@ pub async fn check_blocks(errors: &mut InvalidInput, blocks: &[Value]) -> larave
             .unwrap_or_default();
 
         if block_type.has_anchor() {
-            let mut anchor = content.get("anchor").and_then(Value::as_str).unwrap_or_default().slug();
+            let mut anchor = text_slug::slug(content.get("anchor").and_then(Value::as_str).unwrap_or_default());
             if !anchor.is_empty() && anchors.contains(&anchor) {
                 let mut suffix = 2;
                 while anchors.contains(&format!("{anchor}-{suffix}")) {

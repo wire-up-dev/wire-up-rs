@@ -76,6 +76,7 @@ pub mod submissions;
 pub mod subscriptions;
 pub mod svg_sanitizer;
 pub mod system_health;
+pub mod text_slug;
 pub mod theme_css;
 pub mod transfers;
 pub mod turnstile;

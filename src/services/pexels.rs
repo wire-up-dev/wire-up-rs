@@ -1,6 +1,5 @@
 use laravel::cache;
 use laravel::http::client;
-use laravel::prelude::*;
 use laravel::time::ToSpan;
 use serde_json::{Value, json};
 
@@ -10,6 +9,7 @@ use crate::services::media_import::{TemporaryFile, extension_for, sniff};
 use crate::services::media_store::{self, UploadDetails, UploadError};
 use crate::services::public_url_guard::{self, UrlError};
 use crate::services::site_settings::SiteSettings;
+use crate::services::text_slug;
 
 const PHOTO_BASE: &str = "https://api.pexels.com/v1";
 const VIDEO_BASE: &str = "https://api.pexels.com/videos";
@@ -268,7 +268,7 @@ pub async fn import(kind: Kind, id: i64) -> Result<Media, PexelsError> {
         .ok_or(PexelsError::UnexpectedType)?;
 
     let photographer = text(&item["photographer"]);
-    let stem = format!("{photographer}-pexels-{id}").slug();
+    let stem = text_slug::slug(&format!("{photographer}-pexels-{id}"));
     let source = TemporaryFile::write(&bytes).await.map_err(UploadError::from)?;
     let file = source.incoming(format!("{stem}.{}", extension_for(mime_type)), mime_type, bytes.len());
 

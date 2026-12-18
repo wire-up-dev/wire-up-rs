@@ -2,12 +2,12 @@ use std::collections::BTreeMap;
 
 use laravel::db::{self, Condition};
 use laravel::model::create;
-use laravel::str::Str;
 
 use crate::localization;
 use crate::models::Slug;
 use crate::models::behaviours::{HasTranslations, pick_translation};
 use crate::services::redirects;
+use crate::services::text_slug;
 
 pub const RESERVED_PAGE_SLUGS: [&str; 18] = [
     "admin",
@@ -88,7 +88,8 @@ pub trait HasSlugs: HasTranslations {
                     .collect::<Vec<_>>()
                     .join(" ");
 
-                self.store_unique_slug(&locale, &raw.ascii().slug(), &base_path).await?;
+                self.store_unique_slug(&locale, &text_slug::slug(&raw), &base_path)
+                    .await?;
             }
 
             Ok(())
