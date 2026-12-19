@@ -377,7 +377,7 @@ function destroy(): void {
                     variant="danger"
                     :heading="
                         state.status === 'stalled'
-                            ? 'The backup stopped responding. Is wireup schedule:work running?'
+                            ? 'The backup stopped responding. Is the scheduler running?'
                             : 'The backup failed'
                     "
                     data-backup-failed

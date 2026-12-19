@@ -204,7 +204,7 @@ function dismiss(): void {
                     variant="danger"
                     :heading="
                         transfer.status === 'stalled'
-                            ? 'The import stopped responding. Is wireup schedule:work running?'
+                            ? 'The import stopped responding. Is the scheduler running?'
                             : `Importing ${transfer.bundle} failed`
                     "
                     data-transfer-failed

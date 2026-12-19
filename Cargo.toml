@@ -55,6 +55,9 @@ webp = "0.3.1"
 zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
 
 # Line tables keep panic and backtrace locations while making builds faster and binaries smaller.
+[profile.release]
+strip = "symbols"
+
 [profile.dev]
 debug = "line-tables-only"
 

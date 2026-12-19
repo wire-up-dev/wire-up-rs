@@ -114,15 +114,20 @@ Each release is a `wireup-<platform>.tar.gz` archive holding the `wireup` binary
     ./wireup wireup:install
     ```
 
-4. Run three processes under your process manager, each with `Restart=always`:
+4. Run two processes under your process manager, each with `Restart=always`, and the scheduler from cron:
 
     ```bash
     ./wireup
     ./wireup queue:work
-    ./wireup schedule:work
     ```
 
-    The first serves the site, the second sends mail, webhooks and newsletter sign-ups, and the third runs the scheduled tasks, backups and updates. Run them as the user that owns the site's folder. On Linux, set `MALLOC_ARENA_MAX=2` in their environment: it keeps memory near 110 MB while a burst of images is generated, instead of about 170 MB.
+    ```cron
+    * * * * * cd /home/wireup/sites/example && MALLOC_ARENA_MAX=2 flock -n /run/lock/wireup-schedule-example.lock ./wireup schedule:run >> /dev/null 2>&1
+    ```
+
+    The first process serves the site and the second sends mail, webhooks and newsletter sign-ups. The cron entry runs the scheduled tasks every minute, and starts backups, imports and updates in a process of their own that exits when they're done, so nothing sits in memory between runs. `flock` keeps a slow run from piling up behind the next minute's. Run everything as the user that owns the site's folder. On Linux, set `MALLOC_ARENA_MAX=2` in the environment: it keeps memory near 110 MB while a burst of images is generated, instead of about 170 MB.
+
+    A site idles at about 36 MB: 28 MB for the web process and 8 MB for the queue worker.
 
     With systemd, one template per process serves every site on the server. For sites in `/home/wireup/sites/<site>`, `/etc/systemd/system/wireup-web@.service`:
 
@@ -144,7 +149,7 @@ Each release is a `wireup-<platform>.tar.gz` archive holding the `wireup` binary
     WantedBy=multi-user.target
     ```
 
-    `wireup-queue@.service` and `wireup-schedule@.service` are the same apart from the description and `ExecStart=/home/wireup/sites/%i/wireup queue:work` or `ExecStart=/home/wireup/sites/%i/wireup schedule:work`. Start a site with `systemctl enable --now wireup-web@example wireup-queue@example wireup-schedule@example`.
+    `wireup-queue@.service` is the same apart from the description and `ExecStart=/home/wireup/sites/%i/wireup queue:work`. Start a site with `systemctl enable --now wireup-web@example wireup-queue@example`, and add its cron entry to the `wireup` user's crontab.
 
 5. Point your reverse proxy at the app. Behind Cloudflare or another proxy, set `TRUSTED_PROXIES=*` (or the proxy's address ranges) so rate limits, the activity log and the visitor count see visitors' real addresses.
 

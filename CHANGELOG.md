@@ -5,6 +5,8 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 ## Unreleased
 
 - `wireup:export --help` says that `--with-secrets` also includes accounts and history, not only API keys and mail credentials.
+- The release binary is about 25% smaller (symbols stripped), so updates download less and each site takes less disk. Error reports still name the file and line.
+- The scheduler runs from cron every minute (`wireup schedule:run`) instead of as a third resident process, so a site idles at about 31 MB instead of 55 MB. On an existing server, add the cron line from the README and stop the `schedule:work` process. The admin's scheduler warnings now say to check the cron entry.
 
 ## v0.1.1 — 2026-12-18
 
