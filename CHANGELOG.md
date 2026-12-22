@@ -2,6 +2,10 @@
 
 Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the release workflow publishes it as the release's notes, and **Settings → Updates** shows the notes of every release newer than the installed one.
 
+## Unreleased
+
+- Built on Laravel for Rust 0.5.0. A query that loses its database connection is retried once on a new connection, and guest rate limits and login throttling count each IPv6 /64 network as one visitor.
+
 ## v0.1.2 — 2026-12-19
 
 - The scheduler runs from cron every minute (`wireup schedule:run`) instead of as a third resident process, so a site idles at about 31 MB instead of 55 MB. On an existing server, add the cron line from the README and stop the `schedule:work` process. The admin's scheduler warnings now say to check the cron entry.
