@@ -4,9 +4,8 @@ use laravel::{Application, inertia, model};
 
 use crate::config::services::Proxies;
 use crate::http::middleware::{
-    HandleInertiaRequests, block_bots, example_middleware, log_out_inactive_users, remember_activity_context,
-    remember_error_address, serve_public_files, serve_redirects, set_locale, share_locale, themed_errors,
-    trace_requests, track_user_access,
+    HandleInertiaRequests, block_bots, log_out_inactive_users, remember_activity_context, remember_error_address,
+    serve_public_files, serve_redirects, set_locale, share_locale, themed_errors, trace_requests, track_user_access,
 };
 use crate::localization;
 use crate::models::User;
@@ -73,8 +72,7 @@ pub fn configure() -> ApplicationBuilder {
                     .append(track_user_access)
                     .append(share_locale)
                     .append(themed_errors)
-                    .append(inertia::middleware(HandleInertiaRequests))
-                    .append(example_middleware);
+                    .append(inertia::middleware(HandleInertiaRequests));
             });
         })
 }

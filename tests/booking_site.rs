@@ -728,6 +728,7 @@ async fn the_heading_is_centred_only_when_the_block_asks_for_it(app: Application
     let mut content = centred.content.clone().unwrap();
     content["align"] = json!("center");
     update!(centred { content: Some(content) }).await.unwrap();
+    app::services::page_cache::flush().await.unwrap();
 
     assert!(app.get("/book").await.text().contains("space-y-4 text-center"));
 }

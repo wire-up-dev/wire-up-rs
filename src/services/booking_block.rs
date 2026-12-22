@@ -135,7 +135,7 @@ pub async fn data(block_id: i64, content: &Value, member: Option<&(String, Strin
             } else {
                 format!("<p>{}</p>", escape(&localization::t("You are booked in. We have sent the details to your email.").await))
             },
-            "started": site_forms::started_token(),
+            "started": site_forms::page_started_token(),
             "turnstile": turnstile::enabled(&settings).then(|| turnstile::site_key(&settings)),
             "name": member.map(|(name, _)| name.clone()).unwrap_or_default(),
             "email": member.map(|(_, email)| email.clone()).unwrap_or_default(),

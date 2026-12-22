@@ -10,9 +10,6 @@ mod redirects;
 mod sentry_traces;
 mod user_access;
 
-use laravel::http::{Next, middleware};
-use laravel::prelude::*;
-
 pub use admin_access::{SECURITY_PATH, only_admins, redirect_signed_in, require_two_factor, two_factor_satisfied};
 pub use bot_block::block_bots;
 pub use error_pages::themed_errors;
@@ -24,8 +21,3 @@ pub use public_files::serve_public_files;
 pub use redirects::serve_redirects;
 pub use sentry_traces::trace_requests;
 pub use user_access::{log_out_inactive_users, remember_activity_context, remember_error_address, track_user_access};
-
-#[middleware]
-pub async fn example_middleware(request: Request, next: Next) -> Response {
-    next.run(request).await
-}

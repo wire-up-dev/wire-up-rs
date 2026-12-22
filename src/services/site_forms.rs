@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use laravel::crypt;
+use laravel::{context, crypt};
 use serde::Serialize;
 use serde_json::{Value, json};
 
@@ -13,6 +13,8 @@ use crate::services::turnstile;
 pub const MIN_SECONDS: i64 = 3;
 pub const MAX_ATTEMPTS: u32 = 5;
 pub const BUILTIN_KEYS: [&str; 5] = ["name", "email", "phone", "subject", "message"];
+
+const STARTED_KEY: &str = "site-forms.started";
 
 #[derive(Clone, Debug, Serialize)]
 pub struct FormField {
@@ -192,6 +194,19 @@ pub async fn ordered_fields(content: &Value) -> Vec<FormField> {
     ordered
 }
 
+pub fn page_started_token() -> String {
+    rendered_started_token().unwrap_or_else(|| {
+        let token = started_token();
+        context::add_hidden(STARTED_KEY, &token);
+
+        token
+    })
+}
+
+pub fn rendered_started_token() -> Option<String> {
+    context::get_hidden::<String>(STARTED_KEY).filter(|token| !token.is_empty())
+}
+
 pub fn started_token() -> String {
     crypt::encrypt_string(&laravel::now().timestamp().as_second().to_string()).unwrap_or_default()
 }
@@ -312,7 +327,7 @@ pub async fn newsletter_data(block_id: i64, content: &Value, settings: &SiteSett
 fn hidden_fields(block_id: i64, settings: &SiteSettings) -> Value {
     json!({
         "action": format!("/forms/{block_id}"),
-        "started": started_token(),
+        "started": page_started_token(),
         "locale": localization::current_locale(),
         "turnstile": turnstile::enabled(settings).then(|| turnstile::site_key(settings)),
     })

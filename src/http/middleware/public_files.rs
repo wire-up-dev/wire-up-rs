@@ -3,10 +3,20 @@ use std::path::PathBuf;
 use laravel::http::{File, Method, Next, middleware};
 use laravel::prelude::*;
 
+const BUILT_ASSETS: &str = "/build/assets/";
+
 #[middleware]
 pub async fn serve_public_files(request: Request, next: Next) -> Response {
     match public_file(&request) {
-        Some(path) => File::new(path).into_response(),
+        Some(path) => {
+            let response = File::new(path).into_response();
+
+            if request.path().starts_with(BUILT_ASSETS) {
+                response.with_header("cache-control", "public, max-age=31536000, immutable")
+            } else {
+                response
+            }
+        }
         None => next.run(request).await,
     }
 }

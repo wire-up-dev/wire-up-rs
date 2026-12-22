@@ -14,7 +14,7 @@ The live site has a tour of the [features](https://wire-up.dev/features), the [b
 
 ## Status
 
-The latest release is v0.1.1. See [CHANGELOG.md](CHANGELOG.md) for what each release changes.
+See [CHANGELOG.md](CHANGELOG.md) for the latest release and what each one changes.
 
 - Done: content model, public site, sign-in with two-factor and passkeys, the admin editors, media, forms and inbox, shop and bookings, self-update, backups, analytics and moving whole sites from the PHP app. Every PHP admin page has a Rust version except Remote MCP and the AI assistant.
 - Waiting for Laravel for Rust's MCP support: the MCP server, local and remote. `/mcp` answers 501 until then.
@@ -97,7 +97,7 @@ Each release is a `wireup-<platform>.tar.gz` archive holding the `wireup` binary
 1. Download the archive for your platform with `SHA256SUMS` and `SHA256SUMS.sig`, check the signature against the release key in `config/allowed_signers`, check the archive, and unpack it into the site's folder:
 
     ```bash
-    tag=v0.1.1
+    tag=v0.1.2
     base=https://github.com/wire-up-dev/wire-up-rs/releases/download/$tag
     curl -fsSLO $base/wireup-x86_64-linux.tar.gz -O $base/SHA256SUMS -O $base/SHA256SUMS.sig
     curl -fsSL https://raw.githubusercontent.com/wire-up-dev/wire-up-rs/$tag/config/allowed_signers -o allowed_signers

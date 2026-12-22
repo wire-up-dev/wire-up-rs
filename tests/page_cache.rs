@@ -4,6 +4,7 @@ use app::models::behaviours::BlockInput;
 use app::models::{ContentStatus, HasBlocks, HasSlugs, HasTranslations, Page, Record, Role, User};
 use app::services::page_cache;
 use app::services::settings;
+use app::services::site_forms;
 use laravel::axum::body::{Body, to_bytes};
 use laravel::http::Response;
 use laravel::model::update;
@@ -167,15 +168,7 @@ async fn a_scheduled_page_appears_on_time(app: Application) {
 }
 
 #[laravel::test]
-async fn error_pages_redirects_and_pages_with_forms_are_not_kept(app: Application) {
-    let page = cached_page("Cached Test Page").await;
-    page.update_blocks(&[BlockInput {
-        id: None,
-        r#type: "contact-form".to_owned(),
-        content: Map::new(),
-    }])
-    .await
-    .unwrap();
+async fn error_pages_and_redirects_are_not_kept(app: Application) {
     let home = cached_page("Home").await;
     settings::set(vec![("home_page_id".to_owned(), json!(home.id))])
         .await
@@ -192,12 +185,51 @@ async fn error_pages_redirects_and_pages_with_forms_are_not_kept(app: Applicatio
         .await
         .assert_status(301)
         .assert_header("x-page-cache", "miss");
-
-    app.get("/cached-test-page")
+    app.get("/home")
         .await
-        .assert_ok()
+        .assert_status(301)
         .assert_header("x-page-cache", "miss");
-    app.get("/cached-test-page").await.assert_header("x-page-cache", "miss");
+}
+
+fn between<'a>(body: &'a str, start: &str, end: &str) -> Vec<&'a str> {
+    body.split(start)
+        .skip(1)
+        .map(|rest| &rest[..rest.find(end).unwrap()])
+        .collect()
+}
+
+#[laravel::test]
+async fn a_saved_copy_restarts_the_form_timer_for_each_visitor(app: Application) {
+    let page = cached_page("Cached Test Page").await;
+    let blocks = ["contact-form", "newsletter", "booking"].map(|block| BlockInput {
+        id: None,
+        r#type: block.to_owned(),
+        content: Map::new(),
+    });
+    page.update_blocks(&blocks).await.unwrap();
+
+    let first = app.get("/cached-test-page").await;
+    first.assert_ok().assert_header("x-page-cache", "miss");
+    let first = first.text();
+    let first_started = between(&first, r#"name="_started" value=""#, "\"")[0].to_owned();
+
+    app.travel(10.minutes());
+    let second = app.get("/cached-test-page").await;
+    second.assert_ok().assert_header("x-page-cache", "hit");
+    let second = second.text();
+    let started = between(&second, r#"name="_started" value=""#, "\"");
+
+    assert_eq!(started.len(), 2);
+    assert_eq!(started[0], started[1]);
+    assert_ne!(started[0], first_started);
+    assert_eq!(second.matches(started[0]).count(), 3);
+    assert!(!second.contains(&first_started));
+    assert!(!second.contains("__page_cache_"));
+    assert!(!site_forms::filled_too_fast(Some(&first_started)));
+    assert!(site_forms::filled_too_fast(Some(started[0])));
+
+    app.travel(5.seconds());
+    assert!(!site_forms::filled_too_fast(Some(started[0])));
 }
 
 #[laravel::test]

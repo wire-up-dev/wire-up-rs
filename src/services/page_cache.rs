@@ -10,6 +10,7 @@ use sha2::{Digest, Sha256};
 use crate::http::handlers::site::{parse_query, prefers_markdown};
 use crate::localization;
 use crate::models::{ContentStatus, Page, Record};
+use crate::services::site_forms;
 use crate::services::site_settings::SiteSettings;
 
 pub const VERSION_KEY: &str = "page-cache:version";
@@ -21,6 +22,8 @@ pub const TTL: i64 = 3600;
 const SKIP_KEY: &str = "page-cache.skipped";
 
 const CSRF_PLACEHOLDER: &str = "__page_cache_csrf_token__";
+
+const STARTED_PLACEHOLDER: &str = "__page_cache_form_started__";
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 struct Entry {
@@ -137,6 +140,11 @@ pub async fn get(key: &str) -> laravel::Result<Option<Response>> {
         Ok(token) => entry.body.replace(CSRF_PLACEHOLDER, &token),
         Err(_) => entry.body,
     };
+    let body = if body.contains(STARTED_PLACEHOLDER) {
+        body.replace(STARTED_PLACEHOLDER, &site_forms::page_started_token())
+    } else {
+        body
+    };
     let mut response = body
         .into_response()
         .with_header("content-type", entry.r#type)
@@ -172,6 +180,10 @@ pub async fn put(key: &str, response: Response) -> Response {
         let body = match laravel::session::csrf_token() {
             Ok(token) if !token.is_empty() => body.replace(&token, CSRF_PLACEHOLDER),
             _ => body.to_owned(),
+        };
+        let body = match site_forms::rendered_started_token() {
+            Some(started) => body.replace(&started, STARTED_PLACEHOLDER),
+            None => body,
         };
         let entry = Entry {
             version,

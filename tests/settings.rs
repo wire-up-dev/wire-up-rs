@@ -457,7 +457,7 @@ fn image_settings_become_transform_requests() {
     assert!(settings.logo_url("logo_empty", "default", 320).is_none());
     assert_eq!(
         settings.favicon_url("default").unwrap().options,
-        "w=1200,h=800,q=80,fm=png"
+        "w=192,h=192,q=80,fm=png"
     );
     assert_eq!(
         settings.default_og_image_url("default").unwrap().options,

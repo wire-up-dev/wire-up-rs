@@ -884,7 +884,10 @@ impl SiteSettings {
         self.image_request(
             "favicon",
             crop,
-            json!({ "fm": "png" }).as_object().cloned().unwrap_or_default(),
+            json!({ "w": 192, "h": 192, "fm": "png" })
+                .as_object()
+                .cloned()
+                .unwrap_or_default(),
         )
     }
 

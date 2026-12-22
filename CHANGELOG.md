@@ -5,6 +5,9 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 ## Unreleased
 
 - Built on Laravel for Rust 0.5.0. A query that loses its database connection is retried once on a new connection, and guest rate limits and login throttling count each IPv6 /64 network as one visitor.
+- Pages with a contact form, newsletter sign-up or booking block are now kept in the page cache like every other page.
+- Browsers keep the site's CSS and JavaScript for a year instead of checking for changes every few hours. Each build uses new file names, so updates still show at once.
+- The favicon is sent at 192 pixels instead of up to 1200×800.
 
 ## v0.1.2 — 2026-12-19
 
