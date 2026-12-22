@@ -54,6 +54,8 @@ activity_events! {
     PageUnpublished => "page.unpublished", "Unpublished page";
     PageDuplicated => "page.duplicated", "Duplicated page";
     PageDeleted => "page.deleted", "Deleted page";
+    PageDraftSaved => "page.draft_saved", "Saved page draft";
+    PageDraftDiscarded => "page.draft_discarded", "Discarded page draft";
     RecordCreated => "record.created", "Created record";
     RecordUpdated => "record.updated", "Edited record";
     RecordPublished => "record.published", "Published record";
@@ -61,6 +63,8 @@ activity_events! {
     RecordUnpublished => "record.unpublished", "Unpublished record";
     RecordDuplicated => "record.duplicated", "Duplicated record";
     RecordDeleted => "record.deleted", "Deleted record";
+    RecordDraftSaved => "record.draft_saved", "Saved record draft";
+    RecordDraftDiscarded => "record.draft_discarded", "Discarded record draft";
     RecordTypeCreated => "record_type.created", "Created content type";
     RecordTypeUpdated => "record_type.updated", "Changed content type";
     RecordTypeDeleted => "record_type.deleted", "Deleted content type";

@@ -7,7 +7,7 @@ use laravel::validation::{InvalidInput, ValidRequest, invalid};
 use serde_json::{Value, json};
 
 use crate::http::handlers::content_list::{
-    category_options, counted, locale_options, slugs, sort_direction, status_filter, statuses, titles,
+    category_options, counted, list_statuses, locale_options, slugs, sort_direction, status_filter, statuses, titles,
 };
 use crate::http::handlers::site;
 use crate::http::handlers::users::{authorize, toast};
@@ -16,6 +16,7 @@ use crate::models::behaviours::{HasBlocks, HasPublishing, HasRevisions, HasSlugs
 use crate::models::{ContentStatus, Page, User};
 use crate::services::block_editor;
 use crate::services::content_actions::{self, status_json};
+use crate::services::content_drafts::{self, DRAFT_DISCARDED, DRAFT_SAVED, DraftInput, NO_CHANGES, NOT_PUBLISHED};
 use crate::services::content_editor::{self, CHANGED_ELSEWHERE, ContentForm, EditorRules};
 use crate::services::editor_media::{self, MediaRole};
 use crate::services::previews::{self, PageDraft};
@@ -94,6 +95,7 @@ pub async fn index(auth: Auth<User>, Query(filters): Query<PageFilters>) -> lara
     let ids: Vec<i64> = paginator.items().iter().map(|page| page.id).collect();
     let titles = titles::<Page>(&ids).await?;
     let slugs = slugs::<Page>(&ids).await?;
+    let drafted = content_drafts::drafted_ids::<Page>(&ids).await?;
     let home = settings.home_page_id().await?;
     let configured_home = settings.configured_home_page_id();
     let locale = localization::current_locale();
@@ -111,6 +113,7 @@ pub async fn index(auth: Auth<User>, Query(filters): Query<PageFilters>) -> lara
             "title": titles.get(&page.id).cloned().unwrap_or_default(),
             "url": localization::localized_url(&path, &locale).await,
             "status": status_json(page.computed_status()).await,
+            "has_draft": drafted.contains(&page.id),
             "published_locales": page.published_locales(),
             "updated_at": page.updated_at.strftime("%b %d, %Y %H:%M").to_string(),
             "is_home": Some(page.id) == home,
@@ -131,7 +134,7 @@ pub async fn index(auth: Auth<User>, Query(filters): Query<PageFilters>) -> lara
                 "sort": sort(&filters),
                 "direction": direction(&filters),
             }),
-            statuses => statuses().await,
+            statuses => list_statuses().await,
             locales => locale_options().await?,
             categories => category_options().await?,
             can => json!({
@@ -171,13 +174,23 @@ pub async fn edit(
     let mut form = page_form(&page, &menu_keys).await?;
     let mut blocks = block_editor::editor_blocks(&page).await?;
     let restoring = revision_history::requested(&page, query.restore).await?;
+    let draft = page.draft_row().await?;
     if let Some(revision) = &restoring {
         revision_history::restore_form(revision, &mut form, &media_roles().await?, &menu_keys).await?;
         blocks = revision_history::restored_blocks(&page, revision).await?;
+    } else if let Some(draft) = &draft {
+        content_drafts::load_form(draft, &mut form, &media_roles().await?, &menu_keys).await?;
+        blocks = revision_history::restored_blocks(&page, draft).await?;
     }
+    let can_draft = content_drafts::allowed(&page);
     let mut draft_links = serde_json::Map::new();
     for code in locales.iter().filter_map(|locale| locale["code"].as_str()) {
-        if !page.slug_in(code).await?.is_empty() && !page.is_live_in_locale(Some(code)).await? {
+        if can_draft {
+            draft_links.insert(
+                code.to_owned(),
+                json!(previews::draft_preview_url("page", page.id, code).await?),
+            );
+        } else if !page.slug_in(code).await?.is_empty() && !page.is_live_in_locale(Some(code)).await? {
             draft_links.insert(
                 code.to_owned(),
                 json!(previews::page_preview_url(&page, Some(code)).await?),
@@ -196,6 +209,11 @@ pub async fn edit(
             }),
             form => form,
             blocks => blocks,
+            can_draft => can_draft,
+            draft => match &draft {
+                Some(draft) => Some(content_drafts::notice(&page, draft, &editor).await?),
+                None => None,
+            },
             restored_from => restoring.and_then(|revision| revision.created_at.map(|created_at| created_at.to_string())),
             block_types => block_editor::block_types(),
             block_options => block_editor::block_options().await?,
@@ -235,15 +253,8 @@ pub async fn revisions(auth: Auth<User>, Params(id): Params<i64>) -> laravel::Re
     Ok(Json(json!(revision_history::history(&page, &editor).await?)))
 }
 
-pub async fn update(
-    auth: Auth<User>,
-    Params(id): Params<i64>,
-    form: ValidRequest<ContentForm>,
-) -> laravel::Result<Redirect> {
-    let editor = authorize(&auth, "pages.edit").await?;
-    let mut page = Page::find(id).await?.ok_or_else(|| laravel::abort(404))?;
-
-    if form.version.as_deref() != Some(content_editor::version(&page).await?.as_str()) {
+async fn check(page: &Page, form: &ContentForm, editor: &User, draft: bool) -> laravel::Result<DraftInput> {
+    if form.version.as_deref() != Some(content_editor::version(page).await?.as_str()) {
         invalid!(version => localization::t(CHANGED_ELSEWHERE).await);
     }
 
@@ -251,19 +262,42 @@ pub async fn update(
     let mut errors = InvalidInput::new();
     let media = editor_media::check_media(&mut errors, form.media.as_ref(), &media_roles().await?).await;
     let checked = content_editor::check_with(
-        &page,
-        &form,
+        page,
+        form,
         &EditorRules {
             base_path: "",
             schedule_message: "Choose a date to schedule this page.",
             can_create_categories: editor.may("categories.create").await?,
             developer,
+            draft,
         },
         errors,
     )
     .await?;
-    let layout = content_editor::layout(&page, form.layout.as_ref(), developer).await?;
-    let metadata = content_editor::metadata(&page, &form, layout);
+    let layout = content_editor::layout(page, form.layout.as_ref(), developer).await?;
+    let metadata = content_editor::metadata(page, form, layout);
+
+    Ok(DraftInput {
+        checked,
+        media,
+        metadata,
+        data: None,
+    })
+}
+
+pub async fn update(
+    auth: Auth<User>,
+    Params(id): Params<i64>,
+    form: ValidRequest<ContentForm>,
+) -> laravel::Result<Redirect> {
+    let editor = authorize(&auth, "pages.edit").await?;
+    let mut page = Page::find(id).await?.ok_or_else(|| laravel::abort(404))?;
+    let DraftInput {
+        checked,
+        media,
+        metadata,
+        ..
+    } = check(&page, &form, &editor, false).await?;
 
     db::transaction(async |_| {
         page.record_baseline_revision().await?;
@@ -287,6 +321,7 @@ pub async fn update(
         content_editor::sync_categories(&page, &checked).await?;
         editor_media::sync_media(&page, &media).await?;
         let revised = page.record_revision().await?;
+        page.discard_draft().await?;
 
         content_actions::content_saved(&page, before, revised).await
     })
@@ -297,6 +332,42 @@ pub async fn update(
             .await?
             .with("toast", toast(localization::t(PAGE_UPDATED).await, "success", None)),
     )
+}
+
+pub async fn save_draft(
+    auth: Auth<User>,
+    Params(id): Params<i64>,
+    form: ValidRequest<ContentForm>,
+) -> laravel::Result<Redirect> {
+    let editor = authorize(&auth, "pages.edit").await?;
+    let page = Page::find(id).await?.ok_or_else(|| laravel::abort(404))?;
+    let input = check(&page, &form, &editor, true).await?;
+    if !content_drafts::allowed(&page) {
+        invalid!(status => localization::t(NOT_PUBLISHED).await);
+    }
+    let saved = content_drafts::save(&page, input).await?;
+
+    Ok(
+        content_editor::edit_redirect(&edit_path(page.id), form.locale.as_deref())
+            .await?
+            .with("toast", draft_toast(saved).await),
+    )
+}
+
+pub async fn discard_draft(auth: Auth<User>, Params(id): Params<i64>) -> laravel::Result<Redirect> {
+    authorize(&auth, "pages.edit").await?;
+    let page = Page::find(id).await?.ok_or_else(|| laravel::abort(404))?;
+    content_drafts::discard(&page).await?;
+
+    Ok(Redirect::to(edit_path(page.id)).with("toast", toast(localization::t(DRAFT_DISCARDED).await, "success", None)))
+}
+
+pub async fn draft_toast(saved: bool) -> Value {
+    if saved {
+        toast(localization::t(DRAFT_SAVED).await, "success", None)
+    } else {
+        toast(localization::t(NO_CHANGES).await, "warning", None)
+    }
 }
 
 pub async fn preview(

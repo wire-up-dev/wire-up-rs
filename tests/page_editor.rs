@@ -461,7 +461,7 @@ async fn previews_belong_to_the_editor_who_opened_them(app: Application) {
 }
 
 #[laravel::test]
-async fn the_editor_offers_draft_links_only_for_unpublished_languages(app: Application) {
+async fn the_editor_links_to_the_page_until_it_is_live_and_to_its_draft_after(app: Application) {
     let editor = user_with("editor").await;
     let mut page = titled("About").await;
 
@@ -487,11 +487,20 @@ async fn the_editor_offers_draft_links_only_for_unpublished_languages(app: Appli
     .await
     .unwrap();
 
-    app.get(format!("/admin/pages/{}/edit", page.id))
+    let live = app
+        .get(format!("/admin/pages/{}/edit", page.id))
         .acting_as(&editor)
-        .await
-        .assert_inertia()
-        .equals("draft_links", json!({}));
+        .await;
+    let inertia = live.assert_inertia();
+    let link = inertia
+        .prop("draft_links.en")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned();
+    assert!(
+        link.contains(&format!("/draft-preview/page/{}?expires=", page.id)),
+        "{link}"
+    );
 }
 
 #[laravel::test]

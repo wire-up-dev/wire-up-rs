@@ -6,13 +6,14 @@ use serde_json::Value;
 
 use crate::blocks::{self, BlockOwner, PageContent, SiteRequest};
 use crate::localization;
-use crate::models::behaviours::{Content, HasSeo, normalize_layout};
+use crate::models::behaviours::{Content, HasRevisions, HasSeo, normalize_layout};
 use crate::models::{HasPublishing, HasSlugs, HasTranslations, Page, Record, RecordType, User};
 use crate::services::breadcrumbs::{self, Crumbable};
 use crate::services::content_markdown::{self, Subject};
+use crate::services::editor_media;
 use crate::services::impersonation;
 use crate::services::page_cache;
-use crate::services::previews::{PageDraft, RecordDraft};
+use crate::services::previews::{self, PageDraft, RecordDraft};
 use crate::services::record_view;
 use crate::services::seo::Seo;
 use crate::services::shop;
@@ -233,6 +234,75 @@ pub async fn render_draft(
     request: Request,
 ) -> laravel::Result<Response> {
     render(page, None, Some(draft), auth, request).await
+}
+
+pub const DRAFT_UNPUBLISHED: &str = "These changes are not published";
+
+pub async fn draft(
+    Params((kind, id)): Params<(String, i64)>,
+    auth: Auth<User>,
+    request: Request,
+) -> laravel::Result<Response> {
+    if !is_privileged(&auth, &request).await? {
+        return Err(laravel::abort(404));
+    }
+
+    let response = match kind.as_str() {
+        "page" => page_draft(id, auth, request).await?,
+        "record" => record_draft(id, auth, request).await?,
+        _ => return Err(laravel::abort(404)),
+    };
+
+    Ok(response
+        .with_header("x-robots-tag", "noindex")
+        .with_header("cache-control", "private, no-store"))
+}
+
+async fn page_draft(id: i64, auth: Auth<User>, request: Request) -> laravel::Result<Response> {
+    let page = Page::find(id).await?.ok_or_else(|| laravel::abort(404))?;
+
+    if let Some(draft) = page.draft_row().await? {
+        let draft = previews::saved_page_draft(&page, &draft);
+
+        return render(page, Some(DRAFT_UNPUBLISHED), Some(draft), auth, request).await;
+    }
+
+    if !page.is_live_in_locale(None).await? {
+        return render_page(page, Some(PAGE_UNPUBLISHED), auth, request).await;
+    }
+
+    let home = SiteSettings::current().await?.home_page(true).await?;
+    let path = if home.is_some_and(|home| home.id == page.id) {
+        "/".to_owned()
+    } else {
+        format!("/{}", page.slug().await?)
+    };
+    let target = format!("{}{}", request.origin(), localization::url(&path).await);
+
+    Ok(Redirect::to(target).into_response())
+}
+
+async fn record_draft(id: i64, auth: Auth<User>, request: Request) -> laravel::Result<Response> {
+    let record = Record::find(id).await?.ok_or_else(|| laravel::abort(404))?;
+    let record_type = RecordType::query().find_or_fail(record.record_type_id).await?;
+
+    if let Some(draft) = record.draft_row().await? {
+        let draft = previews::saved_record_draft(&record, &draft);
+
+        return record_from_draft(record, record_type, Some(DRAFT_UNPUBLISHED), draft, auth, request).await;
+    }
+
+    if !record.is_live_in_locale(None).await? {
+        return render_record(record, record_type, Some(RECORD_UNPUBLISHED), None, auth, request).await;
+    }
+
+    if !record_type.has_detail_page {
+        return render_record(record, record_type, Some(RECORD_UNREACHABLE), None, auth, request).await;
+    }
+
+    let target = format!("{}{}", request.origin(), record.url(&record_type).await?);
+
+    Ok(Redirect::to(target).into_response())
 }
 
 async fn render(
@@ -463,8 +533,19 @@ pub async fn record(
 }
 
 pub async fn render_record_draft(
+    record: Record,
+    record_type: RecordType,
+    draft: RecordDraft,
+    auth: Auth<User>,
+    request: Request,
+) -> laravel::Result<Response> {
+    record_from_draft(record, record_type, None, draft, auth, request).await
+}
+
+async fn record_from_draft(
     mut record: Record,
     record_type: RecordType,
+    notice: Option<&'static str>,
     draft: RecordDraft,
     auth: Auth<User>,
     request: Request,
@@ -483,7 +564,11 @@ pub async fn render_record_draft(
         }
     }
 
-    render_record(record, record_type, None, Some(draft), auth, request).await
+    if let Some(media) = &draft.media {
+        editor_media::preview_media(&record, media);
+    }
+
+    render_record(record, record_type, notice, Some(draft), auth, request).await
 }
 
 async fn render_record(

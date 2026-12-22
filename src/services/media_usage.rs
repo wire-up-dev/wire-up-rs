@@ -6,7 +6,8 @@ use laravel::stream::TryStreamExt;
 
 use crate::blocks::BlockType;
 use crate::localization;
-use crate::models::{Block, HasTranslations, Media, Mediable, Page, Record, Setting};
+use crate::models::{Block, HasTranslations, Media, Mediable, Page, Record, Revision, Setting};
+use crate::services::content_drafts::{self, UNPUBLISHED_CHANGES};
 
 const FILE_NAME_COLUMNS: [(&str, &str); 4] = [
     ("blocks", "content"),
@@ -49,11 +50,14 @@ pub async fn is_in_use(media: &Media) -> laravel::Result<bool> {
         || Block::query().filter(mentioning("content", &needle)).exists().await?
         || Page::query().filter(mentioning("metadata", &needle)).exists().await?
         || Record::query().filter(mentioning("metadata", &needle)).exists().await?
-        || Setting::query().filter(mentioning("value", &needle)).exists().await?)
+        || Setting::query().filter(mentioning("value", &needle)).exists().await?
+        || !drafts_with(media, content_drafts::all().await?).is_empty())
 }
 
 pub async fn unused_ids() -> laravel::Result<Vec<i64>> {
-    let attached: Vec<i64> = Mediable::query().pluck(Mediable::media_id).await?;
+    let drafts = content_drafts::all().await?;
+    let mut attached: Vec<i64> = Mediable::query().pluck(Mediable::media_id).await?;
+    attached.extend(drafts.iter().flat_map(draft_media_ids));
     let candidates = Media::query()
         .filter(Media::id.is_not_in(attached))
         .order_by(Media::id)
@@ -64,7 +68,10 @@ pub async fn unused_ids() -> laravel::Result<Vec<i64>> {
         return Ok(Vec::new());
     }
 
-    let referenced = referenced_file_names().await?;
+    let mut referenced = referenced_file_names().await?;
+    for draft in &drafts {
+        referenced.extend(file_names_in(&draft.content.to_string()));
+    }
 
     Ok(candidates
         .into_iter()
@@ -110,6 +117,14 @@ pub async fn labels(media: &Media) -> laravel::Result<Vec<String>> {
         labels.push(format!("{} — {background}", owner_label("Record", &record).await?));
     }
 
+    let unpublished = localization::t(UNPUBLISHED_CHANGES).await;
+    for draft in drafts_with(media, content_drafts::all().await?) {
+        let is_page = draft.revisionable_type == MorphType::of::<Page>();
+        if let Some(owner) = parent_label(is_page, draft.revisionable_id).await? {
+            labels.push(format!("{owner} — {unpublished}"));
+        }
+    }
+
     if Setting::query().filter(mentioning("value", &needle)).exists().await? {
         labels.push(localization::t("Site settings").await);
     }
@@ -118,6 +133,24 @@ pub async fn labels(media: &Media) -> laravel::Result<Vec<String>> {
     labels.retain(|label| seen.insert(label.clone()));
 
     Ok(labels)
+}
+
+fn drafts_with(media: &Media, drafts: Vec<Revision>) -> Vec<Revision> {
+    let name = media.source.rsplit('/').next().unwrap_or_default().to_owned();
+
+    drafts
+        .into_iter()
+        .filter(|draft| draft_media_ids(draft).contains(&media.id) || draft.content.to_string().contains(&name))
+        .collect()
+}
+
+fn draft_media_ids(draft: &Revision) -> Vec<i64> {
+    draft.content["media"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|row| row["media_id"].as_i64())
+        .collect()
 }
 
 async fn owner_label<T: HasTranslations>(kind: &str, owner: &T) -> laravel::Result<String> {

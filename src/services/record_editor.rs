@@ -65,6 +65,22 @@ pub async fn editor_fields(record_type: &RecordType) -> laravel::Result<Vec<Valu
     Ok(fields)
 }
 
+pub fn without_required(record_type: &RecordType) -> RecordType {
+    let mut relaxed = record_type.clone();
+    relaxed.fields = Some(Value::Array(
+        record_type
+            .field_list()
+            .into_iter()
+            .map(|mut field| {
+                field.remove("required");
+                Value::Object(field)
+            })
+            .collect(),
+    ));
+
+    relaxed
+}
+
 pub fn media_roles(record_type: &RecordType, locales: &[String], published_locales: &[String]) -> Vec<MediaRole> {
     let default_locale = localization::default_locale();
     let mut roles = Vec::new();

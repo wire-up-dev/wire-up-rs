@@ -13,6 +13,7 @@ use crate::models::{
     Block, Blockable, Categorizable, Categorizing, Category, ContentStatus, MediaOwner, Mediable, RecordType, Revision,
     Revisionable, Slug, Sluggable, Translatable, Translation, User,
 };
+use crate::services::editor_media;
 
 #[model(hooks)]
 pub struct Record {
@@ -168,7 +169,22 @@ impl HasPublishing for Record {}
 
 impl HasBlocks for Record {}
 
-impl HasMedia for Record {}
+impl HasMedia for Record {
+    async fn mediable_rows(&self) -> laravel::Result<Vec<Mediable>> {
+        match editor_media::previewed_rows(self).await? {
+            Some(rows) => Ok(rows),
+            None => {
+                Mediable::query()
+                    .filter(self.mediable_owner())
+                    .with(Mediable::media)
+                    .order_by(Mediable::position)
+                    .order_by(Mediable::created_at.desc())
+                    .get()
+                    .await
+            }
+        }
+    }
+}
 
 impl HasCategories for Record {}
 

@@ -7,8 +7,8 @@ use sha2::{Digest, Sha256};
 
 use crate::localization;
 use crate::models::behaviours::{
-    BlockInput, Content, HasBlocks, HasCategories, HasMedia, HasPublishing, HasSlugs, HasTranslations, PageLayout,
-    PublishingStatus, RESERVED_PAGE_SLUGS, TranslatedTexts, normalize_layout, truthy,
+    BlockInput, Content, HasCategories, HasPublishing, HasRevisions, HasSlugs, PageLayout, PublishingStatus,
+    RESERVED_PAGE_SLUGS, TranslatedTexts, normalize_layout, truthy,
 };
 use crate::models::{Category, Slug};
 use crate::services::site_settings::SiteSettings;
@@ -75,9 +75,10 @@ pub struct EditorRules<'a> {
     pub schedule_message: &'a str,
     pub can_create_categories: bool,
     pub developer: bool,
+    pub draft: bool,
 }
 
-pub async fn version<C: HasBlocks + HasTranslations + HasMedia>(content: &C) -> laravel::Result<String> {
+pub async fn version<C: HasRevisions>(content: &C) -> laravel::Result<String> {
     let media = editor_media::version_rows(&content.mediable_rows().await?);
     let mut blocks = content.block_rows().await?;
     blocks.sort_by_key(|block| block.id);
@@ -105,7 +106,8 @@ pub async fn version<C: HasBlocks + HasTranslations + HasMedia>(content: &C) -> 
         row,
         blocks,
         translations,
-        media
+        media,
+        content.draft_row().await?.map(|draft| draft.hash),
     ]))?)))
 }
 
@@ -272,7 +274,11 @@ pub async fn check_with<C: HasSlugs + HasPublishing>(
 ) -> laravel::Result<CheckedContent> {
     let locales = localization::active_locale_codes().await?;
 
-    let status = form.status.as_deref().and_then(requested_status);
+    let status = if rules.draft {
+        Some(content.computed_status())
+    } else {
+        form.status.as_deref().and_then(requested_status)
+    };
     if status.is_none() {
         errors.add("status", localization::t("Choose a status.").await);
     }
@@ -284,7 +290,7 @@ pub async fn check_with<C: HasSlugs + HasPublishing>(
         );
     }
 
-    let published_at = match form.published_at.as_deref() {
+    let published_at = match form.published_at.as_deref().filter(|_| !rules.draft) {
         Some(text) => {
             let parsed = schedule_date(text);
             if parsed.is_none() {
@@ -310,7 +316,7 @@ pub async fn check_with<C: HasSlugs + HasPublishing>(
     let mut slugs = BTreeMap::new();
 
     for locale in &locales {
-        let live = form.published_locales.contains(locale);
+        let live = !rules.draft && form.published_locales.contains(locale);
         let title = filled(&form.title, locale);
         let description = filled(&form.description, locale);
         let slug = filled(&form.slugs, locale);
@@ -507,10 +513,7 @@ pub async fn editor_locales() -> laravel::Result<Vec<Value>> {
         .collect())
 }
 
-pub async fn form_json<C: HasTranslations + HasSlugs + HasCategories + HasPublishing + HasBlocks + HasMedia>(
-    content: &C,
-    menu_keys: &[String],
-) -> laravel::Result<Value> {
+pub async fn form_json<C: HasRevisions + HasPublishing>(content: &C, menu_keys: &[String]) -> laravel::Result<Value> {
     let locales = localization::active_locale_codes().await?;
     let per_locale = |values: BTreeMap<String, String>| -> Map<String, Value> {
         locales

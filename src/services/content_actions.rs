@@ -19,6 +19,8 @@ pub enum Change {
     Unpublished,
     Duplicated,
     Deleted,
+    DraftSaved,
+    DraftDiscarded,
 }
 
 pub trait ManagedContent: HasRevisions + HasPublishing {
@@ -47,6 +49,8 @@ impl ManagedContent for Page {
             Change::Unpublished => ActivityEvent::PageUnpublished,
             Change::Duplicated => ActivityEvent::PageDuplicated,
             Change::Deleted => ActivityEvent::PageDeleted,
+            Change::DraftSaved => ActivityEvent::PageDraftSaved,
+            Change::DraftDiscarded => ActivityEvent::PageDraftDiscarded,
         }
     }
 
@@ -83,6 +87,8 @@ impl ManagedContent for Record {
             Change::Unpublished => ActivityEvent::RecordUnpublished,
             Change::Duplicated => ActivityEvent::RecordDuplicated,
             Change::Deleted => ActivityEvent::RecordDeleted,
+            Change::DraftSaved => ActivityEvent::RecordDraftSaved,
+            Change::DraftDiscarded => ActivityEvent::RecordDraftDiscarded,
         }
     }
 

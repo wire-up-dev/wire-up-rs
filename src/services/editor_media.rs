@@ -1,11 +1,13 @@
 use std::collections::{BTreeMap, HashMap};
 
+use laravel::context;
+use laravel::model::{BelongsTo, MorphTo};
 use laravel::validation::InvalidInput;
 use serde_json::{Map, Value, json};
 
 use crate::localization;
-use crate::models::behaviours::HasMedia;
-use crate::models::{Media, MediaItemInput, Mediable};
+use crate::models::behaviours::{Content, HasMedia};
+use crate::models::{Media, MediaItemInput, Mediable, Record};
 use crate::services::media_store;
 
 pub const GALLERY_MAX: usize = 30;
@@ -220,6 +222,89 @@ pub async fn sync_media<C: HasMedia>(content: &C, media: &MediaInput) -> laravel
     }
 
     Ok(())
+}
+
+pub fn merged_rows(stored: &[Value], input: &MediaInput) -> Vec<Value> {
+    let replaced = |row: &Value| {
+        input
+            .get(row["role"].as_str().unwrap_or_default())
+            .is_some_and(|localized| localized.contains_key(row["locale"].as_str().unwrap_or_default()))
+    };
+    let mut rows: Vec<Value> = stored.iter().filter(|row| !replaced(row)).cloned().collect();
+
+    for (role, localized) in input {
+        for (locale, items) in localized {
+            rows.extend(items.iter().enumerate().map(|(position, item)| {
+                json!({
+                    "role": role,
+                    "locale": locale,
+                    "position": position,
+                    "media_id": item.id,
+                    "crop": item.crop,
+                    "metadata": item.metadata,
+                })
+            }));
+        }
+    }
+    rows.sort_by(|a, b| {
+        let key = |row: &Value| {
+            (
+                row["role"].as_str().unwrap_or_default().to_owned(),
+                row["locale"].as_str().unwrap_or_default().to_owned(),
+                row["position"].as_i64().unwrap_or_default(),
+            )
+        };
+        key(a).cmp(&key(b))
+    });
+
+    rows
+}
+
+const PREVIEW_MEDIA: &str = "editor-media.preview";
+
+pub fn preview_media(record: &Record, rows: &[Value]) {
+    context::add_hidden(PREVIEW_MEDIA, (record.id, rows.to_vec()));
+}
+
+pub async fn previewed_rows(record: &Record) -> laravel::Result<Option<Vec<Mediable>>> {
+    let Some((_, rows)) =
+        context::get_hidden::<(i64, Vec<Value>)>(PREVIEW_MEDIA).filter(|(record_id, _)| *record_id == record.id)
+    else {
+        return Ok(None);
+    };
+    let ids: Vec<i64> = rows.iter().filter_map(|row| row["media_id"].as_i64()).collect();
+    let known: Vec<i64> = Media::query().filter(Media::id.is_in(ids)).pluck(Media::id).await?;
+    let text = |value: &Value| value.as_str().map(str::to_owned);
+    let mut items = Vec::new();
+
+    for row in &rows {
+        let Some(media_id) = row["media_id"].as_i64().filter(|id| known.contains(id)) else {
+            continue;
+        };
+        let mut item = Mediable {
+            id: 0,
+            media_id,
+            mediable_type: Record::media_owner(),
+            mediable_id: record.id,
+            locale: text(&row["locale"]).unwrap_or_default(),
+            role: text(&row["role"]),
+            crop: Some(row["crop"].clone()).filter(Value::is_object),
+            metadata: Some(row["metadata"].clone()).filter(Value::is_object),
+            position: row["position"]
+                .as_u64()
+                .and_then(|position| u16::try_from(position).ok())
+                .unwrap_or_default(),
+            created_at: record.created_at,
+            updated_at: record.updated_at,
+            media: BelongsTo::default(),
+            mediable: MorphTo::default(),
+            __connection: Default::default(),
+        };
+        item.load(Mediable::media).await?;
+        items.push(item);
+    }
+
+    Ok(Some(items))
 }
 
 pub async fn make_documents_private<C: HasMedia>(content: &C) -> laravel::Result<()> {

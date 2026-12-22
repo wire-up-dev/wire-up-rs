@@ -15,6 +15,7 @@ pub mod bookings;
 pub mod breadcrumbs;
 pub mod categories;
 pub mod content_actions;
+pub mod content_drafts;
 pub mod content_editor;
 pub mod content_markdown;
 pub mod countries;

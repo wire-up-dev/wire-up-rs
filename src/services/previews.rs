@@ -9,7 +9,7 @@ use crate::blocks::{BlockRow, BlockType};
 use crate::http::handlers::site;
 use crate::localization;
 use crate::models::behaviours::HasSlugs;
-use crate::models::{Page, Record, RecordType};
+use crate::models::{Page, Record, RecordType, Revision};
 use crate::services::block_media;
 use crate::services::site_settings::SiteSettings;
 
@@ -42,6 +42,12 @@ pub async fn record_preview_url(record: &Record, locale: Option<&str>) -> larave
     Ok(localization::localized_url(&url, &locale).await)
 }
 
+pub async fn draft_preview_url(kind: &str, id: i64, locale: &str) -> laravel::Result<String> {
+    let url = temporary_signed_route(site::draft, PREVIEW_DAYS.days(), (kind.to_owned(), id))?;
+
+    Ok(localization::localized_url(&url, locale).await)
+}
+
 pub const DRAFT_MINUTES: i64 = 30;
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -62,6 +68,8 @@ pub struct RecordDraft {
     pub description: String,
     pub layout: Value,
     pub data: Value,
+    #[serde(default)]
+    pub media: Option<Vec<Value>>,
     pub blocks: Vec<BlockRow>,
 }
 
@@ -76,10 +84,10 @@ async fn store_draft<T: Serialize + Sync>(kind: &str, id: i64, draft: &T, user_i
     Ok(token)
 }
 
-pub async fn draft_blocks(blocks: &[Value]) -> laravel::Result<Vec<BlockRow>> {
+fn block_rows(blocks: &[Value]) -> Vec<BlockRow> {
     let now: Timestamp = laravel::now().into();
 
-    let mut rows: Vec<BlockRow> = blocks
+    blocks
         .iter()
         .filter_map(|block| {
             let r#type = block.get("type").and_then(Value::as_str)?.to_owned();
@@ -96,7 +104,11 @@ pub async fn draft_blocks(blocks: &[Value]) -> laravel::Result<Vec<BlockRow>> {
                 created_at: now,
             })
         })
-        .collect();
+        .collect()
+}
+
+pub async fn draft_blocks(blocks: &[Value]) -> laravel::Result<Vec<BlockRow>> {
+    let mut rows = block_rows(blocks);
 
     block_media::store_block_media(rows.iter_mut().filter_map(|row| {
         let block_type = BlockType::from_value(&row.r#type)?;
@@ -105,6 +117,51 @@ pub async fn draft_blocks(blocks: &[Value]) -> laravel::Result<Vec<BlockRow>> {
     .await?;
 
     Ok(rows)
+}
+
+fn saved_text(draft: &Revision, key: &str, locale: &str) -> String {
+    let texts = draft.content[key].as_object();
+    let filled = |text: &&Value| text.as_str().is_some_and(|text| !text.is_empty());
+
+    texts
+        .and_then(|texts| texts.get(locale).filter(filled).or_else(|| texts.values().find(filled)))
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned()
+}
+
+fn saved_blocks(draft: &Revision) -> Vec<BlockRow> {
+    let blocks = draft.content["blocks"].as_array().map(Vec::as_slice);
+
+    block_rows(blocks.unwrap_or_default())
+}
+
+pub fn saved_page_draft(page: &Page, draft: &Revision) -> PageDraft {
+    let locale = localization::current_locale();
+
+    PageDraft {
+        page_id: page.id,
+        title: saved_text(draft, "title", &locale),
+        description: saved_text(draft, "description", &locale),
+        layout: draft.content["metadata"]["layout"].clone(),
+        blocks: saved_blocks(draft),
+        locale,
+    }
+}
+
+pub fn saved_record_draft(record: &Record, draft: &Revision) -> RecordDraft {
+    let locale = localization::current_locale();
+
+    RecordDraft {
+        record_id: record.id,
+        title: saved_text(draft, "title", &locale),
+        description: saved_text(draft, "description", &locale),
+        layout: draft.content["metadata"]["layout"].clone(),
+        data: draft.content["data"].clone(),
+        media: draft.content["media"].as_array().cloned(),
+        blocks: saved_blocks(draft),
+        locale,
+    }
 }
 
 pub async fn store_page_draft(draft: &PageDraft, user_id: i64) -> laravel::Result<String> {

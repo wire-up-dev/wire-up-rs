@@ -21,10 +21,7 @@ pub async fn history<C: HasRevisions>(content: &C, viewer: &User) -> laravel::Re
                 if let Some(name) = names.get(&user_id) {
                     name.clone()
                 } else {
-                    let name = match User::find(user_id).await? {
-                        Some(user) => user.visible_name(Some(viewer)).await?,
-                        None => localization::t("Someone").await,
-                    };
+                    let name = author_name(Some(user_id), viewer).await?;
                     names.insert(user_id, name.clone());
                     name
                 }
@@ -44,6 +41,18 @@ pub async fn history<C: HasRevisions>(content: &C, viewer: &User) -> laravel::Re
     }
 
     Ok(entries)
+}
+
+pub async fn author_name(user_id: Option<i64>, viewer: &User) -> laravel::Result<String> {
+    let author = match user_id {
+        Some(user_id) => User::find(user_id).await?,
+        None => None,
+    };
+
+    match author {
+        Some(user) => user.visible_name(Some(viewer)).await,
+        None => Ok(localization::t("Someone").await),
+    }
 }
 
 pub async fn requested<C: HasRevisions>(content: &C, id: Option<i64>) -> laravel::Result<Option<Revision>> {

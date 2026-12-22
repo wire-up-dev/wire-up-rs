@@ -18,7 +18,7 @@ pub use categories::HasCategories;
 pub use layout::{PageLayout, normalize_layout, sanitize_custom_css};
 pub use media::{HasMedia, ImageRequest, MediaItemInput, crop_string, image_format_for};
 pub use publishing::{HasPublishing, PublishingStatus};
-pub use revisions::{HasRevisions, REVISIONS_KEPT, RevisionSource, normalize_snapshot};
+pub use revisions::{DRAFT_SOURCE, HasRevisions, REVISIONS_KEPT, RevisionSource, normalize_snapshot, snapshot_hash};
 pub use seo::{HasSeo, block_plain_text, excerpt, html_to_text, strip_tags};
 pub use slugs::{HasSlugs, RESERVED_PAGE_SLUGS};
 pub use translations::{HasTranslations, TranslatedTexts, pick_translation};

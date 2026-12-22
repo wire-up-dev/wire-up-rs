@@ -51,6 +51,7 @@ interface RecordRow {
     columns: string[];
     url: string | null;
     status: Status;
+    has_draft: boolean;
     published_locales: string[];
     updated_at: string;
 }
@@ -416,7 +417,10 @@ function titleOf(row: RecordRow): string {
                             <LanguageCodes :locales="locales" :active="row.published_locales" />
                         </TableCell>
                         <TableCell v-if="!record_type.admin_only">
-                            <StatusBadge :color="row.status.color">{{ row.status.label }}</StatusBadge>
+                            <div class="flex flex-wrap gap-1">
+                                <StatusBadge :color="row.status.color">{{ row.status.label }}</StatusBadge>
+                                <StatusBadge v-if="row.has_draft" color="amber">Unpublished changes</StatusBadge>
+                            </div>
                         </TableCell>
                         <TableCell class="whitespace-nowrap">{{ row.updated_at }}</TableCell>
                         <TableCell align="end">

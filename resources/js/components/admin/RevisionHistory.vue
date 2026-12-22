@@ -38,7 +38,7 @@ function fullDate(iso: string | null): string {
         v-model:open="open"
         variant="flyout"
         heading="History"
-        description="Restoring loads a version into the editor. Nothing changes until you click Update."
+        description="Restoring loads a version into the editor. Nothing changes until you save or publish."
         class="w-full md:w-96"
     >
         <div v-if="revisions" class="divide-y divide-zinc-100 dark:divide-white/10">
@@ -55,7 +55,7 @@ function fullDate(iso: string | null): string {
             </div>
 
             <Text v-if="revisions.length === 0"
-                >No earlier versions yet. A copy is kept every time you click Update.</Text
+                >No earlier versions yet. A copy is kept every time you update or publish.</Text
             >
         </div>
     </Modal>

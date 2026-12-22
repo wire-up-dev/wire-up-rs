@@ -23,6 +23,7 @@ pub fn routes(route: &mut Router) {
         .middleware(Throttle::per_minute(30));
     route.get("/", site::home).middleware(cache_public_pages);
     route.get("/ui", ui::show);
+    route.get("/draft-preview/{kind}/{id}", site::draft);
     route.post("/forms/{block}", forms::submit);
     route
         .post("/pan/events", visitor_stats::store)
@@ -310,6 +311,8 @@ pub fn routes(route: &mut Router) {
             route.post("/admin/pages/{page}/duplicate", pages::duplicate);
             route.get("/admin/pages/{page}/revisions", pages::revisions);
             route.put("/admin/pages/{page}", pages::update);
+            route.put("/admin/pages/{page}/draft", pages::save_draft);
+            route.delete("/admin/pages/{page}/draft", pages::discard_draft);
             route.delete("/admin/pages/{page}", pages::destroy);
             route.get("/admin/settings", admin_placeholders::settings_home);
             route.get("/admin/records/{record_type}", records::index);
@@ -319,6 +322,8 @@ pub fn routes(route: &mut Router) {
             route.get("/admin/records/{record_type}/{record}/edit", records::edit);
             route.get("/admin/records/{record_type}/{record}/revisions", records::revisions);
             route.put("/admin/records/{record_type}/{record}", records::update);
+            route.put("/admin/records/{record_type}/{record}/draft", records::save_draft);
+            route.delete("/admin/records/{record_type}/{record}/draft", records::discard_draft);
             route.post("/admin/records/{record_type}/{record}/preview", records::preview);
             route.get(
                 "/admin/records/{record_type}/{record}/preview/{token}",

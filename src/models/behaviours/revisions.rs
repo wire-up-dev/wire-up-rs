@@ -1,6 +1,6 @@
 use laravel::context;
-use laravel::db::Condition;
-use laravel::model::create;
+use laravel::db::{self, Condition, col};
+use laravel::model::{create, update};
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
@@ -10,6 +10,7 @@ use crate::models::Revision;
 use crate::models::behaviours::{HasBlocks, HasCategories, HasMedia, HasSlugs, HasTranslations, userstamps};
 
 pub const REVISIONS_KEPT: u64 = 50;
+pub const DRAFT_SOURCE: &str = "draft";
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -72,9 +73,71 @@ pub fn normalize_snapshot(value: Value) -> Value {
     }
 }
 
+pub fn snapshot_hash(content: &Value) -> laravel::Result<String> {
+    Ok(hex::encode(Sha256::digest(serde_json::to_vec(content)?)))
+}
+
 pub trait HasRevisions: HasTranslations + HasSlugs + HasBlocks + HasMedia + HasCategories {
-    fn revision_owner(&self) -> Condition {
+    fn snapshot_owner(&self) -> Condition {
         Revision::revisionable_type.eq(Self::revisionable()) & Revision::revisionable_id.eq(self.key())
+    }
+
+    fn revision_owner(&self) -> Condition {
+        self.snapshot_owner() & Revision::source.ne(DRAFT_SOURCE)
+    }
+
+    fn draft_owner(&self) -> Condition {
+        self.snapshot_owner() & Revision::source.eq(DRAFT_SOURCE)
+    }
+
+    fn draft_row(&self) -> impl Future<Output = laravel::Result<Option<Revision>>> + Send {
+        Revision::query()
+            .filter(self.draft_owner())
+            .latest(Revision::id)
+            .first()
+    }
+
+    fn store_draft(&self, content: Value) -> impl Future<Output = laravel::Result<bool>> + Send {
+        async move {
+            db::table(Self::META.table)
+                .filter(col("id").eq(self.key()))
+                .lock_for_update()
+                .pluck::<i64>("id")
+                .await?;
+
+            let hash = snapshot_hash(&content)?;
+            let user_id = userstamps::acting_user_id();
+            let created_at = laravel::now().timestamp();
+
+            if let Some(mut draft) = self.draft_row().await? {
+                update!(draft {
+                    user_id,
+                    hash,
+                    content,
+                    created_at: Some(created_at),
+                })
+                .await?;
+
+                return Ok(false);
+            }
+
+            create!(Revision {
+                revisionable_type: Self::revisionable(),
+                revisionable_id: self.key(),
+                user_id,
+                source: DRAFT_SOURCE,
+                hash,
+                content,
+                created_at: Some(created_at),
+            })
+            .await?;
+
+            Ok(true)
+        }
+    }
+
+    fn discard_draft(&self) -> impl Future<Output = laravel::Result<bool>> + Send {
+        async move { Ok(Revision::query().filter(self.draft_owner()).delete().await? > 0) }
     }
 
     fn revision_rows(&self) -> impl Future<Output = laravel::Result<Vec<Revision>>> + Send {
@@ -163,7 +226,7 @@ pub trait HasRevisions: HasTranslations + HasSlugs + HasBlocks + HasMedia + HasC
     ) -> impl Future<Output = laravel::Result<bool>> + Send {
         async move {
             let content = self.revision_snapshot().await?;
-            let hash = hex::encode(Sha256::digest(serde_json::to_vec(&content)?));
+            let hash = snapshot_hash(&content)?;
             let latest: Option<String> = Revision::query()
                 .filter(self.revision_owner())
                 .latest(Revision::id)
@@ -202,6 +265,6 @@ pub trait HasRevisions: HasTranslations + HasSlugs + HasBlocks + HasMedia + HasC
     }
 
     fn delete_revisions(&self) -> impl Future<Output = laravel::Result<u64>> + Send {
-        Revision::query().filter(self.revision_owner()).delete()
+        Revision::query().filter(self.snapshot_owner()).delete()
     }
 }

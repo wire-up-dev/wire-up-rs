@@ -6,6 +6,7 @@ import ContentChanged from '@/components/admin/ContentChanged.vue';
 import BlockBuilder from '@/components/admin/BlockBuilder.vue';
 import type { BlockOptions } from '@/components/admin/blocks/fields';
 import LayoutFields, { type LayoutForm } from '@/components/admin/LayoutFields.vue';
+import DraftNotice from '@/components/admin/DraftNotice.vue';
 import MediaSelector from '@/components/admin/MediaSelector.vue';
 import PreviewFrame from '@/components/admin/PreviewFrame.vue';
 import RevisionHistory from '@/components/admin/RevisionHistory.vue';
@@ -39,6 +40,7 @@ import {
 } from '@/components/ui';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { warnWhenDirty } from '@/lib/dirty';
+import type { SavedDraft } from '@/lib/drafts';
 import { postJson } from '@/lib/http';
 import {
     layoutPayload,
@@ -79,6 +81,8 @@ const props = defineProps<{
     fields: EditorField[];
     form: EditorForm;
     blocks: EditorBlock[];
+    can_draft: boolean;
+    draft: SavedDraft | null;
     restored_from: string | null;
     block_types: BlockTypeOption[];
     block_options: BlockOptions;
@@ -214,6 +218,8 @@ function payload({ values, ...data }: EditorForm) {
     };
 }
 
+const basePath = computed(() => `/admin/records/${props.record_type.key}/${props.record.id}`);
+
 const previewUrl = ref<string | null>(null);
 const previewing = ref(false);
 
@@ -235,15 +241,17 @@ async function preview(): Promise<void> {
     }
 }
 
-function update(): void {
-    form.transform(payload).put(`${base.value}/${props.record.id}`, {
+function showSaved(): void {
+    form.defaults(clone(props.form));
+    form.reset();
+    blocks.value = clone(props.blocks);
+    savedBlocks.value = JSON.stringify(props.blocks);
+}
+
+function save(url: string, onSaved: () => void): void {
+    form.transform(payload).put(url, {
         preserveScroll: true,
-        onSuccess: () => {
-            form.defaults(clone(props.form));
-            form.reset();
-            blocks.value = clone(props.blocks);
-            savedBlocks.value = JSON.stringify(props.blocks);
-        },
+        onSuccess: onSaved,
         onError: (errors) => {
             if (errors.version) {
                 changedElsewhere.value = true;
@@ -258,10 +266,27 @@ function update(): void {
     });
 }
 
+function update(): void {
+    save(basePath.value, showSaved);
+}
+
+function saveDraft(): void {
+    const stock = form.stock;
+
+    save(`${basePath.value}/draft`, () => {
+        showSaved();
+
+        if (form.stock !== stock) {
+            form.stock = stock;
+            toast({ text: 'Stock is saved when you publish.', variant: 'warning' });
+        }
+    });
+}
+
+const publishing = computed(() => props.can_draft && form.status === 'published');
 const lastEdited = computed(() => relativeTime(props.record.updated_at));
 
 const showHistory = ref(false);
-const basePath = computed(() => `/admin/records/${props.record_type.key}/${props.record.id}`);
 
 function editUrl(restore?: number): string {
     const params = new URLSearchParams();
@@ -303,12 +328,13 @@ function restoreRevision(id: number): void {
                     variant="warning"
                     icon="clock"
                     :heading="`Showing the version from ${relativeTime(restored_from)}`"
-                    text="Click Update to keep it, or discard it to go back to what is saved."
+                    :text="`Click ${publishing ? 'Save draft or Publish changes' : 'Update'} to keep it, or discard it to go back to what is saved.`"
                 >
                     <template #actions>
                         <Button size="sm" :href="editUrl()">Discard</Button>
                     </template>
                 </Callout>
+                <DraftNotice v-else-if="draft" :draft="draft" :url="`${basePath}/draft`" />
 
                 <template v-if="fields.length > 0 || record_type.sellable">
                     <fieldset class="grid gap-2">
@@ -590,7 +616,23 @@ function restoreRevision(id: number): void {
                     >
 
                     <div class="grid grid-cols-2 gap-4">
-                        <Button type="submit" variant="primary" icon="check" :loading="form.processing">Update</Button>
+                        <Button
+                            type="submit"
+                            variant="primary"
+                            icon="check"
+                            :loading="form.processing"
+                            :class="publishing ? 'col-span-2' : ''"
+                            >{{ publishing ? 'Publish changes' : 'Update' }}</Button
+                        >
+                        <Button
+                            v-if="publishing"
+                            type="button"
+                            variant="filled"
+                            icon="document-text"
+                            :disabled="form.processing"
+                            @click="saveDraft"
+                            >Save draft</Button
+                        >
                         <Button :href="base" variant="filled" icon="arrow-left">Back</Button>
                     </div>
 
@@ -610,7 +652,7 @@ function restoreRevision(id: number): void {
             title="Record preview"
             :share-link="draft_links[locale]"
             :share-days="draft_days"
-            @share="update"
+            @share="publishing ? saveDraft() : update()"
             @close="previewUrl = null"
         />
     </AdminLayout>

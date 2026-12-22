@@ -23,6 +23,7 @@ See [CHANGELOG.md](CHANGELOG.md) for the latest release and what each one change
 ## Key features
 
 - **Block-based page builder:** 27 content blocks with a live desktop, tablet and mobile preview.
+- **Drafts and history:** prepare changes to a live page, share them by link and publish when ready; every saved version can be restored.
 - **Records and content types:** your own content types and fields, defined in the admin, with public detail pages and categories.
 - **Shop and bookings:** products sold through Stripe Checkout, subscriptions, and bookings for services with weekly availability, a calendar feed and reminders.
 - **Forms and inbox:** contact and newsletter forms that land in an inbox, with automatic replies, webhooks, and Mailchimp, Kit or Buttondown.

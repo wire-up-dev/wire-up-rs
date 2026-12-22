@@ -7,6 +7,7 @@ use crate::localization;
 use crate::models::behaviours::{Content, HasPublishing, PublishingStatus, pick_translation};
 use crate::models::{Category, ContentStatus, Slug, Translation};
 use crate::services::content_actions::status_json;
+use crate::services::content_drafts::{UNPUBLISHED_CHANGES, with_draft};
 
 pub fn sort_direction(direction: &str) -> &'static str {
     if direction == "asc" { "asc" } else { "desc" }
@@ -123,11 +124,22 @@ pub async fn statuses() -> Vec<Value> {
     statuses
 }
 
+pub async fn list_statuses() -> Vec<Value> {
+    let mut statuses = statuses().await;
+    statuses.push(json!({
+        "value": "changes",
+        "label": localization::t(UNPUBLISHED_CHANGES).await,
+        "color": "amber",
+    }));
+    statuses
+}
+
 pub fn status_filter<C: HasPublishing>(status: &str) -> Option<Condition> {
     match status {
         "scheduled" => Some(C::status_column().eq(ContentStatus::Published) & C::published_at_column().is_future()),
         "draft" => Some(C::status_column().eq(ContentStatus::Draft)),
         "published" => Some(C::status_column().eq(ContentStatus::Published)),
+        "changes" => Some(with_draft::<C>()),
         "private" => Some(C::status_column().eq(ContentStatus::Private)),
         _ => None,
     }

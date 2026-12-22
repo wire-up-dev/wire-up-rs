@@ -48,6 +48,7 @@ export async function addBlock(page: Page, label: string): Promise<void> {
 }
 
 const pageUpdate = /\/admin\/pages\/\d+$/;
+const saveButton = /^(Update|Publish changes)$/;
 
 export async function savePage(page: Page): Promise<Record<string, unknown>> {
     const request = page.waitForRequest((sent) => sent.method() === 'PUT' && pageUpdate.test(sent.url()));
@@ -55,11 +56,11 @@ export async function savePage(page: Page): Promise<Record<string, unknown>> {
         (received) => received.request().method() === 'PUT' && pageUpdate.test(received.url()),
     );
 
-    await page.getByRole('button', { name: 'Update', exact: true }).click();
+    await page.getByRole('button', { name: saveButton }).click();
 
     const sent = (await request).postDataJSON() as Record<string, unknown>;
     expect((await response).status()).toBeLessThan(400);
-    await expect(page.getByRole('button', { name: 'Update', exact: true })).toBeEnabled();
+    await expect(page.getByRole('button', { name: saveButton })).toBeEnabled();
 
     return sent;
 }

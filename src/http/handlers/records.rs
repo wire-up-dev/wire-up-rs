@@ -12,9 +12,9 @@ use laravel::validation::{InvalidInput, ValidRequest, invalid};
 use serde_json::{Value, json};
 
 use crate::http::handlers::content_list::{
-    category_options, counted, locale_options, slugs, sort_direction, status_filter, statuses, titles,
+    category_options, counted, list_statuses, locale_options, slugs, sort_direction, status_filter, statuses, titles,
 };
-use crate::http::handlers::pages::{BulkAction, NewPage, PER_PAGE};
+use crate::http::handlers::pages::{BulkAction, NewPage, PER_PAGE, draft_toast};
 use crate::http::handlers::site;
 use crate::http::handlers::users::{authorize, toast};
 use crate::localization;
@@ -25,6 +25,7 @@ use crate::models::{
     ContentStatus, Field, FieldType, Record, RecordType, User, field_key, field_type, is_translatable,
 };
 use crate::services::content_actions::{self, status_json};
+use crate::services::content_drafts::{self, DRAFT_DISCARDED, DraftInput, NOT_PUBLISHED};
 use crate::services::content_editor::{self, CHANGED_ELSEWHERE, ContentForm, EditorRules};
 use crate::services::media_urls::media_image_url;
 use crate::services::previews::{self, RecordDraft};
@@ -177,6 +178,7 @@ pub async fn index(
     let ids: Vec<i64> = paginator.items().iter().map(|record| record.id).collect();
     let titles = titles::<Record>(&ids).await?;
     let slugs = slugs::<Record>(&ids).await?;
+    let drafted = content_drafts::drafted_ids::<Record>(&ids).await?;
     let locale = localization::current_locale();
     let mut linked = BTreeMap::new();
     for field in &column_fields {
@@ -219,6 +221,7 @@ pub async fn index(
             "columns": columns,
             "url": url,
             "status": status_json(record.computed_status()).await,
+            "has_draft": drafted.contains(&record.id),
             "published_locales": record.published_locales(),
             "updated_at": record.updated_at.strftime("%b %d, %Y %H:%M").to_string(),
         }));
@@ -265,7 +268,7 @@ pub async fn index(
                 "direction": sort_direction(&filters.direction),
                 "f": filter_values(&record_type, &filters),
             }),
-            statuses => if record_type.admin_only { Vec::new() } else { statuses().await },
+            statuses => if record_type.admin_only { Vec::new() } else { list_statuses().await },
             locales => locale_options().await?,
             categories => category_options().await?,
             can => json!({
@@ -318,16 +321,27 @@ pub async fn edit(
     form["media"] = editor_media::editor_media(&record, &roles).await?;
     let mut blocks = block_editor::editor_blocks(&record).await?;
     let restoring = revision_history::requested(&record, query.restore).await?;
+    let draft = record.draft_row().await?;
     if let Some(revision) = &restoring {
         revision_history::restore_form(revision, &mut form, &roles, &menu_keys).await?;
         form["values"] = record_editor::editor_data(&record_type, revision.content.get("data"), &codes);
         blocks = revision_history::restored_blocks(&record, revision).await?;
+    } else if let Some(draft) = &draft {
+        content_drafts::load_form(draft, &mut form, &roles, &menu_keys).await?;
+        form["values"] = record_editor::editor_data(&record_type, draft.content.get("data"), &codes);
+        blocks = revision_history::restored_blocks(&record, draft).await?;
     }
     form["stock"] = json!(record.stock.map(|stock| stock.to_string()).unwrap_or_default());
     form["loaded_stock"] = json!(record.stock);
+    let can_draft = can_draft(&record_type, &record);
     let mut draft_links = serde_json::Map::new();
     for code in locales.iter().filter_map(|locale| locale["code"].as_str()) {
-        if !record.slug_in(code).await?.is_empty() && !record.is_live_in_locale(Some(code)).await? {
+        if can_draft {
+            draft_links.insert(
+                code.to_owned(),
+                json!(previews::draft_preview_url("record", record.id, code).await?),
+            );
+        } else if !record.slug_in(code).await?.is_empty() && !record.is_live_in_locale(Some(code)).await? {
             draft_links.insert(
                 code.to_owned(),
                 json!(previews::record_preview_url(&record, Some(code)).await?),
@@ -353,6 +367,11 @@ pub async fn edit(
             fields => record_editor::editor_fields(&record_type).await?,
             form => form,
             blocks => blocks,
+            can_draft => can_draft,
+            draft => match &draft {
+                Some(draft) => Some(content_drafts::notice(&record, draft, &editor).await?),
+                None => None,
+            },
             restored_from => restoring.and_then(|revision| revision.created_at.map(|created_at| created_at.to_string())),
             block_types => block_editor::block_types(),
             block_options => block_editor::block_options().await?,
@@ -378,6 +397,71 @@ pub async fn edit(
     ))
 }
 
+fn can_draft(record_type: &RecordType, record: &Record) -> bool {
+    !record_type.admin_only && content_drafts::allowed(record)
+}
+
+async fn check(
+    record_type: &RecordType,
+    record: &Record,
+    form: &mut ContentForm,
+    editor: &User,
+    draft: bool,
+) -> laravel::Result<(DraftInput, Option<u32>)> {
+    if form.version.as_deref() != Some(content_editor::version(record).await?.as_str()) {
+        invalid!(version => localization::t(CHANGED_ELSEWHERE).await);
+    }
+
+    let checked_type = if draft {
+        record_editor::without_required(record_type)
+    } else {
+        record_type.clone()
+    };
+    let locales = localization::active_locale_codes().await?;
+    let input = form.data.clone().unwrap_or(Value::Null);
+    record_editor::apply_prefills(record_type, &input, form, &locales);
+
+    let mut errors = InvalidInput::new();
+    let data = record_editor::check_data(&mut errors, &checked_type, &input, &form.published_locales, &locales).await?;
+    let stock = if draft {
+        record.stock
+    } else {
+        record_editor::check_stock(&mut errors, form.stock.as_ref()).await
+    };
+    let media = editor_media::check_media(
+        &mut errors,
+        form.media.as_ref(),
+        &record_editor::media_roles(&checked_type, &locales, &form.published_locales),
+    )
+    .await;
+    let developer = editor.may(DEVELOPER).await?;
+    let checked = content_editor::check_with(
+        record,
+        form,
+        &EditorRules {
+            base_path: &record_type.slug_prefix,
+            schedule_message: "Choose a date to schedule this record.",
+            can_create_categories: editor.may("categories.create").await?,
+            developer,
+            draft,
+        },
+        errors,
+    )
+    .await?;
+    let layout = content_editor::layout(record, form.layout.as_ref(), developer).await?;
+    let metadata = content_editor::metadata(record, form, layout);
+
+    Ok((
+        DraftInput {
+            checked,
+            media,
+            metadata,
+            data: Some(data),
+        },
+        stock,
+    ))
+}
+
 pub async fn update(
     auth: Auth<User>,
     Params((key, id)): Params<(String, i64)>,
@@ -386,45 +470,19 @@ pub async fn update(
     let record_type = record_type(&key).await?;
     let editor = authorize(&auth, &ability(&record_type, "edit")).await?;
     let mut record = record_of(&record_type, id).await?;
-
-    if form.version.as_deref() != Some(content_editor::version(&record).await?.as_str()) {
-        invalid!(version => localization::t(CHANGED_ELSEWHERE).await);
-    }
-
-    let locales = localization::active_locale_codes().await?;
-    let input = form.data.clone().unwrap_or(Value::Null);
-    record_editor::apply_prefills(&record_type, &input, &mut form, &locales);
-
-    let mut errors = InvalidInput::new();
-    let data = record_editor::check_data(&mut errors, &record_type, &input, &form.published_locales, &locales).await?;
-    let stock = record_editor::check_stock(&mut errors, form.stock.as_ref()).await;
-    let media = editor_media::check_media(
-        &mut errors,
-        form.media.as_ref(),
-        &record_editor::media_roles(&record_type, &locales, &form.published_locales),
-    )
-    .await;
+    let (input, stock) = check(&record_type, &record, &mut form, &editor, false).await?;
+    let DraftInput {
+        checked,
+        media,
+        metadata,
+        data,
+    } = input;
     let loaded_stock = form
         .loaded_stock
         .as_ref()
         .and_then(Value::as_u64)
         .map(|stock| stock as u32);
     let stock_changed = record_type.sellable && stock != loaded_stock;
-    let developer = editor.may(DEVELOPER).await?;
-    let checked = content_editor::check_with(
-        &record,
-        &form,
-        &EditorRules {
-            base_path: &record_type.slug_prefix,
-            schedule_message: "Choose a date to schedule this record.",
-            can_create_categories: editor.may("categories.create").await?,
-            developer,
-        },
-        errors,
-    )
-    .await?;
-    let layout = content_editor::layout(&record, form.layout.as_ref(), developer).await?;
-    let metadata = content_editor::metadata(&record, &form, layout);
 
     db::transaction(async |_| {
         record.record_baseline_revision().await?;
@@ -436,7 +494,7 @@ pub async fn update(
             status,
             published_at,
             metadata: Some(metadata),
-            data: Some(Value::Object(data)),
+            data: data.map(Value::Object),
             updated_at: laravel::now(),
         })
         .await?;
@@ -452,6 +510,7 @@ pub async fn update(
         content_editor::sync_categories(&record, &checked).await?;
         editor_media::sync_media(&record, &media).await?;
         let revised = record.record_revision().await?;
+        record.discard_draft().await?;
 
         content_actions::content_saved(&record, before, revised).await
     })
@@ -468,6 +527,37 @@ pub async fn update(
     )
 }
 
+pub async fn save_draft(
+    auth: Auth<User>,
+    Params((key, id)): Params<(String, i64)>,
+    mut form: ValidRequest<ContentForm>,
+) -> laravel::Result<Redirect> {
+    let record_type = record_type(&key).await?;
+    let editor = authorize(&auth, &ability(&record_type, "edit")).await?;
+    let record = record_of(&record_type, id).await?;
+    let (input, _) = check(&record_type, &record, &mut form, &editor, true).await?;
+    if !can_draft(&record_type, &record) {
+        invalid!(status => localization::t(NOT_PUBLISHED).await);
+    }
+    let saved = content_drafts::save(&record, input).await?;
+
+    Ok(
+        content_editor::edit_redirect(&edit_path(&record_type, record.id), form.locale.as_deref())
+            .await?
+            .with("toast", draft_toast(saved).await),
+    )
+}
+
+pub async fn discard_draft(auth: Auth<User>, Params((key, id)): Params<(String, i64)>) -> laravel::Result<Redirect> {
+    let record_type = record_type(&key).await?;
+    authorize(&auth, &ability(&record_type, "edit")).await?;
+    let record = record_of(&record_type, id).await?;
+    content_drafts::discard(&record).await?;
+
+    Ok(Redirect::to(edit_path(&record_type, record.id))
+        .with("toast", toast(localization::t(DRAFT_DISCARDED).await, "success", None)))
+}
+
 pub async fn preview(
     auth: Auth<User>,
     Params((key, id)): Params<(String, i64)>,
@@ -481,6 +571,14 @@ pub async fn preview(
     let codes = localization::active_locale_codes().await?;
     let input = form.data.clone().unwrap_or(Value::Null);
     let data = record_editor::check_data(&mut InvalidInput::new(), &record_type, &input, &[], &codes).await?;
+    let media = editor_media::check_media(
+        &mut InvalidInput::new(),
+        form.media.as_ref(),
+        &record_editor::media_roles(&record_type, &codes, &[]),
+    )
+    .await;
+    let snapshot = record.revision_snapshot().await?;
+    let stored = snapshot["media"].as_array().map(Vec::as_slice).unwrap_or_default();
     let text = |texts: &BTreeMap<String, Option<String>>| texts.get(&locale).cloned().flatten().unwrap_or_default();
     let draft = RecordDraft {
         record_id: record.id,
@@ -488,6 +586,7 @@ pub async fn preview(
         description: text(&form.description),
         layout: content_editor::layout(&record, form.layout.as_ref(), editor.may(DEVELOPER).await?).await?,
         data: Value::Object(data),
+        media: Some(editor_media::merged_rows(stored, &media)),
         blocks: previews::draft_blocks(form.blocks.as_deref().unwrap_or_default()).await?,
         locale,
     };

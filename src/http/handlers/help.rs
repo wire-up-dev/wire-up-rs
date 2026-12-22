@@ -13,7 +13,7 @@ const CATEGORIES: [(&str, &str, &str); 5] = [
     ("settings", "Settings", "cog-6-tooth"),
 ];
 
-const FAQS: [(&str, &str, &str); 16] = [
+const FAQS: [(&str, &str, &str); 17] = [
     (
         "getting-started",
         "Where do I start after setting up my site?",
@@ -33,6 +33,11 @@ const FAQS: [(&str, &str, &str); 16] = [
         "content",
         "How do I publish or unpublish a page?",
         "Open the page from Pages, then use the status control in the editor. Unpublished pages stay hidden from visitors but remain fully editable and previewable by your team.",
+    ),
+    (
+        "content",
+        "How do I change a live page without publishing right away?",
+        "Edit the page and click Save draft. Visitors keep seeing the live version. Use the share button in Preview to send the draft to someone, then click Publish changes when it is ready, or Discard draft to drop it. Records work the same way.",
     ),
     (
         "content",
