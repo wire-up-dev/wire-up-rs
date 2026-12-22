@@ -2,7 +2,7 @@
 
 Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the release workflow publishes it as the release's notes, and **Settings → Updates** shows the notes of every release newer than the installed one.
 
-## Unreleased
+## v0.1.3 — 2026-12-22
 
 - Published pages and records can have drafts. **Save draft** keeps your changes without touching the live version, a share link shows them to anyone for 7 days, and **Publish changes** puts them live. The lists mark and filter content with unpublished changes, and files used only in a draft are protected from deletion.
 - Record previews show the photos and files you just picked, instead of the saved ones.
@@ -10,7 +10,7 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - Pages with a contact form, newsletter sign-up or booking block are now kept in the page cache like every other page.
 - Browsers keep the site's CSS and JavaScript for a year instead of checking for changes every few hours. Each build uses new file names, so updates still show at once.
 - The favicon is sent at 192 pixels instead of up to 1200×800.
-- The `wireup` binary is about 25% smaller, so updates download less and each site takes less disk.
+- The `wireup` binary is about another 25% smaller, so updates download less and each site takes less disk.
 
 ## v0.1.2 — 2026-12-19
 
