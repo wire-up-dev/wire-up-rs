@@ -8,6 +8,7 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - Pages with a contact form, newsletter sign-up or booking block are now kept in the page cache like every other page.
 - Browsers keep the site's CSS and JavaScript for a year instead of checking for changes every few hours. Each build uses new file names, so updates still show at once.
 - The favicon is sent at 192 pixels instead of up to 1200×800.
+- The `wireup` binary is about 25% smaller, so updates download less and each site takes less disk.
 
 ## v0.1.2 — 2026-12-19
 
