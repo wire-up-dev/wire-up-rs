@@ -1,7 +1,7 @@
 use serde::Serialize;
 
-use crate::services::site_fonts;
-use crate::services::site_settings::SiteSettings;
+use crate::services::site_settings::{FontChoice, SiteSettings};
+use crate::services::{font_metrics, site_fonts};
 use crate::theme::{self, Palette};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -16,16 +16,23 @@ pub struct ThemeHead {
 pub fn head(settings: &SiteSettings) -> ThemeHead {
     let mut font_faces = String::new();
     let mut remote = Vec::new();
+    let mut matched = Vec::new();
 
     for family in font_families(settings) {
         match site_fonts::local_rules(&family) {
-            Some(rules) => font_faces.push_str(&rules),
+            Some(rules) => {
+                font_faces.push_str(&rules);
+                if let Some(fallback) = site_fonts::fallback_rules(&family) {
+                    font_faces.push_str(&fallback);
+                    matched.push(family);
+                }
+            }
             None => remote.push(family),
         }
     }
 
     ThemeHead {
-        css: css(settings),
+        css: css_with_fallbacks(settings, &matched),
         font_faces,
         google_fonts_url: (!remote.is_empty()).then(|| google_stylesheet(&remote)),
         dark_mode: !settings.dark_theme_colors().is_empty(),
@@ -38,6 +45,23 @@ pub fn for_style_tag(css: &str) -> String {
 }
 
 pub fn css(settings: &SiteSettings) -> String {
+    css_with_fallbacks(settings, &[])
+}
+
+fn font_stack(font: FontChoice, matched: &[String]) -> String {
+    if !matched.contains(&font.google) {
+        return font.stack;
+    }
+
+    let names = font_metrics::fallback_names(&font.google, theme::generic_family(&font.google))
+        .iter()
+        .map(|name| format!(", \"{name}\""))
+        .collect::<String>();
+
+    font.stack.replacen(',', &format!("{names},"), 1)
+}
+
+fn css_with_fallbacks(settings: &SiteSettings, matched: &[String]) -> String {
     let palette = Some(settings.theme_colors())
         .filter(|palette| !palette.is_empty())
         .unwrap_or_else(theme::default_palette);
@@ -77,8 +101,8 @@ pub fn css(settings: &SiteSettings) -> String {
         root.push(format!("--wire-border-width:{border_width}"));
     }
 
-    let heading_stack = settings.font_for("heading").stack;
-    let body_stack = settings.font_for("body").stack;
+    let heading_stack = font_stack(settings.font_for("heading"), matched);
+    let body_stack = font_stack(settings.font_for("body"), matched);
     if !heading_stack.is_empty() {
         root.push(format!("--wire-heading-font:{heading_stack}"));
     }

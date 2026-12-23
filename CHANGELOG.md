@@ -2,6 +2,11 @@
 
 Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the release workflow publishes it as the release's notes, and **Settings → Updates** shows the notes of every release newer than the installed one.
 
+## Unreleased
+
+- Text no longer moves when the site's fonts finish loading. Until then, visitors see a system font scaled to take up the same space. Existing sites get this the night after the update.
+- The social icons on team member blocks and the default site icon show on installed sites. The release was missing those files.
+
 ## v0.2.0 — 2026-12-23
 
 - The page and record editors autosave. A few seconds after you stop typing, your changes are kept privately on the server, and they come back when you open the page again. The live version and shared drafts don't change until you save. If someone else saved in the meantime, you see their version first and can open yours.

@@ -1,4 +1,7 @@
+use std::path::Path;
+
 use app::models::{Page, Role, User};
+use app::services::default_files;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
@@ -8,6 +11,74 @@ impl Drop for BuiltFile {
     fn drop(&mut self) {
         let _ = std::fs::remove_file(&self.0);
     }
+}
+
+struct ReleaseFolder(std::path::PathBuf);
+
+impl Drop for ReleaseFolder {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn names(folder: &Path, prefix: &str) -> Vec<String> {
+    std::fs::read_dir(folder)
+        .unwrap()
+        .flatten()
+        .filter(|entry| !entry.file_name().to_string_lossy().starts_with('.'))
+        .flat_map(|entry| {
+            let name = format!("{prefix}{}", entry.file_name().to_string_lossy());
+            if entry.path().is_dir() {
+                names(&entry.path(), &format!("{name}/"))
+            } else {
+                vec![name]
+            }
+        })
+        .collect()
+}
+
+#[test]
+fn every_default_image_is_part_of_the_program() {
+    let public = Path::new(env!("CARGO_MANIFEST_DIR")).join("public");
+
+    for name in names(&public.join("images"), "images/") {
+        assert_eq!(
+            default_files::find(&name).map(|(_, bytes)| bytes.to_vec()),
+            Some(std::fs::read(public.join(&name)).unwrap()),
+            "{name}"
+        );
+    }
+    assert!(default_files::find("images/missing.svg").is_none());
+}
+
+#[tokio::test]
+async fn an_installed_release_serves_the_default_images() {
+    let source = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let release = ReleaseFolder(source.join(format!(
+        "storage/framework/testing/release-{}",
+        laravel::str::random(16)
+    )));
+    std::fs::create_dir_all(release.0.join("public/build")).unwrap();
+    std::os::unix::fs::symlink(source.join("resources"), release.0.join("resources")).unwrap();
+    let app = app::testing::configure()
+        .with_env("APP_BASE_PATH", release.0.to_str().unwrap())
+        .create();
+
+    app.get("/images/socials/github-solid.svg")
+        .await
+        .assert_ok()
+        .assert_header("content-type", "image/svg+xml")
+        .assert_header("cache-control", "public, max-age=86400")
+        .assert_header_missing("set-cookie");
+    app.get("/images/apple-touch-icon.png")
+        .await
+        .assert_ok()
+        .assert_header("content-type", "image/png");
+    app.get("/favicon.ico")
+        .await
+        .assert_ok()
+        .assert_header("content-type", "image/x-icon");
+    app.get("/images/socials/missing.svg").await.assert_not_found();
 }
 
 #[laravel::test]

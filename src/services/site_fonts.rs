@@ -6,14 +6,17 @@ use sha2::{Digest, Sha256};
 
 use crate::config::services::SiteFonts;
 use crate::jobs::FetchSiteFonts;
-use crate::services::page_cache;
 use crate::services::site_settings::SiteSettings;
 use crate::services::theme_css;
+use crate::services::{font_metrics, page_cache};
+use crate::theme;
 
 pub const MAX_FILES: usize = 30;
 const MAX_FILE_BYTES: usize = 1024 * 1024;
 const FILE_HOST: &str = "https://fonts.gstatic.com/";
 const RULES_FILE: &str = "faces.css";
+const FALLBACK_FILE: &str = "fallback.css";
+const PLAIN_AGENT: &str = "Mozilla/5.0";
 const BROWSER: &str =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
 
@@ -42,6 +45,7 @@ pub struct FontFace {
 #[derive(Debug, Default)]
 pub struct Refreshed {
     pub added: Vec<String>,
+    pub matched: Vec<String>,
     pub failed: Vec<(String, FontError)>,
     pub removed: usize,
 }
@@ -68,12 +72,20 @@ fn folder_name(family: &str) -> Option<String> {
     valid.then(|| family.to_ascii_lowercase().replace(' ', "-"))
 }
 
-pub fn local_rules(family: &str) -> Option<String> {
+fn stored_rules(family: &str, file: &str) -> Option<String> {
     if !enabled() {
         return None;
     }
 
-    std::fs::read_to_string(root().join(folder_name(family)?).join(RULES_FILE)).ok()
+    std::fs::read_to_string(root().join(folder_name(family)?).join(file)).ok()
+}
+
+pub fn local_rules(family: &str) -> Option<String> {
+    stored_rules(family, RULES_FILE)
+}
+
+pub fn fallback_rules(family: &str) -> Option<String> {
+    stored_rules(family, FALLBACK_FILE)
 }
 
 pub fn file(folder: &str, name: &str) -> Option<PathBuf> {
@@ -155,9 +167,9 @@ fn rule(family: &str, face: &FontFace, url: &str) -> String {
     )
 }
 
-async fn get(url: &str) -> Result<client::Response, FontError> {
+async fn get(url: &str, agent: &str) -> Result<client::Response, FontError> {
     let response = client::get(url)
-        .header("user-agent", BROWSER)
+        .header("user-agent", agent)
         .timeout(10.seconds())
         .send()
         .await
@@ -177,11 +189,11 @@ pub async fn is_unknown(family: &str) -> bool {
 
     let url = theme_css::google_stylesheet(&[family.to_owned()]);
 
-    matches!(get(&url).await, Err(FontError::Unknown))
+    matches!(get(&url, BROWSER).await, Err(FontError::Unknown))
 }
 
 async fn download(family: &str, folder: &str) -> Result<(), FontError> {
-    let stylesheet = get(&theme_css::google_stylesheet(&[family.to_owned()])).await?;
+    let stylesheet = get(&theme_css::google_stylesheet(&[family.to_owned()]), BROWSER).await?;
     let faces = read_faces(&stylesheet.text()).ok_or(FontError::Unreadable)?;
     let mut sources: Vec<&str> = Vec::new();
     for face in &faces {
@@ -213,7 +225,7 @@ async fn store(
     let mut names = Vec::new();
 
     for source in sources {
-        let response = get(source).await?;
+        let response = get(source, BROWSER).await?;
         let bytes = response.bytes();
         if bytes.len() > MAX_FILE_BYTES || !bytes.starts_with(b"wOF2") {
             return Err(FontError::Unreadable);
@@ -238,6 +250,58 @@ async fn store(
     Ok(())
 }
 
+fn measured_sources(stylesheet: &str) -> Vec<(u16, String)> {
+    stylesheet
+        .split("@font-face")
+        .skip(1)
+        .filter_map(|block| {
+            let weight = block
+                .split_once("font-weight:")?
+                .1
+                .split_once(';')?
+                .0
+                .trim()
+                .parse()
+                .ok()?;
+            let source = block.split_once("url(")?.1.split_once(')')?.0;
+
+            source.starts_with(FILE_HOST).then(|| (weight, source.to_owned()))
+        })
+        .collect()
+}
+
+async fn match_fallback(family: &str, folder: &str) -> Result<(), FontError> {
+    let mut letters: Vec<char> = font_metrics::SAMPLE.chars().collect();
+    letters.sort_unstable();
+    letters.dedup();
+    let text = letters.iter().collect::<String>().replace(' ', "%20");
+    let url = format!(
+        "https://fonts.googleapis.com/css2?family={}:wght@400;700&text={text}",
+        family.replace(' ', "+")
+    );
+    let stylesheet = get(&url, PLAIN_AGENT).await?;
+    let mut regular = None;
+    let mut bold = None;
+
+    for (weight, source) in measured_sources(&stylesheet.text()) {
+        let metrics = font_metrics::read(get(&source, PLAIN_AGENT).await?.bytes());
+        match weight {
+            400 => regular = metrics,
+            700 => bold = metrics,
+            _ => {}
+        }
+    }
+
+    if regular.is_none() && bold.is_none() {
+        return Err(FontError::Unreadable);
+    }
+
+    let rules = font_metrics::fallback_rules(family, theme::generic_family(family), regular, bold);
+    tokio::fs::write(root().join(folder).join(FALLBACK_FILE), rules).await?;
+
+    Ok(())
+}
+
 pub async fn queue_copy() -> laravel::Result<()> {
     if enabled() {
         FetchSiteFonts {}.dispatch().await?;
@@ -256,20 +320,25 @@ pub async fn fetch_missing() -> laravel::Result<Refreshed> {
         let Some(folder) = folder_name(&family) else {
             continue;
         };
-        if local_rules(&family).is_some() {
-            continue;
+        if local_rules(&family).is_none() {
+            match download(&family, &folder).await {
+                Ok(()) => refreshed.added.push(family.clone()),
+                Err(error) => {
+                    tracing::warn!("The font {family} could not be copied: {error}");
+                    refreshed.failed.push((family, error));
+                    continue;
+                }
+            }
         }
-
-        match download(&family, &folder).await {
-            Ok(()) => refreshed.added.push(family),
-            Err(error) => {
-                tracing::warn!("The font {family} could not be copied: {error}");
-                refreshed.failed.push((family, error));
+        if fallback_rules(&family).is_none() && font_metrics::has_fallback(theme::generic_family(&family)) {
+            match match_fallback(&family, &folder).await {
+                Ok(()) => refreshed.matched.push(family),
+                Err(error) => tracing::warn!("The font {family} could not be measured: {error}"),
             }
         }
     }
 
-    if !refreshed.added.is_empty() {
+    if !refreshed.added.is_empty() || !refreshed.matched.is_empty() {
         page_cache::flush().await?;
     }
 

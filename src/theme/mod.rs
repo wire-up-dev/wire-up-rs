@@ -12,6 +12,14 @@ pub fn font(key: &str) -> Option<&'static Font> {
     FONTS.iter().find(|font| font.key == key)
 }
 
+pub fn generic_family(family: &str) -> &'static str {
+    FONTS
+        .iter()
+        .find(|font| font.google == family)
+        .and_then(|font| font.stack.rsplit(", ").next())
+        .unwrap_or("sans-serif")
+}
+
 pub fn value(table: &'static [(&'static str, &'static str)], key: &str) -> Option<&'static str> {
     table.iter().find(|(name, _)| *name == key).map(|(_, value)| *value)
 }
