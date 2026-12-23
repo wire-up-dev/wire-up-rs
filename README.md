@@ -98,7 +98,7 @@ Each release is a `wireup-<platform>.tar.gz` archive holding the `wireup` binary
 1. Download the archive for your platform with `SHA256SUMS` and `SHA256SUMS.sig`, check the signature against the release key in `config/allowed_signers`, check the archive, and unpack it into the site's folder:
 
     ```bash
-    tag=v0.2.1
+    tag=v0.2.2
     base=https://github.com/wire-up-dev/wire-up-rs/releases/download/$tag
     curl -fsSLO $base/wireup-x86_64-linux.tar.gz -O $base/SHA256SUMS -O $base/SHA256SUMS.sig
     curl -fsSL https://raw.githubusercontent.com/wire-up-dev/wire-up-rs/$tag/config/allowed_signers -o allowed_signers
