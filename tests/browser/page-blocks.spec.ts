@@ -137,3 +137,31 @@ test('published blocks are spaced by the default block gap', async ({ page }) =>
     expect(Math.round(second!.y - (first!.y + first!.height))).toBe(64);
     expect(errors).toEqual([]);
 });
+
+test('a block with a long title fits the screen on a phone', async ({ page }) => {
+    const title = uniqueTitle('Long title');
+    await createPage(page, title);
+    await addBlock(page, 'Hero');
+    await translatedField(blockCards(page).nth(0), 'Heading')
+        .getByRole('textbox')
+        .fill('Need a new site, a WordPress move or a custom app for your team?');
+    await savePage(page);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.reload();
+
+    const options = blockCards(page).nth(0).getByRole('button', { name: 'Options' });
+    await expect(options).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await createPage(page, uniqueTitle('Copying'));
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole('button', { name: 'Add block' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Add a block' });
+    await dialog.getByRole('tab', { name: 'From another page' }).click();
+    await dialog.getByPlaceholder('Search pages and records…').fill(title);
+    await dialog.getByRole('button', { name: new RegExp(`^${title}`) }).click();
+    await expect(dialog.getByRole('button', { name: 'Copy here' })).toBeInViewport({ ratio: 1 });
+    await expect(dialog.getByRole('button', { name: 'Link here' })).toBeInViewport({ ratio: 1 });
+});

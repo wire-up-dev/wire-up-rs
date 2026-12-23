@@ -79,7 +79,7 @@ defineExpose({ back });
 </script>
 
 <template>
-    <div class="grid gap-4">
+    <div class="grid grid-cols-1 gap-4">
         <template v-if="source">
             <div class="flex items-center gap-3">
                 <Button type="button" size="sm" variant="ghost" icon="arrow-left" aria-label="Back" @click="back" />
@@ -88,27 +88,31 @@ defineExpose({ back });
             <Text v-if="!source.public"
                 >Visitors can’t open this page, but a block you link will still show where you add it.</Text
             >
-            <div class="grid gap-2">
+            <div class="grid grid-cols-1 gap-2">
                 <div
                     v-for="block in source.blocks"
                     :key="block.id"
-                    class="flex items-center gap-4 rounded-lg border border-zinc-200 p-3 dark:border-white/10"
+                    class="flex flex-wrap items-center gap-4 rounded-lg border border-zinc-200 p-3 dark:border-white/10"
                 >
                     <Icon :name="blockIcon(block.icon)" class="size-5 shrink-0 text-zinc-400" />
-                    <div class="min-w-0 flex-1">
+                    <div class="min-w-0 flex-1 basis-40">
                         <Heading>{{ block.label }}</Heading>
                         <Text v-if="block.summary" size="sm" class="truncate">{{ block.summary }}</Text>
                     </div>
-                    <Button type="button" size="sm" icon="document-duplicate" @click="copy(block)">Copy here</Button>
-                    <Button type="button" size="sm" icon="link" @click="link(block)">Link here</Button>
+                    <div class="flex gap-2">
+                        <Button type="button" size="sm" icon="document-duplicate" @click="copy(block)"
+                            >Copy here</Button
+                        >
+                        <Button type="button" size="sm" icon="link" @click="link(block)">Link here</Button>
+                    </div>
                 </div>
                 <Text v-if="source.blocks.length === 0">This page has no blocks.</Text>
             </div>
         </template>
         <template v-else>
             <Input v-model="search" icon="magnifying-glass" clearable placeholder="Search pages and records…" />
-            <div class="grid gap-6">
-                <div v-for="group in groups" :key="group.heading" class="grid gap-2">
+            <div class="grid grid-cols-1 gap-6">
+                <div v-for="group in groups" :key="group.heading" class="grid grid-cols-1 gap-2">
                     <Heading class="text-zinc-500 dark:text-zinc-400">{{ group.heading }}</Heading>
                     <button
                         v-for="item in group.items"

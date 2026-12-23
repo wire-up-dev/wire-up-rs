@@ -289,7 +289,7 @@ function restoreRevision(id: number): void {
         </template>
 
         <form class="grid grid-cols-1 items-stretch gap-10 md:grid-cols-5" @submit.prevent="update">
-            <div class="grid min-w-0 content-start gap-6 md:col-span-3">
+            <div class="grid min-w-0 grid-cols-1 content-start gap-6 md:col-span-3">
                 <ContentChanged
                     v-model:open="changedElsewhere"
                     :changed="stale"
@@ -319,7 +319,7 @@ function restoreRevision(id: number): void {
                     <DraftNotice v-if="draft" :draft="draft" :url="`${basePath}/draft`" :before="autosave.settle" />
                 </template>
 
-                <fieldset class="grid gap-2 pb-6">
+                <fieldset class="grid min-w-0 grid-cols-1 gap-2 pb-6">
                     <div class="flex items-center justify-between">
                         <Heading :level="2">Content</Heading>
                         <Badge v-if="page.is_home" color="sky" size="sm" icon="home">Homepage</Badge>

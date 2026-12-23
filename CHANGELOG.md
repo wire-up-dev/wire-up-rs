@@ -8,6 +8,7 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - Text no longer jumps down when an image finishes loading. Images in Text + Image, Photo, Sponsors and Feature cards blocks, record photos and the site logo tell the browser their size in advance.
 - A button that points to an unpublished page is hidden, as it already is in menus. Visitors who clicked it got a “Page not found” error.
 - Show one block on several pages. In **Add block → From another page**, choose **Link here**: editing the original changes it everywhere. If the original is deleted, each page keeps its own copy.
+- On phones, a block with a long title no longer makes the page editor, or the list of blocks to copy, wider than the screen.
 - The Search block finds words anywhere in the text of a page or record, in any order, with or without accents. Matches in the title come first, and each result shows the sentence that matched.
 - Search results have a “Show all” link when there are more than the block shows.
 - A Search block can name a content type by its key as well as its number.

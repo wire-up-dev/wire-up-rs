@@ -222,7 +222,7 @@ function error(index: number): string | undefined {
 </script>
 
 <template>
-    <div class="grid gap-6">
+    <div class="grid grid-cols-1 gap-6">
         <VueDraggable
             v-model="blocks"
             handle="[data-block-handle]"
@@ -345,7 +345,7 @@ function error(index: number): string | undefined {
         </div>
 
         <Modal v-model:open="pickerOpen" heading="Add a block" class="sm:w-[calc(100vw-2rem)] md:max-w-5xl">
-            <TabGroup v-model="pickerTab">
+            <TabGroup v-model="pickerTab" class="grid-cols-1">
                 <Tabs>
                     <Tab name="new">New block</Tab>
                     <Tab name="copy">From another page</Tab>

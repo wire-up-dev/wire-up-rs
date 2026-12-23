@@ -342,7 +342,7 @@ function restoreRevision(id: number): void {
         </template>
 
         <form class="grid grid-cols-1 items-stretch gap-10 md:grid-cols-5" @submit.prevent="update">
-            <div class="grid min-w-0 content-start gap-6 md:col-span-3">
+            <div class="grid min-w-0 grid-cols-1 content-start gap-6 md:col-span-3">
                 <ContentChanged
                     v-model:open="changedElsewhere"
                     :changed="stale"
@@ -438,7 +438,7 @@ function restoreRevision(id: number): void {
                 </template>
 
                 <template v-if="!record_type.admin_only">
-                    <fieldset class="grid gap-2 pb-6">
+                    <fieldset class="grid min-w-0 grid-cols-1 gap-2 pb-6">
                         <Heading :level="2">Content</Heading>
                         <Description>Build and customize this record using flexible content blocks.</Description>
 
