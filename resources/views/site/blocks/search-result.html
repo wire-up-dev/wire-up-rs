@@ -7,7 +7,7 @@
         <div class="min-w-0">
             <h3 class="text-lg font-semibold tracking-tight group-hover:text-(--wire-accent)">{{ result.title }}</h3>
             {% if result.excerpt %}
-                <p class="mt-1 leading-(--wire-body-leading) opacity-80">{{ result.excerpt }}</p>
+                <p class="mt-1 leading-(--wire-body-leading) opacity-80">{% for part in result.parts %}{% if part.matched %}<mark class="rounded-xs bg-(--wire-accent)/20 text-inherit">{{ part.text }}</mark>{% else %}{{ part.text }}{% endif %}{% endfor %}</p>
             {% endif %}
         </div>
     </a>
@@ -23,7 +23,7 @@
         <div class="flex grow flex-col gap-2 p-5">
             <h3 class="text-lg font-semibold tracking-tight group-hover:text-(--wire-accent)">{{ result.title }}</h3>
             {% if result.excerpt %}
-                <p class="leading-(--wire-body-leading) opacity-80">{{ result.excerpt }}</p>
+                <p class="leading-(--wire-body-leading) opacity-80">{% for part in result.parts %}{% if part.matched %}<mark class="rounded-xs bg-(--wire-accent)/20 text-inherit">{{ part.text }}</mark>{% else %}{{ part.text }}{% endif %}{% endfor %}</p>
             {% endif %}
         </div>
     </a>

@@ -6,6 +6,10 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 
 - A page that opens with a Text + Image or Photo block loads that image right away, so the main image shows sooner.
 - A button that points to an unpublished page is hidden, as it already is in menus. Visitors who clicked it got a “Page not found” error.
+- The Search block finds words anywhere in the text of a page or record, in any order, with or without accents. Matches in the title come first, and each result shows the sentence that matched.
+- Search results have a “Show all” link when there are more than the block shows.
+- A Search block can name a content type by its key as well as its number.
+- Fixed an error on pages with certain letters, such as the Turkish “İ”, in formatted text.
 
 ## v0.2.2 — 2026-12-23
 

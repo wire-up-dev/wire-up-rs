@@ -1714,3 +1714,231 @@ async fn exports_give_whole_values_and_draft_links(_: Application) {
     assert_eq!(export("tagline").await, "Relax");
     assert_eq!(export("hosts").await, "Hidden host");
 }
+
+async fn found_titles(query: &str, source: &str) -> Vec<String> {
+    site_search_query::search(query, &[source.to_owned()], 24, true)
+        .await
+        .unwrap()
+        .into_iter()
+        .flat_map(|group| group.results)
+        .map(|result| result.title)
+        .collect()
+}
+
+async fn write(page: &Page, body: &str) {
+    page.update_blocks(&[input("rich-text", json!({ "body": { "en": body } }))])
+        .await
+        .unwrap();
+}
+
+#[laravel::test]
+async fn site_search_finds_words_in_the_text_of_pages_and_records(_: Application) {
+    let guides = record_type(
+        "guide",
+        "guides",
+        "Guides",
+        json!([{ "key": "overview", "type": "rich-text", "translatable": true }]),
+    )
+    .await;
+    let moving = record(
+        &guides,
+        "Moving house",
+        json!({ "overview": { "en": "<p>Before you pack.</p>" } }),
+    )
+    .await;
+    moving
+        .update_blocks(&[input(
+            "accordion",
+            json!({ "items": [{ "id": "a", "title": { "en": "Boxes" }, "body": { "en": "<p>Label the crates.</p>" } }] }),
+        )])
+        .await
+        .unwrap();
+    write(&page("Opening hours").await, "<p>Closed on bank holidays.</p>").await;
+    let members = page("Member news").await;
+    write(&members, "<p>Holidays for members.</p>").await;
+    laravel::model::update!(Page::query().filter(Page::id.eq(members.id)) { metadata: Some(json!({ "members_only": true })) })
+        .await
+        .unwrap();
+    let draft = page("Next year").await;
+    write(&draft, "<p>Holidays next year.</p>").await;
+    laravel::model::update!(Page::query().filter(Page::id.eq(draft.id)) { status: ContentStatus::Draft })
+        .await
+        .unwrap();
+
+    assert_eq!(found_titles("holidays", "pages").await, ["Opening hours"]);
+    assert_eq!(found_titles("crates", "guide").await, ["Moving house"]);
+    assert_eq!(found_titles("pack", "guide").await, ["Moving house"]);
+    assert_eq!(found_titles("crates", &guides.id.to_string()).await, ["Moving house"]);
+    assert!(found_titles("accordion", "guide").await.is_empty());
+    assert!(found_titles("crates", "unknown").await.is_empty());
+}
+
+#[laravel::test]
+async fn site_search_needs_every_word_in_any_order_whatever_the_accents(_: Application) {
+    write(&page("Heart of Spring").await, "<p>A café in Montréal, 50% off</p>").await;
+    page("Spring Heart").await;
+    page("Spring lamb").await;
+
+    assert_eq!(found_titles("spring heart", "pages").await.len(), 2);
+    assert_eq!(
+        found_titles("montreal \u{201c}CAFE\u{301}\u{201d}", "pages").await,
+        ["Heart of Spring"]
+    );
+    assert_eq!(found_titles("spring, café", "pages").await, ["Heart of Spring"]);
+    assert_eq!(found_titles("50%", "pages").await, ["Heart of Spring"]);
+    assert!(found_titles("spring zebra", "pages").await.is_empty());
+    assert_eq!(found_titles("%", "pages").await, ["Heart of Spring"]);
+    assert!(found_titles("?!", "pages").await.is_empty());
+}
+
+#[laravel::test]
+async fn text_in_any_alphabet_can_be_read_and_searched(_: Application) {
+    write(
+        &page("Travel").await,
+        "<p>İİİ é</p><p>İstanbul, Straße, Łódź</p><p>Привет, 北京</p>",
+    )
+    .await;
+
+    for query in ["istanbul", "strasse", "lodz", "привет", "ПРИВЕТ", "北京"] {
+        assert_eq!(found_titles(query, "pages").await, ["Travel"], "{query}");
+    }
+    assert!(found_titles("privet", "pages").await.is_empty());
+}
+
+#[laravel::test]
+async fn site_search_puts_title_matches_first_and_newest_first_among_equals(_: Application) {
+    let news = record_type("news", "news", "News", json!([])).await;
+    let in_text = record_at(&news, "Opening night", json!({}), 1).await;
+    in_text
+        .update_blocks(&[input(
+            "rich-text",
+            json!({ "body": { "en": "<p>Fine art for all.</p>" } }),
+        )])
+        .await
+        .unwrap();
+    record_at(&news, "Gentle heart", json!({}), 2).await;
+    record_at(&news, "Art fair", json!({}), 9).await;
+    record_at(&news, "Art class", json!({}), 5).await;
+
+    assert_eq!(
+        found_titles("art", "news").await,
+        ["Art class", "Art fair", "Gentle heart", "Opening night"]
+    );
+}
+
+#[laravel::test]
+async fn site_search_shows_the_sentence_that_matched(app: Application) {
+    let long = "Nothing to see in this sentence. ".repeat(12);
+    write(
+        &page("Handbook").await,
+        &format!("<p>{long}Ask for R&amp;D &lt;b&gt;résumés&lt;/b&gt; at the desk. {long}</p>"),
+    )
+    .await;
+    let find = page("Find").await;
+    find.update_blocks(&[input("search", json!({ "sources": ["pages"] }))])
+        .await
+        .unwrap();
+
+    let found = site_search_query::search("resumes", &["pages".to_owned()], 4, true)
+        .await
+        .unwrap();
+    let result = &found[0].results[0];
+    assert!(result.excerpt.starts_with("Ask for R&D") && result.excerpt.ends_with("..."));
+    assert!(result.excerpt.chars().count() <= 166);
+    let matched: Vec<&str> = result
+        .parts
+        .iter()
+        .filter(|part| part.matched)
+        .map(|part| part.text.as_str())
+        .collect();
+    assert_eq!(matched, ["résumés"]);
+
+    let shown = html(&app, "/find?search=resumes").await;
+    assert!(shown.contains(">résumés</mark>"));
+    assert!(shown.contains("&lt;b&gt;<mark") && !shown.contains("<b><mark"));
+
+    write(
+        &page("Ledger").await,
+        &format!("<p>{}ledgers {}</p>", "word ".repeat(60), "word ".repeat(60)),
+    )
+    .await;
+    let unbroken = site_search_query::search("ledgers", &["pages".to_owned()], 4, true)
+        .await
+        .unwrap();
+    assert!(unbroken[0].results[0].excerpt.starts_with("...word"));
+
+    let by_title = site_search_query::search("handbook", &["pages".to_owned()], 4, true)
+        .await
+        .unwrap();
+    assert!(by_title[0].results[0].excerpt.starts_with("Nothing to see"));
+}
+
+#[laravel::test]
+async fn search_blocks_link_to_all_results_a_page_at_a_time(app: Application) {
+    let patterns = record_type("pattern", "patterns", "Patterns", json!([])).await;
+    for number in 1..=30 {
+        record_at(&patterns, &format!("Heart {number:02}"), json!({}), number).await;
+    }
+    page("Heart care").await;
+    let find = page("Find").await;
+    find.update_blocks(&[input(
+        "search",
+        json!({ "sources": ["pages", patterns.id.to_string()], "perType": 4 }),
+    )])
+    .await
+    .unwrap();
+    let cards = |html: &str| html.matches("wire-card--search").count();
+
+    let first = html(&app, "/find?search=heart").await;
+    assert!(first.contains("Show all 30") && !first.contains("Show all 1<"));
+    assert!(first.contains(&format!("?search=heart&amp;in={0}#search-", patterns.id)));
+    assert!(!first.contains("data-pagination"));
+    assert_eq!(cards(&first), 5);
+
+    let all = html(&app, &format!("/find?search=heart&in={}", patterns.id)).await;
+    assert_eq!(cards(&all), 24);
+    assert!(all.contains("Heart 24") && !all.contains("Heart 25") && !all.contains("Heart care"));
+    assert!(all.contains("data-pagination") && all.contains("page=2") && all.contains("All results"));
+    assert!(!all.contains("Show all"));
+
+    let second = html(&app, &format!("/find?search=heart&in={}&page=2", patterns.id)).await;
+    assert_eq!(cards(&second), 6);
+    assert!(second.contains("Heart 30"));
+
+    let beyond = html(&app, &format!("/find?search=heart&in={}&page=99", patterns.id)).await;
+    assert!(beyond.contains("Heart 30"));
+
+    let unknown = html(&app, "/find?search=heart&in=secret").await;
+    assert_eq!(cards(&unknown), 5);
+}
+
+#[laravel::test]
+async fn site_search_reads_the_language_the_visitor_is_in(app: Application) {
+    laravel::model::update!(app::models::Locale::query().filter(app::models::Locale::code.eq("fr")) { active: true })
+        .await
+        .unwrap();
+    let both = json!({ "published_locales": ["en", "fr"] });
+    let menu = page("Menu").await;
+    menu.update_blocks(&[input(
+        "rich-text",
+        json!({ "body": { "en": "<p>Cheese</p>", "fr": "<p>Fromage</p>" } }),
+    )])
+    .await
+    .unwrap();
+    let find = page("Find").await;
+    find.update_blocks(&[input("search", json!({ "sources": ["pages"] }))])
+        .await
+        .unwrap();
+    laravel::model::update!(Page::query().filter(Page::id.is_in([menu.id, find.id])) { metadata: Some(both) })
+        .await
+        .unwrap();
+
+    assert!(html(&app, "/find?search=cheese").await.contains("wire-card--search"));
+    assert!(!html(&app, "/find?search=fromage").await.contains("wire-card--search"));
+    assert!(
+        html(&app, "/fr/find?search=fromage")
+            .await
+            .contains("wire-card--search")
+    );
+    assert!(!html(&app, "/fr/find?search=cheese").await.contains("wire-card--search"));
+}

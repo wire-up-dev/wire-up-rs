@@ -832,7 +832,7 @@ fn video_player(block: Value) -> Value {
     }))
 }
 
-fn urlencode(text: &str) -> String {
+pub fn urlencode(text: &str) -> String {
     let mut encoded = String::with_capacity(text.len());
 
     for byte in text.bytes() {

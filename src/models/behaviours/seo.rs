@@ -9,20 +9,21 @@ pub fn excerpt(text: &str, chars: usize) -> String {
     text.limit_with(chars, "").trim().to_owned()
 }
 
-pub fn strip_tags(html: &str) -> String {
+fn without_tags(html: &str) -> String {
     let mut text = String::with_capacity(html.len());
-    let mut inside_tag = false;
+    let mut rest = html;
 
-    for character in html.chars() {
-        match character {
-            '<' => inside_tag = true,
-            '>' if inside_tag => inside_tag = false,
-            _ if !inside_tag => text.push(character),
-            _ => {}
-        }
+    while let Some(start) = rest.find('<') {
+        text.push_str(&rest[..start]);
+        rest = rest[start..].find('>').map_or("", |end| &rest[start + end + 1..]);
     }
+    text.push_str(rest);
 
-    crate::services::html_markdown::decode_entities(&text).replace('\u{00A0}', " ")
+    text
+}
+
+pub fn strip_tags(html: &str) -> String {
+    crate::services::html_markdown::decode_entities(&without_tags(html)).replace('\u{00A0}', " ")
 }
 
 const PROSE_FIELDS: [&str; 16] = [
@@ -45,17 +46,7 @@ const PROSE_FIELDS: [&str; 16] = [
 ];
 
 pub fn html_to_text(html: &str) -> String {
-    let mut text = String::with_capacity(html.len());
-    let mut inside_tag = false;
-
-    for character in crate::blocks::block_breaks_to_spaces(html).chars() {
-        match character {
-            '<' => inside_tag = true,
-            '>' if inside_tag => inside_tag = false,
-            _ if !inside_tag => text.push(character),
-            _ => {}
-        }
-    }
+    let text = without_tags(&crate::blocks::block_breaks_to_spaces(html));
 
     crate::services::html_markdown::decode_entities(&text)
         .replace('\u{00A0}', " ")

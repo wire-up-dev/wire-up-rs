@@ -604,18 +604,17 @@ fn default_cta() -> Value {
 }
 
 pub fn block_breaks_to_spaces(html: &str) -> String {
-    let lower = html.to_lowercase();
     let mut output = String::with_capacity(html.len());
     let mut index = 0;
 
-    while let Some(offset) = lower[index..].find('<') {
+    while let Some(offset) = html[index..].find('<') {
         let start = index + offset;
         output.push_str(&html[index..start]);
-        let Some(length) = lower[start..].find('>') else {
+        let Some(length) = html[start..].find('>') else {
             output.push_str(&html[start..]);
             return output;
         };
-        let tag = &lower[start + 1..start + length];
+        let tag = html[start + 1..start + length].to_ascii_lowercase();
         let is_break = tag.strip_prefix('/').is_some_and(|name| {
             matches!(
                 name.trim(),

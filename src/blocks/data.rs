@@ -1,7 +1,8 @@
+use laravel::pagination::Paginator;
 use serde_json::{Map, Value, json};
 
 use super::BlockType;
-use super::template::plain_text;
+use super::template::{plain_text, urlencode};
 use super::view::{BlockOwner, SiteRequest, scalar_string};
 use crate::localization;
 use crate::models::RecordType;
@@ -13,6 +14,7 @@ use crate::services::record_view;
 use crate::services::site_search_query;
 
 const MAX_LOADED_PAGES: u64 = 20;
+const SEARCH_PAGE_SIZE: u64 = 24;
 
 pub async fn resolve(
     block_type: Option<BlockType>,
@@ -23,7 +25,7 @@ pub async fn resolve(
 ) -> laravel::Result<Value> {
     match block_type {
         Some(BlockType::Collection) => collection(content, block_id, owner, request).await,
-        Some(BlockType::Search) => search(content, request).await,
+        Some(BlockType::Search) => search(content, block_id, request).await,
         Some(BlockType::Breadcrumb) => breadcrumb(content, owner).await,
         Some(BlockType::RecordNav) => record_nav(content, owner).await,
         Some(BlockType::ContactForm) => {
@@ -130,7 +132,7 @@ async fn collection(
     }))
 }
 
-async fn search(content: &Value, request: &SiteRequest) -> laravel::Result<Value> {
+async fn search(content: &Value, block_id: i64, request: &SiteRequest) -> laravel::Result<Value> {
     let term: String = request
         .param("search")
         .unwrap_or_default()
@@ -151,8 +153,32 @@ async fn search(content: &Value, request: &SiteRequest) -> laravel::Result<Value
         .unwrap_or_default();
     let locale = localization::current_locale();
 
-    let groups: Vec<Value> = site_search_query::search(&term, &sources, per_type, request.is_guest)
-        .await?
+    let opened = request
+        .param("in")
+        .filter(|key| sources.iter().any(|source| source.trim() == *key));
+    let page = request
+        .param("page")
+        .and_then(|page| page.parse::<u64>().ok())
+        .unwrap_or(1);
+    let found = match opened {
+        Some(source) => site_search_query::search_source(&term, source, page, SEARCH_PAGE_SIZE, request.is_guest)
+            .await?
+            .into_iter()
+            .collect(),
+        None => site_search_query::search(&term, &sources, per_type, request.is_guest).await?,
+    };
+    let query = urlencode(&term);
+    let mut pages = Value::Null;
+    if opened.is_some()
+        && let Some(group) = found.first()
+        && group.total > SEARCH_PAGE_SIZE
+    {
+        let shown = vec![(); group.results.len()];
+        pages =
+            serde_json::to_value(Paginator::new(shown, group.total, SEARCH_PAGE_SIZE, group.page).with_query_string())?;
+    }
+
+    let groups: Vec<Value> = found
         .into_iter()
         .map(|group| {
             let custom = labels
@@ -167,12 +193,19 @@ async fn search(content: &Value, request: &SiteRequest) -> laravel::Result<Value
                 "key": group.key,
                 "label": custom.unwrap_or(group.default_label),
                 "total": group.total,
+                "more_url": (opened.is_none() && group.total > group.results.len() as u64)
+                    .then(|| format!("?search={query}&in={0}#search-{block_id}-{0}", urlencode(&group.key))),
                 "results": group.results,
             })
         })
         .collect();
 
-    Ok(json!({ "term": term, "groups": groups }))
+    Ok(json!({
+        "term": term,
+        "groups": groups,
+        "pages": pages,
+        "back_url": (opened.is_some() && sources.len() > 1).then(|| format!("?search={query}")),
+    }))
 }
 
 async fn breadcrumb(content: &Value, owner: BlockOwner<'_>) -> laravel::Result<Value> {

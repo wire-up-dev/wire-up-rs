@@ -61,8 +61,22 @@
                                     {% include "site.blocks.search-result" %}
                                 {% endfor %}
                             </div>
+
+                            {% if group.more_url %}
+                                <div class="mt-6">
+                                    <a href="{{ group.more_url }}" class="text-sm font-medium underline underline-offset-4 transition hover:text-(--wire-accent)">{{ t("Show all :count", count=group.total|number_format) }}</a>
+                                </div>
+                            {% endif %}
                         </div>
                     {% endfor %}
+
+                    {% if block.data.pages %}
+                        {% set pages = block.data.pages %}
+                        {% include "site.pagination" %}
+                    {% endif %}
+                    {% if block.data.back_url %}
+                        <a href="{{ block.data.back_url }}" class="block text-sm font-medium underline underline-offset-4 transition hover:text-(--wire-accent)">{{ t("All results") }}</a>
+                    {% endif %}
                 </div>
             {% endif %}
         {% endif %}
