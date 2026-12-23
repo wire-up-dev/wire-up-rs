@@ -43,7 +43,7 @@
                         srcset="{{ desktop_srcset }}"
                         sizes="{{ image_sizes }}"
                         alt="{{ alt }}"
-                        loading="lazy"
+                        {% if block_index == 1 %}fetchpriority="high"{% else %}loading="lazy"{% endif %}
                         class="{{ img_class }}"
                     />
                 </picture>

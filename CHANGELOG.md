@@ -2,6 +2,10 @@
 
 Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the release workflow publishes it as the release's notes, and **Settings → Updates** shows the notes of every release newer than the installed one.
 
+## Unreleased
+
+- A page that opens with a Text + Image or Photo block loads that image right away, so the main image shows sooner.
+
 ## v0.2.2 — 2026-12-23
 
 - Editing a text keeps its inline code, code blocks, quotes, divider lines, highlights, subscript and superscript. The editor removed them before, even when you changed another word.

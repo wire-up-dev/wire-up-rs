@@ -51,7 +51,7 @@
                         srcset="{{ image_srcset_value }}"
                         sizes="(min-width: 768px) 50vw, 100vw"
                         alt="{{ image_alt(block, "image") }}"
-                        loading="lazy"
+                        {% if block_index == 1 %}fetchpriority="high"{% else %}loading="lazy"{% endif %}
                         class="w-full object-cover{% if ratio_class %} {{ ratio_class }}{% endif %} {{ radius_class }}"
                     />
                 </div>

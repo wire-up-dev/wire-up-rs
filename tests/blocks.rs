@@ -686,6 +686,29 @@ async fn heroes_and_photos_serve_separate_phone_crops(app: Application) {
     }
 }
 
+async fn assert_only_the_first_image_loads_right_away(app: &Application, block: &str) {
+    let image = |name: &str| json!({ "image": { "source": format!("media/{name}.jpg"), "crop": [] } });
+    let html = render(app, vec![input(block, image("first")), input(block, image("second"))]).await;
+    let blocks = chunks(&html, block);
+
+    assert!(blocks[0].contains("media/first.jpg"));
+    assert!(blocks[0].contains(r#"fetchpriority="high""#));
+    assert!(!blocks[0].contains(r#"loading="lazy""#));
+    assert!(blocks[1].contains("media/second.jpg"));
+    assert!(!blocks[1].contains("fetchpriority"));
+    assert!(blocks[1].contains(r#"loading="lazy""#));
+}
+
+#[laravel::test]
+async fn a_photo_loads_right_away_only_in_the_first_block(app: Application) {
+    assert_only_the_first_image_loads_right_away(&app, "photo").await;
+}
+
+#[laravel::test]
+async fn a_text_image_loads_right_away_only_in_the_first_block(app: Application) {
+    assert_only_the_first_image_loads_right_away(&app, "text-image").await;
+}
+
 #[laravel::test]
 async fn a_photo_links_out_in_a_new_tab_at_full_width(app: Application) {
     let html = render(
