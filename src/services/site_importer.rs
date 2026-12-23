@@ -14,7 +14,7 @@ use crate::localization;
 use crate::models::{Media, RecordType, Role};
 use crate::services::role_presets::{RECORD_TYPE_GRANTEES, record_type_actions};
 use crate::services::site_bundle::{self, MANIFEST_ENTRY, SITE_ENTRY, TableColumns, USERSTAMP_COLUMNS};
-use crate::services::{block_html_sanitizer, php_passkeys, redirects, settings, svg_sanitizer, webhooks};
+use crate::services::{block_html_sanitizer, php_passkeys, redirects, settings, site_fonts, svg_sanitizer, webhooks};
 
 const INSERT_CHUNK: usize = 200;
 
@@ -123,6 +123,9 @@ async fn run(
     restore_media(&mut zip, &audit.sources).await?;
     grant_record_type_abilities().await?;
     flush_caches().await?;
+    if let Err(error) = site_fonts::queue_copy().await {
+        tracing::warn!("The imported site's fonts could not be queued for copying: {error}");
+    }
 
     report.imported = true;
 

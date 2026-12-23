@@ -2,7 +2,7 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use app::jobs::RunSiteImport;
+use app::jobs::{FetchSiteFonts, RunSiteImport};
 use app::models::behaviours::BlockInput;
 use app::models::{
     Activity, HasBlocks, HasTranslations, Media, Page, Passkey, RecordType, Revision, Role, Setting, Submission, User,
@@ -291,6 +291,24 @@ async fn importing_replaces_the_whole_site(_app: Application) {
         "Imported Page"
     );
     assert_eq!(Revision::query().count().await.unwrap(), 0);
+}
+
+fn local_fonts_app() -> Application {
+    app::testing::configure()
+        .with_env("WIREUP_LOCAL_FONTS", "true")
+        .create()
+}
+
+#[laravel::test(app = local_fonts_app)]
+async fn an_import_queues_a_copy_of_the_sites_fonts(_app: Application) {
+    let bundle = make_bundle(json!({}), &[], json!({})).await;
+    let queue = queue::fake();
+
+    site_importer::inspect(&bundle, false).await.unwrap();
+    queue.assert_not_pushed::<FetchSiteFonts>();
+
+    assert!(site_importer::import(&bundle, None, false).await.unwrap().imported);
+    queue.assert_pushed_times::<FetchSiteFonts>(1);
 }
 
 #[laravel::test]

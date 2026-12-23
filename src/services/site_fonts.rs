@@ -5,6 +5,7 @@ use laravel::time::ToSpan;
 use sha2::{Digest, Sha256};
 
 use crate::config::services::SiteFonts;
+use crate::jobs::FetchSiteFonts;
 use crate::services::page_cache;
 use crate::services::site_settings::SiteSettings;
 use crate::services::theme_css;
@@ -233,6 +234,14 @@ async fn store(
         .collect();
     tokio::fs::write(partial.join(RULES_FILE), rules).await?;
     tokio::fs::rename(partial, root().join(folder)).await?;
+
+    Ok(())
+}
+
+pub async fn queue_copy() -> laravel::Result<()> {
+    if enabled() {
+        FetchSiteFonts {}.dispatch().await?;
+    }
 
     Ok(())
 }

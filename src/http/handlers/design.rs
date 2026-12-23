@@ -5,7 +5,6 @@ use laravel::validation::{InvalidInput, ValidRequest};
 use serde_json::{Map, Value, json};
 
 use crate::http::handlers::users::{authorize, toast};
-use crate::jobs::FetchSiteFonts;
 use crate::localization::{t, t_with};
 use crate::models::{Media, User};
 use crate::services::site_settings::SiteSettings;
@@ -504,9 +503,7 @@ pub async fn update(auth: Auth<User>, form: ValidRequest<DesignSettings>) -> lar
     }
 
     settings::update(values).await?;
-    if site_fonts::enabled() {
-        FetchSiteFonts {}.dispatch().await?;
-    }
+    site_fonts::queue_copy().await?;
 
     Ok(Redirect::back().with("toast", toast(t("Design has been updated.").await, "success", None)))
 }
