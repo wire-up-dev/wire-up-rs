@@ -8,6 +8,7 @@ use super::BlockType;
 use crate::localization;
 use crate::models::behaviours::{HasBlocks, HasPublishing};
 use crate::models::{Block, HasSlugs, Media, Page, Record};
+use crate::services::media_urls::ImageSize;
 use crate::services::site_settings::{AUTH_LINK_PREFIX, SiteSettings};
 
 #[derive(Clone, Debug, Default, Serialize)]
@@ -24,6 +25,7 @@ pub struct BlockView {
     pub fallback_locale: String,
     pub links: BTreeMap<String, String>,
     pub alts: BTreeMap<String, String>,
+    pub sizes: BTreeMap<String, ImageSize>,
     pub private_sources: Vec<String>,
     pub maps_key: String,
     pub data: Value,
@@ -181,7 +183,7 @@ pub async fn page_content_from(
         .collect::<Vec<_>>()
         .join(" ");
 
-        let (links, alts, private_sources) = resolve_references(&content, &settings).await?;
+        let references = resolve_references(&content, &settings).await?;
         let data = super::data::resolve(block_type, &content, row.id, owner, request).await?;
 
         blocks.push(BlockView {
@@ -202,9 +204,10 @@ pub async fn page_content_from(
             owner: owner.kind(),
             locale: locale.clone(),
             fallback_locale: fallback_locale.clone(),
-            links,
-            alts,
-            private_sources,
+            links: references.links,
+            alts: references.alts,
+            sizes: references.sizes,
+            private_sources: references.private_sources,
         });
     }
 
@@ -230,14 +233,20 @@ pub fn scalar_string(value: &Value) -> String {
     }
 }
 
-type References = (BTreeMap<String, String>, BTreeMap<String, String>, Vec<String>);
+#[derive(Default)]
+struct References {
+    links: BTreeMap<String, String>,
+    alts: BTreeMap<String, String>,
+    sizes: BTreeMap<String, ImageSize>,
+    private_sources: Vec<String>,
+}
 
 async fn resolve_references(content: &Value, settings: &SiteSettings) -> laravel::Result<References> {
     let mut link_values = BTreeSet::new();
     let mut sources = BTreeSet::new();
     collect_references(content, &mut link_values, &mut sources);
 
-    let mut links = BTreeMap::new();
+    let mut references = References::default();
     let page_ids: Vec<i64> = link_values
         .iter()
         .filter(|value| !value.starts_with(AUTH_LINK_PREFIX))
@@ -251,29 +260,31 @@ async fn resolve_references(content: &Value, settings: &SiteSettings) -> laravel
             .await?;
         for page in live {
             let slug = page.slug().await?;
-            links.insert(page.id.to_string(), localization::url(&format!("/{slug}")).await);
+            references
+                .links
+                .insert(page.id.to_string(), localization::url(&format!("/{slug}")).await);
         }
     }
 
     for value in link_values.iter().filter(|value| value.starts_with(AUTH_LINK_PREFIX)) {
         if let Some(url) = settings.resolve_auth_link(value).await {
-            links.insert(value.clone(), url);
+            references.links.insert(value.clone(), url);
         }
     }
-
-    let mut alts = BTreeMap::new();
-    let mut private_sources = Vec::new();
 
     if !sources.is_empty() {
         for media in Media::query().filter(Media::source.is_in(sources)).get().await? {
             if media.is_private {
-                private_sources.push(media.source.clone());
+                references.private_sources.push(media.source.clone());
             }
-            alts.insert(media.source, media.alt_text.unwrap_or_default());
+            if let Some(size) = ImageSize::of(&media) {
+                references.sizes.insert(media.source.clone(), size);
+            }
+            references.alts.insert(media.source, media.alt_text.unwrap_or_default());
         }
     }
 
-    Ok((links, alts, private_sources))
+    Ok(references)
 }
 
 fn collect_references(value: &Value, links: &mut BTreeSet<String>, sources: &mut BTreeSet<String>) {

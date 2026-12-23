@@ -15,14 +15,16 @@
 <form method="POST" action="{{ url }}" class="contents">{{ csrf_field() }}<button type="submit" class="{{ button_class }}">{{ label }}</button></form>
 {%- endmacro %}
 
-{% macro brand(logo, logo_dark, name, size="md", height=none) -%}
+{% macro brand(logo, logo_dark, name, size="md", height=none, box=none, box_dark=none) -%}
 {% set light = logo or logo_dark %}
 {% set dark = logo_dark or logo %}
+{% set light_box = box if logo else box_dark %}
+{% set dark_box = box_dark if logo_dark else box %}
 {% set img_class = ("" if height else ("h-6" if size == "sm" else ("h-14" if size == "lg" else "h-8"))) ~ " w-auto object-contain" %}
 <a href="/" class="inline-flex items-center" aria-label="{{ name }}">
     {% if light %}
-    <img src="{{ light }}" alt="{{ name }}" class="{{ img_class }}{% if light != dark %} dark:hidden{% endif %}"{% if height %} style="height:{{ height }}px"{% endif %}>
-    {% if light != dark %}<img src="{{ dark }}" alt="{{ name }}" class="{{ img_class }} hidden dark:block"{% if height %} style="height:{{ height }}px"{% endif %}>{% endif %}
+    <img src="{{ light }}" alt="{{ name }}"{% if light_box %} width="{{ light_box.width }}" height="{{ light_box.height }}"{% endif %} class="{{ img_class }}{% if light != dark %} dark:hidden{% endif %}"{% if height %} style="height:{{ height }}px"{% endif %}>
+    {% if light != dark %}<img src="{{ dark }}" alt="{{ name }}"{% if dark_box %} width="{{ dark_box.width }}" height="{{ dark_box.height }}"{% endif %} class="{{ img_class }} hidden dark:block"{% if height %} style="height:{{ height }}px"{% endif %}>{% endif %}
     {% else %}
     <span class="{% if size == "sm" %}text-sm{% elif size == "lg" %}text-xl{% else %}text-base{% endif %} font-bold tracking-tight">{{ name }}</span>
     {% endif %}

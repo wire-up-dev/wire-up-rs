@@ -709,6 +709,80 @@ async fn a_text_image_loads_right_away_only_in_the_first_block(app: Application)
     assert_only_the_first_image_loads_right_away(&app, "text-image").await;
 }
 
+async fn sized_media(source: &str, width: u32, height: u32) {
+    let source = source.to_owned();
+    Media::factory()
+        .state(move |media, _| media.source(source.clone()).width(width).height(height))
+        .create()
+        .await
+        .unwrap();
+}
+
+#[laravel::test]
+async fn images_state_their_size_so_the_page_does_not_move(app: Application) {
+    sized_media("media/wide.jpg", 2400, 1500).await;
+    let image = json!({ "source": "media/wide.jpg", "crop": [] });
+    let html = render(
+        &app,
+        vec![
+            input("text-image", json!({ "image": image })),
+            input("photo", json!({ "image": image })),
+            input("sponsors", json!({ "items": [{ "id": "a", "logo": image }] })),
+            input("feature-cards", json!({ "items": [{ "id": "a", "image": image }] })),
+        ],
+    )
+    .await;
+
+    assert!(chunks(&html, "text-image")[0].contains(r#"width="1200" height="750""#));
+    assert!(chunks(&html, "photo")[0].contains(r#"width="1600" height="1000""#));
+    assert!(chunks(&html, "sponsors")[0].contains(r#"width="400" height="250""#));
+    assert!(chunks(&html, "feature-cards")[0].contains(r#"width="800" height="500""#));
+}
+
+#[laravel::test]
+async fn a_cropped_image_states_the_size_of_its_crop(app: Application) {
+    sized_media("media/wide.jpg", 2400, 1500).await;
+    let crop = |width: i64, height: i64| json!({ "crop_x": 0, "crop_y": 0, "crop_w": width, "crop_h": height });
+    let html = render(
+        &app,
+        vec![
+            input(
+                "text-image",
+                json!({ "image": { "source": "media/wide.jpg", "crop": { "default": crop(600, 900) } } }),
+            ),
+            input(
+                "photo",
+                json!({ "image": {
+                    "source": "media/wide.jpg",
+                    "crop": { "desktop": crop(2000, 500), "mobile": crop(1200, 1500) },
+                } }),
+            ),
+        ],
+    )
+    .await;
+
+    assert!(chunks(&html, "text-image")[0].contains(r#"width="600" height="900""#));
+    let photo = &chunks(&html, "photo")[0];
+    assert!(photo.contains(r#"sizes="100vw" width="1080" height="1350""#));
+    assert!(photo.contains(r#"width="1600" height="400""#));
+}
+
+#[laravel::test]
+async fn an_image_without_a_stored_size_states_none(app: Application) {
+    let html = render(
+        &app,
+        vec![input(
+            "text-image",
+            json!({ "image": { "source": "media/unknown.jpg", "crop": [] } }),
+        )],
+    )
+    .await;
+
+    let block = &chunks(&html, "text-image")[0];
+    assert!(block.contains("media/unknown.jpg"));
+    assert!(!block.contains(" height=\""));
+}
+
 #[laravel::test]
 async fn buttons_to_pages_visitors_cannot_open_are_left_out(app: Application) {
     let live = page("Live page").await;

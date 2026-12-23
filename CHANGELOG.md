@@ -5,6 +5,7 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 ## Unreleased
 
 - A page that opens with a Text + Image or Photo block loads that image right away, so the main image shows sooner.
+- Text no longer jumps down when an image finishes loading. Images in Text + Image, Photo, Sponsors and Feature cards blocks, record photos and the site logo tell the browser their size in advance.
 - A button that points to an unpublished page is hidden, as it already is in menus. Visitors who clicked it got a “Page not found” error.
 - The Search block finds words anywhere in the text of a page or record, in any order, with or without accents. Matches in the title come first, and each result shows the sentence that matched.
 - Search results have a “Show all” link when there are more than the block shows.

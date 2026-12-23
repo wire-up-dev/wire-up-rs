@@ -16,6 +16,7 @@
             src="{{ item.image }}"
             {% if item.srcset %}srcset="{{ item.srcset }}" sizes="{{ item.sizes or "100vw" }}"{% endif %}
             alt="{{ item.alt }}"
+            {% if item.size %}width="{{ item.size.width }}" height="{{ item.size.height }}"{% endif %}
             loading="lazy"
             class="w-full object-contain object-left {{ image_height_class }}{% if image_rounded %} rounded-(--wire-radius){% endif %}"
         />

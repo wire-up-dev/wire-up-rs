@@ -1,8 +1,45 @@
+use serde::Serialize;
 use serde_json::Value;
 
 use crate::blocks::template::srcset;
 use crate::models::behaviours::image_format_for;
-use crate::models::{ImageRequest, Mediable};
+use crate::models::{ImageRequest, Media, Mediable};
+use crate::services::image_service::scaled_size;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct ImageSize {
+    pub width: u32,
+    pub height: u32,
+}
+
+impl ImageSize {
+    pub fn of(media: &Media) -> Option<Self> {
+        match (media.width, media.height) {
+            (Some(width), Some(height)) if width > 0 && height > 0 => Some(Self { width, height }),
+            _ => None,
+        }
+    }
+
+    pub fn shown(self, crop: Option<(i64, i64)>, width: Option<i64>, height: Option<i64>) -> Self {
+        let side = |cropped: i64, whole: u32| u32::try_from(cropped).map_or(whole, |cropped| cropped.min(whole));
+        let (cropped_width, cropped_height) = match crop {
+            Some((crop_width, crop_height)) if crop_width > 0 && crop_height > 0 => {
+                (side(crop_width, self.width), side(crop_height, self.height))
+            }
+            _ => (self.width, self.height),
+        };
+        let (width, height) = scaled_size(cropped_width, cropped_height, width, height);
+
+        Self { width, height }
+    }
+}
+
+pub fn media_image_size(item: &Mediable, width: i64) -> Option<ImageSize> {
+    let crop = item.crop.as_ref().and_then(|crop| crop.get("default"));
+    let number = |key: &str| crop.and_then(|crop| crop.get(key)).map_or(0, whole);
+
+    ImageSize::of(&item.media).map(|size| size.shown(Some((number("crop_w"), number("crop_h"))), Some(width), None))
+}
 
 pub fn image_url(options: &str, source: &str) -> String {
     ImageRequest {

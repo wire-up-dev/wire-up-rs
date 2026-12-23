@@ -13,6 +13,7 @@
     {% set entry = {
         "logo": image_url(block, path ~ ".logo", w=400),
         "logo_srcset": image_srcset(block, path ~ ".logo", [200, 400], w=400),
+        "size": image_size(block, path ~ ".logo", w=400),
         "name": text(block, path ~ ".name"),
         "alt": text(block, path ~ ".name") or image_alt(block, path ~ ".logo"),
         "link": safe_url(plain(block, path ~ ".link")|trim),

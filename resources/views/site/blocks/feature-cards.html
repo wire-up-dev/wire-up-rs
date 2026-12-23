@@ -33,6 +33,7 @@
         "icon": menu_icon(field(block, path ~ ".icon")),
         "image": image_url(block, path ~ ".image", w=800),
         "srcset": image_srcset(block, path ~ ".image", [400, 800], w=800),
+        "size": image_size(block, path ~ ".image", w=800),
         "alt": image_alt(block, path ~ ".image") or text(block, path ~ ".title"),
         "title": text(block, path ~ ".title"),
         "body": text(block, path ~ ".body"),

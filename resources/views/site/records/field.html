@@ -50,6 +50,7 @@
             srcset="{{ field.srcset }}"
             sizes="{{ field.sizes }}"
             alt="{{ field.alt }}"
+            {% if field.size %}width="{{ field.size.width }}" height="{{ field.size.height }}"{% endif %}
             loading="lazy"
             class="w-full {{ "h-full object-cover" if field.sidebar else "h-auto" }}"
         />

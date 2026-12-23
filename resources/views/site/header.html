@@ -8,12 +8,12 @@
             {{ theme_toggle(h.theme_toggle) }}
             {{ language_picker(h.languages) }}
         </div>
-        <div class="flex justify-center">{{ brand(h.logo, h.logo_dark, h.brand, h.logo_size, h.logo_height) }}</div>
+        <div class="flex justify-center">{{ brand(h.logo, h.logo_dark, h.brand, h.logo_size, h.logo_height, h.logo_box, h.logo_dark_box) }}</div>
         {{ nav(h.items, h.nav_size, h.nav_hover, "mt-3 justify-center max-md:hidden") }}
     </div>
     {% elif h.layout == "split" %}
     <div class="mx-auto grid max-w-(--wire-container) grid-cols-3 items-center gap-6 px-(--wire-gutter) py-4"{% if h.height %} style="min-height:{{ h.height }}px"{% endif %}>
-        {{ brand(h.logo, h.logo_dark, h.brand, h.logo_size, h.logo_height) }}
+        {{ brand(h.logo, h.logo_dark, h.brand, h.logo_size, h.logo_height, h.logo_box, h.logo_dark_box) }}
         {{ nav(h.links, h.nav_size, h.nav_hover, "justify-center max-md:hidden") }}
         <div class="flex items-center justify-end gap-4 max-md:hidden">
             {{ nav(h.buttons, h.nav_size, h.nav_hover) }}
@@ -24,11 +24,11 @@
     </div>
     {% elif h.layout == "minimal" %}
     <div class="mx-auto flex max-w-(--wire-container) items-center justify-between px-(--wire-gutter) py-4"{% if h.height %} style="min-height:{{ h.height }}px"{% endif %}>
-        {{ brand(h.logo, h.logo_dark, h.brand, h.logo_size, h.logo_height) }}
+        {{ brand(h.logo, h.logo_dark, h.brand, h.logo_size, h.logo_height, h.logo_box, h.logo_dark_box) }}
     </div>
     {% else %}
     <div class="mx-auto flex max-w-(--wire-container) items-center justify-between gap-6 px-(--wire-gutter) py-4"{% if h.height %} style="min-height:{{ h.height }}px"{% endif %}>
-        {{ brand(h.logo, h.logo_dark, h.brand, h.logo_size, h.logo_height) }}
+        {{ brand(h.logo, h.logo_dark, h.brand, h.logo_size, h.logo_height, h.logo_box, h.logo_dark_box) }}
         <div class="flex items-center gap-6 max-md:hidden">
             {{ nav(h.items, h.nav_size, h.nav_hover) }}
             {{ cart_icon(h.cart) }}

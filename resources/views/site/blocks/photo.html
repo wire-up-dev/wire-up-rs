@@ -7,6 +7,8 @@
 {% set desktop_srcset = image_srcset(block, "image", [800, 1200, 1600], w=1600, crop="desktop") %}
 {% set mobile_srcset = image_srcset(block, "image", [540, 810, 1080], w=1080, h=1350, crop="mobile") %}
 {% set alt = image_alt(block, "image") %}
+{% set desktop_box = image_size(block, "image", w=1600, crop="desktop") %}
+{% set mobile_box = image_size(block, "image", w=1080, h=1350, crop="mobile") %}
 {% set has_bg = flag(block.content.hasBackground) %}
 {% set full = choice(block.content.width, ["normal", "full"], "normal") == "full" %}
 {% set image_sizes = "100vw" if full else "(min-width: 1280px) 1280px, 100vw" %}
@@ -36,13 +38,14 @@
                 {% if link_url %}<a href="{{ link_url }}"{% if new_tab %} target="_blank" rel="noopener noreferrer"{% endif %} class="block">{% endif %}
                 <picture class="contents">
                     {% if image_mobile %}
-                        <source media="(max-width: 767px)" srcset="{{ mobile_srcset }}" sizes="100vw" />
+                        <source media="(max-width: 767px)" srcset="{{ mobile_srcset }}" sizes="100vw"{% if mobile_box %} width="{{ mobile_box.width }}" height="{{ mobile_box.height }}"{% endif %} />
                     {% endif %}
                     <img
                         src="{{ image }}"
                         srcset="{{ desktop_srcset }}"
                         sizes="{{ image_sizes }}"
                         alt="{{ alt }}"
+                        {% if desktop_box %}width="{{ desktop_box.width }}" height="{{ desktop_box.height }}"{% endif %}
                         {% if block_index == 1 %}fetchpriority="high"{% else %}loading="lazy"{% endif %}
                         class="{{ img_class }}"
                     />

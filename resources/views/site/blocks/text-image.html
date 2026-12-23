@@ -4,6 +4,7 @@
 {% set body = text(block, "body") %}
 {% set image = image_url(block, "image", w=1200) %}
 {% set image_srcset_value = image_srcset(block, "image", [480, 800, 1200], w=1200) %}
+{% set image_box = image_size(block, "image", w=1200) %}
 {% set reverse = flag(block.content.reverseLayout) %}
 {% set has_bg = flag(block.content.hasBackground) %}
 {% set section_style = color_style([["background-color", block.content.bg], ["color", block.content.textColor]]) if has_bg else "" %}
@@ -51,6 +52,7 @@
                         srcset="{{ image_srcset_value }}"
                         sizes="(min-width: 768px) 50vw, 100vw"
                         alt="{{ image_alt(block, "image") }}"
+                        {% if image_box %}width="{{ image_box.width }}" height="{{ image_box.height }}"{% endif %}
                         {% if block_index == 1 %}fetchpriority="high"{% else %}loading="lazy"{% endif %}
                         class="w-full object-cover{% if ratio_class %} {{ ratio_class }}{% endif %} {{ radius_class }}"
                     />

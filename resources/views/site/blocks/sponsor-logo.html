@@ -6,6 +6,7 @@
             src="{{ item.logo }}"
             {% if item.logo_srcset %}srcset="{{ item.logo_srcset }}" sizes="200px"{% endif %}
             alt="{{ item.alt }}"
+            {% if item.size %}width="{{ item.size.width }}" height="{{ item.size.height }}"{% endif %}
             loading="lazy"
             class="{{ img_class }}"
         />

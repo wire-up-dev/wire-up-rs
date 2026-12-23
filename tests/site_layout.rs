@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use app::localization;
 use app::models::behaviours::normalize_layout;
-use app::models::{HasSlugs, HasTranslations, Locale, Page, User};
+use app::models::{HasSlugs, HasTranslations, Locale, Media, Page, User};
 use app::services::menu_resolver::MenuResolver;
 use app::services::settings;
 use app::services::site_settings::SiteSettings;
@@ -184,6 +184,35 @@ async fn the_footer_renders_groups_social_links_and_credit(app: Application) {
         .assert_see_html("/images/socials/x-twitter-")
         .assert_see("Built by Acme")
         .assert_dont_see("javascript:alert");
+}
+
+#[laravel::test]
+async fn the_logo_states_its_size_in_the_header_and_footer(app: Application) {
+    page("Home", json!({})).await;
+    for (source, width, height) in [("media/logo.png", 1280u32, 640u32), ("media/logo-dark.png", 900, 300)] {
+        Media::factory()
+            .state(move |media, _| media.source(source).width(width).height(height))
+            .create()
+            .await
+            .unwrap();
+    }
+    configure(json!({
+        "theme_dark": "auto",
+        "logo_header": { "source": "media/logo.png" },
+        "logo_header_dark": { "source": "media/logo-dark.png" },
+        "logo_footer": { "source": "media/logo.png", "crop": {
+            "default": { "crop_x": 0, "crop_y": 0, "crop_w": 1280, "crop_h": 320 },
+        } },
+    }))
+    .await;
+
+    let html = app.get("/").await.text();
+    let header = html.split("<header").nth(1).unwrap().split("</header>").next().unwrap();
+    let footer = html.split("<footer").nth(1).unwrap().split("</footer>").next().unwrap();
+
+    assert!(header.contains(r#"width="640" height="320""#));
+    assert!(header.contains(r#"width="900" height="300""#));
+    assert!(footer.contains(r#"width="1280" height="320""#));
 }
 
 #[laravel::test]

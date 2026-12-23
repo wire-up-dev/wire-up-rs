@@ -9,7 +9,7 @@ use crate::models::{
     field_key, field_type, is_numeric, is_translatable,
 };
 use crate::services::block_html_sanitizer;
-use crate::services::media_urls::{image_url, media_image_srcset, media_image_url};
+use crate::services::media_urls::{image_url, media_image_size, media_image_srcset, media_image_url};
 use crate::services::record_field_text::{self, EMPTY, text_of};
 use crate::services::shop;
 use crate::services::site_settings::SiteSettings;
@@ -235,6 +235,7 @@ async fn field_view(
                 "sidebar": sidebar,
                 "src": media_image_url(&photo, if sidebar { 900 } else { 1600 }),
                 "srcset": media_image_srcset(&photo, if sidebar { &[480, 900] } else { &[480, 800, 1200, 1600] }),
+                "size": media_image_size(&photo, if sidebar { 900 } else { 1600 }),
                 "sizes": if sidebar { "(min-width: 1024px) 33vw, 100vw" } else { "(min-width: 1024px) 66vw, 100vw" },
                 "alt": match &photo.media.alt_text {
                     Some(alt) => alt.clone(),

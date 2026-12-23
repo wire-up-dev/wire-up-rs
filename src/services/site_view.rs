@@ -5,9 +5,12 @@ use serde_json::Value;
 
 use crate::localization;
 use crate::models::behaviours::PageLayout;
+use crate::models::{ImageRequest, Media};
+use crate::services::image_service::parse_crop;
+use crate::services::media_urls::ImageSize;
 use crate::services::menu_resolver::{MenuForDisplay, MenuItem, MenuResolver};
 use crate::services::shop;
-use crate::services::site_settings::{MenuGroup, SiteSettings, group_menu_items};
+use crate::services::site_settings::{MenuGroup, SiteSettings, SurfaceLogos, group_menu_items};
 use crate::services::theme_css::{self, ThemeHead};
 use crate::theme;
 
@@ -35,6 +38,8 @@ pub struct HeaderView {
     pub brand: String,
     pub logo: Option<String>,
     pub logo_dark: Option<String>,
+    pub logo_box: Option<ImageSize>,
+    pub logo_dark_box: Option<ImageSize>,
     pub show_mobile_menu: bool,
     pub languages: Vec<Language>,
     pub theme_toggle: bool,
@@ -69,6 +74,8 @@ pub struct FooterView {
     pub tagline: String,
     pub logo: Option<String>,
     pub logo_dark: Option<String>,
+    pub logo_box: Option<ImageSize>,
+    pub logo_dark_box: Option<ImageSize>,
     pub year: i16,
     pub consent_link: String,
     pub credit: String,
@@ -190,6 +197,7 @@ pub async fn header(
         .cloned()
         .collect();
     let logos = settings.logos_for_surface("logo_header", "header_bg");
+    let (logo_box, logo_dark_box) = logo_sizes(&logos).await?;
     let cart = if shop::is_open(settings).await? {
         Some(CartLink {
             url: localization::url("/cart").await,
@@ -213,6 +221,8 @@ pub async fn header(
         links,
         buttons,
         brand: settings.brand_name(),
+        logo_box,
+        logo_dark_box,
         logo: logos.light.map(|logo| logo.url()),
         logo_dark: logos.dark.map(|logo| logo.url()),
         languages: languages(language_urls, request).await,
@@ -221,12 +231,42 @@ pub async fn header(
     })
 }
 
+async fn logo_sizes(logos: &SurfaceLogos) -> laravel::Result<(Option<ImageSize>, Option<ImageSize>)> {
+    let sources: Vec<String> = [&logos.light, &logos.dark]
+        .into_iter()
+        .flatten()
+        .map(|logo| logo.source.clone())
+        .collect();
+    if sources.is_empty() {
+        return Ok((None, None));
+    }
+
+    let media = Media::query().filter(Media::source.is_in(sources)).get().await?;
+    let size = |logo: &Option<ImageRequest>| {
+        let logo = logo.as_ref()?;
+        let option = |name: &str| logo.options.split(',').find_map(|option| option.strip_prefix(name));
+        let crop = option("crop=")
+            .and_then(parse_crop)
+            .map(|crop| (crop.width, crop.height));
+        let height = option("h=").and_then(|height| height.parse().ok());
+
+        media
+            .iter()
+            .find(|media| media.source == logo.source)
+            .and_then(ImageSize::of)
+            .map(|size| size.shown(crop, None, height))
+    };
+
+    Ok((size(&logos.light), size(&logos.dark)))
+}
+
 pub async fn footer(settings: &SiteSettings, request: &CurrentRequest) -> laravel::Result<FooterView> {
     let mut items = MenuResolver::new(settings, request.signed_in).menu("footer").await?;
     mark(&mut items, request);
     let groups = groups(&items);
     let variant = settings.social_icon_variant();
     let logos = settings.logos_for_surface("logo_footer", "footer_bg");
+    let (logo_box, logo_dark_box) = logo_sizes(&logos).await?;
     let credit_url = setting_string(settings, "footer_credit_url", "").trim().to_owned();
     let lower_credit_url = credit_url.to_lowercase();
 
@@ -254,6 +294,8 @@ pub async fn footer(settings: &SiteSettings, request: &CurrentRequest) -> larave
             .collect(),
         brand: settings.brand_name(),
         tagline: settings.description(),
+        logo_box,
+        logo_dark_box,
         logo: logos.light.map(|logo| logo.url()),
         logo_dark: logos.dark.map(|logo| logo.url()),
         year: laravel::now().year(),

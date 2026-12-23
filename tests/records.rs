@@ -84,7 +84,7 @@ fn input(block_type: &str, content: Value) -> BlockInput {
 async fn attach_image(record: &Record, role: &str, source: &str) {
     let source = source.to_owned();
     let media = Media::factory()
-        .state(move |media, _| media.source(source.clone()).width(2000u32))
+        .state(move |media, _| media.source(source.clone()).width(2000u32).height(1000u32))
         .create()
         .await
         .unwrap();
@@ -244,6 +244,7 @@ async fn a_record_page_renders_its_fields_in_main_and_sidebar(app: Application) 
     assert!(html.contains("Yes"));
     assert!(html.contains("12.50"));
     assert!(html.contains("/img/w=900,q=80,fm=webp/media/fair.jpg"));
+    assert!(html.contains(r#"width="900" height="450""#));
     assert!(html.contains("aspect-square max-w-xs"));
     assert!(!html.contains("hidden value"));
     assert!(html.contains(r#"<a href="/" class="hover:underline">Home</a>"#));

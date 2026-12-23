@@ -4,6 +4,7 @@ use laravel::view::minijinja::{Environment, Error};
 use super::{color, heading};
 use crate::models::behaviours::{ImageRequest, image_format_for, strip_tags};
 use crate::services::block_html_sanitizer;
+use crate::services::media_urls::ImageSize;
 use crate::services::menu_resolver::MENU_ICONS;
 use crate::services::site_settings::SOCIAL_PLATFORMS;
 use crate::services::text_slug;
@@ -15,6 +16,7 @@ pub fn register(env: &mut Environment<'static>) {
     env.add_function("items", items);
     env.add_function("image_url", image_url);
     env.add_function("image_srcset", image_srcset);
+    env.add_function("image_size", image_size);
     env.add_function("image_alt", image_alt);
     env.add_function("is_video", is_video);
     env.add_function("poster_url", poster_url);
@@ -345,6 +347,29 @@ fn image_srcset(block: Value, path: String, widths: Vec<i64>, options: Kwargs) -
         },
         max_width,
     )))
+}
+
+fn image_size(block: Value, path: String, options: Kwargs) -> Result<Value, Error> {
+    let params = ImageParams::from(&options)?;
+    options.assert_all_used()?;
+    let image = lookup(&content(&block), &path).unwrap_or_default();
+    let number = |value: &Value, key: &str| lookup(value, key).map_or(0, |value| php_int(&value));
+    let stored = image_source(&image)
+        .and_then(|source| block.get_attr("sizes").ok()?.get_item(&Value::from(source)).ok())
+        .map(|size| (number(&size, "width"), number(&size, "height")));
+
+    Ok(match stored {
+        Some((width, height)) if width > 0 && height > 0 => {
+            let crop = |key: &str| number(&image, &format!("crop.{}.{key}", params.crop));
+            let size = ImageSize {
+                width: u32::try_from(width).unwrap_or(u32::MAX),
+                height: u32::try_from(height).unwrap_or(u32::MAX),
+            };
+
+            Value::from_serialize(size.shown(Some((crop("crop_w"), crop("crop_h"))), params.width, params.height))
+        }
+        _ => Value::from(()),
+    })
 }
 
 fn image_alt(block: Value, path: String) -> String {
