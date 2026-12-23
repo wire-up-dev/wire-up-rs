@@ -2,7 +2,7 @@
 
 Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the release workflow publishes it as the release's notes, and **Settings → Updates** shows the notes of every release newer than the installed one.
 
-## Unreleased
+## v0.2.0 — 2026-12-23
 
 - The page and record editors autosave. A few seconds after you stop typing, your changes are kept privately on the server, and they come back when you open the page again. The live version and shared drafts don't change until you save. If someone else saved in the meantime, you see their version first and can open yours.
 - Sites serve their Google fonts themselves. The fonts you choose in **Settings → Design** are copied to your server in the background, so pages load sooner and visitors' browsers no longer contact Google for them. Existing sites switch over the night after the update, imported sites as soon as the import finishes, and a font that can't be copied keeps loading from Google.
