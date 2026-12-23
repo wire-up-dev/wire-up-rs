@@ -5,6 +5,7 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 ## Unreleased
 
 - A page that opens with a Text + Image or Photo block loads that image right away, so the main image shows sooner.
+- A button that points to an unpublished page is hidden, as it already is in menus. Visitors who clicked it got a “Page not found” error.
 
 ## v0.2.2 — 2026-12-23
 

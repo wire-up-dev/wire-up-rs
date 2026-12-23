@@ -6,7 +6,7 @@ use serde_json::{Map, Value};
 
 use super::BlockType;
 use crate::localization;
-use crate::models::behaviours::HasBlocks;
+use crate::models::behaviours::{HasBlocks, HasPublishing};
 use crate::models::{Block, HasSlugs, Media, Page, Record};
 use crate::services::site_settings::{AUTH_LINK_PREFIX, SiteSettings};
 
@@ -245,7 +245,11 @@ async fn resolve_references(content: &Value, settings: &SiteSettings) -> laravel
         .collect();
 
     if !page_ids.is_empty() {
-        for page in Page::query().filter(Page::id.is_in(page_ids)).get().await? {
+        let live = Page::query()
+            .filter(Page::id.is_in(page_ids) & Page::published_in_locale(None).await?)
+            .get()
+            .await?;
+        for page in live {
             let slug = page.slug().await?;
             links.insert(page.id.to_string(), localization::url(&format!("/{slug}")).await);
         }

@@ -4,7 +4,7 @@ use app::blocks::template::{parse_video_url, srcset};
 use app::blocks::{BlockOwner, BlockType, SiteRequest, color, heading, page_content};
 use app::localization;
 use app::models::behaviours::{BlockInput, HasBlocks};
-use app::models::{HasSlugs, HasTranslations, Locale, Media, Page};
+use app::models::{ContentStatus, HasSlugs, HasTranslations, Locale, Media, Page};
 use app::services::settings;
 use laravel::model::update;
 use laravel::testing::prelude::*;
@@ -707,6 +707,37 @@ async fn a_photo_loads_right_away_only_in_the_first_block(app: Application) {
 #[laravel::test]
 async fn a_text_image_loads_right_away_only_in_the_first_block(app: Application) {
     assert_only_the_first_image_loads_right_away(&app, "text-image").await;
+}
+
+#[laravel::test]
+async fn buttons_to_pages_visitors_cannot_open_are_left_out(app: Application) {
+    let live = page("Live page").await;
+    let mut hidden = page("Hidden page").await;
+    update!(hidden {
+        status: ContentStatus::Draft
+    })
+    .await
+    .unwrap();
+    let button = |text: &str, id: i64| {
+        json!({
+            "id": text, "text": { "en": text }, "variant": "primary",
+            "link": { "type": "page", "value": id.to_string(), "newTab": false },
+        })
+    };
+
+    let html = render(
+        &app,
+        vec![input(
+            "buttons",
+            json!({ "items": [button("Open live", live.id), button("Open hidden", hidden.id)] }),
+        )],
+    )
+    .await;
+
+    assert!(html.contains(r#"href="/live-page""#));
+    assert!(html.contains("Open live"));
+    assert!(!html.contains("/hidden-page"));
+    assert!(!html.contains("Open hidden"));
 }
 
 #[laravel::test]
