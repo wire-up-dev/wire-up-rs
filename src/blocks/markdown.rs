@@ -177,7 +177,7 @@ impl BlockMarkdown<'_> {
             BlockType::Newsletter | BlockType::Booking => {
                 join([heading(&block, "heading", "##"), prose(&block, "intro")])
             }
-            BlockType::Breadcrumb | BlockType::Spacer | BlockType::RecordNav => String::new(),
+            BlockType::Breadcrumb | BlockType::Spacer | BlockType::RecordNav | BlockType::Linked => String::new(),
             BlockType::Divider => "---".to_owned(),
         })
     }

@@ -5,10 +5,11 @@ use serde_json::{Value, json};
 
 use crate::blocks::BlockType;
 use crate::localization;
-use crate::models::behaviours::{Content, HasBlocks, HasTranslations, block_plain_text, html_to_text};
+use crate::models::behaviours::{Content, HasPublishing, HasSeo, HasTranslations, block_plain_text, html_to_text};
 use crate::models::{Block, Page, Record, RecordType};
 use crate::services::admin_shell::Access;
 use crate::services::block_editor::with_defaults;
+use crate::services::linked_blocks;
 use crate::services::site_search_query::matching_search;
 
 const PER_GROUP: u64 = 6;
@@ -134,7 +135,7 @@ pub async fn viewable(access: &Access, kind: &str, id: i64) -> laravel::Result<O
     }
 }
 
-fn summary(block: &Block, locale: &str) -> String {
+pub fn summary(block: &Block, locale: &str) -> String {
     let content = block.content.clone().unwrap_or(Value::Null);
     let heading = content
         .get("heading")
@@ -150,33 +151,38 @@ fn summary(block: &Block, locale: &str) -> String {
     }
 }
 
-async fn listing<C: HasBlocks + HasTranslations>(owner: &C) -> laravel::Result<Value> {
+pub async fn title_of<C: HasTranslations>(owner: &C) -> laravel::Result<String> {
+    Ok(title_or_untitled(owner.translation("title").await?).await)
+}
+
+async fn listing<C: HasSeo + HasPublishing + HasTranslations>(access: &Access, owner: &C) -> laravel::Result<Value> {
     let locale = localization::current_locale();
-    let blocks: Vec<Value> = owner
-        .block_rows()
-        .await?
-        .iter()
-        .filter_map(|block| {
-            let block_type = BlockType::from_value(&block.r#type)?;
-            Some(json!({
+    let mut blocks = Vec::new();
+    for block in owner.block_rows().await? {
+        let Some(block) = linked_blocks::original_for(access, block).await? else {
+            continue;
+        };
+        if let Some(block_type) = BlockType::from_value(&block.r#type) {
+            blocks.push(json!({
                 "id": block.id,
                 "label": block_type.label(),
                 "icon": block_type.icon(),
-                "summary": summary(block, &locale),
-            }))
-        })
-        .collect();
+                "summary": summary(&block, &locale),
+            }));
+        }
+    }
 
     Ok(json!({
-        "title": title_or_untitled(owner.translation("title").await?).await,
+        "title": title_of(owner).await?,
+        "public": owner.is_live_in_locale(None).await? && !owner.is_members_only(),
         "blocks": blocks,
     }))
 }
 
-pub async fn blocks_of(source: &Source) -> laravel::Result<Value> {
+pub async fn blocks_of(access: &Access, source: &Source) -> laravel::Result<Value> {
     match source {
-        Source::Page(page) => listing(page).await,
-        Source::Record(record) => listing(record).await,
+        Source::Page(page) => listing(access, page).await,
+        Source::Record(record) => listing(access, record).await,
     }
 }
 
@@ -190,12 +196,15 @@ pub async fn copyable(access: &Access, block_id: i64) -> laravel::Result<Option<
         "record"
     };
 
-    if viewable(access, kind, block.blockable_id).await?.is_none() || BlockType::from_value(&block.r#type).is_none() {
+    if viewable(access, kind, block.blockable_id).await?.is_none()
+        || matches!(BlockType::from_value(&block.r#type), None | Some(BlockType::Linked))
+    {
         return Ok(None);
     }
 
     Ok(Some(json!({
         "type": block.r#type,
-        "content": with_defaults(&block.r#type, &block.content.unwrap_or(Value::Null)),
+        "content": with_defaults(&block.r#type, block.content.as_ref().unwrap_or(&Value::Null)),
+        "original": linked_blocks::original_json(access, &block).await?,
     })))
 }

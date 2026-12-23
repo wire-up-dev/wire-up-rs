@@ -45,7 +45,7 @@ import { UNSAVED_CHANGES, warnWhenDirty } from '@/lib/dirty';
 import type { SavedDraft } from '@/lib/drafts';
 import { postJson } from '@/lib/http';
 import { layoutPayload, mediaPayload, ogImageCrops, type LocalizedMedia } from '@/lib/media';
-import type { BlockTypeOption, EditorBlock } from '@/lib/blocks';
+import type { BlockTypeOption, EditorBlock, LinkedBlocks } from '@/lib/blocks';
 import { relativeTime } from '@/lib/time';
 import { toast } from '@/lib/toast';
 
@@ -76,6 +76,7 @@ const props = defineProps<{
     restored_from: string | null;
     block_types: BlockTypeOption[];
     block_options: BlockOptions;
+    linked_blocks: LinkedBlocks;
     draft_links: Record<string, string>;
     draft_days: number;
     locale: string;
@@ -332,6 +333,7 @@ function restoreRevision(id: number): void {
                             :locale="locale"
                             :multi-locale="multiLocale"
                             :options="block_options"
+                            :linked-blocks="linked_blocks"
                             :errors="form.errors"
                             @switch-locale="switchLocale"
                             exclude-type="page"

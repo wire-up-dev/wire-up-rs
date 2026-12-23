@@ -8,12 +8,14 @@ use serde_json::{Value, json};
 
 use crate::http::handlers::content_list::{
     category_options, counted, list_statuses, locale_options, slugs, sort_direction, status_filter, statuses, titles,
+    with_kept_copies,
 };
 use crate::http::handlers::site;
 use crate::http::handlers::users::{authorize, toast};
 use crate::localization;
 use crate::models::behaviours::{HasBlocks, HasPublishing, HasRevisions, HasSlugs, HasTranslations, PublishingStatus};
 use crate::models::{ContentStatus, Page, User};
+use crate::services::admin_shell::Access;
 use crate::services::autosave::{self, CHANGES_DISCARDED};
 use crate::services::block_editor;
 use crate::services::content_actions::{self, status_json};
@@ -23,7 +25,7 @@ use crate::services::editor_media::{self, MediaRole};
 use crate::services::previews::{self, PageDraft};
 use crate::services::role_presets::DEVELOPER;
 use crate::services::site_settings::SiteSettings;
-use crate::services::{redirects, revision_history};
+use crate::services::{linked_blocks, redirects, revision_history};
 
 pub const PER_PAGE: u64 = 20;
 pub const HOME_PAGE_KEPT: &str = "The homepage can’t be deleted. Choose another homepage in Settings → General first.";
@@ -223,6 +225,7 @@ pub async fn edit(
                 "updated_at": page.updated_at.to_string(),
             }),
             form => form,
+            linked_blocks => linked_blocks::for_editor(&Access::of(&editor).await?, &blocks).await?,
             blocks => blocks,
             can_draft => can_draft,
             draft => match &draft {
@@ -286,6 +289,7 @@ async fn check(page: &Page, form: &ContentForm, editor: &User, saving: Saving) -
         page,
         form,
         &EditorRules {
+            access: &Access::of(editor).await?,
             base_path: "",
             schedule_message: "Choose a date to schedule this page.",
             can_create_categories: editor.may("categories.create").await?,
@@ -435,7 +439,10 @@ pub async fn preview(
         title: text(&form.title),
         description: text(&form.description),
         layout: content_editor::layout(&page, form.layout.as_ref(), editor.may(DEVELOPER).await?).await?,
-        blocks: previews::draft_blocks(form.blocks.as_deref().unwrap_or_default()).await?,
+        blocks: previews::draft_blocks(
+            &linked_blocks::visible(&Access::of(&editor).await?, form.blocks.as_deref().unwrap_or_default()).await?,
+        )
+        .await?,
         locale,
     };
     let token = previews::store_page_draft(&draft, editor.id).await?;
@@ -485,9 +492,11 @@ pub async fn destroy(auth: Auth<User>, Params(id): Params<i64>) -> laravel::Resu
         return Ok(Redirect::back().with("toast", toast(localization::t(HOME_PAGE_KEPT).await, "danger", None)));
     }
 
+    let copies = linked_blocks::places_keeping_copies::<Page>(&[page.id]).await?;
     content_actions::delete(page).await?;
+    let text = with_kept_copies(localization::t(PAGE_DELETED).await, copies).await;
 
-    Ok(Redirect::back().with("toast", toast(localization::t(PAGE_DELETED).await, "success", None)))
+    Ok(Redirect::back().with("toast", toast(text, "success", None)))
 }
 
 pub async fn bulk(auth: Auth<User>, form: ValidRequest<BulkAction>) -> laravel::Result<Redirect> {
@@ -576,6 +585,8 @@ pub async fn bulk(auth: Auth<User>, form: ValidRequest<BulkAction>) -> laravel::
             let home = SiteSettings::current().await?.configured_home_page_id();
             let (kept, deletable): (Vec<Page>, Vec<Page>) = pages.into_iter().partition(|page| Some(page.id) == home);
             let count = deletable.len();
+            let deleted: Vec<i64> = deletable.iter().map(|page| page.id).collect();
+            let copies = linked_blocks::places_keeping_copies::<Page>(&deleted).await?;
             for page in deletable {
                 content_actions::delete(page).await?;
             }
@@ -587,6 +598,7 @@ pub async fn bulk(auth: Auth<User>, form: ValidRequest<BulkAction>) -> laravel::
                 "",
             )
             .await;
+            let message = with_kept_copies(message, copies).await;
             if kept.is_empty() {
                 (message, "success")
             } else {

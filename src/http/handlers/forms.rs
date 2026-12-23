@@ -10,12 +10,12 @@ use serde_json::{Value, json};
 use crate::blocks::BlockType;
 use crate::jobs::SubscribeToNewsletter;
 use crate::localization;
+use crate::models::Submission;
 use crate::models::behaviours::truthy;
-use crate::models::{Block, Submission};
 use crate::services::site_forms::{self, FormField, MAX_ATTEMPTS};
 use crate::services::site_settings::SiteSettings;
 use crate::services::submissions::{self, NewSubmission};
-use crate::services::{newsletter, turnstile};
+use crate::services::{linked_blocks, newsletter, turnstile};
 
 pub const SENT: &str = "form_sent";
 pub const NOT_SENT: &str = "Sorry, your message could not be sent. Please try again.";
@@ -71,7 +71,9 @@ impl Context<'_> {
 }
 
 pub async fn submit(Params(block_id): Params<i64>, request: Request) -> laravel::Result<Redirect> {
-    let block = Block::find(block_id).await?.ok_or_else(|| laravel::abort(404))?;
+    let block = linked_blocks::find(block_id)
+        .await?
+        .ok_or_else(|| laravel::abort(404))?;
     let block_type = BlockType::from_value(&block.r#type);
     if !matches!(block_type, Some(BlockType::ContactForm | BlockType::Newsletter)) {
         return Err(laravel::abort(404));

@@ -121,7 +121,7 @@ async fn the_editor_loads_blocks_with_their_defaults(app: Application) {
     let inertia = response.assert_inertia();
     inertia
         .has_count("blocks", 1)
-        .has_count("block_types", 27)
+        .has_count("block_types", 28)
         .equals("blocks.0.type", "stats")
         .equals("blocks.0.content.heading.en", "Numbers")
         .equals("blocks.0.content.columns", 4)

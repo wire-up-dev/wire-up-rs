@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 
 use crate::http::handlers::content_list::{
     category_options, counted, list_statuses, locale_options, slugs, sort_direction, status_filter, statuses, titles,
+    with_kept_copies,
 };
 use crate::http::handlers::pages::{BulkAction, NewPage, PER_PAGE, draft_toast};
 use crate::http::handlers::site;
@@ -24,6 +25,7 @@ use crate::models::behaviours::{
 use crate::models::{
     ContentStatus, Field, FieldType, Record, RecordType, User, field_key, field_type, is_translatable,
 };
+use crate::services::admin_shell::Access;
 use crate::services::autosave::{self, CHANGES_DISCARDED};
 use crate::services::content_actions::{self, status_json};
 use crate::services::content_drafts::{self, DRAFT_DISCARDED, DraftInput, NOT_PUBLISHED};
@@ -33,7 +35,7 @@ use crate::services::previews::{self, RecordDraft};
 use crate::services::role_presets::DEVELOPER;
 use crate::services::site_search_query::matching_search;
 use crate::services::site_settings::SiteSettings;
-use crate::services::{block_editor, editor_media, record_editor, redirects, revision_history};
+use crate::services::{block_editor, editor_media, linked_blocks, record_editor, redirects, revision_history};
 use crate::services::{csv_export, record_field_text};
 
 #[laravel::query]
@@ -382,6 +384,7 @@ pub async fn edit(
             }),
             fields => record_editor::editor_fields(&record_type).await?,
             form => form,
+            linked_blocks => linked_blocks::for_editor(&Access::of(&editor).await?, &blocks).await?,
             blocks => blocks,
             can_draft => can_draft,
             draft => match &draft {
@@ -456,6 +459,7 @@ async fn check(
         record,
         form,
         &EditorRules {
+            access: &Access::of(editor).await?,
             base_path: &record_type.slug_prefix,
             schedule_message: "Choose a date to schedule this record.",
             can_create_categories: editor.may("categories.create").await?,
@@ -633,7 +637,10 @@ pub async fn preview(
         layout: content_editor::layout(&record, form.layout.as_ref(), editor.may(DEVELOPER).await?).await?,
         data: Value::Object(data),
         media: Some(editor_media::merged_rows(stored, &media)),
-        blocks: previews::draft_blocks(form.blocks.as_deref().unwrap_or_default()).await?,
+        blocks: previews::draft_blocks(
+            &linked_blocks::visible(&Access::of(&editor).await?, form.blocks.as_deref().unwrap_or_default()).await?,
+        )
+        .await?,
         locale,
     };
     let token = previews::store_record_draft(&draft, editor.id).await?;
@@ -688,6 +695,7 @@ pub async fn destroy(auth: Auth<User>, Params((key, id)): Params<(String, i64)>)
     let record_type = record_type(&key).await?;
     authorize(&auth, &ability(&record_type, "delete")).await?;
     let record = record_of(&record_type, id).await?;
+    let copies = linked_blocks::places_keeping_copies::<Record>(&[record.id]).await?;
     content_actions::delete(record).await?;
 
     let text = localization::t_with(
@@ -695,6 +703,7 @@ pub async fn destroy(auth: Auth<User>, Params((key, id)): Params<(String, i64)>)
         &[("name", &record_type.display_name().await?)],
     )
     .await;
+    let text = with_kept_copies(text, copies).await;
 
     Ok(Redirect::back().with("toast", toast(text, "success", None)))
 }
@@ -781,17 +790,20 @@ pub async fn bulk(
         }
         "delete" => {
             let count = records.len();
+            let deleted: Vec<i64> = records.iter().map(|record| record.id).collect();
+            let copies = linked_blocks::places_keeping_copies::<Record>(&deleted).await?;
             for record in records {
                 content_actions::delete(record).await?;
             }
-            counted(
+            let message = counted(
                 count,
                 "No items deleted.",
                 ":count item deleted.",
                 ":count items deleted.",
                 "",
             )
-            .await
+            .await;
+            with_kept_copies(message, copies).await
         }
         _ => return Err(laravel::abort(422)),
     };

@@ -5,7 +5,7 @@ use serde_json::{Map, Value};
 
 use crate::models::Block;
 use crate::models::behaviours::Content;
-use crate::services::block_html_sanitizer;
+use crate::services::{block_html_sanitizer, linked_blocks};
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct BlockInput {
@@ -58,10 +58,10 @@ pub trait HasBlocks: Content {
         async move {
             let kept = blocks.iter().filter_map(|block| block.id).collect::<Vec<_>>();
 
-            Block::query()
-                .filter(self.block_owner() & Block::id.is_not_in(kept))
-                .delete()
-                .await?;
+            let removed = self.block_owner() & Block::id.is_not_in(kept);
+            let removed_ids: Vec<i64> = Block::query().filter(removed.clone()).pluck(Block::id).await?;
+            linked_blocks::keep_copies(&removed_ids).await?;
+            Block::query().filter(removed).delete().await?;
 
             for (position, block) in blocks.iter().enumerate() {
                 let position = u32::try_from(position).unwrap_or(u32::MAX);
@@ -103,6 +103,11 @@ pub trait HasBlocks: Content {
     }
 
     fn delete_blocks(&self) -> impl Future<Output = laravel::Result<u64>> + Send {
-        Block::query().filter(self.block_owner()).delete()
+        async move {
+            let ids: Vec<i64> = Block::query().filter(self.block_owner()).pluck(Block::id).await?;
+            linked_blocks::keep_copies(&ids).await?;
+
+            Block::query().filter(self.block_owner()).delete().await
+        }
     }
 }

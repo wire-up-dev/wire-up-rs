@@ -8,6 +8,7 @@ use super::BlockType;
 use crate::localization;
 use crate::models::behaviours::{HasBlocks, HasPublishing};
 use crate::models::{Block, HasSlugs, Media, Page, Record};
+use crate::services::linked_blocks;
 use crate::services::media_urls::ImageSize;
 use crate::services::site_settings::{AUTH_LINK_PREFIX, SiteSettings};
 
@@ -147,6 +148,7 @@ pub async fn page_content_from(
     rows: Vec<BlockRow>,
     request: &SiteRequest,
 ) -> laravel::Result<PageContent> {
+    let rows = linked_blocks::resolved(rows).await?;
     let settings = SiteSettings::current().await?;
     let spacing = spacing(&settings.block_spacing());
     let space_top = settings.block_space_top();

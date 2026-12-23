@@ -32,6 +32,7 @@ pub mod html_markdown;
 pub mod image_service;
 pub mod impersonation;
 pub mod invitations;
+pub mod linked_blocks;
 pub mod lucide;
 pub mod mail_frame;
 pub mod mailer;

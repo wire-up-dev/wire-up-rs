@@ -157,3 +157,16 @@ pub async fn counted(count: usize, none: &str, one: &str, many: &str, category: 
         .replace(":count", &count.to_string())
         .replace(":category", category)
 }
+
+pub async fn with_kept_copies(message: String, copies: usize) -> String {
+    let kept = counted(
+        copies,
+        "",
+        ":count page keeps a copy of a linked block.",
+        ":count pages keep a copy of a linked block.",
+        "",
+    )
+    .await;
+
+    format!("{message} {kept}").trim().to_owned()
+}

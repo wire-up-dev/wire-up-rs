@@ -37,6 +37,7 @@ mod images;
 mod impersonation;
 mod inbox;
 mod install;
+mod linked_blocks;
 mod localization;
 mod mail;
 mod mail_frame;

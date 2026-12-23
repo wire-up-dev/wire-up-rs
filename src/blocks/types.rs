@@ -32,10 +32,11 @@ pub enum BlockType {
     RecordNav,
     Spacer,
     Divider,
+    Linked,
 }
 
 impl BlockType {
-    pub const ALL: [Self; 27] = [
+    pub const ALL: [Self; 28] = [
         Self::Hero,
         Self::TextImage,
         Self::Location,
@@ -63,6 +64,7 @@ impl BlockType {
         Self::RecordNav,
         Self::Spacer,
         Self::Divider,
+        Self::Linked,
     ];
 
     pub fn from_value(value: &str) -> Option<Self> {
@@ -109,6 +111,7 @@ impl BlockType {
             Self::RecordNav => "record-nav",
             Self::Spacer => "spacer",
             Self::Divider => "divider",
+            Self::Linked => "linked",
         }
     }
 
@@ -141,6 +144,7 @@ impl BlockType {
             Self::RecordNav => "Previous / Next",
             Self::Spacer => "Spacer",
             Self::Divider => "Divider",
+            Self::Linked => "Linked block",
         }
     }
 
@@ -172,6 +176,7 @@ impl BlockType {
             Self::Breadcrumb => "chevron-right",
             Self::Spacer => "arrows-up-down",
             Self::Divider => "minus",
+            Self::Linked => "link",
             Self::RecordNav => "arrows-right-left",
         }
     }
@@ -223,6 +228,7 @@ impl BlockType {
             }
             Self::Spacer => "Adjustable vertical spacing between blocks.",
             Self::Divider => "A horizontal divider line, in your chosen thickness, style and colour.",
+            Self::Linked => "Shows a block from another page. Editing the original changes it everywhere.",
         }
     }
 
@@ -568,6 +574,7 @@ impl BlockType {
                 "hasBackground": false,
             }),
             Self::Spacer => json!({ "size": "medium" }),
+            Self::Linked => json!({ "block": null }),
             Self::Divider => json!({ "size": "medium", "style": "solid", "color": "", "width": "normal" }),
         }
     }

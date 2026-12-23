@@ -37,7 +37,7 @@ pub async fn show(auth: Auth<User>, Params((kind, id)): Params<(String, i64)>) -
         .await?
         .ok_or_else(|| laravel::abort(404))?;
 
-    Ok(Json(block_sources::blocks_of(&source).await?))
+    Ok(Json(block_sources::blocks_of(&access, &source).await?))
 }
 
 pub async fn copy(auth: Auth<User>, Params(id): Params<i64>) -> laravel::Result<Json<Value>> {

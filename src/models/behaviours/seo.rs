@@ -2,8 +2,10 @@ use laravel::db::Builder;
 use laravel::str::Str;
 use serde_json::Value;
 
+use crate::blocks::BlockRow;
 use crate::localization;
 use crate::models::behaviours::{HasBlocks, truthy};
+use crate::services::linked_blocks;
 
 pub fn excerpt(text: &str, chars: usize) -> String {
     text.limit_with(chars, "").trim().to_owned()
@@ -119,7 +121,8 @@ pub trait HasSeo: HasBlocks {
             let locale = locale.map_or_else(localization::current_locale, str::to_owned);
             let mut parts = vec![self.lead_text(&locale)];
 
-            for block in self.block_rows().await? {
+            let rows = self.block_rows().await?.into_iter().map(BlockRow::from).collect();
+            for block in linked_blocks::resolved(rows).await? {
                 if let Some(content) = &block.content {
                     parts.push(block_plain_text(content, &locale));
                 }

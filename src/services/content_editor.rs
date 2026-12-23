@@ -11,9 +11,10 @@ use crate::models::behaviours::{
     RESERVED_PAGE_SLUGS, TranslatedTexts, normalize_layout, truthy,
 };
 use crate::models::{Category, Slug};
+use crate::services::admin_shell::Access;
 use crate::services::site_settings::SiteSettings;
 use crate::services::structured_data;
-use crate::services::{block_editor, categories, editor_media};
+use crate::services::{block_editor, categories, editor_media, linked_blocks};
 
 pub const CHANGED_ELSEWHERE: &str = "This was changed after you opened it. Reload to see the latest version.";
 const CUSTOM_CSS_MAX: usize = 50_000;
@@ -78,6 +79,7 @@ pub enum Saving {
 }
 
 pub struct EditorRules<'a> {
+    pub access: &'a Access,
     pub base_path: &'a str,
     pub schedule_message: &'a str,
     pub can_create_categories: bool,
@@ -385,7 +387,10 @@ pub async fn check_with<C: HasSlugs + HasPublishing>(
     check_layout(&mut errors, form.layout.as_ref(), rules.developer).await;
 
     let blocks = match &form.blocks {
-        Some(blocks) => Some(block_editor::check_blocks(&mut errors, blocks).await?),
+        Some(blocks) => {
+            linked_blocks::check(&mut errors, rules.access, blocks).await?;
+            Some(block_editor::check_blocks(&mut errors, blocks).await?)
+        }
         None => None,
     };
 

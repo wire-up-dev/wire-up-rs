@@ -8,6 +8,25 @@ export interface EditorBlock {
     content: BlockContent;
 }
 
+export interface LinkedOriginal {
+    label: string;
+    summary: string;
+    page: string;
+    edit_url: string | null;
+    can_copy: boolean;
+}
+
+export interface LinkedBlocks {
+    originals: Record<string, LinkedOriginal>;
+    places: Record<string, string[]>;
+}
+
+export interface CopiedBlock {
+    type: string;
+    content: BlockContent;
+    original: LinkedOriginal;
+}
+
 export interface BlockTypeOption {
     value: string;
     label: string;

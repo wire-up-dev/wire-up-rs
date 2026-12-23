@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue';
 import { Button, Heading, Icon, Input, Text } from '@/components/ui';
-import { blockIcon, type BlockContent } from '@/lib/blocks';
+import { blockIcon, type CopiedBlock, type LinkedOriginal } from '@/lib/blocks';
 
 interface SourceItem {
     type: string;
@@ -22,11 +22,14 @@ const props = defineProps<{
     excludeId: number;
 }>();
 
-const emit = defineEmits<{ copy: [block: { type: string; content: BlockContent }] }>();
+const emit = defineEmits<{
+    copy: [block: CopiedBlock];
+    link: [id: number, original: LinkedOriginal];
+}>();
 
 const search = ref('');
 const groups = ref<{ heading: string; items: SourceItem[] }[]>([]);
-const source = ref<{ title: string; blocks: SourceBlock[] } | null>(null);
+const source = ref<{ title: string; public: boolean; blocks: SourceBlock[] } | null>(null);
 const loading = ref(false);
 
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -57,6 +60,10 @@ async function copy(block: SourceBlock): Promise<void> {
     emit('copy', await json(`/admin/blocks/${block.id}`));
 }
 
+async function link(block: SourceBlock): Promise<void> {
+    emit('link', block.id, (await json<CopiedBlock>(`/admin/blocks/${block.id}`)).original);
+}
+
 function back(): void {
     source.value = null;
 }
@@ -78,6 +85,9 @@ defineExpose({ back });
                 <Button type="button" size="sm" variant="ghost" icon="arrow-left" aria-label="Back" @click="back" />
                 <Heading>{{ source.title }}</Heading>
             </div>
+            <Text v-if="!source.public"
+                >Visitors can’t open this page, but a block you link will still show where you add it.</Text
+            >
             <div class="grid gap-2">
                 <div
                     v-for="block in source.blocks"
@@ -90,6 +100,7 @@ defineExpose({ back });
                         <Text v-if="block.summary" size="sm" class="truncate">{{ block.summary }}</Text>
                     </div>
                     <Button type="button" size="sm" icon="document-duplicate" @click="copy(block)">Copy here</Button>
+                    <Button type="button" size="sm" icon="link" @click="link(block)">Link here</Button>
                 </div>
                 <Text v-if="source.blocks.length === 0">This page has no blocks.</Text>
             </div>

@@ -29,7 +29,10 @@ import {
     newBlockId,
     type BlockContent,
     type BlockTypeOption,
+    type CopiedBlock,
     type EditorBlock,
+    type LinkedBlocks,
+    type LinkedOriginal,
 } from '@/lib/blocks';
 import { toast } from '@/lib/toast';
 
@@ -41,6 +44,7 @@ const props = defineProps<{
     errors: Partial<Record<string, string>>;
     excludeType: string;
     excludeId: number;
+    linkedBlocks: LinkedBlocks;
 }>();
 
 defineEmits<{ switchLocale: [] }>();
@@ -59,11 +63,15 @@ const searchInput = ref<HTMLElement | null>(null);
 
 const types = computed(() => new Map(props.blockTypes.map((type) => [type.value, type])));
 
+const justLinked = reactive<Record<string, LinkedOriginal>>({});
+
 const matchingTypes = computed(() => {
     const needle = search.value.trim().toLowerCase();
 
     return props.blockTypes.filter(
-        (type) => needle === '' || `${type.label} ${type.description}`.toLowerCase().includes(needle),
+        (type) =>
+            type.value !== 'linked' &&
+            (needle === '' || `${type.label} ${type.description}`.toLowerCase().includes(needle)),
     );
 });
 
@@ -91,6 +99,49 @@ function key(block: EditorBlock): string {
 
 function label(block: EditorBlock): string {
     return types.value.get(block.type)?.label ?? block.type;
+}
+
+function original(block: EditorBlock): LinkedOriginal | undefined {
+    const id = String(block.content.block);
+
+    return props.linkedBlocks.originals[id] ?? justLinked[id];
+}
+
+function title(block: EditorBlock): string {
+    if (block.type !== 'linked') {
+        return blockTitle(block, props.locale, label(block));
+    }
+
+    const source = original(block);
+
+    return source?.summary || source?.label || label(block);
+}
+
+function places(block: EditorBlock): string[] {
+    return props.linkedBlocks.places[key(block)] ?? [];
+}
+
+function link(id: number, source: LinkedOriginal): void {
+    justLinked[String(id)] = source;
+    insert('linked', { block: id, anchor: '' });
+}
+
+async function unlink(block: EditorBlock): Promise<void> {
+    const response = await fetch(`/admin/blocks/${String(block.content.block)}`, {
+        headers: { Accept: 'application/json' },
+    });
+
+    if (!response.ok) {
+        toast({ text: 'The block couldn’t be copied. Try again.', variant: 'danger' });
+
+        return;
+    }
+
+    const copied = (await response.json()) as CopiedBlock;
+    const anchor = block.content.anchor;
+
+    block.type = copied.type;
+    block.content = { ...duplicatedContent(copied.content), anchor };
 }
 
 function toggle(block: EditorBlock): void {
@@ -136,7 +187,11 @@ function addBlock(type: BlockTypeOption): void {
 
 function duplicate(block: EditorBlock): void {
     const index = blocks.value.indexOf(block);
-    const copy: EditorBlock = { id: newBlockId(), type: block.type, content: duplicatedContent(block.content) };
+    const copy: EditorBlock = {
+        id: newBlockId(),
+        type: block.type,
+        content: duplicatedContent(block.content),
+    };
     const next = [...blocks.value];
 
     next.splice(index + 1, 0, copy);
@@ -148,7 +203,7 @@ function remove(block: EditorBlock): void {
     blocks.value = blocks.value.filter((candidate) => candidate !== block);
 
     toast({
-        text: `${blockTitle(block, props.locale, label(block))} removed.`,
+        text: `${title(block)} removed.`,
         duration: 6000,
         action: {
             label: 'Undo',
@@ -182,7 +237,13 @@ function error(index: number): string | undefined {
                     </div>
 
                     <button type="button" class="flex min-w-0 grow items-center gap-2 text-left" @click="toggle(block)">
-                        <Heading class="truncate">{{ blockTitle(block, locale, label(block)) }}</Heading>
+                        <Heading class="truncate">{{ title(block) }}</Heading>
+                        <Icon
+                            v-if="block.type === 'linked'"
+                            name="link"
+                            variant="micro"
+                            class="shrink-0 text-zinc-400"
+                        />
                     </button>
 
                     <div class="flex shrink-0 items-center gap-1">
@@ -226,6 +287,34 @@ function error(index: number): string | undefined {
                 </div>
 
                 <div v-if="open.has(key(block))" class="grid gap-6 p-4">
+                    <Text v-if="places(block).length" size="sm">Also shown on {{ places(block).join(', ') }}.</Text>
+
+                    <template v-if="block.type === 'linked'">
+                        <div v-if="original(block)" class="flex flex-wrap items-center justify-between gap-3">
+                            <Text>{{ original(block)?.label }} from {{ original(block)?.page }}</Text>
+                            <div class="flex items-center gap-2">
+                                <Button
+                                    v-if="original(block)?.edit_url"
+                                    :href="original(block)?.edit_url ?? undefined"
+                                    external
+                                    target="_blank"
+                                    size="sm"
+                                    icon="pencil-square"
+                                    >Edit original</Button
+                                >
+                                <Button
+                                    v-if="original(block)?.can_copy"
+                                    type="button"
+                                    size="sm"
+                                    variant="ghost"
+                                    @click="unlink(block)"
+                                    >Unlink</Button
+                                >
+                            </div>
+                        </div>
+                        <Text v-else>The original block was deleted. Remove this one.</Text>
+                    </template>
+
                     <component
                         :is="blockForms[block.type]"
                         v-if="blockForms[block.type] && types.get(block.type)"
@@ -293,6 +382,7 @@ function error(index: number): string | undefined {
                             :exclude-type="excludeType"
                             :exclude-id="excludeId"
                             @copy="(source) => insert(source.type, duplicatedContent(source.content))"
+                            @link="link"
                         />
                     </div>
                 </TabPanel>

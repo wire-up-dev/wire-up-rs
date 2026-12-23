@@ -20,6 +20,7 @@ use crate::services::booking_calendar;
 use crate::services::booking_picker::{self, MonthRequest};
 use crate::services::bookings;
 use crate::services::impersonation;
+use crate::services::linked_blocks;
 use crate::services::orders;
 use crate::services::site_forms;
 use crate::services::site_settings::SiteSettings;
@@ -72,7 +73,7 @@ async fn refuse(field: &str, message: &str) -> laravel::Error {
 }
 
 async fn booking_block(block_id: i64) -> laravel::Result<Block> {
-    Block::find(block_id)
+    linked_blocks::find(block_id)
         .await?
         .filter(|block| BlockType::from_value(&block.r#type) == Some(BlockType::Booking))
         .ok_or_else(|| laravel::abort(404))

@@ -166,8 +166,8 @@ fn srcsets_stop_at_the_image_width() {
 
 #[laravel::test]
 fn block_types_describe_themselves() {
-    assert_eq!(BlockType::ALL.len(), 27);
-    assert_eq!(BlockType::values().len(), 27);
+    assert_eq!(BlockType::ALL.len(), 28);
+    assert_eq!(BlockType::values().len(), 28);
     assert_eq!(
         BlockType::sorted().first().map(|block| block.label()),
         Some("Accordion")
