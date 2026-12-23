@@ -9,6 +9,7 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - **Settings → Design** says when Google Fonts has no font with the custom name you entered.
 - The admin loads its own font from your site instead of Bunny Fonts.
 - Expired cache entries, such as old previews, are deleted every night.
+- The Rust and JavaScript packages are updated to their latest versions.
 
 ## v0.1.3 — 2026-12-22
 
