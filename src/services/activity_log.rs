@@ -63,6 +63,8 @@ activity_events! {
     RecordUnpublished => "record.unpublished", "Unpublished record";
     RecordDuplicated => "record.duplicated", "Duplicated record";
     RecordDeleted => "record.deleted", "Deleted record";
+    RecordRestored => "record.restored", "Restored record";
+    RecordPurged => "record.purged", "Deleted record for good";
     RecordDraftSaved => "record.draft_saved", "Saved record draft";
     RecordDraftDiscarded => "record.draft_discarded", "Discarded record draft";
     RecordTypeCreated => "record_type.created", "Created content type";

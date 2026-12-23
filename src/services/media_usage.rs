@@ -6,8 +6,10 @@ use laravel::stream::TryStreamExt;
 
 use crate::blocks::BlockType;
 use crate::localization;
+use crate::models::behaviours::DELETED_SOURCE;
 use crate::models::{Block, HasTranslations, Media, Mediable, Page, Record, Revision, Setting};
 use crate::services::content_drafts::{self, UNPUBLISHED_CHANGES};
+use crate::services::deleted_records;
 
 const FILE_NAME_COLUMNS: [(&str, &str); 4] = [
     ("blocks", "content"),
@@ -51,11 +53,11 @@ pub async fn is_in_use(media: &Media) -> laravel::Result<bool> {
         || Page::query().filter(mentioning("metadata", &needle)).exists().await?
         || Record::query().filter(mentioning("metadata", &needle)).exists().await?
         || Setting::query().filter(mentioning("value", &needle)).exists().await?
-        || !drafts_with(media, content_drafts::all().await?).is_empty())
+        || !drafts_with(media, kept_versions().await?).is_empty())
 }
 
 pub async fn unused_ids() -> laravel::Result<Vec<i64>> {
-    let drafts = content_drafts::all().await?;
+    let drafts = kept_versions().await?;
     let mut attached: Vec<i64> = Mediable::query().pluck(Mediable::media_id).await?;
     attached.extend(drafts.iter().flat_map(draft_media_ids));
     let candidates = Media::query()
@@ -118,7 +120,12 @@ pub async fn labels(media: &Media) -> laravel::Result<Vec<String>> {
     }
 
     let unpublished = localization::t(UNPUBLISHED_CHANGES).await;
-    for draft in drafts_with(media, content_drafts::all().await?) {
+    let deleted = localization::t("Deleted").await;
+    for draft in drafts_with(media, kept_versions().await?) {
+        if draft.source == DELETED_SOURCE {
+            labels.push(format!("Record: {} — {deleted}", deleted_records::title(&draft)));
+            continue;
+        }
         let is_page = draft.revisionable_type == MorphType::of::<Page>();
         if let Some(owner) = parent_label(is_page, draft.revisionable_id).await? {
             labels.push(format!("{owner} — {unpublished}"));
@@ -133,6 +140,13 @@ pub async fn labels(media: &Media) -> laravel::Result<Vec<String>> {
     labels.retain(|label| seen.insert(label.clone()));
 
     Ok(labels)
+}
+
+async fn kept_versions() -> laravel::Result<Vec<Revision>> {
+    let mut versions = content_drafts::all().await?;
+    versions.extend(deleted_records::all().await?);
+
+    Ok(versions)
 }
 
 fn drafts_with(media: &Media, drafts: Vec<Revision>) -> Vec<Revision> {

@@ -23,6 +23,7 @@ pub mod countries;
 pub mod csv_export;
 pub mod default_content;
 pub mod default_files;
+pub mod deleted_records;
 pub mod editor_media;
 pub mod error_reports;
 pub mod font_metrics;

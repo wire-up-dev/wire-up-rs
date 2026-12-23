@@ -34,6 +34,22 @@ export async function createPage(page: Page, title: string): Promise<string> {
     return new URL(page.url()).pathname;
 }
 
+export async function createContentType(page: Page, name: string, fields: unknown[] = []): Promise<string> {
+    const key = `${name.toLowerCase()}${Date.now().toString(36)}`;
+    await page.goto('/admin/settings/content-types');
+    const { types } = (await pageProps(page)) as { types: unknown[] };
+    const token = (await page.context().cookies()).find((cookie) => cookie.name === 'XSRF-TOKEN');
+    const type = { key, name, slug_prefix: key, has_detail_page: true, fields };
+    const saved = await page.request.put('/admin/settings/content-types', {
+        headers: { 'X-XSRF-TOKEN': decodeURIComponent(token!.value) },
+        data: { types: [...types, type] },
+        maxRedirects: 0,
+    });
+    expect(saved.status()).toBeLessThan(400);
+
+    return key;
+}
+
 export function blockCards(page: Page): Locator {
     return page.locator('xpath=//div[./div/div[@data-block-handle]]');
 }

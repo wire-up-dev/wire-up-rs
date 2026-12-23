@@ -10,6 +10,7 @@ use zip::ZipWriter;
 use zip::write::SimpleFileOptions;
 
 use crate::integrations;
+use crate::services::deleted_records;
 use crate::services::settings;
 use crate::services::site_bundle::{self, DERIVED_MEDIA_KEYS, MANIFEST_ENTRY, MediaManifest, SITE_ENTRY};
 use crate::services::site_settings::SiteSettings;
@@ -79,6 +80,10 @@ async fn rows(table: &str, with_secrets: bool) -> laravel::Result<Vec<Map<String
 
     if table == "webhooks" {
         return Ok(rows.into_iter().map(decrypt_webhook).collect());
+    }
+
+    if table == "revisions" {
+        return Ok(deleted_records::without_deleted(rows));
     }
 
     if table != "settings" {

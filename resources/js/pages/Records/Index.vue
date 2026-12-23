@@ -3,6 +3,7 @@ import FilterChip from '@/components/admin/FilterChip.vue';
 import { router, useForm } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import BulkBar from '@/components/admin/BulkBar.vue';
+import DeletedRecords, { type DeletedRow } from '@/components/admin/DeletedRecords.vue';
 import EmptyState from '@/components/admin/EmptyState.vue';
 import LanguageCodes, { type LocaleOption } from '@/components/admin/LanguageCodes.vue';
 import StatusBadge from '@/components/admin/StatusBadge.vue';
@@ -84,6 +85,8 @@ const props = defineProps<{
     field_filters: FieldFilter[];
     filters: Filters;
     statuses: Status[];
+    deleted: Paginator<DeletedRow> | null;
+    has_deleted: boolean;
     locales: LocaleOption[];
     categories: { id: number; name: string }[];
     can: { create: boolean; edit: boolean; delete: boolean };
@@ -101,7 +104,12 @@ const base = computed(() => `/admin/records/${props.record_type.key}`);
 const search = ref(props.filters.q);
 const status = ref(props.filters.status);
 const fields = ref<Record<string, string>>({ ...props.filters.f });
-const statusLabel = computed(() => props.statuses.find((option) => option.value === status.value)?.label);
+const statusOptions = computed(() =>
+    props.has_deleted || status.value === 'deleted'
+        ? [...props.statuses, { value: 'deleted', label: 'Deleted' }]
+        : props.statuses,
+);
+const statusLabel = computed(() => statusOptions.value.find((option) => option.value === status.value)?.label);
 const hasFilters = computed(() => status.value !== '' || Object.values(fields.value).some((value) => value !== ''));
 
 function params(changes: Partial<Filters> = {}): Record<string, unknown> {
@@ -266,19 +274,19 @@ function titleOf(row: RecordRow): string {
                     <Button variant="primary" size="sm" icon="plus" icon-variant="outline" class="shrink-0">Add</Button>
                 </ModalTrigger>
 
-                <Dropdown v-if="!record_type.admin_only || field_filters.length > 0">
+                <Dropdown v-if="statusOptions.length > 0 || field_filters.length > 0">
                     <template #trigger>
                         <Button size="sm" icon="funnel" icon-variant="outline" class="shrink-0">Filter</Button>
                     </template>
                     <Menu>
-                        <MenuRadioGroup v-if="!record_type.admin_only" v-model="status" heading="Status">
+                        <MenuRadioGroup v-if="statusOptions.length > 0" v-model="status" heading="Status">
                             <MenuRadio value="">All</MenuRadio>
-                            <MenuRadio v-for="option in statuses" :key="option.value" :value="option.value">{{
+                            <MenuRadio v-for="option in statusOptions" :key="option.value" :value="option.value">{{
                                 option.label
                             }}</MenuRadio>
                         </MenuRadioGroup>
-                        <template v-for="(filter, index) in field_filters" :key="filter.key">
-                            <MenuSeparator v-if="index > 0 || !record_type.admin_only" />
+                        <template v-for="(filter, index) in deleted ? [] : field_filters" :key="filter.key">
+                            <MenuSeparator v-if="index > 0 || statusOptions.length > 0" />
                             <MenuRadioGroup
                                 :model-value="fields[filter.key] ?? ''"
                                 :heading="filter.label"
@@ -302,16 +310,15 @@ function titleOf(row: RecordRow): string {
                         </template>
                     </Menu>
                 </Dropdown>
-                <FilterChip v-if="!record_type.admin_only && statusLabel" @click="status = ''">{{
-                    statusLabel
-                }}</FilterChip>
-                <template v-for="filter in field_filters" :key="`chip-${filter.key}`">
+                <FilterChip v-if="statusLabel" @click="status = ''">{{ statusLabel }}</FilterChip>
+                <template v-for="filter in deleted ? [] : field_filters" :key="`chip-${filter.key}`">
                     <FilterChip v-if="(fields[filter.key] ?? '') !== ''" @click="setField(filter.key, '')">{{
                         filterChip(filter)
                     }}</FilterChip>
                 </template>
 
                 <Input
+                    v-if="!deleted"
                     v-model="search"
                     icon="magnifying-glass"
                     size="sm"
@@ -319,7 +326,13 @@ function titleOf(row: RecordRow): string {
                     clearable
                     class="ms-auto min-w-40 flex-1 sm:w-52 sm:flex-none"
                 />
-                <Button size="sm" icon="arrow-down-tray" icon-variant="outline" class="shrink-0" @click="exportCsv"
+                <Button
+                    v-if="!deleted"
+                    size="sm"
+                    icon="arrow-down-tray"
+                    icon-variant="outline"
+                    class="shrink-0"
+                    @click="exportCsv"
                     >Export</Button
                 >
             </div>
@@ -341,7 +354,8 @@ function titleOf(row: RecordRow): string {
                 </template>
             </BulkBar>
 
-            <Table :paginate="records" scroll class="md:[&_table]:table-fixed">
+            <DeletedRecords v-if="deleted" :items="deleted" :base="base" />
+            <Table v-else :paginate="records" scroll class="md:[&_table]:table-fixed">
                 <TableColumns>
                     <TableColumn class="w-11 ps-3!">
                         <Checkbox v-model="all" :indeterminate="some" aria-label="Select all" />
@@ -449,7 +463,7 @@ function titleOf(row: RecordRow): string {
                 </TableRows>
             </Table>
             <EmptyState
-                v-if="records.data.length === 0"
+                v-if="!deleted && records.data.length === 0"
                 icon="rectangle-stack"
                 :heading="filtered ? 'Nothing matches' : `No ${record_type.name.toLowerCase()} yet`"
                 :text="filtered ? 'Try another search or filter.' : 'Anything you add shows up here.'"
@@ -515,7 +529,7 @@ function titleOf(row: RecordRow): string {
         </Modal>
 
         <Modal v-if="can.delete" name="bulk-delete" heading="Delete the selected items?" class="min-w-88">
-            <Text>This action cannot be reversed.</Text>
+            <Text>You can restore them for 30 days.</Text>
             <div class="mt-6 flex gap-3">
                 <Spacer />
                 <ModalClose>
@@ -532,7 +546,7 @@ function titleOf(row: RecordRow): string {
                 }}</span
                 >" ?
             </Text>
-            <Text>This action cannot be reversed.</Text>
+            <Text>You can restore it for 30 days.</Text>
             <div class="mt-6 flex gap-3">
                 <Spacer />
                 <ModalClose>

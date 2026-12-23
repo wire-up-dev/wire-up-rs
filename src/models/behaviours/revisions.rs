@@ -11,6 +11,7 @@ use crate::models::behaviours::{HasBlocks, HasCategories, HasMedia, HasSlugs, Ha
 
 pub const REVISIONS_KEPT: u64 = 50;
 pub const DRAFT_SOURCE: &str = "draft";
+pub const DELETED_SOURCE: &str = "deleted";
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -83,7 +84,7 @@ pub trait HasRevisions: HasTranslations + HasSlugs + HasBlocks + HasMedia + HasC
     }
 
     fn revision_owner(&self) -> Condition {
-        self.snapshot_owner() & Revision::source.ne(DRAFT_SOURCE)
+        self.snapshot_owner() & Revision::source.is_not_in([DRAFT_SOURCE, DELETED_SOURCE])
     }
 
     fn draft_owner(&self) -> Condition {

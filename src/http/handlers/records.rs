@@ -20,7 +20,7 @@ use crate::http::handlers::site;
 use crate::http::handlers::users::{authorize, toast};
 use crate::localization;
 use crate::models::behaviours::{
-    HasBlocks, HasCategories, HasPublishing, HasRevisions, HasSlugs, HasTranslations, PublishingStatus,
+    DELETED_SOURCE, HasBlocks, HasCategories, HasPublishing, HasRevisions, HasSlugs, HasTranslations, PublishingStatus,
 };
 use crate::models::{
     ContentStatus, Field, FieldType, Record, RecordType, User, field_key, field_type, is_translatable,
@@ -35,7 +35,9 @@ use crate::services::previews::{self, RecordDraft};
 use crate::services::role_presets::DEVELOPER;
 use crate::services::site_search_query::matching_search;
 use crate::services::site_settings::SiteSettings;
-use crate::services::{block_editor, editor_media, linked_blocks, record_editor, redirects, revision_history};
+use crate::services::{
+    block_editor, deleted_records, editor_media, linked_blocks, record_editor, redirects, revision_history,
+};
 use crate::services::{csv_export, record_field_text};
 
 #[laravel::query]
@@ -171,6 +173,13 @@ pub async fn index(
 ) -> laravel::Result<InertiaPage> {
     let record_type = record_type(&key).await?;
     let viewer = authorize(&auth, &ability(&record_type, "view")).await?;
+    let can_delete = viewer.may(&ability(&record_type, "delete")).await?;
+    let showing_deleted = can_delete && filters.status == DELETED_SOURCE;
+    let deleted = if showing_deleted {
+        Some(deleted_records::list(&record_type, &viewer, PER_PAGE).await?)
+    } else {
+        None
+    };
     let column_fields = record_type.index_column_fields();
     let sortable = record_type.sortable_field_keys();
 
@@ -266,18 +275,24 @@ pub async fn index(
             field_filters => field_filters,
             filters => json!({
                 "q": filters.q,
-                "status": if record_type.admin_only { String::new() } else { filters.status.clone() },
+                "status": if showing_deleted || (!record_type.admin_only && filters.status != DELETED_SOURCE) {
+                    filters.status.clone()
+                } else {
+                    String::new()
+                },
                 "sort": sort_column(&record_type, &filters.sort),
                 "direction": sort_direction(&filters.direction),
                 "f": filter_values(&record_type, &filters),
             }),
             statuses => if record_type.admin_only { Vec::new() } else { list_statuses().await },
+            deleted => deleted,
+            has_deleted => can_delete && deleted_records::count(&record_type).await? > 0,
             locales => locale_options().await?,
             categories => category_options().await?,
             can => json!({
                 "create": viewer.may(&ability(&record_type, "create")).await?,
                 "edit": viewer.may(&ability(&record_type, "edit")).await?,
-                "delete": viewer.may(&ability(&record_type, "delete")).await?,
+                "delete": can_delete,
             }),
         },
     ))
@@ -706,6 +721,29 @@ pub async fn destroy(auth: Auth<User>, Params((key, id)): Params<(String, i64)>)
     let text = with_kept_copies(text, copies).await;
 
     Ok(Redirect::back().with("toast", toast(text, "success", None)))
+}
+
+pub async fn restore(auth: Auth<User>, Params((key, id)): Params<(String, i64)>) -> laravel::Result<Redirect> {
+    let record_type = record_type(&key).await?;
+    authorize(&auth, &ability(&record_type, "delete")).await?;
+    deleted_records::restore(&record_type, id)
+        .await?
+        .ok_or_else(|| laravel::abort(404))?;
+
+    Ok(Redirect::back().with("toast", toast(localization::t("Item restored.").await, "success", None)))
+}
+
+pub async fn purge(auth: Auth<User>, Params((key, id)): Params<(String, i64)>) -> laravel::Result<Redirect> {
+    let record_type = record_type(&key).await?;
+    authorize(&auth, &ability(&record_type, "delete")).await?;
+    if !deleted_records::purge(&record_type, id).await? {
+        return Err(laravel::abort(404));
+    }
+
+    Ok(Redirect::back().with(
+        "toast",
+        toast(localization::t("Item deleted for good.").await, "success", None),
+    ))
 }
 
 pub async fn bulk(

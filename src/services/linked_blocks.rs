@@ -6,7 +6,7 @@ use serde_json::{Map, Value, json};
 
 use crate::blocks::{BlockRow, BlockType};
 use crate::localization;
-use crate::models::behaviours::{Content, DRAFT_SOURCE, snapshot_hash};
+use crate::models::behaviours::{Content, DELETED_SOURCE, DRAFT_SOURCE, snapshot_hash};
 use crate::models::{Block, Page, Record, RecordType, Revision};
 use crate::services::admin_shell::Access;
 use crate::services::block_sources::{self, Source};
@@ -152,7 +152,7 @@ pub async fn keep_copies(ids: &[i64]) -> laravel::Result<()> {
 
 async fn keep_draft_copies(originals: &BTreeMap<i64, Block>) -> laravel::Result<()> {
     for mut draft in Revision::query()
-        .filter(Revision::source.eq(DRAFT_SOURCE))
+        .filter(Revision::source.is_in([DRAFT_SOURCE, DELETED_SOURCE]))
         .get()
         .await?
     {

@@ -11,6 +11,7 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - A button that points to an unpublished page is hidden, as it already is in menus. Visitors who clicked it got a “Page not found” error.
 - Show one block on several pages. In **Add block → From another page**, choose **Link here**: editing the original changes it everywhere. If the original is deleted, each page keeps its own copy.
 - On phones, a block with a long title no longer makes the page editor, or the list of blocks to copy, wider than the screen.
+- Restore a deleted record within 30 days. Choose **Deleted** in the filter menu of its list, then **Restore**: its content, photos, web address, history and links from other records come back. **Delete for good** removes it at once.
 - The Search block finds words anywhere in the text of a page or record, in any order, with or without accents. Matches in the title come first, and each result shows the sentence that matched.
 - Search results have a “Show all” link when there are more than the block shows.
 - A Search block can name a content type by its key as well as its number.

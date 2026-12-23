@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 use crate::http::handlers::users::{authorize, toast};
 use crate::localization;
 use crate::models::{FieldPlacement, FieldType, RecordType, User};
+use crate::services::deleted_records;
 use crate::services::record_type_presets::{self as presets, label_in};
 use crate::services::record_types::{self, Attributes, RESERVED_FIELD_KEYS, RESERVED_PREFIXES};
 
@@ -501,7 +502,14 @@ pub async fn destroy(auth: Auth<User>, Params(id): Params<i64>) -> laravel::Resu
 
     let record_type = RecordType::find(id).await?.ok_or_else(|| laravel::abort(404))?;
 
-    let message = if record_types::delete(record_type).await? {
+    let deleted = deleted_records::count(&record_type).await?;
+    let message = if deleted > 0 && record_types::record_count(&record_type).await? == 0 {
+        toast(
+            localization::t("Its deleted items can still be restored. Delete them for good first.").await,
+            "danger",
+            None,
+        )
+    } else if record_types::delete(record_type).await? {
         toast(localization::t("Content type deleted.").await, "success", None)
     } else {
         toast(

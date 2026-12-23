@@ -116,6 +116,16 @@ const ROUTES: &[AdminRoute] = &[
         Some("records.news.delete"),
     ),
     write(
+        "POST",
+        "/admin/records/{record_type}/{record}/restore",
+        Some("records.news.delete"),
+    ),
+    write(
+        "DELETE",
+        "/admin/records/{record_type}/{record}/deleted",
+        Some("records.news.delete"),
+    ),
+    write(
         "PUT",
         "/admin/records/{record_type}/{record}/draft",
         Some("records.news.edit"),

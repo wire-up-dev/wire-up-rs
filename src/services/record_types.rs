@@ -6,6 +6,7 @@ use serde_json::{Value, json};
 
 use crate::models::{Record, RecordType, Role, Slug, Translatable, Translation};
 use crate::services::activity_log::{ActivityEvent, entry};
+use crate::services::deleted_records;
 use crate::services::editor_media::make_documents_private;
 use crate::services::redirects;
 use crate::services::site_importer::grant_record_type_abilities;
@@ -241,7 +242,10 @@ pub async fn record_count(record_type: &RecordType) -> laravel::Result<u64> {
 }
 
 pub async fn delete(record_type: RecordType) -> laravel::Result<bool> {
-    if record_count(&record_type).await? > 0 || !linked_from_other_types(&record_type).await?.is_empty() {
+    if record_count(&record_type).await? > 0
+        || deleted_records::count(&record_type).await? > 0
+        || !linked_from_other_types(&record_type).await?.is_empty()
+    {
         return Ok(false);
     }
 

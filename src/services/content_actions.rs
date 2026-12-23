@@ -8,6 +8,7 @@ use crate::models::behaviours::{
 };
 use crate::models::{Block, ContentStatus, Mediable, Page, Record, RecordType, field_key};
 use crate::services::activity_log::{ActivityEvent, entry};
+use crate::services::deleted_records::{self, IncomingLink};
 use serde_json::{Value, json};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -109,12 +110,14 @@ impl ManagedContent for Record {
     }
 
     async fn remove(self) -> laravel::Result<()> {
-        unlink(&self).await?;
+        let links = unlink(&self).await?;
+        deleted_records::keep(&self, links).await?;
         self.delete().await
     }
 }
 
-async fn unlink(record: &Record) -> laravel::Result<()> {
+async fn unlink(record: &Record) -> laravel::Result<Vec<IncomingLink>> {
+    let mut links = Vec::new();
     let record_type = RecordType::query().find_or_fail(record.record_type_id).await?;
 
     for (linking_type, field) in RecordType::relationships_to(&record_type.key).await? {
@@ -131,6 +134,15 @@ async fn unlink(record: &Record) -> laravel::Result<()> {
                 .and_then(Value::as_object)
                 .cloned()
                 .unwrap_or_default();
+            if let Some(Value::Array(ids)) = data.get(&key)
+                && let Some(position) = ids.iter().position(|id| linked_id(id) == Some(record.id))
+            {
+                links.push(IncomingLink {
+                    record_id: linking.id,
+                    field: key.clone(),
+                    position,
+                });
+            }
             let ids: Vec<Value> = match data.get(&key) {
                 Some(Value::Array(ids)) => ids
                     .iter()
@@ -151,7 +163,7 @@ async fn unlink(record: &Record) -> laravel::Result<()> {
         }
     }
 
-    Ok(())
+    Ok(links)
 }
 
 fn linked_id(value: &Value) -> Option<i64> {

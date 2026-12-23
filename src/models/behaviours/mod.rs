@@ -18,7 +18,9 @@ pub use categories::HasCategories;
 pub use layout::{PageLayout, normalize_layout, sanitize_custom_css};
 pub use media::{HasMedia, ImageRequest, MediaItemInput, crop_string, image_format_for};
 pub use publishing::{HasPublishing, PublishingStatus};
-pub use revisions::{DRAFT_SOURCE, HasRevisions, REVISIONS_KEPT, RevisionSource, normalize_snapshot, snapshot_hash};
+pub use revisions::{
+    DELETED_SOURCE, DRAFT_SOURCE, HasRevisions, REVISIONS_KEPT, RevisionSource, normalize_snapshot, snapshot_hash,
+};
 pub use seo::{HasSeo, block_plain_text, excerpt, html_to_text, strip_tags};
 pub use slugs::{HasSlugs, RESERVED_PAGE_SLUGS};
 pub use translations::{HasTranslations, TranslatedTexts, pick_translation};
@@ -75,10 +77,19 @@ pub async fn delete_owned<C>(content: &C) -> laravel::Result<()>
 where
     C: HasTranslations + HasSlugs + HasBlocks + HasRevisions + HasMedia + HasCategories,
 {
+    delete_current(content).await?;
+    content.delete_revisions().await?;
+
+    Ok(())
+}
+
+pub async fn delete_current<C>(content: &C) -> laravel::Result<()>
+where
+    C: HasTranslations + HasSlugs + HasBlocks + HasRevisions + HasMedia + HasCategories,
+{
     content.delete_translations().await?;
     content.delete_slugs().await?;
     content.delete_blocks().await?;
-    content.delete_revisions().await?;
     content.detach_media().await?;
     content.detach_categories().await?;
 

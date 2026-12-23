@@ -338,6 +338,8 @@ pub fn routes(route: &mut Router) {
             );
             route.post("/admin/records/{record_type}/{record}/duplicate", records::duplicate);
             route.delete("/admin/records/{record_type}/{record}", records::destroy);
+            route.post("/admin/records/{record_type}/{record}/restore", records::restore);
+            route.delete("/admin/records/{record_type}/{record}/deleted", records::purge);
             for placeholder in admin_placeholders::PLACEHOLDERS {
                 route.get(placeholder.path, admin_placeholders::show);
             }

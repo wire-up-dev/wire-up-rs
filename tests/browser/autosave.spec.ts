@@ -3,8 +3,8 @@ import {
     addBlock,
     blockCards,
     collectErrors,
+    createContentType,
     createPage,
-    pageProps,
     publishPage,
     savePage,
     translatedField,
@@ -136,18 +136,8 @@ test('the editor says when autosave stops working and catches up', async ({ page
 
 test('a record’s fields come back after leaving without saving', async ({ page }) => {
     const errors = collectErrors(page);
-    const key = `lamps${Date.now().toString(36)}`;
-    await page.goto('/admin/settings/content-types');
-    const { types } = (await pageProps(page)) as { types: unknown[] };
-    const token = (await page.context().cookies()).find((cookie) => cookie.name === 'XSRF-TOKEN');
     const material = { key: 'material', type: 'text', label: 'Material', placement: 'main' };
-    const type = { key, name: 'Lamps', slug_prefix: key, has_detail_page: true, fields: [material] };
-    const saved = await page.request.put('/admin/settings/content-types', {
-        headers: { 'X-XSRF-TOKEN': decodeURIComponent(token!.value) },
-        data: { types: [...types, type] },
-        maxRedirects: 0,
-    });
-    expect(saved.status()).toBeLessThan(400);
+    const key = await createContentType(page, 'Lamps', [material]);
 
     await page.goto(`/admin/records/${key}`);
     await page.getByRole('button', { name: 'Add', exact: true }).click();

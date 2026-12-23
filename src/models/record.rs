@@ -13,7 +13,7 @@ use crate::models::{
     Block, Blockable, Categorizable, Categorizing, Category, ContentStatus, MediaOwner, Mediable, RecordType, Revision,
     Revisionable, Slug, Sluggable, Translatable, Translation, User,
 };
-use crate::services::editor_media;
+use crate::services::{deleted_records, editor_media};
 
 #[model(hooks)]
 pub struct Record {
@@ -64,7 +64,11 @@ impl Hooks for Record {
     }
 
     async fn deleting(&self) -> laravel::Result<()> {
-        behaviours::delete_owned(self).await
+        if deleted_records::is_kept(self.id).await? {
+            behaviours::delete_current(self).await
+        } else {
+            behaviours::delete_owned(self).await
+        }
     }
 }
 

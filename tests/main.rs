@@ -27,6 +27,7 @@ mod bot_block;
 mod categories_admin;
 mod content_types_admin;
 mod dashboard;
+mod deleted_records;
 mod drafts;
 mod editor_media;
 mod error_reports;
