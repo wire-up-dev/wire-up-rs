@@ -1,6 +1,9 @@
 use std::collections::BTreeMap;
 
-use app::models::{Activity, Block, HasTranslations, Media, Mediable, Page, Record, Role, Setting, User};
+use app::models::behaviours::BlockInput;
+use app::models::{
+    Activity, Block, HasBlocks, HasSlugs, HasTranslations, Media, Mediable, Page, Record, Role, Setting, User,
+};
 use app::services::{image_service, media_usage};
 use laravel::model::create;
 use laravel::storage;
@@ -458,4 +461,50 @@ async fn missing_files_are_not_found_and_zips_skip_them(app: Application) {
             .unwrap_or_default()
             .contains("attachment")
     );
+}
+
+#[laravel::test]
+async fn a_changed_image_description_shows_on_the_site_right_away(app: Application) {
+    let editor = staff().await;
+    let photo = media("image", "beach.jpg").await;
+    let page = Page::factory().published().create().await.unwrap();
+    page.store_translations(&BTreeMap::from([(
+        "title".to_owned(),
+        BTreeMap::from([("en".to_owned(), "Beach".to_owned())]),
+    )]))
+    .await
+    .unwrap();
+    page.set_slugs().await.unwrap();
+    page.update_blocks(&[BlockInput {
+        id: None,
+        r#type: "gallery".to_owned(),
+        content: json!({ "media": [{ "source": photo.source }], "lightbox": true })
+            .as_object()
+            .cloned()
+            .unwrap(),
+    }])
+    .await
+    .unwrap();
+    assert!(app.get("/beach").await.text().contains(r#"alt="beach.jpg""#));
+    app.get("/beach").await.assert_header("x-page-cache", "hit");
+
+    let describe = async |text: &str| {
+        app.put(format!("/admin/media/{}", photo.id))
+            .json(json!({ "alt_text": text, "private": false }))
+            .acting_as(&editor)
+            .await
+    };
+    describe("Two chairs on a beach").await.assert_ok();
+    let html = app.get("/beach").await.text();
+    assert!(html.contains(r#"alt="Two chairs on a beach""#));
+    assert!(!html.contains(r#"aria-label="Open image""#));
+
+    describe("").await.assert_ok();
+    let html = app.get("/beach").await.text();
+    assert!(html.contains(r#"alt="""#) && !html.contains("Two chairs on a beach"));
+    assert!(html.contains(r#"aria-label="Open image""#));
+
+    describe(&"x".repeat(256))
+        .await
+        .assert_invalid_messages(&[("alt_text", "The description must be 255 characters or fewer.")]);
 }

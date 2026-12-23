@@ -237,18 +237,16 @@ async fn field_view(
                 "srcset": media_image_srcset(&photo, if sidebar { &[480, 900] } else { &[480, 800, 1200, 1600] }),
                 "size": media_image_size(&photo, if sidebar { 900 } else { 1600 }),
                 "sizes": if sidebar { "(min-width: 1024px) 33vw, 100vw" } else { "(min-width: 1024px) 66vw, 100vw" },
-                "alt": match &photo.media.alt_text {
-                    Some(alt) => alt.clone(),
-                    None => record.display_heading().await?,
-                },
+                "alt": described(&photo, &record.display_heading().await?),
             })))
         }
         FieldType::MediaGallery => {
+            let heading = record.display_heading().await?;
             let items: Vec<Value> = record
                 .field_media(&key, translatable)
                 .await?
                 .iter()
-                .map(gallery_item)
+                .map(|item| gallery_item(item, &heading))
                 .collect();
 
             Ok((!items.is_empty()).then(|| json!({ "kind": "gallery", "key": key, "items": items })))
@@ -299,7 +297,15 @@ fn caption(item: &Mediable) -> Option<String> {
         .map(text_of)
 }
 
-fn gallery_item(item: &Mediable) -> Value {
+fn described(item: &Mediable, heading: &str) -> String {
+    item.media
+        .alt_text
+        .clone()
+        .filter(|alt| !alt.is_empty())
+        .unwrap_or_else(|| heading.to_owned())
+}
+
+fn gallery_item(item: &Mediable, heading: &str) -> Value {
     let is_video = item.media.r#type == "video";
     let thumbnail = |width: &str| {
         item.media
@@ -313,7 +319,7 @@ fn gallery_item(item: &Mediable) -> Value {
         "poster": if is_video { thumbnail("w=900") } else { media_image_url(item, 900) },
         "full": if is_video { media_url(&item.media.source) } else { media_image_url(item, 1600) },
         "thumb": if is_video { thumbnail("w=200") } else { media_image_url(item, 200) },
-        "alt": item.media.alt_text.clone().unwrap_or_default(),
+        "alt": described(item, heading),
         "caption": caption(item).unwrap_or_default(),
     })
 }

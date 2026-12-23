@@ -6,6 +6,8 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 
 - A page that opens with a Text + Image or Photo block loads that image right away, so the main image shows sooner.
 - Text no longer jumps down when an image finishes loading. Images in Text + Image, Photo, Sponsors and Feature cards blocks, record photos and the site logo tell the browser their size in advance.
+- An uploaded image no longer gets its file name as its description, which screen readers read aloud. The media library marks images without one, and team photos, customer photos and feature cards use the name or title instead.
+- A changed image description shows on the site right away. It could take up to an hour before.
 - A button that points to an unpublished page is hidden, as it already is in menus. Visitors who clicked it got a “Page not found” error.
 - Show one block on several pages. In **Add block → From another page**, choose **Link here**: editing the original changes it everywhere. If the original is deleted, each page keeps its own copy.
 - On phones, a block with a long title no longer makes the page editor, or the list of blocks to copy, wider than the screen.

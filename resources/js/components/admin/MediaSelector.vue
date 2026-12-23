@@ -220,7 +220,7 @@ function remove(): void {
                                 <img
                                     v-if="item.preview_url"
                                     :src="item.preview_url"
-                                    :alt="item.alt_text ?? item.filename ?? ''"
+                                    :alt="item.alt_text || item.filename || ''"
                                     class="size-full object-contain"
                                 />
                                 <span

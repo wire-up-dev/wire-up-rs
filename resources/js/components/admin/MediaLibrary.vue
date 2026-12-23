@@ -25,6 +25,7 @@ import {
     closeMediaLibrary,
     kindLabels,
     mediaLibrary,
+    needsDescription,
     readableDuration,
     readableSize,
     type MediaItem,
@@ -740,6 +741,13 @@ onBeforeUnmount(() => {
                             <Icon name="lock-closed" class="size-4 text-white" />
                         </span>
                         <span
+                            v-if="needsDescription(item)"
+                            class="absolute top-2 left-2 rounded-full bg-black/60 p-1"
+                            title="No description"
+                        >
+                            <Icon name="exclamation-circle" class="size-4 text-white" />
+                        </span>
+                        <span
                             v-if="item.icon !== 'photo'"
                             class="absolute right-2 bottom-2 rounded-full bg-black/60 p-1"
                         >
@@ -814,6 +822,7 @@ onBeforeUnmount(() => {
                                     first.alt_text || first.filename
                                 }}</Heading>
                                 <Text v-if="first.size !== null">{{ readableSize(first.size) }}</Text>
+                                <Text v-if="needsDescription(first)">No description</Text>
                             </div>
 
                             <div class="flex gap-2">
@@ -938,7 +947,15 @@ onBeforeUnmount(() => {
                 <Heading size="lg">Edit file</Heading>
                 <Text class="mt-2">Modifying this item will update its content and details everywhere it’s used.</Text>
             </div>
-            <Input v-model="altText" label="Name" :error="editError" autofocus />
+            <Input
+                v-model="altText"
+                :label="first?.type === 'image' ? 'Description' : 'Name'"
+                :description="
+                    first?.type === 'image' ? 'What the image shows, for visitors who can’t see it.' : undefined
+                "
+                :error="editError"
+                autofocus
+            />
             <Switch
                 v-if="first?.type === 'document'"
                 v-model="makePrivate"

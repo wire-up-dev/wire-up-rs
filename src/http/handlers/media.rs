@@ -91,7 +91,7 @@ pub struct DownloadQuery {
 #[validate(anyone)]
 pub struct MediaChanges {
     #[serde(default)]
-    alt_text: String,
+    alt_text: Option<String>,
     #[serde(default)]
     private: bool,
 }
@@ -218,10 +218,15 @@ pub async fn update(
 ) -> laravel::Result<Json<Value>> {
     staff(&auth).await?;
     let mut media = Media::find(id).await?.ok_or_else(|| laravel::abort(404))?;
-    let alt_text = form.alt_text.trim().to_owned();
+    let alt_text = form.alt_text.as_deref().unwrap_or_default().trim().to_owned();
 
     if alt_text.chars().count() > 255 {
-        invalid!(alt_text => localization::t("The name must be 255 characters or fewer.").await);
+        let message = if media.r#type == MediaKind::Image.value() {
+            "The description must be 255 characters or fewer."
+        } else {
+            "The name must be 255 characters or fewer."
+        };
+        invalid!(alt_text => localization::t(message).await);
     }
 
     update!(media {

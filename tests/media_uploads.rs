@@ -56,7 +56,7 @@ async fn images_are_stored_once_with_their_details(app: Application) {
     assert_eq!(media.mime_type.as_deref(), Some("image/png"));
     assert_eq!((media.width, media.height), (Some(40), Some(30)));
     assert_eq!(media.filename.as_deref(), Some("Équipe Photo 📸.png"));
-    assert_eq!(media.alt_text.as_deref(), Some("Équipe Photo 📸"));
+    assert_eq!(media.alt_text, None);
     assert!(
         media.source.starts_with("media/") && media.source.ends_with("_equipe-photo.png"),
         "{}",
@@ -172,6 +172,7 @@ async fn private_documents_live_on_the_private_disk_behind_the_admin(app: Applic
     )
     .await
     .0;
+    assert_eq!(document.alt_text.as_deref(), Some("Menu"));
     let thumbnail = document.thumbnail.clone().unwrap();
     assert!(thumbnail.ends_with("_menu_thumb.png"), "{thumbnail}");
     public.assert_exists(&thumbnail).await;

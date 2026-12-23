@@ -38,7 +38,7 @@
                                 {% set tag = "button" if lightbox else "div" %}
                                 <{{ tag }}
                                     class="size-full {{ "group cursor-zoom-in" if lightbox else "" }}"
-                                    {% if lightbox %}type="button" data-gallery-open="{{ loop.index0 }}" data-full="{{ item.full or "" }}" data-alt="{{ item.alt }}" data-caption="{{ item.caption }}"{% if item.is_video %} data-video{% endif %}{% endif %}
+                                    {% if lightbox %}type="button"{% if not item.alt %} aria-label="{{ t("Open image") }}"{% endif %} data-gallery-open="{{ loop.index0 }}" data-full="{{ item.full or "" }}" data-alt="{{ item.alt }}" data-caption="{{ item.caption }}"{% if item.is_video %} data-video{% endif %}{% endif %}
                                 >
                                     {% if item.poster %}
                                         <img

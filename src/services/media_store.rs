@@ -541,12 +541,10 @@ pub async fn store(file: &IncomingFile, details: UploadDetails<'_>, private: boo
         source: source,
         etag: Some(etag),
         filename: Some(format!("{basename}.{extension}")),
-        alt_text: Some(
-            details
-                .alt_text
-                .filter(|alt| !alt.trim().is_empty())
-                .unwrap_or_else(|| basename.clone())
-        ),
+        alt_text: details
+            .alt_text
+            .filter(|alt| !alt.trim().is_empty())
+            .or_else(|| (kind != MediaKind::Image).then(|| basename.clone())),
         mime_type: Some(mime_type),
         thumbnail: thumbnail,
         size: Some(size),

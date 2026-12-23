@@ -197,7 +197,7 @@ async fn local_files_are_stored_like_uploads(_: Application) {
     let svg = media_import::import_file(&logo, None, false, false).await.unwrap();
     let stored = String::from_utf8(public.get(&svg.source).await.unwrap().to_vec()).unwrap();
     assert!(stored.contains("<rect") && !stored.contains("script"));
-    assert_eq!(svg.alt_text.as_deref(), Some("logo"));
+    assert_eq!(svg.alt_text, None);
     assert_eq!(svg.metadata, None);
 
     let contract = write(&root, "contract.pdf", b"%PDF-1.7 contract");

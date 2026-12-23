@@ -825,6 +825,7 @@ async fn record_details_describe_media_prices_and_values(_: Application) {
     let gallery = view("gallery")["items"].as_array().cloned().unwrap();
     let front = &gallery[0];
     assert_eq!(front["caption"], "Front");
+    assert_eq!(front["alt"], "Workshop");
     assert!(
         front["thumb"]
             .as_str()

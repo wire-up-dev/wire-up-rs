@@ -23,6 +23,17 @@ export interface MediaItem {
     created_at: string;
 }
 
+export function needsDescription(item: MediaItem): boolean {
+    if (item.type !== 'image') {
+        return false;
+    }
+
+    const text = item.alt_text?.trim() ?? '';
+    const isFileName = text === (item.filename ?? '').replace(/\.[^.]+$/, '') && /^\S+$|[\d_]/.test(text);
+
+    return text === '' || isFileName;
+}
+
 export interface MediaLibraryOptions {
     types?: MediaKind[];
     max?: number;
