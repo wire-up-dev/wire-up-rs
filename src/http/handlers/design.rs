@@ -5,10 +5,11 @@ use laravel::validation::{InvalidInput, ValidRequest};
 use serde_json::{Map, Value, json};
 
 use crate::http::handlers::users::{authorize, toast};
+use crate::jobs::FetchSiteFonts;
 use crate::localization::{t, t_with};
 use crate::models::{Media, User};
 use crate::services::site_settings::SiteSettings;
-use crate::services::{editor_media, settings};
+use crate::services::{editor_media, settings, site_fonts};
 use crate::theme::{self, Choice, Palette};
 
 const IMAGES: [(&str, &str); 5] = [
@@ -371,6 +372,11 @@ async fn check_font(errors: &mut InvalidInput, input: &Map<String, Value>, slot:
         );
     } else if name.chars().count() > 60 {
         errors.add(field, t("Keep the font name under 60 characters.").await);
+    } else if text(input, &format!("{slot}_font")) == "custom" && site_fonts::is_unknown(&name).await {
+        errors.add(
+            field,
+            t("Google Fonts has no font with this name. Check the spelling and capital letters.").await,
+        );
     }
 
     name
@@ -498,6 +504,9 @@ pub async fn update(auth: Auth<User>, form: ValidRequest<DesignSettings>) -> lar
     }
 
     settings::update(values).await?;
+    if site_fonts::enabled() {
+        FetchSiteFonts {}.dispatch().await?;
+    }
 
     Ok(Redirect::back().with("toast", toast(t("Design has been updated.").await, "success", None)))
 }

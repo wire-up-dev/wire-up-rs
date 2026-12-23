@@ -33,6 +33,7 @@ pub fn configure() -> ApplicationBuilder {
             ("SESSION_DRIVER", "memory"),
             ("SMS_SENDER", "log"),
             ("WIREUP_BACKUP_PATH", "storage/framework/testing/backups/shared"),
+            ("WIREUP_LOCAL_FONTS", "false"),
             ("WIREUP_TRANSFER_PATH", "storage/framework/testing/transfers"),
             ("WORKFLOW_STORE", "memory"),
         ])
@@ -43,6 +44,10 @@ pub fn configure() -> ApplicationBuilder {
         .with_env(
             "WIREUP_IMAGE_CACHE_PATH",
             format!("storage/framework/testing/images/{}", laravel::str::random(16)),
+        )
+        .with_env(
+            "WIREUP_FONTS_PATH",
+            format!("storage/framework/testing/fonts/{}", laravel::str::random(16)),
         )
         .refresh_database()
 }

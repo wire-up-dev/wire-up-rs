@@ -43,6 +43,7 @@ pub mod share_images;
 pub mod shop_settings;
 pub mod shop_site;
 pub mod site;
+pub mod site_fonts;
 pub mod social;
 pub mod stripe_integration;
 pub mod stripe_webhook;

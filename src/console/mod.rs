@@ -3,6 +3,7 @@ pub mod create_admin;
 mod create_backup;
 mod export_site;
 mod fetch_backup;
+mod fetch_site_fonts;
 mod generate_share_images;
 mod import_media;
 mod import_site;
@@ -108,6 +109,10 @@ fn schedule(schedule: &mut Schedule, config: &Config) {
         .daily_at(&nightly);
     schedule.call(prune_failed_jobs).daily_at(&nightly);
     schedule.command("cache:prune").daily_at(&nightly);
+    schedule
+        .command("wireup:fonts:fetch")
+        .daily_at(&nightly)
+        .without_overlapping_for(10.minutes());
     schedule
         .command("wireup:check")
         .daily_at(&nightly)

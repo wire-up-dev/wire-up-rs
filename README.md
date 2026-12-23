@@ -28,7 +28,7 @@ See [CHANGELOG.md](CHANGELOG.md) for the latest release and what each one change
 - **Shop and bookings:** products sold through Stripe Checkout, subscriptions, and bookings for services with weekly availability, a calendar feed and reminders.
 - **Forms and inbox:** contact and newsletter forms that land in an inbox, with automatic replies, webhooks, and Mailchimp, Kit or Buttondown.
 - **Media library:** crops, SVG sanitising, WebP versions, Pexels import, and signed image URLs with a transform cache.
-- **Design settings:** colour presets and tokens, light and dark schemes with their own logos, fonts, layout options, page transitions and site-wide custom CSS.
+- **Design settings:** colour presets and tokens, light and dark schemes with their own logos, fonts, layout options, page transitions and site-wide custom CSS. The Google fonts a site uses are copied to its own server (`wireup:fonts:fetch`; turn it off with `WIREUP_LOCAL_FONTS=false`).
 - **Multi-language:** publishing per language and owner-editable interface translations.
 - **Users, roles and members:** per-action abilities, two-factor authentication, passkeys, member accounts and members-only content.
 - **SEO and AI discoverability:** meta tags, JSON-LD, `sitemap.xml`, `robots.txt`, `llms.txt`, `llms-full.txt`, and Markdown versions of pages for agents that send `Accept: text/markdown`.

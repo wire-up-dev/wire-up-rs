@@ -20,11 +20,12 @@ pub const NOT_FOUND_DAYS_KEPT: i64 = 30;
 
 const MAX_HOPS: usize = 10;
 
-const SYSTEM_SEGMENTS: [&str; 20] = [
+const SYSTEM_SEGMENTS: [&str; 21] = [
     "admin",
     "livewire",
     "img",
     "og",
+    "site-fonts",
     "stripe",
     "build",
     "storage",

@@ -15,6 +15,7 @@ export SERVER_PORT="$port"
 export DATABASE_URL="sqlite://$PWD/$folder/database.sqlite?mode=rwc"
 export MAIL_MAILER=log
 export LOG_CHANNEL=stderr
+export WIREUP_LOCAL_FONTS=false
 
 [ -f public/build/manifest.json ] || bun run build
 

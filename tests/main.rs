@@ -69,6 +69,7 @@ mod settings;
 mod share_images;
 mod shop;
 mod site_bundle;
+mod site_fonts;
 mod site_layout;
 mod site_settings_admin;
 mod stripe;

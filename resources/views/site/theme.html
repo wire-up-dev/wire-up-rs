@@ -3,7 +3,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="{{ theme.google_fonts_url }}" rel="stylesheet">
 {% endif %}
-<style>{{ theme.css|safe }}</style>
+<style>{{ theme.font_faces|safe }}{{ theme.css|safe }}</style>
 {% if theme.dark_mode %}
 <script>
     (() => {

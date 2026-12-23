@@ -308,17 +308,22 @@ fn fonts_resolve_from_the_registry_or_a_custom_family() {
 }
 
 #[test]
-fn the_google_fonts_url_lists_each_chosen_family_once() {
-    assert_eq!(site(json!({ "theme": "ocean" })).google_fonts_url(), None);
-    assert_eq!(site(json!({ "heading_font": "custom" })).google_fonts_url(), None);
-    assert_eq!(site(json!({ "body_font": "system" })).google_fonts_url(), None);
+fn the_google_stylesheet_lists_each_chosen_family_once() {
+    let families = |values| theme_css::font_families(&site(values));
+
+    assert!(families(json!({ "theme": "ocean" })).is_empty());
+    assert!(families(json!({ "heading_font": "custom" })).is_empty());
+    assert!(families(json!({ "body_font": "system" })).is_empty());
     assert_eq!(
-        site(json!({ "heading_font": "custom", "heading_font_custom": "Zilla Slab", "body_font": "inter" })).google_fonts_url(),
-        Some("https://fonts.googleapis.com/css2?family=Zilla+Slab:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap".to_owned())
+        families(json!({ "heading_font": "inter", "body_font": "inter" })),
+        ["Inter"]
     );
+
+    let chosen =
+        families(json!({ "heading_font": "custom", "heading_font_custom": "Zilla Slab", "body_font": "inter" }));
     assert_eq!(
-        site(json!({ "heading_font": "inter", "body_font": "inter" })).google_fonts_url(),
-        Some("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap".to_owned())
+        theme_css::google_stylesheet(&chosen),
+        "https://fonts.googleapis.com/css2?family=Zilla+Slab:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap"
     );
 }
 
@@ -435,9 +440,14 @@ fn the_css_matches_the_php_output_for_the_same_settings() {
 
     for (index, set) in sets.into_iter().enumerate() {
         let settings = site(set);
+        let families = theme_css::font_families(&settings);
         assert_eq!(theme_css::css(&settings), expected[index * 2], "set {index}");
         assert_eq!(
-            settings.google_fonts_url().unwrap_or_else(|| "none".to_owned()),
+            if families.is_empty() {
+                "none".to_owned()
+            } else {
+                theme_css::google_stylesheet(&families)
+            },
             expected[index * 2 + 1],
             "set {index}"
         );

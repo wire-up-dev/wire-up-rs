@@ -1,20 +1,33 @@
 use serde::Serialize;
 
+use crate::services::site_fonts;
 use crate::services::site_settings::SiteSettings;
 use crate::theme::{self, Palette};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct ThemeHead {
     pub css: String,
+    pub font_faces: String,
     pub google_fonts_url: Option<String>,
     pub dark_mode: bool,
     pub custom_css: String,
 }
 
 pub fn head(settings: &SiteSettings) -> ThemeHead {
+    let mut font_faces = String::new();
+    let mut remote = Vec::new();
+
+    for family in font_families(settings) {
+        match site_fonts::local_rules(&family) {
+            Some(rules) => font_faces.push_str(&rules),
+            None => remote.push(family),
+        }
+    }
+
     ThemeHead {
         css: css(settings),
-        google_fonts_url: google_fonts_url(settings),
+        font_faces,
+        google_fonts_url: (!remote.is_empty()).then(|| google_stylesheet(&remote)),
         dark_mode: !settings.dark_theme_colors().is_empty(),
         custom_css: settings.custom_css(),
     }
@@ -173,7 +186,7 @@ pub fn css(settings: &SiteSettings) -> String {
     css
 }
 
-pub fn google_fonts_url(settings: &SiteSettings) -> Option<String> {
+pub fn font_families(settings: &SiteSettings) -> Vec<String> {
     let mut families: Vec<String> = Vec::new();
 
     for slot in ["heading", "body"] {
@@ -193,17 +206,17 @@ pub fn google_fonts_url(settings: &SiteSettings) -> Option<String> {
         }
     }
 
-    if families.is_empty() {
-        return None;
-    }
+    families
+}
 
+pub fn google_stylesheet(families: &[String]) -> String {
     let params = families
         .iter()
         .map(|family| format!("family={}:wght@400;500;600;700", family.replace(' ', "+")))
         .collect::<Vec<_>>()
         .join("&");
 
-    Some(format!("https://fonts.googleapis.com/css2?{params}&display=swap"))
+    format!("https://fonts.googleapis.com/css2?{params}&display=swap")
 }
 
 fn color_declarations(palette: &Palette) -> Vec<String> {

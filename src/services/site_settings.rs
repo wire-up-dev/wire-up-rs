@@ -681,10 +681,6 @@ impl SiteSettings {
         !self.dark_theme_colors().is_empty() && self.flag("header_theme_toggle", false)
     }
 
-    pub fn google_fonts_url(&self) -> Option<String> {
-        theme_css::google_fonts_url(self)
-    }
-
     pub fn logos_for_surface(&self, role: &str, slot: &str) -> SurfaceLogos {
         let on_light = self.logo_url(role, "default", 320);
         let on_dark = self.logo_url(&format!("{role}_dark"), "default", 320);

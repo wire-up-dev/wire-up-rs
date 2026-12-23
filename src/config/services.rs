@@ -25,6 +25,14 @@ pub struct ShareImages {
 }
 
 #[derive(Debug, Clone, Section)]
+pub struct SiteFonts {
+    #[env("WIREUP_LOCAL_FONTS")]
+    pub enabled: Option<bool>,
+    #[env("WIREUP_FONTS_PATH")]
+    pub path: Option<String>,
+}
+
+#[derive(Debug, Clone, Section)]
 pub struct Pexels {
     #[env("PEXELS_API_KEY")]
     pub key: Option<String>,

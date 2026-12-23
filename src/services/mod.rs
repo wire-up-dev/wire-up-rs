@@ -68,6 +68,7 @@ pub mod shop;
 pub mod site_activity;
 pub mod site_bundle;
 pub mod site_exporter;
+pub mod site_fonts;
 pub mod site_forms;
 pub mod site_importer;
 pub mod site_search_query;
