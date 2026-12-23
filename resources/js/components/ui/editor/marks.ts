@@ -13,6 +13,22 @@ declare module '@tiptap/core' {
     }
 }
 
+const inlineElement = (name: string, tag: string, code = false) =>
+    Mark.create({
+        name,
+        code,
+        excludes: '',
+        parseHTML: () => [{ tag }],
+        renderHTML: ({ HTMLAttributes }) => [tag, HTMLAttributes, 0],
+    });
+
+export const inlineElements = [
+    inlineElement('code', 'code', true),
+    inlineElement('highlight', 'mark'),
+    inlineElement('subscript', 'sub'),
+    inlineElement('superscript', 'sup'),
+];
+
 export const Badge = Mark.create({
     name: 'badge',
     inclusive: false,

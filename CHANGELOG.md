@@ -2,6 +2,11 @@
 
 Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the release workflow publishes it as the release's notes, and **Settings → Updates** shows the notes of every release newer than the installed one.
 
+## Unreleased
+
+- Editing a text keeps its inline code, code blocks, quotes, divider lines, highlights, subscript and superscript. The editor removed them before, even when you changed another word.
+- Editing a text no longer makes its existing links open in a new tab, adds `nofollow` to them, or leaves an empty paragraph after a list at the end.
+
 ## v0.2.1 — 2026-12-23
 
 - Text no longer moves when the site's fonts finish loading. Until then, visitors see a system font scaled to take up the same space. Existing sites get this the night after the update.

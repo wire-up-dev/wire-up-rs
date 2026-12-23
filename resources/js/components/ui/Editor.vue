@@ -8,7 +8,7 @@ import { cn } from '@/lib/cn';
 import Button from './Button.vue';
 import Description from './Description.vue';
 import Dropdown from './Dropdown.vue';
-import { Badge, TextColor, colorTokens } from './editor/marks';
+import { Badge, TextColor, colorTokens, inlineElements } from './editor/marks';
 import { cleanPastedHtml } from './editor/paste';
 import { defaultToolbar, parseToolbar } from './editor/toolbar';
 import EditorButton from './EditorButton.vue';
@@ -49,16 +49,15 @@ const editor = useEditor({
     extensions: [
         StarterKit.configure({
             heading: { levels: [1, 2, 3] },
-            link: { openOnClick: false },
-            codeBlock: false,
+            link: { openOnClick: false, HTMLAttributes: { target: null, rel: null } },
             code: false,
-            blockquote: false,
-            horizontalRule: false,
+            trailingNode: false,
         }),
         TextAlign.configure({ types: ['heading', 'paragraph'] }),
         Placeholder.configure({ placeholder: props.placeholder ?? '' }),
         Badge,
         TextColor,
+        ...inlineElements,
     ],
     editorProps: {
         attributes: { class: 'wire-editor-content focus:outline-hidden' },
@@ -144,12 +143,13 @@ function loadLink() {
 }
 
 function applyLink(close: () => void) {
+    const newLink = editor.value?.isActive('link') ? {} : { target: '_blank', rel: 'noopener noreferrer nofollow' };
     const chain = editor.value?.chain().focus().extendMarkRange('link');
 
     if (linkUrl.value.trim() === '') {
         chain?.unsetLink().run();
     } else {
-        chain?.setLink({ href: linkUrl.value.trim() }).run();
+        chain?.setLink({ href: linkUrl.value.trim(), ...newLink }).run();
     }
 
     close();
