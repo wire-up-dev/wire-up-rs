@@ -13,6 +13,7 @@ mod analytics;
 mod api;
 mod app_integrations;
 mod auth;
+mod autosave;
 mod backups;
 mod behaviours;
 mod block_builder;

@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { router, useForm } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
+import AutosaveStatus from '@/components/admin/AutosaveStatus.vue';
 import BreadcrumbsMenu from '@/components/admin/BreadcrumbsMenu.vue';
 import ContentChanged from '@/components/admin/ContentChanged.vue';
 import BlockBuilder from '@/components/admin/BlockBuilder.vue';
 import type { BlockOptions } from '@/components/admin/blocks/fields';
 import LayoutFields, { type LayoutForm } from '@/components/admin/LayoutFields.vue';
 import DraftNotice from '@/components/admin/DraftNotice.vue';
+import KeptNotice from '@/components/admin/KeptNotice.vue';
 import MediaSelector from '@/components/admin/MediaSelector.vue';
 import PreviewFrame from '@/components/admin/PreviewFrame.vue';
 import RevisionHistory from '@/components/admin/RevisionHistory.vue';
@@ -39,7 +41,8 @@ import {
     Textarea,
 } from '@/components/ui';
 import AdminLayout from '@/layouts/AdminLayout.vue';
-import { warnWhenDirty } from '@/lib/dirty';
+import { AUTOSAVED, useAutosave, type KeptChanges } from '@/lib/autosave';
+import { UNSAVED_CHANGES, warnWhenDirty } from '@/lib/dirty';
 import type { SavedDraft } from '@/lib/drafts';
 import { postJson } from '@/lib/http';
 import {
@@ -83,6 +86,7 @@ const props = defineProps<{
     blocks: EditorBlock[];
     can_draft: boolean;
     draft: SavedDraft | null;
+    kept: KeptChanges | null;
     restored_from: string | null;
     block_types: BlockTypeOption[];
     block_options: BlockOptions;
@@ -132,8 +136,6 @@ const heading = computed(() => props.record.title || 'Untitled');
 const stockBefore = computed(() =>
     props.record_type.sellable && props.fields.some((field) => field.key === 'sku') ? 'sku' : null,
 );
-
-warnWhenDirty(() => (form.isDirty || blocksChanged.value) && !form.processing);
 
 watch(locale, (code) => {
     const url = new URL(window.location.href);
@@ -220,6 +222,22 @@ function payload({ values, ...data }: EditorForm) {
 
 const basePath = computed(() => `/admin/records/${props.record_type.key}/${props.record.id}`);
 
+const dirty = () => form.isDirty || blocksChanged.value;
+
+const autosave = useAutosave({
+    url: () => `${basePath.value}/autosave`,
+    body: () => payload(form.data()),
+    dirty,
+    blocked: () => form.processing || (props.kept !== null && !props.kept.shown),
+    onChanged: () => (stale.value = true),
+});
+const { status: autosaveStatus } = autosave;
+
+warnWhenDirty(
+    () => dirty() && !form.processing,
+    () => (autosaveStatus.value === 'kept' ? AUTOSAVED : UNSAVED_CHANGES),
+);
+
 const previewUrl = ref<string | null>(null);
 const previewing = ref(false);
 
@@ -246,9 +264,11 @@ function showSaved(): void {
     form.reset();
     blocks.value = clone(props.blocks);
     savedBlocks.value = JSON.stringify(props.blocks);
+    autosave.reset();
 }
 
-function save(url: string, onSaved: () => void): void {
+async function save(url: string, onSaved: () => void): Promise<void> {
+    await autosave.settle();
     form.transform(payload).put(url, {
         preserveScroll: true,
         onSuccess: onSaved,
@@ -263,6 +283,7 @@ function save(url: string, onSaved: () => void): void {
             revealErrors(errors);
             toast({ text: 'Please review the highlighted fields before saving.', variant: 'danger' });
         },
+        onFinish: autosave.track,
     });
 }
 
@@ -284,19 +305,18 @@ function saveDraft(): void {
 }
 
 const publishing = computed(() => props.can_draft && form.status === 'published');
-const lastEdited = computed(() => relativeTime(props.record.updated_at));
 
 const showHistory = ref(false);
 
-function editUrl(restore?: number): string {
+function editUrl(options: { restore?: number; kept?: number } = {}): string {
     const params = new URLSearchParams();
 
     if (locale.value !== props.default_locale) {
         params.set('locale', locale.value);
     }
 
-    if (restore) {
-        params.set('restore', String(restore));
+    for (const [key, value] of Object.entries(options)) {
+        params.set(key, String(value));
     }
 
     const query = params.toString();
@@ -306,7 +326,7 @@ function editUrl(restore?: number): string {
 
 function restoreRevision(id: number): void {
     showHistory.value = false;
-    router.visit(editUrl(id));
+    router.visit(editUrl({ restore: id }));
 }
 </script>
 
@@ -322,7 +342,12 @@ function restoreRevision(id: number): void {
 
         <form class="grid grid-cols-1 items-stretch gap-10 md:grid-cols-5" @submit.prevent="update">
             <div class="grid min-w-0 content-start gap-6 md:col-span-3">
-                <ContentChanged v-model:open="changedElsewhere" :changed="stale" />
+                <ContentChanged
+                    v-model:open="changedElsewhere"
+                    :changed="stale"
+                    :kept="autosaveStatus === 'kept'"
+                    :before="autosave.flush"
+                />
                 <Callout
                     v-if="restored_from"
                     variant="warning"
@@ -334,7 +359,17 @@ function restoreRevision(id: number): void {
                         <Button size="sm" :href="editUrl()">Discard</Button>
                     </template>
                 </Callout>
-                <DraftNotice v-else-if="draft" :draft="draft" :url="`${basePath}/draft`" />
+                <template v-else>
+                    <KeptNotice
+                        v-if="kept"
+                        :kept="kept"
+                        :publishing="publishing"
+                        :show-url="editUrl({ kept: 1 })"
+                        :url="`${basePath}/autosave`"
+                        :before="autosave.settle"
+                    />
+                    <DraftNotice v-if="draft" :draft="draft" :url="`${basePath}/draft`" :before="autosave.settle" />
+                </template>
 
                 <template v-if="fields.length > 0 || record_type.sellable">
                     <fieldset class="grid gap-2">
@@ -637,7 +672,7 @@ function restoreRevision(id: number): void {
                     </div>
 
                     <div class="flex items-center justify-between gap-2">
-                        <Text size="sm">Last edited {{ lastEdited }}</Text>
+                        <AutosaveStatus :status="autosaveStatus" :edited="record.updated_at" />
                         <Button size="xs" variant="ghost" icon="clock" @click="showHistory = true">History</Button>
                     </div>
                 </Card>

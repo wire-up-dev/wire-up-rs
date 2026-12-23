@@ -13,7 +13,7 @@ const CATEGORIES: [(&str, &str, &str); 5] = [
     ("settings", "Settings", "cog-6-tooth"),
 ];
 
-const FAQS: [(&str, &str, &str); 17] = [
+const FAQS: [(&str, &str, &str); 18] = [
     (
         "getting-started",
         "Where do I start after setting up my site?",
@@ -38,6 +38,11 @@ const FAQS: [(&str, &str, &str); 17] = [
         "content",
         "How do I change a live page without publishing right away?",
         "Edit the page and click Save draft. Visitors keep seeing the live version. Use the share button in Preview to send the draft to someone, then click Publish changes when it is ready, or Discard draft to drop it. Records work the same way.",
+    ),
+    (
+        "content",
+        "What happens if I leave a page without saving?",
+        "Changes to pages and records are autosaved a few seconds after you stop typing. Only you can see them, and they come back when you open the page again. They aren’t on the site until you save, and they are deleted after 30 days.",
     ),
     (
         "content",

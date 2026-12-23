@@ -1,11 +1,17 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import { Button, Callout, Modal, ModalClose, Spacer, Text } from '@/components/ui';
 
-defineProps<{ changed: boolean }>();
+const props = defineProps<{ changed: boolean; kept: boolean; before: () => Promise<void> }>();
 
 const open = defineModel<boolean>('open', { default: false });
 
-function reload(): void {
+const unsaved = computed(() =>
+    props.kept ? 'Your own changes are autosaved.' : 'Anything you haven’t saved will be lost.',
+);
+
+async function reload(): Promise<void> {
+    await props.before();
     window.location.reload();
 }
 </script>
@@ -16,7 +22,7 @@ function reload(): void {
         variant="warning"
         icon="arrow-path"
         heading="This was changed after you opened it"
-        text="Someone else saved changes here. Reload to see them. Anything you haven’t saved will be lost."
+        :text="`Someone else saved changes here. Reload to see them. ${unsaved}`"
         data-content-changed
     >
         <template #actions>
@@ -26,10 +32,7 @@ function reload(): void {
 
     <Modal v-model:open="open" heading="This was changed after you opened it" class="md:max-w-md">
         <div class="grid gap-6">
-            <Text
-                >Your save was stopped so the changes saved since aren’t lost. Reload to see them. Anything you haven’t
-                saved will be lost.</Text
-            >
+            <Text>Your save was stopped so the changes saved since aren’t lost. Reload to see them. {{ unsaved }}</Text>
             <div class="flex gap-2">
                 <Spacer />
                 <ModalClose>

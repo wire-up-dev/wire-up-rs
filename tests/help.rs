@@ -13,7 +13,7 @@ async fn any_staff_member_can_read_the_help_topics(app: Application) {
     let categories = props["categories"].as_array().unwrap();
     let faqs = props["faqs"].as_array().unwrap();
     assert_eq!(categories.len(), 5);
-    assert_eq!(faqs.len(), 17);
+    assert_eq!(faqs.len(), 18);
     assert!(
         faqs.iter()
             .all(|faq| { categories.iter().any(|category| category["key"] == faq["category"]) })

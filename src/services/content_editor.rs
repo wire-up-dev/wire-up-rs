@@ -70,12 +70,19 @@ pub struct CheckedContent {
     pub blocks: Option<Vec<BlockInput>>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Saving {
+    Live,
+    Draft,
+    Autosave,
+}
+
 pub struct EditorRules<'a> {
     pub base_path: &'a str,
     pub schedule_message: &'a str,
     pub can_create_categories: bool,
     pub developer: bool,
-    pub draft: bool,
+    pub saving: Saving,
 }
 
 pub async fn version<C: HasRevisions>(content: &C) -> laravel::Result<String> {
@@ -274,7 +281,8 @@ pub async fn check_with<C: HasSlugs + HasPublishing>(
 ) -> laravel::Result<CheckedContent> {
     let locales = localization::active_locale_codes().await?;
 
-    let status = if rules.draft {
+    let live = rules.saving == Saving::Live;
+    let status = if !live {
         Some(content.computed_status())
     } else {
         form.status.as_deref().and_then(requested_status)
@@ -290,7 +298,7 @@ pub async fn check_with<C: HasSlugs + HasPublishing>(
         );
     }
 
-    let published_at = match form.published_at.as_deref().filter(|_| !rules.draft) {
+    let published_at = match form.published_at.as_deref().filter(|_| live) {
         Some(text) => {
             let parsed = schedule_date(text);
             if parsed.is_none() {
@@ -316,7 +324,7 @@ pub async fn check_with<C: HasSlugs + HasPublishing>(
     let mut slugs = BTreeMap::new();
 
     for locale in &locales {
-        let live = !rules.draft && form.published_locales.contains(locale);
+        let live = live && form.published_locales.contains(locale);
         let title = filled(&form.title, locale);
         let description = filled(&form.description, locale);
         let slug = filled(&form.slugs, locale);
@@ -381,7 +389,7 @@ pub async fn check_with<C: HasSlugs + HasPublishing>(
         None => None,
     };
 
-    if !errors.is_empty() {
+    if !errors.is_empty() && rules.saving != Saving::Autosave {
         return Err(errors.into());
     }
 

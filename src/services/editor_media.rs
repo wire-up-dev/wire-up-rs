@@ -125,6 +125,27 @@ fn parse_items(value: &Value) -> Option<Vec<MediaItemInput>> {
         .collect()
 }
 
+pub fn read_media(input: Option<&Value>, roles: &[MediaRole]) -> MediaInput {
+    let mut media = MediaInput::new();
+
+    for role in roles {
+        let localized = input.and_then(|input| input.get(&role.role)).and_then(Value::as_object);
+        let items = role.locales.iter().filter_map(|locale| {
+            let mut items = parse_items(localized?.get(locale)?)?;
+            items.truncate(if role.multiple { GALLERY_MAX } else { 1 });
+            for item in &mut items {
+                item.crop = clean_crop(item.crop.as_ref());
+                item.metadata = clean_metadata(item.metadata.as_ref());
+            }
+
+            Some((locale.clone(), items))
+        });
+        media.insert(role.role.clone(), items.collect());
+    }
+
+    media
+}
+
 pub async fn check_media(errors: &mut InvalidInput, input: Option<&Value>, roles: &[MediaRole]) -> MediaInput {
     let mut checked = MediaInput::new();
     let Some(input) = input.and_then(Value::as_object) else {

@@ -14,10 +14,11 @@ use crate::http::handlers::users::{authorize, toast};
 use crate::localization;
 use crate::models::behaviours::{HasBlocks, HasPublishing, HasRevisions, HasSlugs, HasTranslations, PublishingStatus};
 use crate::models::{ContentStatus, Page, User};
+use crate::services::autosave::{self, CHANGES_DISCARDED};
 use crate::services::block_editor;
 use crate::services::content_actions::{self, status_json};
 use crate::services::content_drafts::{self, DRAFT_DISCARDED, DRAFT_SAVED, DraftInput, NO_CHANGES, NOT_PUBLISHED};
-use crate::services::content_editor::{self, CHANGED_ELSEWHERE, ContentForm, EditorRules};
+use crate::services::content_editor::{self, CHANGED_ELSEWHERE, ContentForm, EditorRules, Saving};
 use crate::services::editor_media::{self, MediaRole};
 use crate::services::previews::{self, PageDraft};
 use crate::services::role_presets::DEVELOPER;
@@ -155,6 +156,7 @@ pub struct EditorQuery {
     #[default]
     locale: String,
     restore: Option<i64>,
+    kept: Option<i64>,
 }
 
 pub async fn edit(
@@ -175,12 +177,25 @@ pub async fn edit(
     let mut blocks = block_editor::editor_blocks(&page).await?;
     let restoring = revision_history::requested(&page, query.restore).await?;
     let draft = page.draft_row().await?;
+    let kept = match restoring {
+        Some(_) => None,
+        None => autosave::find(&page, editor.id).await?,
+    };
+    let showing_kept = kept
+        .as_ref()
+        .is_some_and(|kept| query.kept.is_some() || form["version"] == kept.version.as_str());
     if let Some(revision) = &restoring {
-        revision_history::restore_form(revision, &mut form, &media_roles().await?, &menu_keys).await?;
-        blocks = revision_history::restored_blocks(&page, revision).await?;
+        revision_history::restore_form(&revision.content, &mut form, &media_roles().await?, &menu_keys).await?;
+        blocks = revision_history::restored_blocks(&page, &revision.content).await?;
+    } else if let Some(kept) = kept.as_ref().filter(|_| showing_kept) {
+        if let Some(version) = form["version"].as_str().filter(|version| *version != kept.version) {
+            autosave::adopt(&page, editor.id, kept, version).await?;
+        }
+        content_drafts::load_form(&kept.content, &mut form, &media_roles().await?, &menu_keys).await?;
+        blocks = revision_history::restored_blocks(&page, &kept.content).await?;
     } else if let Some(draft) = &draft {
-        content_drafts::load_form(draft, &mut form, &media_roles().await?, &menu_keys).await?;
-        blocks = revision_history::restored_blocks(&page, draft).await?;
+        content_drafts::load_form(&draft.content, &mut form, &media_roles().await?, &menu_keys).await?;
+        blocks = revision_history::restored_blocks(&page, &draft.content).await?;
     }
     let can_draft = content_drafts::allowed(&page);
     let mut draft_links = serde_json::Map::new();
@@ -214,6 +229,7 @@ pub async fn edit(
                 Some(draft) => Some(content_drafts::notice(&page, draft, &editor).await?),
                 None => None,
             },
+            kept => kept.map(|kept| json!({ "saved_at": kept.saved_at, "shown": showing_kept })),
             restored_from => restoring.and_then(|revision| revision.created_at.map(|created_at| created_at.to_string())),
             block_types => block_editor::block_types(),
             block_options => block_editor::block_options().await?,
@@ -253,14 +269,19 @@ pub async fn revisions(auth: Auth<User>, Params(id): Params<i64>) -> laravel::Re
     Ok(Json(json!(revision_history::history(&page, &editor).await?)))
 }
 
-async fn check(page: &Page, form: &ContentForm, editor: &User, draft: bool) -> laravel::Result<DraftInput> {
-    if form.version.as_deref() != Some(content_editor::version(page).await?.as_str()) {
+async fn check(page: &Page, form: &ContentForm, editor: &User, saving: Saving) -> laravel::Result<DraftInput> {
+    if saving != Saving::Autosave && form.version.as_deref() != Some(content_editor::version(page).await?.as_str()) {
         invalid!(version => localization::t(CHANGED_ELSEWHERE).await);
     }
 
     let developer = editor.may(DEVELOPER).await?;
     let mut errors = InvalidInput::new();
-    let media = editor_media::check_media(&mut errors, form.media.as_ref(), &media_roles().await?).await;
+    let roles = media_roles().await?;
+    let media = if saving == Saving::Autosave {
+        editor_media::read_media(form.media.as_ref(), &roles)
+    } else {
+        editor_media::check_media(&mut errors, form.media.as_ref(), &roles).await
+    };
     let checked = content_editor::check_with(
         page,
         form,
@@ -269,7 +290,7 @@ async fn check(page: &Page, form: &ContentForm, editor: &User, draft: bool) -> l
             schedule_message: "Choose a date to schedule this page.",
             can_create_categories: editor.may("categories.create").await?,
             developer,
-            draft,
+            saving,
         },
         errors,
     )
@@ -297,7 +318,7 @@ pub async fn update(
         media,
         metadata,
         ..
-    } = check(&page, &form, &editor, false).await?;
+    } = check(&page, &form, &editor, Saving::Live).await?;
 
     db::transaction(async |_| {
         page.record_baseline_revision().await?;
@@ -326,6 +347,7 @@ pub async fn update(
         content_actions::content_saved(&page, before, revised).await
     })
     .await?;
+    autosave::saved(&page, editor.id, form.version.as_deref()).await?;
 
     Ok(
         content_editor::edit_redirect(&format!("/admin/pages/{}/edit", page.id), form.locale.as_deref())
@@ -341,11 +363,12 @@ pub async fn save_draft(
 ) -> laravel::Result<Redirect> {
     let editor = authorize(&auth, "pages.edit").await?;
     let page = Page::find(id).await?.ok_or_else(|| laravel::abort(404))?;
-    let input = check(&page, &form, &editor, true).await?;
+    let input = check(&page, &form, &editor, Saving::Draft).await?;
     if !content_drafts::allowed(&page) {
         invalid!(status => localization::t(NOT_PUBLISHED).await);
     }
     let saved = content_drafts::save(&page, input).await?;
+    autosave::saved(&page, editor.id, form.version.as_deref()).await?;
 
     Ok(
         content_editor::edit_redirect(&edit_path(page.id), form.locale.as_deref())
@@ -355,11 +378,36 @@ pub async fn save_draft(
 }
 
 pub async fn discard_draft(auth: Auth<User>, Params(id): Params<i64>) -> laravel::Result<Redirect> {
-    authorize(&auth, "pages.edit").await?;
+    let editor = authorize(&auth, "pages.edit").await?;
     let page = Page::find(id).await?.ok_or_else(|| laravel::abort(404))?;
     content_drafts::discard(&page).await?;
+    autosave::forget(&page, editor.id).await?;
 
     Ok(Redirect::to(edit_path(page.id)).with("toast", toast(localization::t(DRAFT_DISCARDED).await, "success", None)))
+}
+
+pub async fn keep_changes(
+    auth: Auth<User>,
+    Params(id): Params<i64>,
+    form: ValidRequest<ContentForm>,
+) -> laravel::Result<Json<Value>> {
+    let editor = authorize(&auth, "pages.edit").await?;
+    let page = Page::find(id).await?.ok_or_else(|| laravel::abort(404))?;
+    let input = check(&page, &form, &editor, Saving::Autosave).await?;
+    let version = form.version.as_deref().unwrap_or_default();
+
+    Ok(Json(autosave::keep(&page, editor.id, version, input).await?))
+}
+
+pub async fn discard_changes(auth: Auth<User>, Params(id): Params<i64>) -> laravel::Result<Redirect> {
+    let editor = authorize(&auth, "pages.edit").await?;
+    let page = Page::find(id).await?.ok_or_else(|| laravel::abort(404))?;
+    autosave::forget(&page, editor.id).await?;
+
+    Ok(Redirect::to(edit_path(page.id)).with(
+        "toast",
+        toast(localization::t(CHANGES_DISCARDED).await, "success", None),
+    ))
 }
 
 pub async fn draft_toast(saved: bool) -> Value {

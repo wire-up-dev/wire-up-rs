@@ -107,6 +107,7 @@ fn schedule(schedule: &mut Schedule, config: &Config) {
         .call(|| async { visitor_stats::prune().await.map(|_| ()) })
         .daily_at(&nightly);
     schedule.call(prune_failed_jobs).daily_at(&nightly);
+    schedule.command("cache:prune").daily_at(&nightly);
     schedule
         .command("wireup:check")
         .daily_at(&nightly)

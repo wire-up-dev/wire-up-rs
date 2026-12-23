@@ -2,6 +2,11 @@
 
 Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the release workflow publishes it as the release's notes, and **Settings → Updates** shows the notes of every release newer than the installed one.
 
+## Unreleased
+
+- The page and record editors autosave. A few seconds after you stop typing, your changes are kept privately on the server, and they come back when you open the page again. The live version and shared drafts don't change until you save. If someone else saved in the meantime, you see their version first and can open yours.
+- Expired cache entries, such as old previews, are deleted every night.
+
 ## v0.1.3 — 2026-12-22
 
 - Published pages and records can have drafts. **Save draft** keeps your changes without touching the live version, a share link shows them to anyone for 7 days, and **Publish changes** puts them live. The lists mark and filter content with unpublished changes, and files used only in a draft are protected from deletion.

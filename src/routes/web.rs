@@ -313,6 +313,8 @@ pub fn routes(route: &mut Router) {
             route.put("/admin/pages/{page}", pages::update);
             route.put("/admin/pages/{page}/draft", pages::save_draft);
             route.delete("/admin/pages/{page}/draft", pages::discard_draft);
+            route.put("/admin/pages/{page}/autosave", pages::keep_changes);
+            route.delete("/admin/pages/{page}/autosave", pages::discard_changes);
             route.delete("/admin/pages/{page}", pages::destroy);
             route.get("/admin/settings", admin_placeholders::settings_home);
             route.get("/admin/records/{record_type}", records::index);
@@ -324,6 +326,11 @@ pub fn routes(route: &mut Router) {
             route.put("/admin/records/{record_type}/{record}", records::update);
             route.put("/admin/records/{record_type}/{record}/draft", records::save_draft);
             route.delete("/admin/records/{record_type}/{record}/draft", records::discard_draft);
+            route.put("/admin/records/{record_type}/{record}/autosave", records::keep_changes);
+            route.delete(
+                "/admin/records/{record_type}/{record}/autosave",
+                records::discard_changes,
+            );
             route.post("/admin/records/{record_type}/{record}/preview", records::preview);
             route.get(
                 "/admin/records/{record_type}/{record}/preview/{token}",

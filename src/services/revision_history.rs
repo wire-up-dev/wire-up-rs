@@ -67,12 +67,11 @@ pub async fn requested<C: HasRevisions>(content: &C, id: Option<i64>) -> laravel
 }
 
 pub async fn restore_form(
-    revision: &Revision,
+    content: &Value,
     form: &mut Value,
     roles: &[MediaRole],
     menu_keys: &[String],
 ) -> laravel::Result<()> {
-    let content = &revision.content;
     let locales = localization::active_locale_codes().await?;
 
     for key in ["title", "description", "slugs"] {
@@ -103,15 +102,14 @@ pub async fn restore_form(
     Ok(())
 }
 
-pub async fn restored_blocks<C: HasBlocks>(content: &C, revision: &Revision) -> laravel::Result<Vec<Value>> {
+pub async fn restored_blocks<C: HasBlocks>(content: &C, snapshot: &Value) -> laravel::Result<Vec<Value>> {
     let existing: Vec<i64> = content
         .block_entries()
         .await?
         .into_iter()
         .map(|block| block.id)
         .collect();
-    let mut blocks: Vec<Value> = revision
-        .content
+    let mut blocks: Vec<Value> = snapshot
         .get("blocks")
         .and_then(Value::as_array)
         .into_iter()

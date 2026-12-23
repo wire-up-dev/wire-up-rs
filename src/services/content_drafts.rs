@@ -34,13 +34,25 @@ fn array(value: &Value) -> Vec<Value> {
     value.as_array().cloned().unwrap_or_default()
 }
 
-fn draft_snapshot(live: &Value, input: DraftInput) -> Value {
+pub fn live_content(live: &Value, published_locales: &[String]) -> Value {
+    let mut content = live.clone();
+    content["published_locales"] = json!(published_locales);
+    content["new_categories"] = json!([]);
+
+    normalize_snapshot(content)
+}
+
+pub fn edited_content(live: &Value, input: DraftInput) -> Value {
     let DraftInput {
         checked,
         media,
-        metadata,
+        mut metadata,
         data,
     } = input;
+    let published_locales = metadata
+        .as_object_mut()
+        .and_then(|metadata| metadata.remove("published_locales"))
+        .unwrap_or_else(|| json!([]));
     let mut snapshot = live.clone();
 
     for (key, texts) in [
@@ -68,6 +80,8 @@ fn draft_snapshot(live: &Value, input: DraftInput) -> Value {
     snapshot["media"] = Value::Array(editor_media::merged_rows(&array(&live["media"]), &media));
     snapshot["categories"] = json!(checked.categories);
     snapshot["metadata"] = metadata;
+    snapshot["published_locales"] = published_locales;
+    snapshot["new_categories"] = json!(checked.new_categories);
     if let Some(data) = data {
         snapshot["data"] = Value::Object(data);
     }
@@ -75,19 +89,12 @@ fn draft_snapshot(live: &Value, input: DraftInput) -> Value {
     normalize_snapshot(snapshot)
 }
 
-pub async fn save<C: ManagedContent>(content: &C, mut input: DraftInput) -> laravel::Result<bool> {
-    let published_locales = input
-        .metadata
-        .as_object_mut()
-        .and_then(|metadata| metadata.remove("published_locales"))
-        .unwrap_or_else(|| json!([]));
-    let new_categories = std::mem::take(&mut input.checked.new_categories);
-
+pub async fn save<C: ManagedContent>(content: &C, input: DraftInput) -> laravel::Result<bool> {
     db::transaction(async |_| {
         let live = content.revision_snapshot().await?;
-        let mut draft = draft_snapshot(&live, input);
+        let mut draft = edited_content(&live, input);
 
-        if draft == live && new_categories.is_empty() && published_locales == json!(content.published_locales()) {
+        if draft == live_content(&live, &content.published_locales()) {
             content.discard_draft().await?;
 
             return Ok(false);
@@ -97,8 +104,6 @@ pub async fn save<C: ManagedContent>(content: &C, mut input: DraftInput) -> lara
             Some(existing) => existing.content["base"].clone(),
             None => json!(snapshot_hash(&live)?),
         };
-        draft["published_locales"] = published_locales;
-        draft["new_categories"] = json!(new_categories);
         draft["base"] = base;
 
         if content.store_draft(normalize_snapshot(draft)).await? {
@@ -122,20 +127,20 @@ pub async fn discard<C: ManagedContent>(content: &C) -> laravel::Result<()> {
 }
 
 pub async fn load_form(
-    draft: &Revision,
+    content: &Value,
     form: &mut Value,
     roles: &[MediaRole],
     menu_keys: &[String],
 ) -> laravel::Result<()> {
-    revision_history::restore_form(draft, form, roles, menu_keys).await?;
+    revision_history::restore_form(content, form, roles, menu_keys).await?;
 
     let active = localization::active_locale_codes().await?;
-    form["published_locales"] = array(&draft.content["published_locales"])
+    form["published_locales"] = array(&content["published_locales"])
         .into_iter()
         .filter(|locale| active.iter().any(|code| locale == code))
         .collect();
     let mut categories = array(&form["categories"]);
-    categories.extend(array(&draft.content["new_categories"]));
+    categories.extend(array(&content["new_categories"]));
     form["categories"] = Value::Array(categories);
 
     Ok(())

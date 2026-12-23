@@ -24,9 +24,10 @@ use crate::models::behaviours::{
 use crate::models::{
     ContentStatus, Field, FieldType, Record, RecordType, User, field_key, field_type, is_translatable,
 };
+use crate::services::autosave::{self, CHANGES_DISCARDED};
 use crate::services::content_actions::{self, status_json};
 use crate::services::content_drafts::{self, DRAFT_DISCARDED, DraftInput, NOT_PUBLISHED};
-use crate::services::content_editor::{self, CHANGED_ELSEWHERE, ContentForm, EditorRules};
+use crate::services::content_editor::{self, CHANGED_ELSEWHERE, ContentForm, EditorRules, Saving};
 use crate::services::media_urls::media_image_url;
 use crate::services::previews::{self, RecordDraft};
 use crate::services::role_presets::DEVELOPER;
@@ -289,6 +290,7 @@ pub struct EditorQuery {
     #[default]
     locale: String,
     restore: Option<i64>,
+    kept: Option<i64>,
 }
 
 pub async fn revisions(auth: Auth<User>, Params((key, id)): Params<(String, i64)>) -> laravel::Result<Json<Value>> {
@@ -322,14 +324,28 @@ pub async fn edit(
     let mut blocks = block_editor::editor_blocks(&record).await?;
     let restoring = revision_history::requested(&record, query.restore).await?;
     let draft = record.draft_row().await?;
+    let kept = match restoring {
+        Some(_) => None,
+        None => autosave::find(&record, editor.id).await?,
+    };
+    let showing_kept = kept
+        .as_ref()
+        .is_some_and(|kept| query.kept.is_some() || form["version"] == kept.version.as_str());
     if let Some(revision) = &restoring {
-        revision_history::restore_form(revision, &mut form, &roles, &menu_keys).await?;
+        revision_history::restore_form(&revision.content, &mut form, &roles, &menu_keys).await?;
         form["values"] = record_editor::editor_data(&record_type, revision.content.get("data"), &codes);
-        blocks = revision_history::restored_blocks(&record, revision).await?;
+        blocks = revision_history::restored_blocks(&record, &revision.content).await?;
+    } else if let Some(kept) = kept.as_ref().filter(|_| showing_kept) {
+        if let Some(version) = form["version"].as_str().filter(|version| *version != kept.version) {
+            autosave::adopt(&record, editor.id, kept, version).await?;
+        }
+        content_drafts::load_form(&kept.content, &mut form, &roles, &menu_keys).await?;
+        form["values"] = record_editor::editor_data(&record_type, kept.content.get("data"), &codes);
+        blocks = revision_history::restored_blocks(&record, &kept.content).await?;
     } else if let Some(draft) = &draft {
-        content_drafts::load_form(draft, &mut form, &roles, &menu_keys).await?;
+        content_drafts::load_form(&draft.content, &mut form, &roles, &menu_keys).await?;
         form["values"] = record_editor::editor_data(&record_type, draft.content.get("data"), &codes);
-        blocks = revision_history::restored_blocks(&record, draft).await?;
+        blocks = revision_history::restored_blocks(&record, &draft.content).await?;
     }
     form["stock"] = json!(record.stock.map(|stock| stock.to_string()).unwrap_or_default());
     form["loaded_stock"] = json!(record.stock);
@@ -372,6 +388,7 @@ pub async fn edit(
                 Some(draft) => Some(content_drafts::notice(&record, draft, &editor).await?),
                 None => None,
             },
+            kept => kept.map(|kept| json!({ "saved_at": kept.saved_at, "shown": showing_kept })),
             restored_from => restoring.and_then(|revision| revision.created_at.map(|created_at| created_at.to_string())),
             block_types => block_editor::block_types(),
             block_options => block_editor::block_options().await?,
@@ -406,16 +423,16 @@ async fn check(
     record: &Record,
     form: &mut ContentForm,
     editor: &User,
-    draft: bool,
+    saving: Saving,
 ) -> laravel::Result<(DraftInput, Option<u32>)> {
-    if form.version.as_deref() != Some(content_editor::version(record).await?.as_str()) {
+    if saving != Saving::Autosave && form.version.as_deref() != Some(content_editor::version(record).await?.as_str()) {
         invalid!(version => localization::t(CHANGED_ELSEWHERE).await);
     }
 
-    let checked_type = if draft {
-        record_editor::without_required(record_type)
-    } else {
+    let checked_type = if saving == Saving::Live {
         record_type.clone()
+    } else {
+        record_editor::without_required(record_type)
     };
     let locales = localization::active_locale_codes().await?;
     let input = form.data.clone().unwrap_or(Value::Null);
@@ -423,17 +440,17 @@ async fn check(
 
     let mut errors = InvalidInput::new();
     let data = record_editor::check_data(&mut errors, &checked_type, &input, &form.published_locales, &locales).await?;
-    let stock = if draft {
-        record.stock
-    } else {
+    let stock = if saving == Saving::Live {
         record_editor::check_stock(&mut errors, form.stock.as_ref()).await
+    } else {
+        record.stock
     };
-    let media = editor_media::check_media(
-        &mut errors,
-        form.media.as_ref(),
-        &record_editor::media_roles(&checked_type, &locales, &form.published_locales),
-    )
-    .await;
+    let roles = record_editor::media_roles(&checked_type, &locales, &form.published_locales);
+    let media = if saving == Saving::Autosave {
+        editor_media::read_media(form.media.as_ref(), &roles)
+    } else {
+        editor_media::check_media(&mut errors, form.media.as_ref(), &roles).await
+    };
     let developer = editor.may(DEVELOPER).await?;
     let checked = content_editor::check_with(
         record,
@@ -443,7 +460,7 @@ async fn check(
             schedule_message: "Choose a date to schedule this record.",
             can_create_categories: editor.may("categories.create").await?,
             developer,
-            draft,
+            saving,
         },
         errors,
     )
@@ -470,7 +487,7 @@ pub async fn update(
     let record_type = record_type(&key).await?;
     let editor = authorize(&auth, &ability(&record_type, "edit")).await?;
     let mut record = record_of(&record_type, id).await?;
-    let (input, stock) = check(&record_type, &record, &mut form, &editor, false).await?;
+    let (input, stock) = check(&record_type, &record, &mut form, &editor, Saving::Live).await?;
     let DraftInput {
         checked,
         media,
@@ -515,6 +532,7 @@ pub async fn update(
         content_actions::content_saved(&record, before, revised).await
     })
     .await?;
+    autosave::saved(&record, editor.id, form.version.as_deref()).await?;
 
     if record_type.admin_only {
         editor_media::make_documents_private(&record).await?;
@@ -535,11 +553,12 @@ pub async fn save_draft(
     let record_type = record_type(&key).await?;
     let editor = authorize(&auth, &ability(&record_type, "edit")).await?;
     let record = record_of(&record_type, id).await?;
-    let (input, _) = check(&record_type, &record, &mut form, &editor, true).await?;
+    let (input, _) = check(&record_type, &record, &mut form, &editor, Saving::Draft).await?;
     if !can_draft(&record_type, &record) {
         invalid!(status => localization::t(NOT_PUBLISHED).await);
     }
     let saved = content_drafts::save(&record, input).await?;
+    autosave::saved(&record, editor.id, form.version.as_deref()).await?;
 
     Ok(
         content_editor::edit_redirect(&edit_path(&record_type, record.id), form.locale.as_deref())
@@ -550,12 +569,39 @@ pub async fn save_draft(
 
 pub async fn discard_draft(auth: Auth<User>, Params((key, id)): Params<(String, i64)>) -> laravel::Result<Redirect> {
     let record_type = record_type(&key).await?;
-    authorize(&auth, &ability(&record_type, "edit")).await?;
+    let editor = authorize(&auth, &ability(&record_type, "edit")).await?;
     let record = record_of(&record_type, id).await?;
     content_drafts::discard(&record).await?;
+    autosave::forget(&record, editor.id).await?;
 
     Ok(Redirect::to(edit_path(&record_type, record.id))
         .with("toast", toast(localization::t(DRAFT_DISCARDED).await, "success", None)))
+}
+
+pub async fn keep_changes(
+    auth: Auth<User>,
+    Params((key, id)): Params<(String, i64)>,
+    mut form: ValidRequest<ContentForm>,
+) -> laravel::Result<Json<Value>> {
+    let record_type = record_type(&key).await?;
+    let editor = authorize(&auth, &ability(&record_type, "edit")).await?;
+    let record = record_of(&record_type, id).await?;
+    let (input, _) = check(&record_type, &record, &mut form, &editor, Saving::Autosave).await?;
+    let version = form.version.as_deref().unwrap_or_default();
+
+    Ok(Json(autosave::keep(&record, editor.id, version, input).await?))
+}
+
+pub async fn discard_changes(auth: Auth<User>, Params((key, id)): Params<(String, i64)>) -> laravel::Result<Redirect> {
+    let record_type = record_type(&key).await?;
+    let editor = authorize(&auth, &ability(&record_type, "edit")).await?;
+    let record = record_of(&record_type, id).await?;
+    autosave::forget(&record, editor.id).await?;
+
+    Ok(Redirect::to(edit_path(&record_type, record.id)).with(
+        "toast",
+        toast(localization::t(CHANGES_DISCARDED).await, "success", None),
+    ))
 }
 
 pub async fn preview(

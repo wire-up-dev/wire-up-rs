@@ -80,6 +80,8 @@ const ROUTES: &[AdminRoute] = &[
     write("DELETE", "/admin/pages/{page}", Some("pages.delete")),
     write("PUT", "/admin/pages/{page}/draft", Some("pages.edit")),
     write("DELETE", "/admin/pages/{page}/draft", Some("pages.edit")),
+    write("PUT", "/admin/pages/{page}/autosave", Some("pages.edit")),
+    write("DELETE", "/admin/pages/{page}/autosave", Some("pages.edit")),
     get("/admin/records/{record_type}", Some("records.news.view")),
     write("POST", "/admin/records/{record_type}", Some("records.news.create")),
     write("POST", "/admin/records/{record_type}/bulk", Some("records.news.edit")),
@@ -121,6 +123,16 @@ const ROUTES: &[AdminRoute] = &[
     write(
         "DELETE",
         "/admin/records/{record_type}/{record}/draft",
+        Some("records.news.edit"),
+    ),
+    write(
+        "PUT",
+        "/admin/records/{record_type}/{record}/autosave",
+        Some("records.news.edit"),
+    ),
+    write(
+        "DELETE",
+        "/admin/records/{record_type}/{record}/autosave",
         Some("records.news.edit"),
     ),
     get("/admin/categories", Some("categories.view")),

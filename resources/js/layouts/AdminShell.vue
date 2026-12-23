@@ -10,7 +10,7 @@ import type { SearchGroup } from '@/components/admin/search';
 import { ToastGroup } from '@/components/ui';
 import { useAdmin } from '@/lib/admin';
 import { applyAppearance } from '@/lib/appearance';
-import { UNSAVED_CHANGES, hasUnsavedChanges } from '@/lib/dirty';
+import { hasUnsavedChanges, unsavedChangesMessage } from '@/lib/dirty';
 import { usePresence } from '@/lib/presence';
 import { useShortcuts } from '@/lib/shortcuts';
 
@@ -49,7 +49,12 @@ onMounted(() => {
     removeBefore = router.on('before', (event) => {
         const visit = event.detail.visit;
 
-        if (visit.method === 'get' && !visit.preserveState && hasUnsavedChanges() && !window.confirm(UNSAVED_CHANGES)) {
+        if (
+            visit.method === 'get' &&
+            !visit.preserveState &&
+            hasUnsavedChanges() &&
+            !window.confirm(unsavedChangesMessage())
+        ) {
             event.preventDefault();
         }
     });

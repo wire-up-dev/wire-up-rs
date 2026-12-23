@@ -4,6 +4,15 @@ export class ValidationFailed extends Error {
     }
 }
 
+export class RequestFailed extends Error {
+    constructor(
+        public status: number,
+        message: string,
+    ) {
+        super(message);
+    }
+}
+
 function xsrfToken(): string {
     const cookie = document.cookie.split('; ').find((entry) => entry.startsWith('XSRF-TOKEN='));
 
@@ -24,7 +33,7 @@ function settle<T>(status: number, statusText: string, payload: T & ErrorPayload
     }
 
     if (status < 200 || status >= 300) {
-        throw new Error(statusText || `Request failed (${status})`);
+        throw new RequestFailed(status, statusText || `Request failed (${status})`);
     }
 
     return payload;
@@ -43,6 +52,10 @@ export async function sendJson<T>(
         body: body === undefined ? undefined : JSON.stringify(body),
     });
     const payload = (await response.json().catch(() => ({}))) as T & ErrorPayload;
+
+    if (response.redirected && !response.ok) {
+        throw new RequestFailed(401, response.statusText);
+    }
 
     return settle(response.status, response.statusText, payload);
 }

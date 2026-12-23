@@ -14,20 +14,20 @@ use laravel::testing::prelude::*;
 use laravel::time::ToSpan;
 use serde_json::{Value, json};
 
-async fn user_with(key: &str) -> User {
+pub async fn user_with(key: &str) -> User {
     let role = Role::preset(key).await.unwrap();
 
     create!(User::factory().role(&role) {}).await.unwrap()
 }
 
-fn titles(title: &str) -> BTreeMap<String, BTreeMap<String, String>> {
+pub fn titles(title: &str) -> BTreeMap<String, BTreeMap<String, String>> {
     BTreeMap::from([(
         "title".to_owned(),
         BTreeMap::from([("en".to_owned(), title.to_owned())]),
     )])
 }
 
-async fn page(title: &str, status: ContentStatus) -> Page {
+pub async fn page(title: &str, status: ContentStatus) -> Page {
     let page = Page::factory()
         .state(move |page, _| {
             page.status(status)
@@ -43,11 +43,11 @@ async fn page(title: &str, status: ContentStatus) -> Page {
     page
 }
 
-async fn live(title: &str) -> Page {
+pub async fn live(title: &str) -> Page {
     page(title, ContentStatus::Published).await
 }
 
-async fn product_type(admin_only: bool) -> RecordType {
+pub async fn product_type(admin_only: bool) -> RecordType {
     RecordType::factory()
         .state(move |record_type, _| {
             record_type
@@ -67,7 +67,7 @@ async fn product_type(admin_only: bool) -> RecordType {
         .unwrap()
 }
 
-async fn product(record_type: &RecordType, title: &str) -> Record {
+pub async fn product(record_type: &RecordType, title: &str) -> Record {
     let record = Record::factory()
         .for_(Record::record_type, record_type)
         .state(|record, _| {
@@ -87,7 +87,7 @@ async fn product(record_type: &RecordType, title: &str) -> Record {
     record
 }
 
-async fn image(name: &str) -> Media {
+pub async fn image(name: &str) -> Media {
     let name = name.to_owned();
 
     Media::factory()
@@ -102,7 +102,7 @@ async fn image(name: &str) -> Media {
         .unwrap()
 }
 
-async fn form<C: HasRevisions>(content: &C, changes: Value) -> Value {
+pub async fn form<C: HasRevisions>(content: &C, changes: Value) -> Value {
     let mut form = json!({
         "version": content_editor::version(content).await.unwrap(),
         "title": { "en": content.translation("title").await.unwrap() },
@@ -129,11 +129,11 @@ async fn form<C: HasRevisions>(content: &C, changes: Value) -> Value {
     form
 }
 
-fn text_block(body: &str) -> Value {
+pub fn text_block(body: &str) -> Value {
     json!([{ "id": null, "type": "rich-text", "content": { "body": { "en": format!("<p>{body}</p>") } } }])
 }
 
-async fn put(app: &Application, editor: &User, url: &str, form: Value) -> TestResponse {
+pub async fn put(app: &Application, editor: &User, url: &str, form: Value) -> TestResponse {
     app.put(url).json(form).from("/admin/pages").acting_as(editor).await
 }
 
@@ -149,7 +149,7 @@ fn toast(response: &TestResponse) -> String {
     response.session("toast").unwrap()["text"].as_str().unwrap().to_owned()
 }
 
-async fn events() -> Vec<String> {
+pub async fn events() -> Vec<String> {
     Activity::query()
         .order_by(Activity::id)
         .get()
