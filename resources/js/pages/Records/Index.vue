@@ -6,6 +6,7 @@ import BulkBar from '@/components/admin/BulkBar.vue';
 import DeletedRecords, { type DeletedRow } from '@/components/admin/DeletedRecords.vue';
 import EmptyState from '@/components/admin/EmptyState.vue';
 import LanguageCodes, { type LocaleOption } from '@/components/admin/LanguageCodes.vue';
+import PublishingDate, { type PublishingDay } from '@/components/admin/PublishingDate.vue';
 import StatusBadge from '@/components/admin/StatusBadge.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { modal } from '@/lib/modals';
@@ -52,6 +53,7 @@ interface RecordRow {
     columns: string[];
     url: string | null;
     status: Status;
+    publishing_date: PublishingDay | null;
     has_draft: boolean;
     published_locales: string[];
     updated_at: string;
@@ -355,13 +357,13 @@ function titleOf(row: RecordRow): string {
             </BulkBar>
 
             <DeletedRecords v-if="deleted" :items="deleted" :base="base" />
-            <Table v-else :paginate="records" scroll class="md:[&_table]:table-fixed">
+            <Table v-else :paginate="records" scroll>
                 <TableColumns>
                     <TableColumn class="w-11 ps-3!">
                         <Checkbox v-model="all" :indeterminate="some" aria-label="Select all" />
                     </TableColumn>
                     <TableColumn
-                        class="w-md"
+                        class="w-full min-w-56"
                         sortable
                         :sorted="filters.sort === 'title'"
                         :direction="filters.direction"
@@ -382,6 +384,7 @@ function titleOf(row: RecordRow): string {
                     <TableColumn v-if="locales.length > 0">Languages</TableColumn>
                     <TableColumn v-if="!record_type.admin_only">Status</TableColumn>
                     <TableColumn
+                        class="whitespace-nowrap"
                         sortable
                         :sorted="filters.sort === 'updated_at'"
                         :direction="filters.direction"
@@ -401,7 +404,7 @@ function titleOf(row: RecordRow): string {
                         <TableCell class="ps-3!">
                             <Checkbox v-model="selected" :value="row.id" :aria-label="`Select ${titleOf(row)}`" />
                         </TableCell>
-                        <TableCell>
+                        <TableCell class="max-w-0">
                             <a :href="`${base}/${row.id}/edit`" class="flex min-w-0 items-center gap-3">
                                 <div
                                     v-if="record_type.has_image_field"
@@ -421,7 +424,9 @@ function titleOf(row: RecordRow): string {
                                         <Icon name="photo" class="size-4" />
                                     </div>
                                 </div>
-                                <Text variant="strong" class="truncate hover:underline">{{ titleOf(row) }}</Text>
+                                <Text variant="strong" class="truncate hover:underline" :title="titleOf(row)">{{
+                                    titleOf(row)
+                                }}</Text>
                             </a>
                         </TableCell>
                         <TableCell v-for="(value, index) in row.columns" :key="index" class="whitespace-nowrap">{{
@@ -435,6 +440,7 @@ function titleOf(row: RecordRow): string {
                                 <StatusBadge :color="row.status.color">{{ row.status.label }}</StatusBadge>
                                 <StatusBadge v-if="row.has_draft" color="amber">Unpublished changes</StatusBadge>
                             </div>
+                            <PublishingDate :date="row.publishing_date" />
                         </TableCell>
                         <TableCell class="whitespace-nowrap">{{ row.updated_at }}</TableCell>
                         <TableCell align="end">

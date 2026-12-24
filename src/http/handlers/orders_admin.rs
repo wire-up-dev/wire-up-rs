@@ -14,7 +14,7 @@ use crate::localization::{self, t, t_with};
 use crate::models::{BookingStatus, Order, OrderStatus, Record, User};
 use crate::services::bookings::{self, BookingSettings};
 use crate::services::site_settings::{SiteSettings, currency_for};
-use crate::services::{csv_export, orders, shop, stripe};
+use crate::services::{csv_export, orders, shop, stripe, viewer_clock};
 
 pub const INDEX: &str = "/admin/orders";
 
@@ -94,10 +94,6 @@ async fn find(id: i64) -> laravel::Result<Order> {
     Order::find(id).await?.ok_or_else(|| laravel::abort(404))
 }
 
-fn placed(timestamp: laravel::time::Timestamp) -> String {
-    timestamp.strftime("%b %d, %Y %H:%M").to_string()
-}
-
 fn address_parts(order: &Order) -> (Option<String>, Vec<String>) {
     let Some(shipping) = order.shipping_address.as_ref().filter(|shipping| shipping.is_object()) else {
         return (None, Vec::new());
@@ -172,7 +168,7 @@ pub async fn index(auth: Auth<User>, Query(filters): Query<OrderFilters>) -> lar
             "status": status(order).await,
             "oversold": order.oversold,
             "total": shop::format_minor(order.total_amount, &order.currency),
-            "placed": placed(order.created_at),
+            "placed": viewer_clock::shown(order.created_at),
             "can_fulfil": order.status == OrderStatus::Paid && !booked.contains(&order.id),
             "can_refund": order.status.can_be_refunded(),
             "pending": order.status == OrderStatus::Pending,
@@ -238,7 +234,7 @@ pub async fn export(auth: Auth<User>, Query(filters): Query<OrderFilters>) -> la
         let amount = |value: i64| shop::decimal_amount(value, &order.currency);
         rows.push(vec![
             order.reference.clone(),
-            order.created_at.strftime("%Y-%m-%d %H:%M").to_string(),
+            viewer_clock::exported(order.created_at),
             t(order.status.label()).await,
             order.name.clone().unwrap_or_default(),
             order.email.clone().unwrap_or_default(),
@@ -314,7 +310,7 @@ pub async fn show(
                 "reference": order.reference,
                 "status": status(&order).await,
                 "oversold": order.oversold,
-                "placed": placed(order.created_at),
+                "placed": viewer_clock::shown(order.created_at),
                 "items": items,
                 "subtotal": money(order.subtotal_amount),
                 "shipping": (order.shipping_amount > 0).then(|| money(order.shipping_amount)),
@@ -329,9 +325,9 @@ pub async fn show(
                 "ship_to": order.shipping_address.as_ref().filter(|shipping| shipping.is_object()).map(|_| json!({ "name": ship_name, "lines": ship_lines })),
                 "booking": booking,
                 "can_fulfil": order.can_be_fulfilled().await?,
-                "fulfilled": order.fulfilled_at.map(placed),
+                "fulfilled": order.fulfilled_at.map(viewer_clock::shown),
                 "pending": order.status == OrderStatus::Pending,
-                "held_until": order.expires_at.map(|at| at.strftime("%H:%M").to_string()),
+                "held_until": order.expires_at.map(viewer_clock::shown_time),
                 "can_refund": can_refund,
                 "stripe_url": order.stripe_dashboard_url(&stripe::keys(&settings).secret),
                 "remaining": remaining(&order),

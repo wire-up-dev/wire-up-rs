@@ -7,8 +7,8 @@ use laravel::validation::{InvalidInput, ValidRequest, invalid};
 use serde_json::{Value, json};
 
 use crate::http::handlers::content_list::{
-    category_options, counted, list_statuses, locale_options, slugs, sort_direction, status_filter, statuses, titles,
-    with_kept_copies,
+    category_options, counted, list_statuses, locale_options, publishing_date, slugs, soonest_first, sort_direction,
+    status_filter, statuses, titles, with_kept_copies,
 };
 use crate::http::handlers::site;
 use crate::http::handlers::users::{authorize, toast};
@@ -25,7 +25,7 @@ use crate::services::editor_media::{self, MediaRole};
 use crate::services::previews::{self, PageDraft};
 use crate::services::role_presets::DEVELOPER;
 use crate::services::site_settings::SiteSettings;
-use crate::services::{linked_blocks, redirects, revision_history};
+use crate::services::{linked_blocks, redirects, revision_history, viewer_clock};
 
 pub const PER_PAGE: u64 = 20;
 pub const HOME_PAGE_KEPT: &str = "The homepage can’t be deleted. Choose another homepage in Settings → General first.";
@@ -90,8 +90,11 @@ pub async fn index(auth: Auth<User>, Query(filters): Query<PageFilters>) -> lara
         ("title", _) => Page::order_by_translation(query, "title", descending),
         ("updated_at", true) => query.order_by(Page::updated_at.desc()),
         ("updated_at", false) => query.order_by(Page::updated_at.asc()),
-        (_, true) => query.order_by(Page::created_at.desc()),
-        (_, false) => query.order_by(Page::created_at.asc()),
+        _ => match (soonest_first::<Page>(&filters.status), descending) {
+            (Some(soonest), _) => query.order_by(soonest).order_by(Page::id.asc()),
+            (None, true) => query.order_by(Page::created_at.desc()),
+            (None, false) => query.order_by(Page::created_at.asc()),
+        },
     };
 
     let paginator = query.paginate(PER_PAGE).await?.with_query_string();
@@ -116,9 +119,10 @@ pub async fn index(auth: Auth<User>, Query(filters): Query<PageFilters>) -> lara
             "title": titles.get(&page.id).cloned().unwrap_or_default(),
             "url": localization::localized_url(&path, &locale).await,
             "status": status_json(page.computed_status()).await,
+            "publishing_date": publishing_date(page),
             "has_draft": drafted.contains(&page.id),
             "published_locales": page.published_locales(),
-            "updated_at": page.updated_at.strftime("%b %d, %Y %H:%M").to_string(),
+            "updated_at": viewer_clock::shown(page.updated_at),
             "is_home": Some(page.id) == home,
             "deletable": Some(page.id) != configured_home,
         }));

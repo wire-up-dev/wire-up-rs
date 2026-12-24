@@ -40,3 +40,10 @@ export function instantOf(day: string): string {
 
     return new Date(year, month - 1, date).toISOString();
 }
+
+export function shortDay(iso: string): string {
+    const date = new Date(iso);
+    const year = date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric';
+
+    return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year });
+}

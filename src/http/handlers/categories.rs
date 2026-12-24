@@ -13,6 +13,7 @@ use crate::localization;
 use crate::models::{Category, Translatable, User};
 use crate::services::categories::{self, Names};
 use crate::services::content_editor::editor_locales;
+use crate::services::viewer_clock;
 
 const PER_PAGE: u64 = 20;
 
@@ -103,7 +104,7 @@ pub async fn index(auth: Auth<User>, Query(filters): Query<CategoryFilters>) -> 
             "id": category.id,
             "name": categories::pick_name(names.get(&category.id), &locale),
             "used": used.get(&category.id).copied().unwrap_or_default(),
-            "updated_at": category.updated_at.strftime("%b %d, %Y %H:%M").to_string(),
+            "updated_at": viewer_clock::shown(category.updated_at),
         })
     });
 

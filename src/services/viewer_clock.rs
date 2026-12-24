@@ -1,14 +1,16 @@
 use laravel::axum::http::HeaderMap;
 use laravel::axum::http::header::COOKIE;
-use laravel::time::civil;
+use laravel::context;
 use laravel::time::tz::TimeZone;
+use laravel::time::{Timestamp, civil};
 
 use crate::services::bookings;
 use crate::services::redirects::raw_decode;
 
 pub const COOKIE_NAME: &str = "admin_timezone";
+const ZONE_KEY: &str = "viewer.timezone";
 
-pub fn zone(headers: &HeaderMap) -> TimeZone {
+fn named(headers: &HeaderMap) -> Option<(String, TimeZone)> {
     headers
         .get_all(COOKIE)
         .iter()
@@ -16,8 +18,48 @@ pub fn zone(headers: &HeaderMap) -> TimeZone {
         .flat_map(|value| value.split(';'))
         .filter_map(|pair| pair.trim().split_once('='))
         .find(|(name, _)| *name == COOKIE_NAME)
-        .and_then(|(_, value)| bookings::named_zone(&raw_decode(value)))
-        .unwrap_or(TimeZone::UTC)
+        .and_then(|(_, value)| {
+            let name = raw_decode(value);
+            bookings::named_zone(&name).map(|zone| (name, zone))
+        })
+}
+
+pub fn zone(headers: &HeaderMap) -> TimeZone {
+    named(headers).map_or(TimeZone::UTC, |(_, zone)| zone)
+}
+
+pub fn remember(headers: &HeaderMap) {
+    if let Some((name, _)) = named(headers) {
+        context::add_hidden(ZONE_KEY, name);
+    }
+}
+
+fn local(at: Timestamp, format: &str) -> String {
+    let zone = context::get_hidden::<String>(ZONE_KEY)
+        .and_then(|name| bookings::named_zone(&name))
+        .unwrap_or(TimeZone::UTC);
+
+    at.to_zoned_datetime(zone).strftime(format).to_string()
+}
+
+pub fn shown(at: Timestamp) -> String {
+    local(at, "%b %d, %Y %H:%M")
+}
+
+pub fn shown_utc(at: civil::DateTime) -> String {
+    TimeZone::UTC.to_timestamp(at).map(shown).unwrap_or_default()
+}
+
+pub fn shown_day(at: Timestamp) -> String {
+    local(at, "%B %-d, %Y")
+}
+
+pub fn shown_time(at: Timestamp) -> String {
+    local(at, "%H:%M")
+}
+
+pub fn exported(at: Timestamp) -> String {
+    local(at, "%Y-%m-%d %H:%M")
 }
 
 pub fn today(zone: &TimeZone) -> civil::Date {

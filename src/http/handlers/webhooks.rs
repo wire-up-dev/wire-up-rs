@@ -10,6 +10,7 @@ use crate::http::handlers::users::{authorize, toast};
 use crate::localization::t;
 use crate::models::{User, Webhook, WebhookDelivery};
 use crate::services::activity_log::{ActivityEvent, entry};
+use crate::services::viewer_clock;
 use crate::services::webhooks::{self, WebhookEvent};
 
 const NEW_SECRET: &str = "webhook_secret";
@@ -242,7 +243,7 @@ pub async fn deliveries(auth: Auth<User>, Params(id): Params<i64>) -> laravel::R
         rows.push(json!({
             "id": delivery.id,
             "event": webhooks::label_of(&delivery.event).await,
-            "created_at": delivery.created_at.strftime("%b %d, %Y %H:%M").to_string(),
+            "created_at": viewer_clock::shown(delivery.created_at),
             "succeeded": delivery.succeeded(),
             "error": delivery.error,
         }));

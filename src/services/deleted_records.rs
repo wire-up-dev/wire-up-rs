@@ -16,7 +16,7 @@ use crate::models::{
     Block, Category, ContentStatus, Locale, Media, Mediable, Record, RecordType, Revision, Translation, User, field_key,
 };
 use crate::services::activity_log::{ActivityEvent, entry};
-use crate::services::revision_history;
+use crate::services::{revision_history, viewer_clock};
 
 pub const DAYS_KEPT: i64 = 30;
 const DETAILS: &str = "record";
@@ -156,7 +156,7 @@ pub async fn list(record_type: &RecordType, viewer: &User, per_page: u64) -> lar
         rows.push(json!({
             "id": revision.revisionable_id,
             "title": title(revision),
-            "deleted_at": revision.created_at.map(|at| at.strftime("%b %d, %Y %H:%M").to_string()),
+            "deleted_at": revision.created_at.map(viewer_clock::shown),
             "deleted_by": revision_history::author_name(revision.user_id, viewer).await?,
             "days_left": revision.created_at.map_or(0, days_left),
         }));

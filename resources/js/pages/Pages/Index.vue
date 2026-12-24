@@ -5,6 +5,7 @@ import { computed, ref, watch } from 'vue';
 import BulkBar from '@/components/admin/BulkBar.vue';
 import EmptyState from '@/components/admin/EmptyState.vue';
 import LanguageCodes, { type LocaleOption } from '@/components/admin/LanguageCodes.vue';
+import PublishingDate, { type PublishingDay } from '@/components/admin/PublishingDate.vue';
 import StatusBadge from '@/components/admin/StatusBadge.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { modal } from '@/lib/modals';
@@ -49,6 +50,7 @@ interface PageRow {
     title: string;
     url: string;
     status: Status;
+    publishing_date: PublishingDay | null;
     has_draft: boolean;
     published_locales: string[];
     updated_at: string;
@@ -230,22 +232,23 @@ function deleteSelected(): void {
                 </template>
             </BulkBar>
 
-            <Table :paginate="pages" scroll class="md:[&_table]:table-fixed">
+            <Table :paginate="pages" scroll>
                 <TableColumns>
                     <TableColumn v-if="bulkEnabled" class="w-11 ps-3!">
                         <Checkbox v-model="all" :indeterminate="some" aria-label="Select all" />
                     </TableColumn>
                     <TableColumn
+                        class="w-full min-w-56"
                         sortable
                         :sorted="filters.sort === 'title'"
                         :direction="filters.direction"
                         @sort="sortBy('title')"
                         >Title</TableColumn
                     >
-                    <TableColumn v-if="locales.length > 0" class="w-1/5">Languages</TableColumn>
-                    <TableColumn class="w-1/6">Status</TableColumn>
+                    <TableColumn v-if="locales.length > 0">Languages</TableColumn>
+                    <TableColumn>Status</TableColumn>
                     <TableColumn
-                        class="w-1/6"
+                        class="whitespace-nowrap"
                         sortable
                         :sorted="filters.sort === 'updated_at'"
                         :direction="filters.direction"
@@ -265,10 +268,12 @@ function deleteSelected(): void {
                         <TableCell v-if="bulkEnabled" class="ps-3!">
                             <Checkbox v-model="selected" :value="row.id" :aria-label="`Select ${row.title}`" />
                         </TableCell>
-                        <TableCell>
+                        <TableCell class="max-w-0">
                             <div class="flex min-w-0 items-center justify-between gap-2">
                                 <a :href="`/admin/pages/${row.id}/edit`" class="flex min-w-0 items-center gap-2">
-                                    <Text variant="strong" class="truncate hover:underline">{{ row.title }}</Text>
+                                    <Text variant="strong" class="truncate hover:underline" :title="row.title">{{
+                                        row.title
+                                    }}</Text>
                                 </a>
                                 <Badge v-if="row.is_home" size="sm" class="md:mr-6">Homepage</Badge>
                             </div>
@@ -281,6 +286,7 @@ function deleteSelected(): void {
                                 <StatusBadge :color="row.status.color">{{ row.status.label }}</StatusBadge>
                                 <StatusBadge v-if="row.has_draft" color="amber">Unpublished changes</StatusBadge>
                             </div>
+                            <PublishingDate :date="row.publishing_date" />
                         </TableCell>
                         <TableCell class="whitespace-nowrap">{{ row.updated_at }}</TableCell>
                         <TableCell align="end">

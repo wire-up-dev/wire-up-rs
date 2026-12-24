@@ -6,7 +6,7 @@ use laravel::prelude::*;
 use crate::models::User;
 use crate::models::behaviours::userstamps;
 use crate::services::activity_log::{ActivityEvent, entry};
-use crate::services::{activity_log, error_reports, impersonation};
+use crate::services::{activity_log, error_reports, impersonation, viewer_clock};
 
 const STALE_AFTER_SECONDS: i64 = 60;
 
@@ -44,6 +44,7 @@ pub async fn remember_activity_context(
 ) -> laravel::Result<Response> {
     let user_id = auth.user().await?.map(|user| user.id);
     userstamps::act_as(user_id);
+    viewer_clock::remember(request.headers());
     activity_log::remember_request(
         Some(request.ip().to_string()),
         user_id,

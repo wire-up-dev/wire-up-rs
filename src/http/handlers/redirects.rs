@@ -10,6 +10,7 @@ use crate::localization;
 use crate::models::{NotFoundPath, Redirect as RedirectRule, User};
 use crate::services::activity_log::{ActivityEvent, entry};
 use crate::services::redirects::{self, ImportSummary, RedirectOrigin};
+use crate::services::viewer_clock;
 
 const PER_PAGE: u64 = 25;
 const MAX_IMPORT_ROWS: usize = 5000;
@@ -75,7 +76,7 @@ pub async fn index(
                     _ => None::<&String>,
                 },
                 "hits": redirect.hits,
-                "last_used": redirect.last_hit_at.map_or_else(|| never.clone(), |hit| hit.strftime("%b %d, %Y %H:%M").to_string()),
+                "last_used": redirect.last_hit_at.map_or_else(|| never.clone(), viewer_clock::shown),
             })
         });
     let not_found = NotFoundPath::query()
@@ -92,7 +93,7 @@ pub async fn index(
                 "path": path.path,
                 "referrer": path.referrer,
                 "hits": path.hits,
-                "last_seen": path.last_seen_at.strftime("%b %d, %Y %H:%M").to_string(),
+                "last_seen": viewer_clock::shown(path.last_seen_at),
             })
         });
 

@@ -1,13 +1,17 @@
 use std::collections::BTreeMap;
 
-use laravel::db::Condition;
+use laravel::db::{Condition, Order};
 use serde_json::{Value, json};
 
 use crate::localization;
-use crate::models::behaviours::{Content, HasPublishing, PublishingStatus, pick_translation};
+use crate::models::behaviours::{
+    Content, HasPublishing, PublishingStatus, UNPUBLISH_AT, pick_translation, unpublish_text,
+};
 use crate::models::{Category, ContentStatus, Slug, Translation};
 use crate::services::content_actions::status_json;
 use crate::services::content_drafts::{UNPUBLISHED_CHANGES, with_draft};
+
+const COMING_DOWN: &str = "ending";
 
 pub fn sort_direction(direction: &str) -> &'static str {
     if direction == "asc" { "asc" } else { "desc" }
@@ -126,6 +130,11 @@ pub async fn statuses() -> Vec<Value> {
 
 pub async fn list_statuses() -> Vec<Value> {
     let mut statuses = statuses().await;
+    statuses.push(json!({
+        "value": COMING_DOWN,
+        "label": localization::t("Coming down").await,
+        "color": "green",
+    }));
     statuses.push(status_json(PublishingStatus::Ended).await);
     statuses.push(json!({
         "value": "changes",
@@ -135,13 +144,39 @@ pub async fn list_statuses() -> Vec<Value> {
     statuses
 }
 
+fn live<C: HasPublishing>() -> Condition {
+    C::status_column().eq(ContentStatus::Published)
+        & (C::published_at_column().is_null() | C::published_at_column().is_past())
+        & C::not_ended()
+}
+
+pub fn soonest_first<C: HasPublishing>(status: &str) -> Option<Order> {
+    match status {
+        "scheduled" => Some(C::published_at_column().asc()),
+        COMING_DOWN => Some(C::metadata_column().path(UNPUBLISH_AT).asc()),
+        _ => None,
+    }
+}
+
+pub fn publishing_date<C: HasPublishing>(content: &C) -> Option<Value> {
+    let (kind, at) = match content.computed_status() {
+        PublishingStatus::Scheduled => ("starts", content.published_at()?),
+        PublishingStatus::Published => ("ends", content.unpublish_at()?),
+        PublishingStatus::Ended => ("ended", content.unpublish_at()?),
+        PublishingStatus::Draft | PublishingStatus::Private => return None,
+    };
+
+    Some(json!({ "kind": kind, "at": unpublish_text(at) }))
+}
+
 pub fn status_filter<C: HasPublishing>(status: &str) -> Option<Condition> {
     match status {
         "scheduled" => Some(
             C::status_column().eq(ContentStatus::Published) & C::published_at_column().is_future() & C::not_ended(),
         ),
         "draft" => Some(C::status_column().eq(ContentStatus::Draft)),
-        "published" => Some(C::status_column().eq(ContentStatus::Published) & C::not_ended()),
+        "published" => Some(live::<C>()),
+        COMING_DOWN => Some(live::<C>() & C::metadata_column().path(UNPUBLISH_AT).is_not_null()),
         "ended" => Some(C::status_column().eq(ContentStatus::Published) & C::ended()),
         "changes" => Some(with_draft::<C>()),
         "private" => Some(C::status_column().eq(ContentStatus::Private)),

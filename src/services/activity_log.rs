@@ -13,6 +13,7 @@ use crate::services::redirects;
 use crate::services::shop;
 use crate::services::site_settings::SiteSettings;
 use crate::services::user_guard::UserGuard;
+use crate::services::viewer_clock;
 
 pub const DAYS_KEPT: i64 = 180;
 pub const PER_PAGE: u64 = 50;
@@ -534,7 +535,7 @@ pub async fn rows(viewer: &User, activities: &[Activity]) -> laravel::Result<Vec
             details: details(event, activity.properties.as_ref()).await,
             ip: activity.ip.clone(),
             created_at: activity.created_at.to_string(),
-            when: activity.created_at.strftime("%b %d, %Y %H:%M").to_string(),
+            when: viewer_clock::shown(activity.created_at),
         });
     }
 

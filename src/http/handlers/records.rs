@@ -12,8 +12,8 @@ use laravel::validation::{InvalidInput, ValidRequest, invalid};
 use serde_json::{Value, json};
 
 use crate::http::handlers::content_list::{
-    category_options, counted, list_statuses, locale_options, slugs, sort_direction, status_filter, statuses, titles,
-    with_kept_copies,
+    category_options, counted, list_statuses, locale_options, publishing_date, slugs, soonest_first, sort_direction,
+    status_filter, statuses, titles, with_kept_copies,
 };
 use crate::http::handlers::pages::{BulkAction, NewPage, PER_PAGE, draft_toast};
 use crate::http::handlers::site;
@@ -38,7 +38,7 @@ use crate::services::site_settings::SiteSettings;
 use crate::services::{
     block_editor, deleted_records, editor_media, linked_blocks, record_editor, redirects, revision_history,
 };
-use crate::services::{csv_export, record_field_text};
+use crate::services::{csv_export, record_field_text, viewer_clock};
 
 #[laravel::query]
 pub struct RecordFilters {
@@ -136,7 +136,15 @@ fn records_query(record_type: &RecordType, filters: &RecordFilters) -> Builder<R
     }
 
     let descending = sort_direction(&filters.direction) == "desc";
-    match sort_column(record_type, &filters.sort).as_str() {
+    let column = sort_column(record_type, &filters.sort);
+    if column == "created_at"
+        && !record_type.admin_only
+        && let Some(soonest) = soonest_first::<Record>(&filters.status)
+    {
+        return query.order_by(soonest).order_by(Record::id.asc());
+    }
+
+    match column.as_str() {
         "title" => Record::order_by_translation(query, "title", descending),
         "updated_at" if descending => query.order_by(Record::updated_at.desc()),
         "updated_at" => query.order_by(Record::updated_at.asc()),
@@ -233,9 +241,10 @@ pub async fn index(
             "columns": columns,
             "url": url,
             "status": status_json(record.computed_status()).await,
+            "publishing_date": publishing_date(record),
             "has_draft": drafted.contains(&record.id),
             "published_locales": record.published_locales(),
-            "updated_at": record.updated_at.strftime("%b %d, %Y %H:%M").to_string(),
+            "updated_at": viewer_clock::shown(record.updated_at),
         }));
     }
 
@@ -878,6 +887,7 @@ pub async fn export(
         headers.push(localization::t("Slug").await);
         headers.push(localization::t("Status").await);
         headers.push(localization::t("Published on").await);
+        headers.push(localization::t("Take down on").await);
     }
     headers.extend(fields.iter().map(|field| record_type.field_label(field)));
     headers.push(localization::t("Categories").await);
@@ -894,12 +904,8 @@ pub async fn export(
                     .unwrap_or_default()
                     .to_owned(),
             );
-            row.push(
-                record
-                    .published_at
-                    .map(|date| date.strftime("%Y-%m-%d %H:%M").to_string())
-                    .unwrap_or_default(),
-            );
+            row.push(record.published_at.map(viewer_clock::exported).unwrap_or_default());
+            row.push(record.unpublish_at().map(viewer_clock::exported).unwrap_or_default());
         }
         for field in &fields {
             row.push(record_field_text::export(record, field).await?);
@@ -911,7 +917,7 @@ pub async fn export(
             .filter_map(|id| category_names.get(id).cloned())
             .collect();
         row.push(categories.join("; "));
-        row.push(record.updated_at.strftime("%Y-%m-%d %H:%M").to_string());
+        row.push(viewer_clock::exported(record.updated_at));
         rows.push(row);
     }
 

@@ -12,6 +12,10 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - Show one block on several pages. In **Add block → From another page**, choose **Link here**: editing the original changes it everywhere. If the original is deleted, each page keeps its own copy.
 - On phones, a block with a long title no longer makes the page editor, or the list of blocks to copy, wider than the screen.
 - Pages and records can come down on a date. Set **Take down on** under the status: the item leaves the site at the start of that day and shows as **Ended** in its list. Clear the date to bring it back. Job postings tell Google the date too.
+- The page and record lists show when an item goes live or comes down, under its status. The new **Coming down** filter lists items with a take-down date, soonest first, and **Scheduled** lists the next to go live first. The CSV export of records has a “Take down on” column.
+- The **Published** filter no longer includes scheduled items.
+- Columns in the page and record lists no longer print over each other on smaller screens. The title shortens, and the list scrolls sideways when there are many columns.
+- Dates and times in the admin and its CSV exports are in your time zone. Most were in UTC, so something saved in the evening in America showed the next day. The last visit on a user’s page was hours off too.
 - Every content type with its own pages has an RSS feed, for example `/posts/feed.xml`, with its 20 newest items. The address is in the content type's settings.
 - Scheduled pages and records now go live at midnight in your time zone. They went live at midnight UTC, the evening before in America. Anything already scheduled keeps its old time until you pick the date again.
 - The sitemap shows scheduled items as soon as they go live. It could be an hour late.

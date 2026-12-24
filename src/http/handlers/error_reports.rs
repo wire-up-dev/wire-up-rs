@@ -13,12 +13,11 @@ use crate::http::handlers::users::{authorize, toast};
 use crate::localization::{t, t_with};
 use crate::models::{ErrorLog, User};
 use crate::services::site_settings::SiteSettings;
-use crate::services::{error_reports, settings, site_forms};
+use crate::services::{error_reports, settings, site_forms, viewer_clock};
 
 const DEVELOPER: &str = "developer";
 const TEST_LIMIT: Limit = Limit::per_minute(5);
 const SLACK_PREFIX: &str = "https://hooks.slack.com/";
-const DATE: &str = "%b %d, %Y %H:%M";
 
 #[laravel::input]
 #[validate(anyone)]
@@ -219,10 +218,10 @@ async fn details(error: &ErrorLog, viewer: &User) -> laravel::Result<Value> {
         "address": error.address,
         "user": person(error.user_id, viewer).await?,
         "occurrences": error.occurrences,
-        "first_seen": error.created_at.strftime(DATE).to_string(),
-        "last_seen": error.last_seen_at.strftime(DATE).to_string(),
+        "first_seen": viewer_clock::shown(error.created_at),
+        "last_seen": viewer_clock::shown(error.last_seen_at),
         "version": error.version_line(),
-        "resolved": error.resolved_at.map(|at| at.strftime(DATE).to_string()),
+        "resolved": error.resolved_at.map(viewer_clock::shown),
         "resolver": person(error.resolved_by, viewer).await?,
         "trace": error.trace.0,
         "prompt": error.prompt_text(),
@@ -243,7 +242,7 @@ pub async fn index(auth: Auth<User>, Query(filters): Query<ErrorFilters>) -> lar
                 "message": error.message,
                 "where": format!("{}:{}", error.file, error.line),
                 "occurrences": error.occurrences,
-                "last_seen": error.last_seen_at.strftime(DATE).to_string(),
+                "last_seen": viewer_clock::shown(error.last_seen_at),
                 "resolved": error.is_resolved(),
             })
         })

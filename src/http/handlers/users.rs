@@ -15,6 +15,7 @@ use crate::services::invitations::{self, SendStatus};
 use crate::services::site_bundle::MEDIA_DISK;
 use crate::services::site_settings::SiteSettings;
 use crate::services::user_guard::UserGuard;
+use crate::services::viewer_clock;
 
 pub const PER_PAGE: u64 = 20;
 pub const MANAGE_REFUSED: &str = "You can’t change an account with more access than yours.";
@@ -146,7 +147,7 @@ pub async fn index(auth: Auth<User>, session: Session, Query(filters): Query<Use
             "photo_url": photo_url(user).await?,
             "role": roles.iter().find(|role| Some(role.id) == user.role_id).map(|role| role.name.clone()),
             "active": user.active,
-            "last_seen": user.last_seen_at.map_or_else(|| never.clone(), |seen| seen.strftime("%b %d, %Y %H:%M").to_string()),
+            "last_seen": user.last_seen_at.map_or_else(|| never.clone(), viewer_clock::shown_utc),
             "can_manage": manageable,
             "can_impersonate": manageable && impersonation::can_start(&viewer, user, &session).await?,
         }));
@@ -289,9 +290,9 @@ pub async fn edit(auth: Auth<User>, session: Session, Params(id): Params<i64>) -
                 "photo_url": photo_url(&user).await?,
                 "role_id": user.role_id,
                 "active": user.active,
-                "invited_on": user.invited_at.map(|at| at.strftime("%B %-d, %Y").to_string()),
+                "invited_on": user.invited_at.map(viewer_clock::shown_day),
                 "invite_pending": user.last_seen_at.is_none(),
-                "last_seen_at": user.last_seen_at.map(|at| at.to_string()),
+                "last_seen_at": user.last_seen_at.map(|seen| format!("{seen}Z")),
             }),
             roles => roles,
             lock_reason => lock_reason,

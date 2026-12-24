@@ -328,7 +328,7 @@ async fn the_csv_export_follows_the_filters_and_selection(app: Application) {
     let lines: Vec<&str> = csv.trim_end().split('\n').collect();
     assert_eq!(
         lines[0],
-        "\u{feff}Title,Slug,Status,\"Published on\",SKU,Featured,Size,Colors,Notes,Categories,\"Last updated\""
+        "\u{feff}Title,Slug,Status,\"Published on\",\"Take down on\",SKU,Featured,Size,Colors,Notes,Categories,\"Last updated\""
     );
     assert_eq!(lines.len(), 2);
     assert!(lines[1].starts_with("\"Mug, large\",mug-large,Published,"));

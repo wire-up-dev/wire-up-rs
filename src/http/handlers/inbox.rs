@@ -18,7 +18,7 @@ use crate::localization::{self, t};
 use crate::models::{Page, Submission, User};
 use crate::services::activity_log::{ActivityEvent, entry};
 use crate::services::site_settings::SiteSettings;
-use crate::services::{admin_shell, countries, csv_export, newsletter, submissions};
+use crate::services::{admin_shell, countries, csv_export, newsletter, submissions, viewer_clock};
 
 pub const INDEX: &str = "/admin/inbox";
 pub const DELETED: &str = "Message deleted.";
@@ -150,7 +150,7 @@ pub async fn index(auth: Auth<User>, Query(filters): Query<InboxFilters>) -> lar
                 "email": submission.email.clone().filter(|email| !email.is_empty()),
                 "form_name": submission.form_name.clone().filter(|form| !form.is_empty()),
                 "read": submission.read_at.is_some(),
-                "created_at": submission.created_at.strftime("%b %d, %Y %H:%M").to_string(),
+                "created_at": viewer_clock::shown(submission.created_at),
             })
         })
         .collect();
@@ -283,7 +283,7 @@ pub async fn export(auth: Auth<User>, Query(filters): Query<InboxFilters>) -> la
         .zip(&extras)
         .map(|(submission, extra)| {
             let mut row = vec![
-                submission.created_at.strftime("%Y-%m-%d %H:%M").to_string(),
+                viewer_clock::exported(submission.created_at),
                 text(&submission.form_name),
                 text(&submission.name),
                 text(&submission.email),
@@ -399,7 +399,7 @@ pub async fn show(auth: Auth<User>, Params(id): Params<i64>) -> laravel::Result<
                 "locale": locale,
                 "country": country(&submission),
                 "page": page,
-                "received": submission.created_at.strftime("%b %d, %Y %H:%M").to_string(),
+                "received": viewer_clock::shown(submission.created_at),
                 "read_at": submission.read_at.map(|read| read.strftime("%Y-%m-%dT%H:%M:%S%:z").to_string()),
             }),
             details => details(&submission).await,
