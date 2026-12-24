@@ -15,6 +15,7 @@ use zip::write::SimpleFileOptions;
 use crate::localization;
 use crate::models::{Media, User};
 use crate::services::media_store::{self, IncomingFile, MediaKind, UploadDetails, UploadError};
+use crate::services::search_words::every_word;
 use crate::services::site_bundle::media_disk;
 use crate::services::site_exporter::zip_error;
 use crate::services::{media_usage, pexels};
@@ -141,8 +142,11 @@ pub async fn index(auth: Auth<User>, Query(filters): Query<LibraryQuery>) -> lar
     }
     let search = filters.search.trim();
     if !search.is_empty() {
-        let pattern = format!("%{search}%");
-        query = query.filter(Media::filename.like(pattern.clone()) | Media::alt_text.like(pattern));
+        query = query.filter(every_word(search, |word| {
+            let pattern = format!("%{word}%");
+
+            Media::filename.like(pattern.clone()) | Media::alt_text.like(pattern)
+        }));
     }
 
     let total = query.count().await?;

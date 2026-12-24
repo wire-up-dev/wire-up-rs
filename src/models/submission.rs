@@ -1,8 +1,10 @@
 use laravel::model::{Faker, IntoCreate, create, factory, model};
+use laravel::str::Str;
 use laravel::time::Timestamp;
 use serde_json::Value;
 
 use crate::models::Block;
+use crate::models::behaviours::{excerpt, strip_tags};
 
 #[model]
 pub struct Submission {
@@ -52,6 +54,18 @@ impl Submission {
 
     pub async fn unread_count() -> laravel::Result<u64> {
         Self::query().filter(Self::read_at.is_null()).count().await
+    }
+
+    pub fn summary(&self, length: usize) -> String {
+        self.subject
+            .clone()
+            .filter(|subject| !subject.is_empty())
+            .unwrap_or_else(|| {
+                excerpt(
+                    &strip_tags(self.message.as_deref().unwrap_or_default()).squish(),
+                    length,
+                )
+            })
     }
 
     pub fn newsletter_status(&self) -> Option<&str> {

@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use laravel::auth::Auth;
-use laravel::db::Builder;
+use laravel::db::{Builder, Condition};
 use laravel::http::Download;
 use laravel::inertia::{self, Page as InertiaPage, props};
 use laravel::model::update;
@@ -17,9 +17,11 @@ use crate::jobs::SubscribeToNewsletter;
 use crate::localization::{self, t};
 use crate::models::{Page, Submission, User};
 use crate::services::activity_log::{ActivityEvent, entry};
+use crate::services::search_words::every_word;
 use crate::services::site_settings::SiteSettings;
 use crate::services::{admin_shell, countries, csv_export, newsletter, submissions, viewer_clock};
 
+const SUMMARY_LENGTH: usize = 160;
 pub const INDEX: &str = "/admin/inbox";
 pub const DELETED: &str = "Message deleted.";
 
@@ -35,6 +37,19 @@ pub struct InboxFilters {
     direction: String,
     #[default]
     ids: Vec<i64>,
+}
+
+pub fn matching(search: &str) -> Condition {
+    every_word(search, |word| {
+        let pattern = format!("%{word}%");
+
+        Submission::name.like(pattern.clone())
+            | Submission::email.like(pattern.clone())
+            | Submission::phone.like(pattern.clone())
+            | Submission::form_name.like(pattern.clone())
+            | Submission::subject.like(pattern.clone())
+            | Submission::message.like(pattern)
+    })
 }
 
 fn sort_column(sort: &str) -> &'static str {
@@ -55,12 +70,7 @@ fn submissions_query(filters: &InboxFilters) -> Builder<Submission> {
     }
     let search = filters.q.trim();
     if !search.is_empty() {
-        let pattern = format!("%{search}%");
-        query = query.filter(
-            Submission::name.like(pattern.clone())
-                | Submission::email.like(pattern.clone())
-                | Submission::form_name.like(pattern),
-        );
+        query = query.filter(matching(search));
     }
 
     let ascending = sort_direction(&filters.direction) == "asc";
@@ -74,7 +84,7 @@ fn submissions_query(filters: &InboxFilters) -> Builder<Submission> {
     }
 }
 
-fn label(submission: &Submission) -> String {
+pub fn label(submission: &Submission) -> String {
     [&submission.name, &submission.email, &submission.form_name]
         .into_iter()
         .flatten()
@@ -149,6 +159,7 @@ pub async fn index(auth: Auth<User>, Query(filters): Query<InboxFilters>) -> lar
                 "name": submission.name.clone().filter(|name| !name.is_empty()),
                 "email": submission.email.clone().filter(|email| !email.is_empty()),
                 "form_name": submission.form_name.clone().filter(|form| !form.is_empty()),
+                "summary": submission.summary(SUMMARY_LENGTH),
                 "read": submission.read_at.is_some(),
                 "created_at": viewer_clock::shown(submission.created_at),
             })

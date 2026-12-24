@@ -1,5 +1,5 @@
 use laravel::auth::Auth;
-use laravel::db::Builder;
+use laravel::db::{Builder, Condition};
 use laravel::http::Download;
 use laravel::inertia::{self, Page as InertiaPage, props};
 use laravel::prelude::*;
@@ -13,6 +13,7 @@ use crate::http::handlers::users::{authorize, toast};
 use crate::localization::{self, t, t_with};
 use crate::models::{BookingStatus, Order, OrderStatus, Record, User};
 use crate::services::bookings::{self, BookingSettings};
+use crate::services::search_words::every_word;
 use crate::services::site_settings::{SiteSettings, currency_for};
 use crate::services::{csv_export, orders, shop, stripe, viewer_clock};
 
@@ -49,6 +50,14 @@ fn status_filter(value: &str) -> Option<OrderStatus> {
     OrderStatus::ALL.into_iter().find(|status| status.value() == value)
 }
 
+pub fn matching(search: &str) -> Condition {
+    every_word(search, |word| {
+        let pattern = format!("%{word}%");
+
+        Order::reference.like(pattern.clone()) | Order::email.like(pattern.clone()) | Order::name.like(pattern)
+    })
+}
+
 fn sort_column(sort: &str) -> &'static str {
     match sort {
         "reference" => "reference",
@@ -65,10 +74,7 @@ fn orders_query(filters: &OrderFilters) -> Builder<Order> {
     }
     let search = filters.q.trim();
     if !search.is_empty() {
-        let pattern = format!("%{search}%");
-        query = query.filter(
-            Order::reference.like(pattern.clone()) | Order::email.like(pattern.clone()) | Order::name.like(pattern),
-        );
+        query = query.filter(matching(search));
     }
 
     let ascending = sort_direction(&filters.direction) == "asc";

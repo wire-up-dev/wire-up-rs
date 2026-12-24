@@ -36,6 +36,7 @@ import {
     type LinkedOriginal,
 } from '@/lib/blocks';
 import { toast } from '@/lib/toast';
+import { containsWords } from '@/lib/words';
 
 const props = defineProps<{
     blockTypes: BlockTypeOption[];
@@ -67,11 +68,11 @@ const types = computed(() => new Map(props.blockTypes.map((type) => [type.value,
 const justLinked = reactive<Record<string, LinkedOriginal>>({});
 
 const typeGroups = computed(() => {
-    const needle = search.value.trim().toLowerCase();
+    const needle = search.value.trim();
 
     if (needle !== '') {
         const found = props.blockTypes.filter(
-            (type) => type.value !== 'linked' && `${type.label} ${type.description}`.toLowerCase().includes(needle),
+            (type) => type.value !== 'linked' && containsWords(`${type.label} ${type.description}`, needle),
         );
 
         return found.length > 0 ? [{ label: null, types: found }] : [];

@@ -1,5 +1,5 @@
 use laravel::auth::Auth;
-use laravel::db::Builder;
+use laravel::db::{Builder, Condition};
 use laravel::inertia::{self, Page as InertiaPage, props};
 use laravel::prelude::*;
 use laravel::time::civil;
@@ -12,6 +12,7 @@ use crate::localization::{self, t, t_with};
 use crate::models::{Booking, BookingActor, BookingStatus, Order, Record, RecordType, User};
 use crate::services::booking_actions::{self, BookingDetails};
 use crate::services::bookings::{self, BookingSettings};
+use crate::services::search_words::every_word;
 use crate::services::site_forms;
 use crate::services::site_settings::SiteSettings;
 
@@ -62,6 +63,17 @@ pub struct MoveBooking {
     time: Option<String>,
 }
 
+pub fn matching(search: &str) -> Condition {
+    every_word(search, |word| {
+        let pattern = format!("%{word}%");
+
+        Booking::reference.like(pattern.clone())
+            | Booking::email.like(pattern.clone())
+            | Booking::name.like(pattern.clone())
+            | Booking::service_name.like(pattern)
+    })
+}
+
 fn status_filter(value: &str) -> Option<BookingStatus> {
     BookingStatus::ALL.into_iter().find(|status| status.value() == value)
 }
@@ -76,13 +88,7 @@ fn bookings_query(filters: &BookingFilters) -> Builder<Booking> {
     }
     let search = filters.q.trim();
     if !search.is_empty() {
-        let pattern = format!("%{search}%");
-        query = query.filter(
-            Booking::reference.like(pattern.clone())
-                | Booking::email.like(pattern.clone())
-                | Booking::name.like(pattern.clone())
-                | Booking::service_name.like(pattern),
-        );
+        query = query.filter(matching(search));
     }
 
     if upcoming {

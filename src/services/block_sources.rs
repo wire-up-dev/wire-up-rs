@@ -10,6 +10,7 @@ use crate::models::{Block, Page, Record, RecordType};
 use crate::services::admin_shell::Access;
 use crate::services::block_editor::with_defaults;
 use crate::services::linked_blocks;
+use crate::services::search_words::every_word;
 use crate::services::site_search_query::matching_search;
 
 const PER_GROUP: u64 = 6;
@@ -73,7 +74,7 @@ pub async fn search(access: &Access, term: &str, exclude: Option<(&str, i64)>) -
     if access.can("pages.view") {
         let mut condition = has_blocks::<Page>();
         if !term.is_empty() {
-            condition &= Page::translation_like("title", term);
+            condition &= every_word(term, |word| Page::translation_like("title", word));
         }
         if let Some(("page", id)) = exclude {
             condition &= Page::id.ne(id);

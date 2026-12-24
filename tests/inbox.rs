@@ -413,6 +413,60 @@ async fn failed_newsletter_sign_ups_can_be_sent_again(app: Application) {
 }
 
 #[laravel::test]
+async fn the_inbox_shows_and_searches_what_each_message_is_about(app: Application) {
+    let editor = editor().await;
+    create!(Submission::factory() {
+        name: Some("Ada Moore".to_owned()),
+        phone: Some("555-0142".to_owned()),
+        subject: Some(String::new()),
+        message: Some("Hello,\nis the walnut dining table still available?".to_owned()),
+    })
+    .await
+    .unwrap();
+    create!(Submission::factory() {
+        name: Some("Grace Hill".to_owned()),
+        subject: Some("Chair repair".to_owned()),
+        message: Some("One leg is loose.".to_owned()),
+    })
+    .await
+    .unwrap();
+
+    for (search, name, summary) in [
+        (
+            "walnut%20table",
+            "Ada Moore",
+            "Hello, is the walnut dining table still available?",
+        ),
+        (
+            "available%20ada",
+            "Ada Moore",
+            "Hello, is the walnut dining table still available?",
+        ),
+        (
+            "0142",
+            "Ada Moore",
+            "Hello, is the walnut dining table still available?",
+        ),
+        ("repair", "Grace Hill", "Chair repair"),
+        ("loose", "Grace Hill", "Chair repair"),
+    ] {
+        app.get(format!("/admin/inbox?q={search}"))
+            .acting_as(&editor)
+            .await
+            .assert_inertia()
+            .equals("submissions.total", 1)
+            .equals("submissions.data.0.name", name)
+            .equals("submissions.data.0.summary", summary);
+    }
+
+    app.get("/admin/inbox?q=walnut%20grace")
+        .acting_as(&editor)
+        .await
+        .assert_inertia()
+        .equals("submissions.total", 0);
+}
+
+#[laravel::test]
 async fn the_inbox_sorts_by_name_email_and_oldest_first(app: Application) {
     let editor = editor().await;
     message("Ada", "zed@example.com", "Contact").await;

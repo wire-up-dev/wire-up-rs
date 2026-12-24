@@ -161,6 +161,15 @@ async fn the_records_list_has_columns_filters_search_and_sorting_from_field_flag
         .assert_inertia()
         .has_count("records.data", 1)
         .equals("records.data.0.title", "Cap");
+    list("?q=300%20tee")
+        .await
+        .assert_inertia()
+        .has_count("records.data", 1)
+        .equals("records.data.0.title", "Tee");
+    list("?q=cap%20c-300")
+        .await
+        .assert_inertia()
+        .has_count("records.data", 0);
     list("?sort=sku&direction=asc")
         .await
         .assert_inertia()

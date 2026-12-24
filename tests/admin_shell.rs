@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use app::models::{HasTranslations, Page, Role, User};
+use app::models::{HasTranslations, Order, OrderStatus, Page, Role, Submission, User};
 use app::services::categories;
 use laravel::db::Json;
 use laravel::model::create;
@@ -204,6 +204,72 @@ async fn search_finds_records_and_people_without_a_name(app: Application) {
     assert!(group(&hidden, &heading).is_none());
     let people = app.get("/admin/search?q=nameless").acting_as(&manager).await.json();
     assert_eq!(labels(group(&people, "Users").unwrap()), ["nameless@example.com"]);
+}
+
+#[laravel::test]
+async fn search_finds_orders_and_messages_for_people_who_may_see_them(app: Application) {
+    let owner = user_with("owner").await;
+    let order = create!(Order::factory() {
+        reference: "YB7QK2",
+        name: Some("Joanna Reyes".to_owned()),
+        status: OrderStatus::Paid,
+    })
+    .await
+    .unwrap();
+    let message = create!(Submission::factory() {
+        name: Some("Joanna Reyes".to_owned()),
+        message: Some("Do you deliver dining tables?".to_owned()),
+    })
+    .await
+    .unwrap();
+    let pages_only = Role::factory()
+        .state(|role, _| role.abilities(Json(vec!["pages.view".to_owned()])))
+        .create()
+        .await
+        .unwrap();
+    let writer = create!(User::factory().role(&pages_only) {}).await.unwrap();
+
+    let by_reference = app.get("/admin/search?q=yb7").acting_as(&owner).await.json();
+    let orders = group(&by_reference, "Orders").unwrap();
+    assert_eq!(labels(orders), ["YB7QK2"]);
+    assert_eq!(orders[0]["description"], "Joanna Reyes · Paid");
+    assert_eq!(orders[0]["url"], format!("/admin/orders/{}", order.id));
+
+    let by_name = app.get("/admin/search?q=reyes%20joanna").acting_as(&owner).await.json();
+    assert_eq!(labels(group(&by_name, "Orders").unwrap()), ["YB7QK2"]);
+    let messages = group(&by_name, "Inbox").unwrap();
+    assert_eq!(labels(messages), ["Joanna Reyes"]);
+    assert_eq!(messages[0]["description"], "Do you deliver dining tables?");
+    assert_eq!(messages[0]["url"], format!("/admin/inbox/{}", message.id));
+
+    let hidden = app.get("/admin/search?q=joanna").acting_as(&writer).await.json();
+    assert!(group(&hidden, "Orders").is_none());
+    assert!(group(&hidden, "Inbox").is_none());
+}
+
+#[laravel::test]
+async fn search_matches_words_in_any_order(app: Application) {
+    let owner = user_with("owner").await;
+    let page = Page::factory().create().await.unwrap();
+    page.store_translations(&BTreeMap::from([(
+        "title".to_owned(),
+        BTreeMap::from([("en".to_owned(), "Walnut desk lamp".to_owned())]),
+    )]))
+    .await
+    .unwrap();
+    categories::create(&BTreeMap::from([("en".to_owned(), "Desk and table lamps".to_owned())]))
+        .await
+        .unwrap();
+
+    let found = app.get("/admin/search?q=lamp%20desk").acting_as(&owner).await.json();
+    assert_eq!(labels(group(&found, "Pages").unwrap()), ["Walnut desk lamp"]);
+    assert_eq!(labels(group(&found, "Categories").unwrap()), ["Desk and table lamps"]);
+
+    let missing = app.get("/admin/search?q=lamp%20oak").acting_as(&owner).await.json();
+    assert!(group(&missing, "Pages").is_none());
+
+    let places = app.get("/admin/search?q=log%20activity").acting_as(&owner).await.json();
+    assert_eq!(labels(group(&places, "Go to").unwrap()), ["Activity log"]);
 }
 
 #[laravel::test]

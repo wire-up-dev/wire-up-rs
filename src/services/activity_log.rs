@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 use crate::localization;
 use crate::models::{Activity, Booking, Category, Order, Page, Record, RecordType, Role, Submission, User};
 use crate::services::redirects;
+use crate::services::search_words::every_word;
 use crate::services::shop;
 use crate::services::site_settings::SiteSettings;
 use crate::services::user_guard::UserGuard;
@@ -388,13 +389,21 @@ pub async fn search(viewer: &User, filters: &Filters) -> laravel::Result<Value> 
     }
     let search = filters.search.trim();
     if !search.is_empty() {
-        let mut people = User::query().filter(User::name.like(format!("%{search}%")));
-        if hides_developers(viewer).await? {
-            people = people.filter(User::id.is_not_in(UserGuard::developer_ids().await?));
-        }
-        let people: Vec<i64> = people.get().await?.into_iter().map(|user| user.id).collect();
+        let hidden = if hides_developers(viewer).await? {
+            UserGuard::developer_ids().await?
+        } else {
+            Vec::new()
+        };
 
-        query = query.filter(Activity::subject_label.like(format!("%{search}%")) | Activity::user_id.is_in(people));
+        query = query.filter(every_word(search, |word| {
+            let pattern = format!("%{word}%");
+            let mut people = User::query().filter(User::name.like(pattern.clone()));
+            if !hidden.is_empty() {
+                people = people.filter(User::id.is_not_in(hidden.clone()));
+            }
+
+            Activity::subject_label.like(pattern) | Activity::user_id.is_in(people.select_column(User::id))
+        }));
     }
 
     let page = query

@@ -17,6 +17,7 @@ use crate::models::{
     field_key, field_type,
 };
 use crate::services::media_urls::media_image_url;
+use crate::services::search_words::every_word;
 
 const BATCH: u64 = 200;
 const MAX_WORDS: usize = 8;
@@ -124,16 +125,18 @@ async fn record_type(source: &str) -> laravel::Result<Option<RecordType>> {
 
 pub fn matching_search(search: &str, record_type: &RecordType) -> Condition {
     let locale = localization::current_locale();
-    let pattern = format!("%{search}%");
-    let mut condition = Record::translation_like("title", search)
-        | Record::data.path(format!("heading->{locale}")).like(pattern.clone());
+    let mut paths = vec![format!("heading->{locale}")];
+    paths.extend(record_type.searchable_fields().into_iter().map(|(key, translatable)| {
+        if translatable { format!("{key}->{locale}") } else { key }
+    }));
 
-    for (key, translatable) in record_type.searchable_fields() {
-        let path = if translatable { format!("{key}->{locale}") } else { key };
-        condition |= Record::data.path(path).like(pattern.clone());
-    }
-
-    condition
+    every_word(search, |word| {
+        paths
+            .iter()
+            .fold(Record::translation_like("title", word), |found, path| {
+                found | Record::data.path(path.clone()).like(format!("%{word}%"))
+            })
+    })
 }
 
 async fn record_group(

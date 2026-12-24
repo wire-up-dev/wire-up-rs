@@ -39,6 +39,7 @@ interface SubmissionRow {
     name: string | null;
     email: string | null;
     form_name: string | null;
+    summary: string;
     read: boolean;
     created_at: string;
 }
@@ -235,7 +236,7 @@ function destroy(): void {
                             <Checkbox
                                 v-model="selected"
                                 :value="row.id"
-                                :aria-label="`Select ${row.name ?? 'Unknown'}`"
+                                :aria-label="`Select ${row.name ?? row.email ?? 'Unknown'}`"
                             />
                         </TableCell>
                         <TableCell>
@@ -252,12 +253,17 @@ function destroy(): void {
                                 <Text
                                     :variant="row.read ? 'default' : 'strong'"
                                     :class="['truncate hover:underline', !row.read && 'font-medium']"
-                                    :title="row.name ?? undefined"
-                                    >{{ row.name ?? 'Unknown' }}</Text
+                                    :title="row.name ?? row.email ?? undefined"
+                                    >{{ row.name ?? row.email ?? 'Unknown' }}</Text
                                 >
+                                <Text v-if="row.summary" size="sm" variant="subtle" class="truncate" data-summary>{{
+                                    row.summary
+                                }}</Text>
                             </a>
                             <RowDetails>
-                                <span class="min-w-0 truncate">{{ row.email ?? row.form_name }}</span>
+                                <span v-if="!row.summary" class="min-w-0 truncate">{{
+                                    row.name ? (row.email ?? row.form_name) : row.form_name
+                                }}</span>
                                 <span>{{ row.created_at }}</span>
                             </RowDetails>
                         </TableCell>
@@ -274,7 +280,7 @@ function destroy(): void {
                                         size="sm"
                                         icon="ellipsis-horizontal"
                                         square
-                                        :aria-label="`Actions for ${row.name ?? 'Unknown'}`"
+                                        :aria-label="`Actions for ${row.name ?? row.email ?? 'Unknown'}`"
                                     />
                                 </template>
                                 <Menu>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
+import { containsWords } from '@/lib/words';
 import {
     Accordion,
     AccordionContent,
@@ -39,12 +40,12 @@ const topic = ref(props.topic);
 const categoryByKey = computed(() => new Map(props.categories.map((category) => [category.key, category])));
 
 const results = computed(() => {
-    const term = search.value.trim().toLowerCase();
+    const term = search.value.trim();
 
     return props.faqs.filter(
         (faq) =>
             (topic.value === 'all' || faq.category === topic.value) &&
-            (term === '' || `${faq.question} ${faq.answer}`.toLowerCase().includes(term)),
+            containsWords(`${faq.question} ${faq.answer}`, term),
     );
 });
 </script>

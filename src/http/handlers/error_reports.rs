@@ -12,6 +12,7 @@ use crate::http::handlers::pages::{BulkAction, PER_PAGE};
 use crate::http::handlers::users::{authorize, toast};
 use crate::localization::{t, t_with};
 use crate::models::{ErrorLog, User};
+use crate::services::search_words::every_word;
 use crate::services::site_settings::SiteSettings;
 use crate::services::{error_reports, settings, site_forms, viewer_clock};
 
@@ -184,13 +185,14 @@ fn errors_query(filters: &ErrorFilters) -> Builder<ErrorLog> {
     }
     let search = filters.q.trim();
     if !search.is_empty() {
-        let pattern = format!("%{search}%");
-        query = query.filter(
+        query = query.filter(every_word(search, |word| {
+            let pattern = format!("%{word}%");
+
             ErrorLog::r#type.like(pattern.clone())
                 | ErrorLog::message.like(pattern.clone())
                 | ErrorLog::file.like(pattern.clone())
-                | ErrorLog::address.like(pattern),
-        );
+                | ErrorLog::address.like(pattern)
+        }));
     }
 
     query

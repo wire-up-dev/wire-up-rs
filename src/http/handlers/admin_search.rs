@@ -3,15 +3,18 @@ use laravel::prelude::*;
 use laravel::str::Str;
 use serde_json::{Value, json};
 
+use crate::http::handlers::{bookings_admin, inbox, orders_admin, users};
 use crate::localization::{self, t, t_with};
-use crate::models::{Booking, HasPublishing, HasTranslations, Page, Record, RecordType, Submission, User};
+use crate::models::{Booking, HasPublishing, HasTranslations, Order, Page, Record, RecordType, Submission, User};
 use crate::services::admin_shell::{self, Access, settings_sections};
 use crate::services::bookings::{self, BookingSettings};
 use crate::services::categories;
+use crate::services::search_words::{contained_in, every_word};
 use crate::services::site_search_query::matching_search;
 use crate::services::site_settings::SiteSettings;
 
 const PER_GROUP: u64 = 5;
+const SUMMARY_LENGTH: usize = 80;
 
 #[laravel::query]
 pub struct SearchQuery {
@@ -48,7 +51,7 @@ async fn pages(term: &str) -> laravel::Result<Vec<Value>> {
     let mut items = Vec::new();
 
     for page in Page::query()
-        .filter(Page::translation_like("title", term))
+        .filter(every_word(term, |word| Page::translation_like("title", word)))
         .limit(PER_GROUP)
         .get()
         .await?
@@ -84,11 +87,9 @@ async fn records(record_type: &RecordType, term: &str) -> laravel::Result<Vec<Va
     Ok(items)
 }
 
-async fn users(term: &str) -> laravel::Result<Vec<Value>> {
-    let pattern = format!("%{term}%");
-
+async fn people(term: &str) -> laravel::Result<Vec<Value>> {
     Ok(User::query()
-        .filter(User::name.like(pattern.clone()) | User::email.like(pattern))
+        .filter(users::matching(term))
         .order_by(User::name)
         .limit(PER_GROUP)
         .get()
@@ -127,18 +128,13 @@ async fn categories_matching(term: &str) -> laravel::Result<Vec<Value>> {
 }
 
 async fn bookings_matching(term: &str) -> laravel::Result<Vec<Value>> {
-    let pattern = format!("%{term}%");
     let settings = SiteSettings::current().await?;
     let zone = BookingSettings(&settings).timezone();
     let locale = localization::current_locale();
     let mut results = Vec::new();
 
     for booking in Booking::query()
-        .filter(
-            Booking::name.like(pattern.clone())
-                | Booking::email.like(pattern.clone())
-                | Booking::reference.like(pattern),
-        )
+        .filter(bookings_admin::matching(term))
         .order_by(Booking::starts_at.desc())
         .limit(PER_GROUP)
         .get()
@@ -153,6 +149,52 @@ async fn bookings_matching(term: &str) -> laravel::Result<Vec<Value>> {
     }
 
     Ok(results)
+}
+
+async fn orders_matching(term: &str) -> laravel::Result<Vec<Value>> {
+    let mut results = Vec::new();
+
+    for order in Order::query()
+        .filter(orders_admin::matching(term))
+        .order_by(Order::created_at.desc())
+        .limit(PER_GROUP)
+        .get()
+        .await?
+    {
+        let customer = [&order.name, &order.email]
+            .into_iter()
+            .flatten()
+            .find(|value| !value.is_empty());
+        let status = t(order.status.label()).await;
+
+        results.push(result(
+            order.reference.clone(),
+            customer.map_or_else(|| status.clone(), |customer| format!("{customer} · {status}")),
+            "shopping-bag",
+            format!("/admin/orders/{}", order.id),
+        ));
+    }
+
+    Ok(results)
+}
+
+async fn messages_matching(term: &str) -> laravel::Result<Vec<Value>> {
+    Ok(Submission::query()
+        .filter(inbox::matching(term))
+        .order_by(Submission::created_at.desc())
+        .limit(PER_GROUP)
+        .get()
+        .await?
+        .into_iter()
+        .map(|message| {
+            result(
+                inbox::label(&message),
+                message.summary(SUMMARY_LENGTH),
+                "inbox",
+                format!("/admin/inbox/{}", message.id),
+            )
+        })
+        .collect())
 }
 
 async fn places(access: &Access, record_types: &[RecordType]) -> laravel::Result<Vec<Place>> {
@@ -465,21 +507,26 @@ pub async fn search(auth: Auth<User>, Query(query): Query<SearchQuery>) -> larav
         if access.can("bookings.view") {
             groups.extend(group(t("Bookings").await, bookings_matching(&term).await?));
         }
+        if access.can("orders.view") {
+            groups.extend(group(t("Orders").await, orders_matching(&term).await?));
+        }
+        if access.can("inbox.view") {
+            groups.extend(group(t("Inbox").await, messages_matching(&term).await?));
+        }
         if access.can("users.view") {
-            groups.extend(group(t("Users").await, users(&term).await?));
+            groups.extend(group(t("Users").await, people(&term).await?));
         }
     }
 
-    let needle = term.to_lowercase();
     let matching = |places: Vec<Place>| -> Vec<Value> {
         places
             .into_iter()
             .filter(|place| place.allowed)
             .filter(|place| {
-                needle.is_empty()
-                    || format!("{} {} {}", place.label, place.description, place.keywords)
-                        .to_lowercase()
-                        .contains(&needle)
+                contained_in(
+                    &format!("{} {} {}", place.label, place.description, place.keywords),
+                    &term,
+                )
             })
             .map(|place| result(place.label, place.description, place.icon, place.url))
             .collect()

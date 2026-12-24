@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use crate::http::handlers::content_list::titles;
 use crate::http::handlers::users::{authorize, photo_url};
 use crate::localization::{self, t};
-use crate::models::behaviours::{HasPublishing, excerpt, strip_tags};
+use crate::models::behaviours::HasPublishing;
 use crate::models::{
     Activity, Booking, BookingStatus, ContentStatus, Media, Order, OrderStatus, Page, Record, RecordType, Role,
     Submission, User,
@@ -211,16 +211,10 @@ async fn latest_messages() -> laravel::Result<Vec<Value>> {
                 .find(|value| !value.is_empty())
                 .cloned()
                 .unwrap_or_else(|| anonymous.clone());
-            let summary = message
-                .subject
-                .clone()
-                .filter(|subject| !subject.is_empty())
-                .unwrap_or_else(|| excerpt(&strip_tags(message.message.as_deref().unwrap_or_default()), 40));
-
             json!({
                 "id": message.id,
                 "sender": sender,
-                "summary": summary,
+                "summary": message.summary(40),
                 "unread": message.read_at.is_none(),
                 "created_at": iso(message.created_at),
                 "url": format!("/admin/inbox/{}", message.id),

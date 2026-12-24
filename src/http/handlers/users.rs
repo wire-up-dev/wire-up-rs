@@ -1,4 +1,5 @@
 use laravel::auth::Auth;
+use laravel::db::Condition;
 use laravel::hash::{self, Password};
 use laravel::inertia::{self, Page, props};
 use laravel::model::{create, update};
@@ -12,6 +13,7 @@ use crate::models::{Role, User};
 use crate::services::activity_log::{ActivityEvent, entry};
 use crate::services::impersonation;
 use crate::services::invitations::{self, SendStatus};
+use crate::services::search_words::every_word;
 use crate::services::site_bundle::MEDIA_DISK;
 use crate::services::site_settings::SiteSettings;
 use crate::services::user_guard::UserGuard;
@@ -92,6 +94,14 @@ pub struct UserFilters {
     direction: String,
 }
 
+pub fn matching(search: &str) -> Condition {
+    every_word(search, |word| {
+        let pattern = format!("%{word}%");
+
+        User::name.like(pattern.clone()) | User::email.like(pattern)
+    })
+}
+
 pub async fn index(auth: Auth<User>, session: Session, Query(filters): Query<UserFilters>) -> laravel::Result<Page> {
     let viewer = authorize(&auth, "users.view").await?;
     let guard = UserGuard::for_actor(Some(&viewer)).await?;
@@ -108,7 +118,7 @@ pub async fn index(auth: Auth<User>, session: Session, Query(filters): Query<Use
     }
     let search = filters.q.trim();
     if !search.is_empty() {
-        query = query.filter(User::name.like(format!("%{search}%")) | User::email.like(format!("%{search}%")));
+        query = query.filter(matching(search));
     }
     let ascending = filters.direction == "asc";
     let sort = match filters.sort.as_str() {

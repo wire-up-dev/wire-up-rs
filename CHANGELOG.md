@@ -60,6 +60,9 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - Buttons, checkboxes, switches, links in lists and menu items are easier to tap on a phone or tablet.
 - The dashboard and Analytics fit very narrow phones without scrolling sideways.
 - The admin no longer shifts while it loads. It was most noticeable in **Settings → Backups** on a phone.
+- The admin search (⌘K or Ctrl+K) finds orders and messages, for example by order number, customer name or a word in the message.
+- The inbox shows the subject or the start of each message under the sender's name. Its search also looks in the subject, message and phone number.
+- Searches in the admin find words in any order: “walnut lamp” finds “Walnut desk lamp”.
 - The unused “AI Assistant” permission is gone from user roles.
 
 ## v0.2.2 — 2026-12-23

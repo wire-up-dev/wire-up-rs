@@ -8,6 +8,7 @@ use crate::localization;
 use crate::models::behaviours::pick_translation;
 use crate::models::{Category, Translation};
 use crate::services::activity_log::{ActivityEvent, entry};
+use crate::services::search_words::every_word;
 
 pub type Names = BTreeMap<String, String>;
 
@@ -49,7 +50,7 @@ pub async fn matching(term: &str, limit: u64) -> laravel::Result<Vec<(i64, Strin
         .filter(
             Translation::translatable_type.eq(MorphType::of::<Category>())
                 & Translation::key.eq(NAME)
-                & Translation::body.like(format!("%{term}%")),
+                & every_word(term, |word| Translation::body.like(format!("%{word}%"))),
         )
         .order_by(Translation::translatable_id)
         .get()
@@ -99,12 +100,16 @@ pub async fn names(category_id: i64) -> laravel::Result<Names> {
 }
 
 pub fn name_like(search: &str) -> Condition {
+    every_word(search, name_contains)
+}
+
+fn name_contains(word: &str) -> Condition {
     let matching = Translation::query()
         .filter(
             Translation::translatable_type.eq(MorphType::of::<Category>())
                 & Translation::key.eq(NAME)
                 & Translation::locale.eq(localization::current_locale())
-                & Translation::body.like(format!("%{search}%")),
+                & Translation::body.like(format!("%{word}%")),
         )
         .select_column(Translation::translatable_id);
 

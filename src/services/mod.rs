@@ -65,6 +65,7 @@ pub mod record_view;
 pub mod redirects;
 pub mod revision_history;
 pub mod role_presets;
+pub mod search_words;
 pub mod sentry;
 pub mod seo;
 pub mod settings;

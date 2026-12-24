@@ -24,6 +24,7 @@ use crate::services::content_editor::{self, CHANGED_ELSEWHERE, ContentForm, Edit
 use crate::services::editor_media::{self, MediaRole};
 use crate::services::previews::{self, PageDraft};
 use crate::services::role_presets::DEVELOPER;
+use crate::services::search_words::every_word;
 use crate::services::site_settings::SiteSettings;
 use crate::services::{linked_blocks, redirects, revision_history, viewer_clock};
 
@@ -83,7 +84,7 @@ pub async fn index(auth: Auth<User>, Query(filters): Query<PageFilters>) -> lara
         query = query.filter(condition);
     }
     if !filters.q.trim().is_empty() {
-        query = query.filter(Page::translation_like("title", filters.q.trim()));
+        query = query.filter(every_word(&filters.q, |word| Page::translation_like("title", word)));
     }
     query = match (sort(&filters), descending) {
         ("title", _) => Page::order_by_translation(query, "title", descending),
