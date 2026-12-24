@@ -228,6 +228,7 @@ function destroy(): void {
                     <TableRow
                         v-for="row in submissions.data"
                         :key="row.id"
+                        :tappable="selected.length === 0"
                         :class="selected.includes(row.id) ? 'bg-zinc-50 dark:bg-zinc-900' : undefined"
                         @dblclick="toggleRow($event, row.id)"
                         @mousedown="$event.detail > 1 && $event.preventDefault()"

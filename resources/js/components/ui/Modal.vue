@@ -11,6 +11,7 @@ import {
 } from 'reka-ui';
 import { computed } from 'vue';
 import { cn } from '@/lib/cn';
+import { fields } from '@/lib/field';
 import { isModalOpen, setModalOpen } from '@/lib/modals';
 import Icon from './Icon.vue';
 
@@ -31,7 +32,7 @@ const props = withDefaults(
 
 const open = defineModel<boolean>('open', { default: false });
 
-const emit = defineEmits<{ close: [] }>();
+const emit = defineEmits<{ close: []; closeAutoFocus: [event: Event] }>();
 
 const isOpen = computed(() => (props.name ? isModalOpen(props.name) : open.value));
 
@@ -49,11 +50,7 @@ function setOpen(value: boolean) {
 
 function focusFirst(event: Event) {
     const content = event.target as HTMLElement;
-    const target = [
-        '[autofocus]',
-        'form :is(input:not([type="hidden"]), textarea, select, [role="combobox"], [contenteditable="true"])',
-        'button:not([data-modal-x])',
-    ]
+    const target = ['[autofocus]', `form :is(${fields})`, 'button:not([data-modal-x])']
         .map((selector) =>
             [...content.querySelectorAll<HTMLElement>(selector)].find((element) => element.checkVisibility()),
         )
@@ -93,6 +90,7 @@ const flyoutPositions = {
                     )
                 "
                 @open-auto-focus="focusFirst"
+                @close-auto-focus="emit('closeAutoFocus', $event)"
                 @pointer-down-outside="(event) => !dismissible && event.preventDefault()"
                 @interact-outside="(event) => !dismissible && event.preventDefault()"
             >

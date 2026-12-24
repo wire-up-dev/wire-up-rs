@@ -205,7 +205,7 @@ function cancel(): void {
                     <TableColumn class="w-12" />
                 </TableColumns>
                 <TableRows>
-                    <TableRow v-for="row in orders.data" :key="row.id" data-order-row>
+                    <TableRow v-for="row in orders.data" :key="row.id" tappable data-order-row>
                         <TableCell class="align-top whitespace-nowrap md:align-middle">
                             <a
                                 :href="`${base}/${row.id}`"

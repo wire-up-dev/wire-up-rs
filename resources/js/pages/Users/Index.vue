@@ -175,7 +175,7 @@ function impersonate(user: UserRow): void {
                     <TableColumn class="w-10" />
                 </TableColumns>
                 <TableRows>
-                    <TableRow v-for="row in users.data" :key="row.id">
+                    <TableRow v-for="row in users.data" :key="row.id" tappable>
                         <TableCell class="max-w-0">
                             <component
                                 :is="row.can_manage ? 'a' : 'div'"

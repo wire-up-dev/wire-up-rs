@@ -245,7 +245,7 @@ function destroy(): void {
                     <TableColumn class="w-12" />
                 </TableColumns>
                 <TableRows>
-                    <TableRow v-for="row in bookings.data" :key="row.id" :data-booking="row.id">
+                    <TableRow v-for="row in bookings.data" :key="row.id" tappable :data-booking="row.id">
                         <TableCell class="max-md:max-w-0 md:whitespace-nowrap">
                             <a
                                 :href="`${base}/${row.id}`"

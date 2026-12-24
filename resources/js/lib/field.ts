@@ -31,6 +31,8 @@ export function useField(error: () => string | undefined) {
     };
 }
 
+export const fields = 'input:not([type="hidden"]), textarea, select, [role="combobox"], [contenteditable="true"]';
+
 const controls = 'input:not([type="hidden"]), textarea, select, [contenteditable="true"], button';
 
 function around(mark: HTMLElement): HTMLElement {

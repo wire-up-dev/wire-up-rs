@@ -63,6 +63,8 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - The admin search (⌘K or Ctrl+K) finds orders and messages, for example by order number, customer name or a word in the message.
 - The inbox shows the subject or the start of each message under the sender's name. Its search also looks in the subject, message and phone number.
 - Searches in the admin find words in any order: “walnut lamp” finds “Walnut desk lamp”.
+- A new block opens at its start, with the cursor in its first field. The editor used to stay at the end of the new block.
+- On a phone or tablet, tapping anywhere in a list row opens it. Before, only its title or order number did.
 - The unused “AI Assistant” permission is gone from user roles.
 
 ## v0.2.2 — 2026-12-23

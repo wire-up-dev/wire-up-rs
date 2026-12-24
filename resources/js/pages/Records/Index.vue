@@ -412,6 +412,7 @@ const selectedRow = 'bg-(--row) [--row:var(--color-zinc-50)] dark:[--row:var(--c
                     <TableRow
                         v-for="row in records.data"
                         :key="row.id"
+                        :tappable="selected.length === 0"
                         :class="selected.includes(row.id) ? selectedRow : plainRow"
                         @dblclick="toggleRow($event, row.id)"
                         @mousedown="$event.detail > 1 && $event.preventDefault()"

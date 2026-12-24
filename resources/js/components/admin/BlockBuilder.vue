@@ -35,6 +35,7 @@ import {
     type LinkedBlocks,
     type LinkedOriginal,
 } from '@/lib/blocks';
+import { fields } from '@/lib/field';
 import { toast } from '@/lib/toast';
 import { containsWords } from '@/lib/words';
 
@@ -175,6 +176,8 @@ function openPicker(position: number | null = null): void {
     void nextTick(() => searchInput.value?.querySelector('input')?.focus());
 }
 
+let added: string | null = null;
+
 function insert(type: string, content: BlockContent): void {
     const block: EditorBlock = { id: newBlockId(), type, content };
     const position = Math.min(insertAt.value ?? blocks.value.length, blocks.value.length);
@@ -184,7 +187,24 @@ function insert(type: string, content: BlockContent): void {
     blocks.value = next;
     open.add(key(block));
     insertAt.value = null;
+    added = key(block);
     pickerOpen.value = false;
+}
+
+function showAdded(event: Event): void {
+    const card = added && document.getElementById(`block-${added}`);
+    added = null;
+
+    if (!card) {
+        return;
+    }
+
+    event.preventDefault();
+    const field = [...card.querySelectorAll<HTMLElement>(fields)].find(
+        (element) => element.checkVisibility() && !element.closest('[data-block-anchor]'),
+    );
+    card.scrollIntoView({ block: 'start' });
+    (field ?? card.querySelector<HTMLElement>('button[aria-expanded]'))?.focus({ preventScroll: true });
 }
 
 function addBlock(type: BlockTypeOption): void {
@@ -245,7 +265,12 @@ function error(index: number): string | undefined {
             ghost-class="opacity-40"
             class="flex flex-col gap-3"
         >
-            <Card v-for="(block, index) in blocks" :key="key(block)" class="overflow-hidden p-0!">
+            <Card
+                v-for="(block, index) in blocks"
+                :id="`block-${key(block)}`"
+                :key="key(block)"
+                class="scroll-mt-20 overflow-hidden p-0!"
+            >
                 <div class="flex items-center justify-between gap-3 bg-zinc-100 px-3 py-2 dark:bg-white/10">
                     <div
                         data-block-handle
@@ -359,15 +384,16 @@ function error(index: number): string | undefined {
                         @switch-locale="$emit('switchLocale')"
                     />
 
-                    <Input
-                        v-if="types.get(block.type)?.has_anchor"
-                        :model-value="String(block.content.anchor ?? '')"
-                        label="Anchor"
-                        description="Link directly to this block with #your-anchor."
-                        icon="hashtag"
-                        placeholder="contact"
-                        @update:model-value="(value) => (block.content.anchor = value ?? '')"
-                    />
+                    <div v-if="types.get(block.type)?.has_anchor" data-block-anchor>
+                        <Input
+                            :model-value="String(block.content.anchor ?? '')"
+                            label="Anchor"
+                            description="Link directly to this block with #your-anchor."
+                            icon="hashtag"
+                            placeholder="contact"
+                            @update:model-value="(value) => (block.content.anchor = value ?? '')"
+                        />
+                    </div>
                 </div>
                 <FieldError v-if="error(index)" :message="error(index)" class="px-4 pb-3" />
             </Card>
@@ -377,7 +403,12 @@ function error(index: number): string | undefined {
             <Button type="button" icon="plus" variant="filled" @click="openPicker()">Add block</Button>
         </div>
 
-        <Modal v-model:open="pickerOpen" heading="Add a block" class="sm:w-[calc(100vw-2rem)] md:max-w-5xl">
+        <Modal
+            v-model:open="pickerOpen"
+            heading="Add a block"
+            class="sm:w-[calc(100vw-2rem)] md:max-w-5xl"
+            @close-auto-focus="showAdded"
+        >
             <TabGroup v-model="pickerTab" class="grid-cols-1">
                 <Tabs>
                     <Tab name="new">New block</Tab>

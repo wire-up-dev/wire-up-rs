@@ -133,7 +133,7 @@ function destroy(): void {
                     <TableColumn class="w-12" />
                 </TableColumns>
                 <TableRows>
-                    <TableRow v-for="row in categories.data" :key="row.id">
+                    <TableRow v-for="row in categories.data" :key="row.id" tappable>
                         <TableCell class="max-w-0">
                             <component
                                 :is="can.edit ? 'a' : 'div'"
