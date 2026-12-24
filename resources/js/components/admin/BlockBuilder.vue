@@ -23,6 +23,7 @@ import {
     Text,
 } from '@/components/ui';
 import {
+    blockGroups,
     blockIcon,
     blockTitle,
     duplicatedContent,
@@ -65,14 +66,18 @@ const types = computed(() => new Map(props.blockTypes.map((type) => [type.value,
 
 const justLinked = reactive<Record<string, LinkedOriginal>>({});
 
-const matchingTypes = computed(() => {
+const typeGroups = computed(() => {
     const needle = search.value.trim().toLowerCase();
 
-    return props.blockTypes.filter(
-        (type) =>
-            type.value !== 'linked' &&
-            (needle === '' || `${type.label} ${type.description}`.toLowerCase().includes(needle)),
-    );
+    if (needle !== '') {
+        const found = props.blockTypes.filter(
+            (type) => type.value !== 'linked' && `${type.label} ${type.description}`.toLowerCase().includes(needle),
+        );
+
+        return found.length > 0 ? [{ label: null, types: found }] : [];
+    }
+
+    return blockGroups(props.blockTypes);
 });
 
 watch(
@@ -198,6 +203,15 @@ function duplicate(block: EditorBlock): void {
     blocks.value = next;
 }
 
+function move(block: EditorBlock, by: -1 | 1): void {
+    const index = blocks.value.indexOf(block);
+    const next = [...blocks.value];
+
+    next.splice(index, 1);
+    next.splice(index + by, 0, block);
+    blocks.value = next;
+}
+
 function remove(block: EditorBlock): void {
     const index = blocks.value.indexOf(block);
     blocks.value = blocks.value.filter((candidate) => candidate !== block);
@@ -236,8 +250,16 @@ function error(index: number): string | undefined {
                         <Icon name="bars-3" variant="mini" />
                     </div>
 
-                    <button type="button" class="flex min-w-0 grow items-center gap-2 text-left" @click="toggle(block)">
+                    <button
+                        type="button"
+                        class="flex min-w-0 grow items-center gap-2 rounded-md text-left"
+                        :aria-expanded="open.has(key(block))"
+                        @click="toggle(block)"
+                    >
                         <Heading class="truncate">{{ title(block) }}</Heading>
+                        <Text v-if="title(block) !== label(block)" as="span" size="sm" class="shrink-0">{{
+                            label(block)
+                        }}</Text>
                         <Icon
                             v-if="block.type === 'linked'"
                             name="link"
@@ -253,6 +275,7 @@ function error(index: number): string | undefined {
                             variant="subtle"
                             :icon="open.has(key(block)) ? 'chevron-up' : 'chevron-down'"
                             tooltip="Toggle"
+                            :aria-expanded="open.has(key(block))"
                             @click="toggle(block)"
                         />
                         <Dropdown align="end">
@@ -276,8 +299,13 @@ function error(index: number): string | undefined {
                                     >Collapse all</MenuItem
                                 >
                                 <MenuSeparator />
-                                <MenuItem icon="arrow-up" @select="openPicker(index)">Add above</MenuItem>
-                                <MenuItem icon="arrow-down" @select="openPicker(index + 1)">Add below</MenuItem>
+                                <MenuItem v-if="index > 0" icon="arrow-up" @select="move(block, -1)">Move up</MenuItem>
+                                <MenuItem v-if="index < blocks.length - 1" icon="arrow-down" @select="move(block, 1)"
+                                    >Move down</MenuItem
+                                >
+                                <MenuSeparator v-if="blocks.length > 1" />
+                                <MenuItem icon="plus" @select="openPicker(index)">Add above</MenuItem>
+                                <MenuItem icon="plus" @select="openPicker(index + 1)">Add below</MenuItem>
                                 <MenuItem icon="document-duplicate" @select="duplicate(block)">Duplicate</MenuItem>
                                 <MenuSeparator />
                                 <MenuItem icon="trash" variant="danger" @select="remove(block)">Delete</MenuItem>
@@ -357,19 +385,24 @@ function error(index: number): string | undefined {
                     <div
                         class="grid min-h-100 grid-cols-1 content-start gap-3 overflow-y-auto overscroll-contain p-1 sm:grid-cols-3 md:h-[calc(100vh-24rem)]"
                     >
-                        <button
-                            v-for="type in matchingTypes"
-                            :key="type.value"
-                            type="button"
-                            class="flex h-fit flex-col gap-2 rounded-lg border border-zinc-200 p-4 text-left transition hover:border-zinc-300 hover:bg-zinc-50 dark:border-white/10 dark:hover:border-white/20 dark:hover:bg-white/5"
-                            @click="addBlock(type)"
-                        >
-                            <Icon :name="blockIcon(type.icon)" class="size-6 text-zinc-400" />
-                            <Heading>{{ type.label }}</Heading>
-                            <Text size="sm">{{ type.description }}</Text>
-                        </button>
+                        <template v-for="group in typeGroups" :key="group.label ?? 'found'">
+                            <Heading v-if="group.label" :level="3" class="col-span-full pt-2 first:pt-0">{{
+                                group.label
+                            }}</Heading>
+                            <button
+                                v-for="type in group.types"
+                                :key="type.value"
+                                type="button"
+                                class="flex h-fit flex-col gap-2 rounded-lg border border-zinc-200 p-4 text-left transition hover:border-zinc-300 hover:bg-zinc-50 dark:border-white/10 dark:hover:border-white/20 dark:hover:bg-white/5"
+                                @click="addBlock(type)"
+                            >
+                                <Icon :name="blockIcon(type.icon)" class="size-6 text-zinc-400" />
+                                <Heading>{{ type.label }}</Heading>
+                                <Text size="sm">{{ type.description }}</Text>
+                            </button>
+                        </template>
                         <Text
-                            v-if="matchingTypes.length === 0"
+                            v-if="typeGroups.length === 0"
                             class="col-span-full py-10 text-center text-zinc-500 dark:text-zinc-400"
                             >No blocks match your search.</Text
                         >

@@ -140,7 +140,7 @@ function toggleDark() {
 
     <div class="mx-auto grid max-w-4xl gap-10 px-6 py-12">
         <div class="flex items-center gap-4">
-            <Heading size="xl" :level="1">Components</Heading>
+            <Heading size="xl" :level="2">Components</Heading>
             <div class="flex-1" />
             <Button variant="ghost" :icon="dark ? 'sun' : 'moon'" square @click="toggleDark" />
         </div>

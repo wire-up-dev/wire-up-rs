@@ -170,11 +170,18 @@ async fn places(access: &Access, record_types: &[RecordType]) -> laravel::Result
     };
 
     let mut places = vec![
-        place(t("Dashboard").await, "", "home", "home overview start", "/admin", true),
+        place(
+            t("Dashboard").await,
+            "",
+            "squares-2x2",
+            "home overview start",
+            "/admin",
+            true,
+        ),
         place(
             t("Analytics").await,
             "",
-            "chart-pie",
+            "chart-bar",
             "stats reports visitors traffic",
             "/admin/analytics",
             true,
@@ -190,7 +197,7 @@ async fn places(access: &Access, record_types: &[RecordType]) -> laravel::Result
         place(
             t("Pages").await,
             &content,
-            "document",
+            "cursor-arrow-ripple",
             "content blocks",
             "/admin/pages",
             access.can("pages.view"),
@@ -277,7 +284,7 @@ async fn places(access: &Access, record_types: &[RecordType]) -> laravel::Result
         ),
         (
             "/admin/settings/design",
-            "theme colours colors fonts logo appearance css width",
+            "theme colors colours fonts logo appearance css width",
         ),
         ("/admin/settings/menus", "navigation header footer sidebar links"),
         ("/admin/settings/translations", "languages locales interface strings"),

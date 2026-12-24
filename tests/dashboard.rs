@@ -61,7 +61,7 @@ async fn staff_land_on_the_dashboard_and_members_do_not(app: Application) {
         .has("shows")
         .missing("stats")
         .missing("activity")
-        .deferred("summary", &["health", "stats", "content"])
+        .deferred("summary", &["stats", "content"])
         .deferred(
             "panels",
             &["activity", "messages", "bookings", "orders", "online_users"],
@@ -168,6 +168,15 @@ async fn only_developers_see_health_warnings_and_can_dismiss_failed_jobs(app: Ap
 
     let health = visit(&app, &developer).await["health"].clone();
     assert_eq!(health["scheduler_running"], false);
+    assert_eq!(visit(&app, &developer).await["tasks_stopped"], Value::Null);
+    assert_eq!(
+        visit(&app, &user_with("owner").await).await["tasks_stopped"],
+        "schedule"
+    );
+    assert_eq!(
+        visit(&app, &user_with("editor").await).await["tasks_stopped"],
+        Value::Null
+    );
     assert_eq!(health["scheduler_last_ran"], Value::Null);
     assert_eq!(health["failed_jobs"], 1);
     assert_eq!(health["configuration_problems"], serde_json::json!([]));

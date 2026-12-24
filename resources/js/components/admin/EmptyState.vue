@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { Heading, Icon, Text } from '@/components/ui';
+import { Button, Heading, Icon, Link, Text } from '@/components/ui';
 import type { IconName } from '@/components/ui/icons';
 
-defineProps<{ icon: IconName; heading: string; text?: string }>();
+defineProps<{ icon: IconName; heading: string; text?: string; filtered?: boolean; help?: string }>();
+
+defineEmits<{ clear: [] }>();
 
 const traces = [
     'M10 40 H46',
@@ -61,7 +63,9 @@ const vias: [number, number][] = [
         </div>
         <Heading size="lg">{{ heading }}</Heading>
         <Text v-if="text" variant="subtle" class="mt-1 max-w-sm">{{ text }}</Text>
-        <div v-if="$slots.default" class="mt-5">
+        <Link v-if="help && !filtered" :href="`/admin/help?topic=${help}`" class="mt-3 text-sm">How it works</Link>
+        <Button v-if="filtered" class="mt-5" @click="$emit('clear')">Clear search and filters</Button>
+        <div v-else-if="$slots.default" class="mt-5">
             <slot />
         </div>
     </div>

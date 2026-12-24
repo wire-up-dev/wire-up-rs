@@ -64,7 +64,7 @@ fn sellable_fields() -> Vec<Value> {
         field(
             PRICE_FIELD,
             FieldType::Money,
-            "Current price",
+            "Price",
             json!({ "column": true, "sortable": true, "translatable": false }),
         ),
         field(
@@ -177,7 +177,7 @@ pub fn all() -> Vec<Preset> {
                         field(
                             PRICE_FIELD,
                             FieldType::Money,
-                            "Current price",
+                            "Price",
                             json!({ "column": true, "sortable": true }),
                         ),
                         field(

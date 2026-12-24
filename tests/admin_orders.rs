@@ -377,6 +377,19 @@ async fn staff_mark_paid_orders_fulfilled_but_not_booking_payments(app: Applicat
     assert!(fulfilled.fulfilled_at.is_some());
     assert_eq!(events("order.fulfilled").await.len(), 1);
 
+    let undone = app
+        .post(format!("/admin/orders/{}/unfulfil", order.id))
+        .acting_as(&owner)
+        .await;
+    assert_eq!(toast(&undone), "Order marked as not fulfilled.");
+    let reopened = reload(&order).await;
+    assert_eq!(reopened.status, OrderStatus::Paid);
+    assert!(reopened.fulfilled_at.is_none());
+    assert_eq!(events("order.reopened").await.len(), 1);
+    app.post(format!("/admin/orders/{}/unfulfil", unpaid.id))
+        .acting_as(&owner)
+        .await;
+
     app.post(format!("/admin/orders/{}/fulfil", unpaid.id))
         .acting_as(&owner)
         .await;

@@ -21,19 +21,28 @@ export function linePath(points: ChartPoint[], curve: 'smooth' | 'linear'): stri
         return points.map((point, index) => `${index === 0 ? 'M' : 'L'}${point.x},${point.y}`).join(' ');
     }
 
+    const slopes = points
+        .slice(1)
+        .map((point, index) => (point.y - points[index]!.y) / (point.x - points[index]!.x || 1));
+    const tangents = points.map((_, index) => {
+        const before = slopes[index - 1];
+        const after = slopes[index];
+
+        if (before === undefined || after === undefined) {
+            return before ?? after ?? 0;
+        }
+
+        return before * after <= 0 ? 0 : (2 * before * after) / (before + after);
+    });
+
     let path = `M${points[0]!.x},${points[0]!.y}`;
 
     for (let index = 0; index < points.length - 1; index++) {
-        const previous = points[index - 1] ?? points[index]!;
         const current = points[index]!;
         const next = points[index + 1]!;
-        const after = points[index + 2] ?? next;
-        const c1x = current.x + (next.x - previous.x) / 6;
-        const c1y = current.y + (next.y - previous.y) / 6;
-        const c2x = next.x - (after.x - current.x) / 6;
-        const c2y = next.y - (after.y - current.y) / 6;
+        const third = (next.x - current.x) / 3;
 
-        path += ` C${c1x},${c1y} ${c2x},${c2y} ${next.x},${next.y}`;
+        path += ` C${current.x + third},${current.y + tangents[index]! * third} ${next.x - third},${next.y - tangents[index + 1]! * third} ${next.x},${next.y}`;
     }
 
     return path;

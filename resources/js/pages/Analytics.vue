@@ -170,7 +170,7 @@ watch(range, (value) => {
         <div class="space-y-6 md:space-y-8">
             <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                    <Heading size="xl" :level="1">Analytics</Heading>
+                    <Heading size="xl" :level="2">Analytics</Heading>
                     <Subheading>Visitors and site activity.</Subheading>
                 </div>
                 <div class="flex w-full items-center gap-3 sm:w-auto">

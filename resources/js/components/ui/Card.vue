@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import type { ClassValue } from 'clsx';
 import { cn } from '@/lib/cn';
 
 const props = withDefaults(
     defineProps<{
         size?: 'base' | 'sm';
-        class?: string;
+        class?: ClassValue;
     }>(),
     { size: 'base' },
 );

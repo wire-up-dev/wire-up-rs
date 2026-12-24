@@ -9,8 +9,9 @@ import {
     PopoverRoot,
     PopoverTrigger,
 } from 'reka-ui';
-import { computed, ref, useId, useTemplateRef } from 'vue';
+import { computed, ref, useTemplateRef } from 'vue';
 import { cn } from '@/lib/cn';
+import { useField } from '@/lib/field';
 import { pickerTrigger } from './calendar';
 import Description from './Description.vue';
 import Field from './Field.vue';
@@ -41,7 +42,7 @@ const props = withDefaults(
 
 const model = defineModel<string | null>({ default: null });
 
-const id = useId();
+const { id, errorId } = useField(() => props.error);
 
 const open = ref(false);
 
@@ -147,7 +148,9 @@ function clear() {
                         :class="disabled && 'text-zinc-500 dark:text-zinc-400'"
                         >{{ display }}</span
                     >
-                    <span v-else class="flex-1 truncate text-start text-zinc-400">{{ placeholder }}</span>
+                    <span v-else class="flex-1 truncate text-start text-zinc-500 dark:text-white/60">{{
+                        placeholder
+                    }}</span>
                     <span
                         v-if="clearable && display && !disabled"
                         role="button"
@@ -212,6 +215,6 @@ function clear() {
             </PopoverPortal>
         </PopoverRoot>
 
-        <FieldError :message="error" />
+        <FieldError :id="errorId" :message="error" />
     </Field>
 </template>

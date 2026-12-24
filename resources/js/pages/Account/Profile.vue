@@ -142,7 +142,7 @@ function destroy(): void {
                 </Text>
             </div>
 
-            <Button variant="primary" type="submit" :loading="form.processing">Update</Button>
+            <Button variant="primary" type="submit" icon="check" :loading="form.processing" data-save>Save</Button>
         </form>
 
         <section class="mt-12 space-y-6 md:mt-20">
@@ -151,10 +151,12 @@ function destroy(): void {
                 <Subheading>Delete your account and all of its resources</Subheading>
             </div>
 
-            <Button variant="danger" @click="modal('confirm-user-deletion').show()">Delete account</Button>
+            <Button class="text-red-600 dark:text-red-400" @click="modal('confirm-user-deletion').show()"
+                >Delete account</Button
+            >
         </section>
 
-        <Modal name="confirm-user-deletion" class="max-w-lg">
+        <Modal name="confirm-user-deletion" label="Delete account" class="max-w-lg">
             <form class="space-y-6" @submit.prevent="destroy">
                 <div>
                     <Heading size="lg">Are you sure you want to delete your account?</Heading>

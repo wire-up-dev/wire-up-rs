@@ -8,7 +8,8 @@ const short = computed(() => (props.title.length > 22 ? `${props.title.slice(0, 
 </script>
 
 <template>
-    <div class="md:hidden">
+    <div class="md:hidden" data-breadcrumbs-menu>
+        <h1 class="sr-only">{{ title }}</h1>
         <Dropdown>
             <template #trigger>
                 <NavbarItem icon-trailing="chevron-down">{{ short }}</NavbarItem>

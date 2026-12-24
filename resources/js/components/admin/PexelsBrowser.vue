@@ -207,7 +207,7 @@ onBeforeUnmount(() => {
                         v-for="item in results"
                         :key="`${item.type}-${item.id}`"
                         type="button"
-                        class="group relative cursor-pointer text-left focus:outline-hidden"
+                        class="group relative cursor-pointer rounded-lg text-left"
                         :aria-pressed="preview?.id === item.id"
                         @click="preview = item"
                     >

@@ -2,6 +2,7 @@
 import { router, useForm } from '@inertiajs/vue3';
 import { onMounted } from 'vue';
 import BreadcrumbsMenu from '@/components/admin/BreadcrumbsMenu.vue';
+import CancelOrder from '@/components/admin/CancelOrder.vue';
 import StatusBadge from '@/components/admin/StatusBadge.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { modal } from '@/lib/modals';
@@ -48,6 +49,7 @@ interface Order {
     ship_to: { name: string | null; lines: string[] } | null;
     booking: { service: string; when: string; url: string | null } | null;
     can_fulfil: boolean;
+    can_unfulfil: boolean;
     fulfilled: string | null;
     pending: boolean;
     held_until: string | null;
@@ -87,8 +89,12 @@ function fulfil(): void {
     router.post(`${base}/fulfil`, {}, { preserveScroll: true });
 }
 
+function unfulfil(): void {
+    router.post(`${base}/unfulfil`, {}, { preserveScroll: true });
+}
+
 function cancel(): void {
-    router.post(`${base}/cancel`, {}, { preserveScroll: true });
+    router.post(`${base}/cancel`, {}, { preserveScroll: true, onFinish: () => modal('cancel-order').close() });
 }
 
 onMounted(() => {
@@ -198,14 +204,27 @@ onMounted(() => {
                         @click="fulfil"
                         >Mark as fulfilled</Button
                     >
-                    <Text v-else-if="order.fulfilled" size="sm">Fulfilled {{ order.fulfilled }}</Text>
+                    <div v-else-if="order.fulfilled" class="grid gap-3">
+                        <Text size="sm">Fulfilled {{ order.fulfilled }}</Text>
+                        <Button
+                            v-if="order.can_unfulfil && can.edit"
+                            icon="arrow-uturn-left"
+                            class="w-full"
+                            @click="unfulfil"
+                            >Mark as not fulfilled</Button
+                        >
+                    </div>
 
                     <template v-if="order.pending">
                         <Text size="sm"
                             >The customer has not paid yet. Their items are held until {{ order.held_until }}, then go
                             back on sale.</Text
                         >
-                        <Button v-if="can.edit" variant="danger" icon="x-circle" class="w-full" @click="cancel"
+                        <Button
+                            v-if="can.edit"
+                            icon="x-circle"
+                            class="w-full text-red-600 dark:text-red-400"
+                            @click="modal('cancel-order').show()"
                             >Cancel order</Button
                         >
                     </template>
@@ -228,6 +247,8 @@ onMounted(() => {
                 </Card>
             </div>
         </div>
+
+        <CancelOrder v-if="order.pending && can.edit" :reference="order.reference" @confirm="cancel" />
 
         <Modal
             v-if="order.can_refund && can.edit"

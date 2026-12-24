@@ -3,8 +3,9 @@ import TextAlign from '@tiptap/extension-text-align';
 import { Placeholder } from '@tiptap/extensions';
 import StarterKit from '@tiptap/starter-kit';
 import { EditorContent, useEditor } from '@tiptap/vue-3';
-import { computed, onBeforeUnmount, ref, useId, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { cn } from '@/lib/cn';
+import { useField } from '@/lib/field';
 import Button from './Button.vue';
 import Description from './Description.vue';
 import Dropdown from './Dropdown.vue';
@@ -39,7 +40,7 @@ const props = withDefaults(
 
 const model = defineModel<string>({ default: '' });
 
-const id = useId();
+const { id, labelId, errorId, invalid, describedBy } = useField(() => props.error);
 
 const items = computed(() => parseToolbar(props.toolbar));
 
@@ -60,7 +61,13 @@ const editor = useEditor({
         ...inlineElements,
     ],
     editorProps: {
-        attributes: { class: 'wire-editor-content focus:outline-hidden' },
+        attributes: () => ({
+            class: 'wire-editor-content focus:outline-hidden',
+            role: 'textbox',
+            'aria-multiline': 'true',
+            'aria-labelledby': labelId,
+            ...(invalid.value ? { 'aria-invalid': 'true', 'aria-describedby': errorId } : {}),
+        }),
         transformPastedHTML: cleanPastedHtml,
     },
     onUpdate: ({ editor: instance }) => {
@@ -127,7 +134,7 @@ function setHeading(level: 0 | 1 | 2 | 3) {
 
 const alignments: { value: 'left' | 'center' | 'right' | 'justify'; label: string; icon: IconName }[] = [
     { value: 'left', label: 'Align left', icon: 'bars-3-bottom-left' },
-    { value: 'center', label: 'Align centre', icon: 'bars-3' },
+    { value: 'center', label: 'Align center', icon: 'bars-3' },
     { value: 'right', label: 'Align right', icon: 'bars-3-bottom-right' },
     { value: 'justify', label: 'Justify', icon: 'bars-3-center-left' },
 ];
@@ -176,14 +183,14 @@ const popoverCard = 'grid gap-3';
 
 <template>
     <Field :class="props.class">
-        <Label v-if="label" :for="id" :badge="badge">{{ label }}</Label>
+        <Label v-if="label" :id="`${id}-label`" :for="id" :badge="badge">{{ label }}</Label>
         <Description v-if="description">{{ description }}</Description>
         <div
             :class="
                 cn(
                     'rounded-lg border border-zinc-200 border-b-zinc-300/80 bg-white shadow-xs dark:border-white/10 dark:bg-white/10',
                     'has-focus-visible:outline-default',
-                    error && 'border-red-500 dark:border-red-500',
+                    invalid && 'border-red-500 dark:border-red-500',
                     disabled && 'opacity-75',
                 )
             "
@@ -202,6 +209,7 @@ const popoverCard = 'grid gap-3';
                             <button
                                 type="button"
                                 class="inline-flex h-8 items-center gap-1 rounded-md px-2 text-sm text-zinc-600 hover:bg-zinc-800/5 dark:text-zinc-300 dark:hover:bg-white/10"
+                                aria-label="Text style"
                                 @mousedown.prevent
                             >
                                 <Icon :name="headingLabel.icon" variant="mini" />
@@ -311,7 +319,7 @@ const popoverCard = 'grid gap-3';
                                 v-model="linkUrl"
                                 type="url"
                                 :placeholder="'https://'"
-                                class="h-8 w-full rounded-md border border-zinc-200 bg-white px-2 text-sm text-zinc-800 dark:border-white/10 dark:bg-white/10 dark:text-white"
+                                class="h-8 w-full rounded-md border border-zinc-200 bg-white px-2 text-base sm:text-sm text-zinc-800 dark:border-white/10 dark:bg-white/10 dark:text-white"
                             />
                             <div class="flex items-center justify-between gap-2">
                                 <button
@@ -333,13 +341,13 @@ const popoverCard = 'grid gap-3';
                         v-else-if="item === 'textcolor'"
                         v-slot="{ close }"
                         icon="paint-brush"
-                        label="Text colour"
+                        label="Text color"
                         :active="editor.isActive('textColor')"
                         class="w-56"
                         @open="loadColor"
                     >
                         <div :class="popoverCard">
-                            <span class="text-xs font-medium text-zinc-500 dark:text-zinc-400">Theme colours</span>
+                            <span class="text-xs font-medium text-zinc-500 dark:text-zinc-400">Theme colors</span>
                             <button
                                 v-for="(token, key) in colorTokens"
                                 :key="key"
@@ -363,7 +371,7 @@ const popoverCard = 'grid gap-3';
                                     <input
                                         v-model="customColor"
                                         type="color"
-                                        aria-label="Custom colour"
+                                        aria-label="Custom color"
                                         class="h-7 w-10 cursor-pointer rounded border border-zinc-200 bg-transparent dark:border-white/10"
                                     />
                                     <Button
@@ -384,7 +392,7 @@ const popoverCard = 'grid gap-3';
                                     close();
                                 "
                             >
-                                Remove colour
+                                Remove color
                             </button>
                         </div>
                     </EditorPopover>
@@ -408,7 +416,7 @@ const popoverCard = 'grid gap-3';
                                 <input
                                     v-model="badgeBg"
                                     type="color"
-                                    aria-label="Background colour"
+                                    aria-label="Background color"
                                     class="h-7 w-10 cursor-pointer rounded border border-zinc-200 bg-transparent dark:border-white/10"
                                 />
                             </div>
@@ -417,7 +425,7 @@ const popoverCard = 'grid gap-3';
                                 <input
                                     v-model="badgeColor"
                                     type="color"
-                                    aria-label="Text colour"
+                                    aria-label="Text color"
                                     class="h-7 w-10 cursor-pointer rounded border border-zinc-200 bg-transparent dark:border-white/10"
                                 />
                             </div>
@@ -451,7 +459,7 @@ const popoverCard = 'grid gap-3';
                 v-show="!source"
                 :id="id"
                 :editor="editor"
-                :class="cn('px-3 py-2 text-sm text-zinc-800 dark:text-zinc-100', minHeight)"
+                :class="cn('px-3 py-2 text-base sm:text-sm text-zinc-800 dark:text-zinc-100', minHeight)"
                 data-slot="content"
             />
             <textarea
@@ -463,6 +471,6 @@ const popoverCard = 'grid gap-3';
                 @change="syncSource"
             />
         </div>
-        <FieldError :message="error" />
+        <FieldError :id="errorId" :message="error" />
     </Field>
 </template>

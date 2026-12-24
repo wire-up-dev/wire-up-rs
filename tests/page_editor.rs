@@ -90,8 +90,8 @@ fn toast(response: &TestResponse) -> (String, String) {
     )
 }
 
-fn saved() -> (String, String) {
-    ("Page content has been updated.".to_owned(), "success".to_owned())
+fn saved(text: &str) -> (String, String) {
+    (text.to_owned(), "success".to_owned())
 }
 
 async fn events() -> Vec<String> {
@@ -184,7 +184,7 @@ async fn saving_updates_the_page_and_records_a_revision(app: Application) {
         .json(published)
         .acting_as(&editor)
         .await;
-    assert_eq!(toast(&response), saved());
+    assert_eq!(toast(&response), saved("Published."));
 
     let page = Page::find(page.id).await.unwrap().unwrap();
     assert_eq!(page.status, ContentStatus::Published);
@@ -243,7 +243,7 @@ async fn renaming_a_live_page_redirects_its_old_address(app: Application) {
         .json(renamed)
         .acting_as(&editor)
         .await;
-    assert_eq!(toast(&response), saved());
+    assert_eq!(toast(&response), saved("Changes published."));
 
     let redirect = Redirect::query().first().await.unwrap().unwrap();
     assert_eq!(
@@ -273,7 +273,7 @@ async fn only_developers_change_structured_data(app: Application) {
         .json(with(form(&page).await, layout("{\"@type\": \"Thing\"}")))
         .acting_as(&developer)
         .await;
-    assert_eq!(toast(&response), saved());
+    assert_eq!(toast(&response), saved("Draft saved. Visitors can’t see it yet."));
 
     let page = Page::find(page.id).await.unwrap().unwrap();
     assert_eq!(page.resolved_layout().structured_data, "{\"@type\": \"Thing\"}");
@@ -284,7 +284,7 @@ async fn only_developers_change_structured_data(app: Application) {
         .json(with(form(&page).await, layout("")))
         .acting_as(&editor)
         .await;
-    assert_eq!(toast(&response), saved());
+    assert_eq!(toast(&response), saved("Draft saved. Visitors can’t see it yet."));
 
     let page = Page::find(page.id).await.unwrap().unwrap();
     assert_eq!(page.resolved_layout().structured_data, "{\"@type\": \"Thing\"}");
@@ -580,7 +580,7 @@ async fn scheduling_and_hiding_a_page_logs_each_status_change(app: Application) 
 
     let scheduled =
         save(json!({ "status": "scheduled", "published_at": "2099-01-01", "published_locales": ["en", "en"] })).await;
-    assert_eq!(toast(&scheduled), saved());
+    assert_eq!(toast(&scheduled), saved("Scheduled."));
     let stored = Page::find(page.id).await.unwrap().unwrap();
     assert_eq!(stored.metadata.as_ref().unwrap()["published_locales"], json!(["en"]));
 
@@ -597,11 +597,22 @@ async fn scheduling_and_hiding_a_page_logs_each_status_change(app: Application) 
         .await
         .assert_inertia()
         .equals("form.status", "private");
-    save(json!({ "status": "draft" })).await;
+    let published = save(json!({ "status": "published" })).await;
+    let toast_link = published.session("toast").unwrap()["link"].clone();
+    assert_eq!(toast_link["label"], "View page");
+    assert_eq!(toast_link["href"], "/about");
+    let hidden = save(json!({ "status": "draft" })).await;
+    assert_eq!(toast(&hidden), saved("Unpublished. Visitors can’t see it."));
+    assert!(hidden.session("toast").unwrap().get("link").is_none_or(Value::is_null));
 
     assert_eq!(
         events().await,
-        vec!["page.scheduled", "page.unpublished", "page.updated"]
+        vec![
+            "page.scheduled",
+            "page.unpublished",
+            "page.published",
+            "page.unpublished"
+        ]
     );
 }
 
@@ -786,7 +797,7 @@ async fn renaming_a_page_redirects_each_live_language_at_its_own_address(app: Ap
         .json(renamed)
         .acting_as(&editor)
         .await;
-    assert_eq!(toast(&response), saved());
+    assert_eq!(toast(&response), saved("Changes published."));
 
     let mut redirects: Vec<(String, String)> = Redirect::query()
         .get()

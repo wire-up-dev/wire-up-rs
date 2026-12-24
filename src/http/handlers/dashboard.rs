@@ -56,6 +56,17 @@ pub async fn health() -> laravel::Result<Value> {
     }))
 }
 
+async fn stopped_tasks() -> laravel::Result<Option<&'static str>> {
+    if laravel::config().app.env.is_local() {
+        return Ok(None);
+    }
+    if !system_health::scheduler_is_running().await? || !system_health::configuration_problems().is_empty() {
+        return Ok(Some("schedule"));
+    }
+
+    Ok((system_health::waiting_jobs().await? > 0).then_some("queue"))
+}
+
 async fn content_stats(viewer: &User) -> laravel::Result<Vec<Value>> {
     let mut stats = Vec::new();
     for record_type in RecordType::query().order_by(RecordType::position).get().await? {
@@ -66,7 +77,7 @@ async fn content_stats(viewer: &User) -> laravel::Result<Vec<Value>> {
         stats.push(json!({
             "key": record_type.key,
             "name": record_type.display_name().await?,
-            "icon": record_type.icon,
+            "icon": record_type.shown_icon(),
             "total": Record::query().filter(of_type.clone()).count().await?,
             "published": Record::query().filter(of_type & live::<Record>()).count().await?,
             "url": format!("/admin/records/{}", record_type.key),
@@ -271,7 +282,7 @@ async fn orders(settings: &SiteSettings, zone: &TimeZone) -> laravel::Result<Val
         latest.push(json!({
             "id": order.id,
             "customer": customer,
-            "status": t(order.status.label()).await,
+            "status": json!({ "label": t(order.status.label()).await, "color": order.status.color() }),
             "total": shop::format_minor(order.total_amount, &order.currency),
             "url": format!("/admin/orders/{}", order.id),
         }));
@@ -411,7 +422,6 @@ pub async fn show(auth: Auth<User>, headers: HeaderMap) -> laravel::Result<Inert
             update_available => update_available,
             can_dismiss => is_developer,
             shows => json!({
-                "health": is_developer,
                 "unread": can_inbox,
                 "activity_log": can_activity,
                 "messages": can_inbox,
@@ -420,7 +430,9 @@ pub async fn show(auth: Auth<User>, headers: HeaderMap) -> laravel::Result<Inert
                 "orders": shows_orders,
                 "online_users": can_users,
             }),
-            health => inertia::defer(move || when_allowed(is_developer, health())).group("summary"),
+            health => when_allowed(is_developer, health()).await?,
+            tasks_stopped => if can_edit_settings && !is_developer { stopped_tasks().await? } else { None },
+            can_pages => viewer.may("pages.view").await?,
             stats => inertia::defer(move || stats(stats_viewer, can_inbox, stats_zone)).group("summary"),
             content => inertia::defer(move || async move { content_stats(&content_viewer).await }).group("summary"),
             activity => inertia::defer(move || async move {

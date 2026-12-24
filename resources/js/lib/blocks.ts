@@ -126,3 +126,26 @@ export function duplicatedContent(content: BlockContent): BlockContent {
 
     return remapped(fresh, replacements) as BlockContent;
 }
+
+const GROUPS: [string, string[]][] = [
+    ['Most used', ['hero', 'text-image', 'rich-text', 'feature-cards', 'gallery', 'contact-form']],
+    ['Text and buttons', ['accordion', 'buttons', 'code', 'pricing', 'stats', 'team', 'testimonials']],
+    ['Media', ['audio', 'downloads', 'photo', 'sponsors', 'video']],
+    ['Your content', ['collection', 'record-nav', 'search', 'breadcrumb']],
+    ['Forms and maps', ['booking', 'location', 'newsletter']],
+    ['Spacing', ['divider', 'spacer']],
+];
+
+export function blockGroups(types: BlockTypeOption[]): { label: string; types: BlockTypeOption[] }[] {
+    const byValue = new Map(types.map((type) => [type.value, type]));
+    const grouped = new Set(['linked', ...GROUPS.flatMap(([, values]) => values)]);
+    const other = types.filter((type) => !grouped.has(type.value));
+
+    return [
+        ...GROUPS.map(([label, values]) => ({
+            label,
+            types: values.flatMap((value) => byValue.get(value) ?? []),
+        })),
+        { label: 'Other', types: other },
+    ].filter((group) => group.types.length > 0);
+}

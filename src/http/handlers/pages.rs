@@ -30,7 +30,6 @@ use crate::services::{linked_blocks, redirects, revision_history, viewer_clock};
 pub const PER_PAGE: u64 = 20;
 pub const HOME_PAGE_KEPT: &str = "The homepage can’t be deleted. Choose another homepage in Settings → General first.";
 pub const PAGE_DELETED: &str = "Page deleted successfully.";
-pub const PAGE_UPDATED: &str = "Page content has been updated.";
 
 #[laravel::query]
 pub struct PageFilters {
@@ -69,8 +68,8 @@ fn direction(filters: &PageFilters) -> &'static str {
 fn sort(filters: &PageFilters) -> &'static str {
     match filters.sort.as_str() {
         "title" => "title",
-        "updated_at" => "updated_at",
-        _ => "created_at",
+        "" if soonest_first::<Page>(&filters.status).is_some() => "",
+        _ => "updated_at",
     }
 }
 
@@ -88,13 +87,11 @@ pub async fn index(auth: Auth<User>, Query(filters): Query<PageFilters>) -> lara
     }
     query = match (sort(&filters), descending) {
         ("title", _) => Page::order_by_translation(query, "title", descending),
-        ("updated_at", true) => query.order_by(Page::updated_at.desc()),
-        ("updated_at", false) => query.order_by(Page::updated_at.asc()),
-        _ => match (soonest_first::<Page>(&filters.status), descending) {
-            (Some(soonest), _) => query.order_by(soonest).order_by(Page::id.asc()),
-            (None, true) => query.order_by(Page::created_at.desc()),
-            (None, false) => query.order_by(Page::created_at.asc()),
-        },
+        ("updated_at", false) => query.order_by(Page::updated_at.asc()).order_by(Page::id.asc()),
+        ("", _) if let Some(soonest) = soonest_first::<Page>(&filters.status) => {
+            query.order_by(soonest).order_by(Page::id.asc())
+        }
+        _ => query.order_by(Page::updated_at.desc()).order_by(Page::id.desc()),
     };
 
     let paginator = query.paginate(PER_PAGE).await?.with_query_string();
@@ -337,9 +334,10 @@ pub async fn update(
         ..
     } = check(&page, &form, &editor, Saving::Live).await?;
 
+    let before = page.computed_status();
+
     db::transaction(async |_| {
         page.record_baseline_revision().await?;
-        let before = page.computed_status();
         let previous_paths = redirects::live_paths(&page).await?;
         let (status, published_at) = page.publication_attributes(checked.status, checked.published_at);
 
@@ -366,10 +364,15 @@ pub async fn update(
     .await?;
     autosave::saved(&page, editor.id, form.version.as_deref()).await?;
 
+    let mut toast = content_editor::saved_toast(&page, before, form.locale.as_deref()).await?;
+    if SiteSettings::current().await?.home_page_id().await? == Some(page.id) {
+        toast["link"] = content_editor::view_link("/").await;
+    }
+
     Ok(
-        content_editor::edit_redirect(&format!("/admin/pages/{}/edit", page.id), form.locale.as_deref())
+        content_editor::edit_redirect(&edit_path(page.id), form.locale.as_deref())
             .await?
-            .with("toast", toast(localization::t(PAGE_UPDATED).await, "success", None)),
+            .with("toast", toast),
     )
 }
 

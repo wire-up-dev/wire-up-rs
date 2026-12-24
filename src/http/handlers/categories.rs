@@ -52,8 +52,7 @@ pub async fn index(auth: Auth<User>, Query(filters): Query<CategoryFilters>) -> 
     let ascending = filters.direction == "asc";
     let sort = match filters.sort.as_str() {
         "name" => "name",
-        "updated_at" => "updated_at",
-        _ => "created_at",
+        _ => "updated_at",
     };
     let mut query = Category::query();
 
@@ -73,10 +72,8 @@ pub async fn index(auth: Auth<User>, Query(filters): Query<CategoryFilters>) -> 
                 .left_join("translations", owner)
                 .order_by(if ascending { body.asc() } else { body.desc() })
         }
-        "updated_at" if ascending => query.order_by(Category::updated_at.asc()),
-        "updated_at" => query.order_by(Category::updated_at.desc()),
-        _ if ascending => query.order_by(Category::created_at.asc()),
-        _ => query.order_by(Category::created_at.desc()),
+        _ if ascending => query.order_by(Category::updated_at.asc()),
+        _ => query.order_by(Category::updated_at.desc()),
     };
 
     let page = query

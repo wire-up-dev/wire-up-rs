@@ -336,7 +336,7 @@ async fn check_palette(errors: &mut InvalidInput, input: &Map<String, Value>, fi
             if !slot.optional {
                 errors.add(
                     format!("{field}.{}", slot.key),
-                    t_with("Pick a colour for :slot.", &[("slot", &slot.label.to_lowercase())]).await,
+                    t_with("Pick a color for :slot.", &[("slot", &slot.label.to_lowercase())]).await,
                 );
             }
 
@@ -346,7 +346,7 @@ async fn check_palette(errors: &mut InvalidInput, input: &Map<String, Value>, fi
         if is_hex_color(value) {
             palette.insert(slot.key.to_owned(), Value::from(value));
         } else {
-            errors.add(format!("{field}.{}", slot.key), t("Enter a colour like #1a2b3c.").await);
+            errors.add(format!("{field}.{}", slot.key), t("Enter a color like #1a2b3c.").await);
         }
     }
 

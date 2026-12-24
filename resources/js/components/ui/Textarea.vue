@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { useId } from 'vue';
 import { cn } from '@/lib/cn';
+import { useField } from '@/lib/field';
 import Description from './Description.vue';
 import Field from './Field.vue';
 import FieldError from './FieldError.vue';
@@ -27,7 +27,7 @@ const props = withDefaults(
 
 const model = defineModel<string | null>();
 
-const id = useId();
+const { id, errorId, invalid, describedBy } = useField(() => props.error);
 
 const resizes = { vertical: 'resize-y', none: 'resize-none', both: 'resize' };
 </script>
@@ -45,16 +45,17 @@ const resizes = { vertical: 'resize-y', none: 'resize-none', both: 'resize' };
             :disabled="disabled"
             :readonly="readonly"
             :required="required"
-            :aria-invalid="error ? 'true' : undefined"
+            :aria-invalid="invalid ? 'true' : undefined"
+            :aria-describedby="describedBy"
             :class="
                 cn(
-                    'w-full rounded-lg border border-zinc-200 border-b-zinc-300/80 bg-white px-3 py-2 text-base text-zinc-700 shadow-xs placeholder:text-zinc-400 sm:text-sm dark:border-white/10 dark:bg-white/10 dark:text-zinc-300 dark:placeholder:text-zinc-500',
+                    'w-full rounded-lg border border-zinc-200 border-b-zinc-300/80 bg-white px-3 py-2 text-base text-zinc-700 shadow-xs placeholder:text-zinc-500 dark:placeholder:text-white/60 sm:text-sm dark:border-white/10 dark:bg-white/10 dark:text-zinc-300',
                     'disabled:opacity-75 disabled:shadow-none',
-                    error && 'border-red-500 dark:border-red-500',
+                    invalid && 'border-red-500 dark:border-red-500',
                     resizes[resize],
                 )
             "
         />
-        <FieldError :message="error" />
+        <FieldError :id="errorId" :message="error" />
     </Field>
 </template>

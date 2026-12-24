@@ -3,6 +3,7 @@ import { router, useForm } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import EmptyState from '@/components/admin/EmptyState.vue';
 import StatusBadge from '@/components/admin/StatusBadge.vue';
+import RowDetails from '@/components/admin/RowDetails.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { modal } from '@/lib/modals';
 import {
@@ -225,39 +226,48 @@ const summaryClean = computed(() => summary.value?.skipped.length === 0);
                             <Button size="sm" variant="ghost" @click="summary = null">Dismiss</Button>
                         </template>
                     </Callout>
-                    <Table :paginate="redirects" class="md:[&_table]:table-fixed">
+                    <Table :paginate="redirects">
                         <TableColumns>
-                            <TableColumn>From</TableColumn>
-                            <TableColumn>To</TableColumn>
-                            <TableColumn class="w-28">Type</TableColumn>
-                            <TableColumn class="w-20" align="end">Hits</TableColumn>
-                            <TableColumn class="w-40">Last used</TableColumn>
+                            <TableColumn class="w-full md:w-1/2">From</TableColumn>
+                            <TableColumn class="w-1/2 max-md:hidden">To</TableColumn>
+                            <TableColumn class="max-md:hidden">Type</TableColumn>
+                            <TableColumn align="end">Hits</TableColumn>
+                            <TableColumn class="whitespace-nowrap max-md:hidden">Last used</TableColumn>
                             <TableColumn class="w-12" />
                         </TableColumns>
                         <TableRows>
                             <TableRow v-for="row in redirects.data" :key="row.id">
-                                <TableCell>
+                                <TableCell class="max-w-0">
                                     <div class="flex min-w-0 items-center gap-2">
                                         <Text variant="strong" class="truncate" :title="row.from">{{ row.from }}</Text>
                                         <Badge v-if="row.origin" size="sm" color="zinc" class="shrink-0">{{
                                             row.origin
                                         }}</Badge>
                                     </div>
+                                    <RowDetails>
+                                        <span class="min-w-0 truncate">→ {{ row.to }}</span>
+                                    </RowDetails>
                                 </TableCell>
-                                <TableCell>
+                                <TableCell class="max-w-0 max-md:hidden">
                                     <Text class="truncate" :title="row.to">{{ row.to }}</Text>
                                 </TableCell>
-                                <TableCell>
+                                <TableCell class="max-md:hidden">
                                     <StatusBadge :color="row.status_code === 301 ? 'sky' : 'amber'">
                                         {{ row.status_code === 301 ? 'Permanent' : 'Temporary' }}
                                     </StatusBadge>
                                 </TableCell>
                                 <TableCell align="end" class="tabular-nums">{{ row.hits.toLocaleString() }}</TableCell>
-                                <TableCell class="whitespace-nowrap">{{ row.last_used }}</TableCell>
+                                <TableCell class="whitespace-nowrap max-md:hidden">{{ row.last_used }}</TableCell>
                                 <TableCell align="end">
                                     <Dropdown v-if="can_edit" align="end">
                                         <template #trigger>
-                                            <Button variant="ghost" size="sm" icon="ellipsis-horizontal" square />
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                icon="ellipsis-horizontal"
+                                                square
+                                                :aria-label="`Actions for ${row.from}`"
+                                            />
                                         </template>
                                         <Menu>
                                             <MenuItem
@@ -281,15 +291,13 @@ const summaryClean = computed(() => summary.value?.skipped.length === 0);
                         :heading="filters.q !== '' ? 'Nothing matches' : 'No redirects yet'"
                         :text="
                             filters.q !== ''
-                                ? 'Try another search.'
+                                ? undefined
                                 : 'Changing the web address of a published page adds one automatically.'
                         "
+                        :filtered="filters.q !== ''"
+                        @clear="search = ''"
                     >
-                        <Button
-                            v-if="filters.q === '' && can_edit"
-                            variant="primary"
-                            icon="plus"
-                            @click="openForm(null, '', '', 301)"
+                        <Button v-if="can_edit" variant="primary" icon="plus" @click="openForm(null, '', '', 301)"
                             >Add redirect</Button
                         >
                     </EmptyState>
@@ -300,27 +308,33 @@ const summaryClean = computed(() => summary.value?.skipped.length === 0);
                 <div class="grid gap-6">
                     <Text>Addresses visitors asked for that do not exist, most requested first.</Text>
 
-                    <Table :paginate="not_found" class="md:[&_table]:table-fixed">
+                    <Table :paginate="not_found">
                         <TableColumns>
-                            <TableColumn>Address</TableColumn>
-                            <TableColumn class="w-20" align="end">Hits</TableColumn>
-                            <TableColumn class="w-40">Last seen</TableColumn>
+                            <TableColumn class="w-full">Address</TableColumn>
+                            <TableColumn align="end">Hits</TableColumn>
+                            <TableColumn class="whitespace-nowrap max-md:hidden">Last seen</TableColumn>
                             <TableColumn class="w-12" />
                         </TableColumns>
                         <TableRows>
                             <TableRow v-for="row in not_found.data" :key="row.id">
-                                <TableCell>
+                                <TableCell class="max-w-0">
                                     <Text variant="strong" class="truncate" :title="row.path">{{ row.path }}</Text>
                                     <Text v-if="row.referrer" size="sm" class="truncate" :title="row.referrer"
                                         >From {{ row.referrer }}</Text
                                     >
                                 </TableCell>
                                 <TableCell align="end" class="tabular-nums">{{ row.hits.toLocaleString() }}</TableCell>
-                                <TableCell class="whitespace-nowrap">{{ row.last_seen }}</TableCell>
+                                <TableCell class="whitespace-nowrap max-md:hidden">{{ row.last_seen }}</TableCell>
                                 <TableCell align="end">
                                     <Dropdown v-if="can_edit" align="end">
                                         <template #trigger>
-                                            <Button variant="ghost" size="sm" icon="ellipsis-horizontal" square />
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                icon="ellipsis-horizontal"
+                                                square
+                                                :aria-label="`Actions for ${row.path}`"
+                                            />
                                         </template>
                                         <Menu>
                                             <MenuItem

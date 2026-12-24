@@ -52,7 +52,6 @@ pub fn static_resources() -> Vec<Resource> {
         Resource::new("users", "Users", GROUP_ADMINISTRATION, &CRUD),
         Resource::new("settings", "Settings", GROUP_ADMINISTRATION, &[VIEW, EDIT]),
         Resource::new("roles", "Roles", GROUP_ADMINISTRATION, &CRUD),
-        Resource::new("assistant", "AI Assistant", GROUP_ADMINISTRATION, &[USE]),
         Resource::new("mcp", "Remote MCP", GROUP_ADMINISTRATION, &[USE]),
         Resource::new("orders", "Orders", GROUP_SHOP, &[VIEW, EDIT]),
         Resource::new("bookings", "Bookings", GROUP_BOOKINGS, &[VIEW, EDIT, DELETE]),

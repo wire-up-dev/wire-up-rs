@@ -41,6 +41,7 @@ export interface FlashToast {
     text: string;
     variant: ToastVariant;
     duration?: number | null;
+    link?: { label: string; href: string } | null;
 }
 
 let lastFlash: string | null = null;
@@ -51,5 +52,12 @@ export function toastFlash(flash: FlashToast | null | undefined): void {
     }
 
     lastFlash = flash.id;
-    toast({ text: flash.text, variant: flash.variant, ...(flash.duration ? { duration: flash.duration } : {}) });
+    const { link } = flash;
+
+    toast({
+        text: flash.text,
+        variant: flash.variant,
+        ...(flash.duration ? { duration: flash.duration } : {}),
+        ...(link ? { action: { label: link.label, run: () => window.open(link.href, '_blank', 'noopener') } } : {}),
+    });
 }

@@ -40,6 +40,16 @@ pub struct RecordType {
     pub translations: MorphMany<Translation>,
 }
 
+impl RecordType {
+    pub fn shown_icon(&self) -> &str {
+        if self.icon.is_empty() {
+            "rectangle-stack"
+        } else {
+            &self.icon
+        }
+    }
+}
+
 #[factory(RecordType)]
 pub struct RecordTypeFactory;
 

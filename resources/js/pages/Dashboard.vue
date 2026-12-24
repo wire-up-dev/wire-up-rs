@@ -2,8 +2,10 @@
 import { Deferred, Link as InertiaLink, router, usePoll } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import Skeleton from '@/components/admin/Skeleton.vue';
+import StatCard from '@/components/admin/StatCard.vue';
 import StatusBadge from '@/components/admin/StatusBadge.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
+import { openMediaGallery } from '@/lib/media';
 import { relativeTime } from '@/lib/time';
 import {
     Avatar,
@@ -12,10 +14,8 @@ import {
     Button,
     Callout,
     Card,
-    CountUp,
     Heading,
     Icon,
-    Sparkline,
     Subheading,
     Text,
 } from '@/components/ui';
@@ -60,7 +60,6 @@ const props = defineProps<{
     update_available: string | null;
     can_dismiss: boolean;
     shows: {
-        health: boolean;
         unread: boolean;
         activity_log: boolean;
         messages: boolean;
@@ -69,7 +68,9 @@ const props = defineProps<{
         orders: boolean;
         online_users: boolean;
     };
-    health?: Health | null;
+    health: Health | null;
+    tasks_stopped: 'schedule' | 'queue' | null;
+    can_pages: boolean;
     stats?: {
         published: number;
         unread: number | null;
@@ -86,18 +87,35 @@ const props = defineProps<{
     bookings?: { id: number; label: string; service: string; when: string; url: string }[] | null;
     orders?: {
         revenue: string;
-        latest: { id: number; customer: string; status: string; total: string; url: string }[];
+        latest: {
+            id: number;
+            customer: string;
+            status: { label: string; color: string };
+            total: string;
+            url: string;
+        }[];
     } | null;
     online_users?: { id: number; name: string; photo_url: string | null; last_seen_at: string | null }[] | null;
 }>();
 
 const number = new Intl.NumberFormat();
-usePoll(30_000, { only: ['stats', 'online_users', 'health'] });
+usePoll(30_000, { only: ['stats', 'online_users', 'health', 'tasks_stopped'] });
 
 const activityRows = computed(() =>
     props.shows.activity_log ? (props.activity as ActivityRow[] | undefined) : undefined,
 );
 const editRows = computed(() => (props.shows.activity_log ? undefined : (props.activity as Edit[] | undefined)));
+
+const hasWarnings = computed(() => {
+    const health = props.health;
+
+    return (
+        health !== null &&
+        (health.configuration_problems.length > 0 ||
+            health.failed_jobs > 0 ||
+            (health.shows_warnings && (!health.scheduler_running || health.waiting_jobs > 0)))
+    );
+});
 
 const scheduler = computed(() => {
     if (!props.health?.scheduler_last_ran) {
@@ -133,7 +151,7 @@ function plural(count: number, one: string, many: string): string {
 
         <div class="grid gap-6 md:gap-8">
             <div>
-                <Heading size="xl" :level="1">Welcome back, {{ name }}</Heading>
+                <Heading size="xl" :level="2">Welcome back, {{ name }}</Heading>
                 <Subheading>Here's what's happening across your site.</Subheading>
             </div>
 
@@ -149,80 +167,54 @@ function plural(count: number, one: string, many: string): string {
                         </Card>
                     </template>
                     <template v-if="stats">
-                        <Card class="relative flex overflow-hidden pb-8 sm:pb-9 items-center gap-4">
-                            <div
-                                class="flex size-12 shrink-0 items-center justify-center rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400"
-                            >
-                                <Icon name="document-check" class="size-6" />
-                            </div>
-                            <div class="min-w-0">
-                                <Heading size="xl"><CountUp :value="stats.published" /></Heading>
-                                <Subheading>Published items</Subheading>
-                            </div>
-                            <Sparkline
-                                :points="stats.trends.published"
-                                label="Published"
-                                class="absolute inset-x-0 bottom-0 h-10 text-sky-500 dark:text-sky-400"
-                            />
-                        </Card>
-                        <InertiaLink v-if="stats.unread !== null" href="/admin/inbox" prefetch class="block">
-                            <Card
-                                class="relative flex overflow-hidden pb-8 sm:pb-9 h-full items-center gap-4 transition hover:shadow-md"
-                            >
-                                <div
-                                    class="flex size-12 shrink-0 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400"
-                                >
-                                    <Icon name="envelope" class="size-6" />
-                                </div>
-                                <div class="min-w-0">
-                                    <Heading size="xl"><CountUp :value="stats.unread" /></Heading>
-                                    <Subheading>Unread messages</Subheading>
-                                </div>
-                                <Sparkline
-                                    :points="stats.trends.unread ?? []"
-                                    label="Messages received"
-                                    class="absolute inset-x-0 bottom-0 h-10 text-amber-500 dark:text-amber-400"
-                                />
-                            </Card>
-                        </InertiaLink>
-                        <Card class="relative flex overflow-hidden pb-8 sm:pb-9 items-center gap-4">
-                            <div
-                                class="flex size-12 shrink-0 items-center justify-center rounded-xl bg-violet-500/10 text-violet-600 dark:text-violet-400"
-                            >
-                                <Icon name="photo" class="size-6" />
-                            </div>
-                            <div class="min-w-0">
-                                <Heading size="xl"><CountUp :value="stats.media_size" /></Heading>
-                                <Subheading>{{ plural(stats.media_count, ':count file', ':count files') }}</Subheading>
-                            </div>
-                            <Sparkline
-                                :points="stats.trends.media"
-                                label="Uploads"
-                                class="absolute inset-x-0 bottom-0 h-10 text-violet-500 dark:text-violet-400"
-                            />
-                        </Card>
-                        <Card class="relative flex overflow-hidden pb-8 sm:pb-9 items-center gap-4">
-                            <div
-                                class="relative flex size-12 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                            >
-                                <Icon name="users" class="size-6" />
-                                <span v-if="stats.online > 0" class="absolute top-2 right-2 flex size-2">
+                        <StatCard
+                            icon="document-check"
+                            tone="sky"
+                            :value="stats.published"
+                            label="Published items"
+                            trend="Published"
+                            :points="stats.trends.published"
+                            :href="can_pages ? '/admin/pages?status=published' : undefined"
+                        />
+                        <StatCard
+                            v-if="stats.unread !== null"
+                            icon="envelope"
+                            tone="amber"
+                            :value="stats.unread"
+                            label="Unread messages"
+                            trend="Messages received"
+                            :points="stats.trends.unread ?? []"
+                            href="/admin/inbox"
+                        />
+                        <StatCard
+                            icon="photo"
+                            tone="violet"
+                            :value="stats.media_size"
+                            :label="plural(stats.media_count, ':count file', ':count files')"
+                            trend="Uploads"
+                            :points="stats.trends.media"
+                            clickable
+                            @click="openMediaGallery()"
+                        />
+                        <StatCard
+                            icon="users"
+                            tone="emerald"
+                            :value="stats.online"
+                            label="People on the site now"
+                            trend="Page views"
+                            :points="stats.trends.online"
+                            href="/admin/analytics"
+                            data-online
+                        >
+                            <template v-if="stats.online > 0" #icon>
+                                <span class="absolute top-2 right-2 flex size-2">
                                     <span
                                         class="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75 motion-reduce:hidden"
                                     />
                                     <span class="relative inline-flex size-2 rounded-full bg-emerald-500" />
                                 </span>
-                            </div>
-                            <div class="min-w-0">
-                                <Heading size="xl" data-online><CountUp :value="stats.online" /></Heading>
-                                <Subheading>Online now</Subheading>
-                            </div>
-                            <Sparkline
-                                :points="stats.trends.online"
-                                label="Page views"
-                                class="absolute inset-x-0 bottom-0 h-10 text-emerald-500 dark:text-emerald-400"
-                            />
-                        </Card>
+                            </template>
+                        </StatCard>
                     </template>
                 </Deferred>
             </div>
@@ -254,66 +246,75 @@ function plural(count: number, one: string, many: string): string {
                 </template>
             </Callout>
 
-            <Deferred v-if="shows.health" data="health">
-                <template #fallback />
-                <div v-if="health" class="grid gap-4 empty:hidden">
-                    <Callout
-                        v-if="health.configuration_problems.length > 0"
-                        variant="danger"
-                        icon="exclamation-triangle"
-                        heading="Updates and background tasks can’t run"
-                        data-configuration-problems
-                    >
-                        <p v-for="problem in health.configuration_problems" :key="problem">{{ problem }}</p>
-                    </Callout>
-                    <Callout
-                        v-if="health.shows_warnings && !health.scheduler_running"
-                        variant="warning"
-                        icon="clock"
-                        heading="The scheduler isn’t running"
-                        data-scheduler-warning
-                    >
-                        Backups, update checks and releasing stock from abandoned checkouts need a cron entry that runs
-                        wireup schedule:run every minute. {{ scheduler }}
-                    </Callout>
-                    <Callout
-                        v-if="health.shows_warnings && health.waiting_jobs > 0"
-                        variant="warning"
-                        icon="inbox-stack"
-                        :heading="
-                            plural(
-                                health.waiting_jobs,
-                                ':count email or webhook is waiting',
-                                ':count emails and webhooks are waiting',
-                            )
-                        "
-                        data-waiting-jobs
-                    >
-                        They have waited over 15 minutes. Start a queue worker with wireup queue:work.
-                    </Callout>
-                    <Callout
-                        v-if="health.failed_jobs > 0"
-                        variant="danger"
-                        icon="exclamation-triangle"
-                        inline
-                        :heading="
-                            plural(
-                                health.failed_jobs,
-                                ':count background task failed this week',
-                                ':count background tasks failed this week',
-                            )
-                        "
-                        data-failed-jobs
-                    >
-                        <template #actions>
-                            <Button v-if="can_dismiss" size="sm" variant="ghost" @click="dismissFailedJobs"
-                                >Dismiss</Button
-                            >
-                            <Button size="sm" href="/admin/settings/errors">See errors</Button>
-                        </template>
-                    </Callout>
-                </div>
-            </Deferred>
+            <Callout
+                v-if="tasks_stopped"
+                variant="warning"
+                icon="clock"
+                :heading="
+                    tasks_stopped === 'schedule'
+                        ? 'Backups and updates are not running'
+                        : 'Emails are waiting to be sent'
+                "
+                data-tasks-stopped
+            >
+                Ask your developer to look at it.
+            </Callout>
+
+            <div v-if="health && hasWarnings" class="grid gap-4">
+                <Callout
+                    v-if="health.configuration_problems.length > 0"
+                    variant="danger"
+                    icon="exclamation-triangle"
+                    heading="Updates and background tasks can’t run"
+                    data-configuration-problems
+                >
+                    <p v-for="problem in health.configuration_problems" :key="problem">{{ problem }}</p>
+                </Callout>
+                <Callout
+                    v-if="health.shows_warnings && !health.scheduler_running"
+                    variant="warning"
+                    icon="clock"
+                    heading="The scheduler isn’t running"
+                    data-scheduler-warning
+                >
+                    Backups, update checks and releasing stock from abandoned checkouts need a cron entry that runs
+                    wireup schedule:run every minute. {{ scheduler }}
+                </Callout>
+                <Callout
+                    v-if="health.shows_warnings && health.waiting_jobs > 0"
+                    variant="warning"
+                    icon="inbox-stack"
+                    :heading="
+                        plural(
+                            health.waiting_jobs,
+                            ':count email or webhook is waiting',
+                            ':count emails and webhooks are waiting',
+                        )
+                    "
+                    data-waiting-jobs
+                >
+                    They have waited over 15 minutes. Start a queue worker with wireup queue:work.
+                </Callout>
+                <Callout
+                    v-if="health.failed_jobs > 0"
+                    variant="danger"
+                    icon="exclamation-triangle"
+                    inline
+                    :heading="
+                        plural(
+                            health.failed_jobs,
+                            ':count background task failed this week',
+                            ':count background tasks failed this week',
+                        )
+                    "
+                    data-failed-jobs
+                >
+                    <template #actions>
+                        <Button v-if="can_dismiss" size="sm" variant="ghost" @click="dismissFailedJobs">Dismiss</Button>
+                        <Button size="sm" href="/admin/settings/errors">See errors</Button>
+                    </template>
+                </Callout>
+            </div>
 
             <div class="grid items-start gap-6 lg:grid-cols-3">
                 <div class="grid gap-6 lg:col-span-2">
@@ -458,7 +459,9 @@ function plural(count: number, one: string, many: string): string {
                                             <Heading class="truncate">{{ message.sender }}</Heading>
                                             <span
                                                 v-if="message.unread"
-                                                class="size-2 shrink-0 animate-pulse rounded-full bg-sky-500"
+                                                class="size-2 shrink-0 rounded-full bg-sky-500"
+                                                role="img"
+                                                aria-label="Unread"
                                             />
                                         </div>
                                         <Text size="sm" class="truncate">{{ message.summary }}</Text>
@@ -512,7 +515,9 @@ function plural(count: number, one: string, many: string): string {
                                 >
                                     <div class="min-w-0 flex-1">
                                         <Heading class="truncate">{{ order.customer }}</Heading>
-                                        <Text size="sm">{{ order.status }}</Text>
+                                        <StatusBadge :color="order.status.color" class="mt-1">{{
+                                            order.status.label
+                                        }}</StatusBadge>
                                     </div>
                                     <Text size="sm" class="shrink-0 tabular-nums">{{ order.total }}</Text>
                                 </InertiaLink>

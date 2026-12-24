@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, useId } from 'vue';
+import { computed } from 'vue';
+import { useField } from '@/lib/field';
 import DateRangePicker from './DateRangePicker.vue';
 import type { DateRangeStrings } from './date';
 import Description from './Description.vue';
@@ -35,7 +36,7 @@ const props = withDefaults(
 
 const model = defineModel<string | DateRangeStrings | null>({ default: null });
 
-const id = useId();
+const { id, errorId, invalid } = useField(() => props.error);
 
 const single = computed({
     get: (): string | null => (typeof model.value === 'string' && model.value !== '' ? model.value : null),
@@ -70,7 +71,7 @@ const range = computed({
             :with-today="withToday"
             :clearable="clearable"
             :disabled="disabled"
-            :invalid="Boolean(error)"
+            :invalid="invalid"
         />
 
         <DateRangePicker
@@ -86,9 +87,9 @@ const range = computed({
             :size="size"
             :clearable="clearable"
             :disabled="disabled"
-            :invalid="Boolean(error)"
+            :invalid="invalid"
         />
 
-        <FieldError :message="error" />
+        <FieldError :id="errorId" :message="error" />
     </Field>
 </template>

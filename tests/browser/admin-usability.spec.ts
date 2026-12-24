@@ -1,0 +1,107 @@
+import { expect, test } from '@playwright/test';
+import {
+    addBlock,
+    blockCards,
+    collectErrors,
+    createContentType,
+    createPage,
+    pageProps,
+    publishPage,
+    savePage,
+    storedBlocks,
+    translatedField,
+    uniqueTitle,
+} from './support';
+
+test('a dialog starts in its first field and Enter submits it', async ({ page }) => {
+    const title = uniqueTitle('Typed');
+    await page.goto('/admin/pages');
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect(page.getByRole('dialog').getByLabel('Title')).toBeFocused();
+    await page.keyboard.type(title);
+    await page.keyboard.press('Enter');
+
+    await expect(page).toHaveURL(/\/admin\/pages\/\d+\/edit/);
+    await expect(translatedField(page, 'Title').getByRole('textbox')).toHaveValue(title);
+});
+
+test('Enter saves a draft and only Publish makes it live', async ({ page }) => {
+    const errors = collectErrors(page);
+    await createPage(page, uniqueTitle('Quiet'));
+
+    await translatedField(page, 'Title').getByRole('textbox').press('Enter');
+    await expect(page.getByText('Draft saved. Visitors can’t see it yet.')).toBeVisible();
+    expect((await pageProps(page)).live).toBeFalsy();
+
+    const address = await publishPage(page);
+    await expect(page.getByText('Published.', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Publish changes' })).toBeVisible();
+    expect((await page.request.get(address)).status()).toBe(200);
+    expect(errors).toEqual([]);
+});
+
+test('a failed save opens the closed section and focuses the field', async ({ page }) => {
+    await createPage(page, uniqueTitle('Broken'));
+    await page.getByRole('button', { name: 'SEO Settings' }).click();
+    const address = translatedField(page, 'Web Address').getByRole('textbox');
+    await address.fill('My New Café');
+    await expect(address).toHaveValue('my-new-cafe');
+    await address.fill('');
+    await page.getByRole('button', { name: 'SEO Settings' }).click();
+    await expect(address).toBeHidden();
+
+    await page.keyboard.press('ControlOrMeta+s');
+    await expect(address).toBeFocused();
+    await expect(address).toHaveAttribute('aria-invalid', 'true');
+});
+
+test('blocks move without dragging', async ({ page }) => {
+    await createPage(page, uniqueTitle('Moving'));
+    await addBlock(page, 'Rich Text');
+    await addBlock(page, 'Spacer');
+    await savePage(page);
+    const before = (await storedBlocks(page)).map((block) => block.type);
+
+    await blockCards(page).nth(0).getByRole('button', { name: 'Options' }).click();
+    await page.getByRole('menuitem', { name: 'Move down' }).click();
+    await savePage(page);
+
+    expect((await storedBlocks(page)).map((block) => block.type)).toEqual(before.reverse());
+});
+
+test('opening a content type does not count as a change', async ({ page }) => {
+    const key = await createContentType(page, 'Opened');
+    await page.goto('/admin/settings/content-types');
+    await page.getByRole('button', { name: 'Opened', exact: true }).last().click();
+    await expect(page.locator(`input[value="${key}"], input`).first()).toBeVisible();
+
+    let asked = false;
+    page.on('dialog', (dialog) => {
+        asked = true;
+        void dialog.accept();
+    });
+    await page.getByRole('link', { name: 'Pages', exact: true }).click();
+    await expect(page).toHaveURL(/\/admin\/pages$/);
+    expect(asked).toBe(false);
+});
+
+test.describe('on a phone', () => {
+    test.use({ viewport: { width: 390, height: 844 } });
+
+    test('a list shows the status and the media library keeps its buttons on screen', async ({ page }) => {
+        const title = uniqueTitle('Pocket');
+        await createPage(page, title);
+        await expect(page.getByRole('button', { name: 'Publish', exact: true })).toBeInViewport();
+
+        await page.goto('/admin/pages');
+        const row = page.getByRole('row').filter({ hasText: title });
+        await expect(row.locator('[data-row-details]')).toContainText('Draft');
+        const width = await page.evaluate(() => document.documentElement.scrollWidth);
+        expect(width).toBeLessThanOrEqual(390);
+
+        await page.locator('header').getByRole('button').first().click();
+        await page.getByRole('button', { name: 'Media', exact: true }).click();
+        const library = page.getByRole('dialog', { name: 'Media library' });
+        await expect(library.getByRole('button', { name: 'Close' })).toBeInViewport();
+    });
+});

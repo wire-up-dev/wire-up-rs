@@ -14,7 +14,7 @@ test('saving switches to the language whose title is missing', async ({ page }) 
         await expect(language).toBeVisible();
 
         await title.getByRole('textbox').fill('Browser Site');
-        await page.getByRole('button', { name: 'Update', exact: true }).click();
+        await page.getByRole('button', { name: 'Save', exact: true }).click();
 
         await expect(title.getByRole('button', { name: 'FR', exact: true })).toBeVisible();
         await expect(title.getByText('Enter a title for the selected language.')).toBeVisible();

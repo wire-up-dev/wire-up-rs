@@ -62,6 +62,7 @@ const hasMore = ref(false);
 const limits = ref({ image: 10240, video: 307200 });
 const pexelsConfigured = ref(false);
 const pexelsMode = ref(false);
+const panel = ref<HTMLElement | null>(null);
 const search = ref('');
 const typeFilter = ref('');
 const usage = ref('');
@@ -505,7 +506,7 @@ async function destroy() {
 }
 
 function uploadedAt(iso: string): string {
-    return new Date(iso).toLocaleString('en-GB', {
+    return new Date(iso).toLocaleString('en-US', {
         day: 'numeric',
         month: 'short',
         year: 'numeric',
@@ -561,6 +562,7 @@ onBeforeUnmount(() => {
 <template>
     <Modal
         v-model:open="open"
+        label="Media library"
         :closable="false"
         :dismissible="false"
         class="w-[calc(100vw-2rem)] max-w-7xl sm:w-[calc(100vw-4rem)]"
@@ -708,7 +710,7 @@ onBeforeUnmount(() => {
                         v-for="(item, index) in items"
                         :key="item.id"
                         type="button"
-                        class="relative cursor-pointer text-left focus:outline-hidden"
+                        class="relative cursor-pointer rounded-lg text-left"
                         :aria-pressed="isSelected(item.id)"
                         @click="choose(item, index, $event)"
                         @mouseenter="hoverIndex = index"
@@ -772,7 +774,8 @@ onBeforeUnmount(() => {
             </div>
 
             <div
-                class="relative flex h-full flex-col gap-4 md:col-span-2 md:border-l md:border-zinc-200 md:pl-6 md:dark:border-zinc-700"
+                ref="panel"
+                class="relative flex h-full scroll-mt-6 flex-col gap-4 md:col-span-2 md:border-l md:border-zinc-200 md:pl-6 md:dark:border-zinc-700"
             >
                 <template v-if="first">
                     <div class="relative">
@@ -825,7 +828,7 @@ onBeforeUnmount(() => {
                                 <Text v-if="needsDescription(first)">No description</Text>
                             </div>
 
-                            <div class="flex gap-2">
+                            <div class="flex gap-2 max-md:hidden">
                                 <Button icon="pencil-square" square tooltip="Edit" @click="startEdit" />
                                 <Button icon="arrow-down-tray" square tooltip="Download" @click="download" />
                                 <Button icon="trash" square tooltip="Delete" @click="confirmDelete" />
@@ -881,7 +884,7 @@ onBeforeUnmount(() => {
 
                         <template v-else>
                             <Heading size="lg" class="truncate">{{ selected.length }} items selected</Heading>
-                            <div class="flex gap-2">
+                            <div class="flex gap-2 max-md:hidden">
                                 <Button icon="x-mark" square tooltip="Clear" @click="selected = []" />
                                 <Button icon="arrow-down-tray" square tooltip="Download" @click="download" />
                                 <Button icon="trash" square tooltip="Delete" @click="confirmDelete" />
@@ -891,8 +894,10 @@ onBeforeUnmount(() => {
                 </template>
 
                 <div v-else class="grow">
-                    <Heading size="lg">{{ mediaLibrary.max > 1 ? 'No files selected' : 'No file selected' }}</Heading>
-                    <div class="mt-6 space-y-3">
+                    <Heading size="lg" class="max-md:hidden">{{
+                        mediaLibrary.max > 1 ? 'No files selected' : 'No file selected'
+                    }}</Heading>
+                    <div class="mt-6 space-y-3 max-md:hidden">
                         <Text size="sm" variant="strong">How to select</Text>
                         <dl class="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-3 text-sm">
                             <dt>
@@ -925,7 +930,7 @@ onBeforeUnmount(() => {
                     >
                 </div>
 
-                <div class="mt-6 flex items-center justify-between gap-4">
+                <div class="mt-6 flex items-center justify-between gap-4 max-md:hidden">
                     <Button class="w-full" @click="open = false">{{
                         mediaLibrary.gallery ? 'Close' : 'Cancel'
                     }}</Button>
@@ -939,9 +944,46 @@ onBeforeUnmount(() => {
                 </div>
             </div>
         </div>
+
+        <div
+            v-if="!pexelsMode"
+            class="sticky -bottom-6 z-10 -mx-6 -mb-6 grid gap-3 border-t border-zinc-200 bg-white px-6 py-3 md:hidden dark:border-zinc-700 dark:bg-zinc-800"
+            data-media-bar
+        >
+            <div v-if="first" class="flex items-center gap-2">
+                <button
+                    type="button"
+                    class="min-w-0 flex-1 truncate text-start text-sm font-medium text-zinc-800 dark:text-white"
+                    @click="panel?.scrollIntoView({ block: 'start' })"
+                >
+                    {{ selected.length === 1 ? first.alt_text || first.filename : `${selected.length} items selected` }}
+                </button>
+                <Button
+                    v-if="selected.length === 1"
+                    icon="pencil-square"
+                    square
+                    size="sm"
+                    aria-label="Edit"
+                    @click="startEdit"
+                />
+                <Button icon="arrow-down-tray" square size="sm" aria-label="Download" @click="download" />
+                <Button icon="trash" square size="sm" aria-label="Delete" @click="confirmDelete" />
+                <Button icon="x-mark" square size="sm" aria-label="Clear selection" @click="selected = []" />
+            </div>
+            <div class="flex gap-3">
+                <Button class="flex-1" @click="open = false">{{ mediaLibrary.gallery ? 'Close' : 'Cancel' }}</Button>
+                <Button
+                    v-if="!mediaLibrary.gallery && selected.length > 0"
+                    variant="primary"
+                    class="flex-1"
+                    @click="insert"
+                    >Insert</Button
+                >
+            </div>
+        </div>
     </Modal>
 
-    <Modal v-model:open="editing" class="sm:min-w-88">
+    <Modal label="Edit file" v-model:open="editing" class="sm:min-w-88">
         <form class="space-y-6" @submit.prevent="saveEdit">
             <div>
                 <Heading size="lg">Edit file</Heading>
@@ -970,7 +1012,11 @@ onBeforeUnmount(() => {
         </form>
     </Modal>
 
-    <Modal v-model:open="confirmingDelete" class="sm:min-w-88 sm:max-w-lg">
+    <Modal
+        :label="blocked.length > 0 ? 'In use' : 'Delete'"
+        v-model:open="confirmingDelete"
+        class="sm:min-w-88 sm:max-w-lg"
+    >
         <div v-if="checkingUsage" class="flex justify-center py-6">
             <Icon name="arrow-path" class="size-5 animate-spin text-zinc-400" />
         </div>

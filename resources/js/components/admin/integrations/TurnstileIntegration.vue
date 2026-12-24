@@ -24,7 +24,7 @@ const { open, testing, save, test, disconnect } = useIntegration('turnstile', fo
         </template>
     </IntegrationCard>
 
-    <Modal v-model:open="open" class="w-full md:max-w-lg">
+    <Modal label="Connect Cloudflare Turnstile" v-model:open="open" class="w-full md:max-w-lg">
         <form class="space-y-6" @submit.prevent="save">
             <div>
                 <Heading size="lg">Connect Cloudflare Turnstile</Heading>

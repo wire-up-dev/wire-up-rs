@@ -19,6 +19,7 @@ const props = withDefaults(
         name?: string;
         heading?: string;
         description?: string;
+        label?: string;
         variant?: 'default' | 'flyout' | 'bare';
         position?: 'right' | 'left' | 'bottom';
         closable?: boolean;
@@ -43,6 +44,21 @@ function setOpen(value: boolean) {
 
     if (!value) {
         emit('close');
+    }
+}
+
+function focusFirst(event: Event) {
+    const content = event.target as HTMLElement;
+    const target =
+        content.querySelector<HTMLElement>('[autofocus]') ??
+        content.querySelector<HTMLElement>(
+            'form :is(input:not([type="hidden"]), textarea, select, [role="combobox"], [contenteditable="true"])',
+        ) ??
+        content.querySelector<HTMLElement>('button:not([data-modal-x])');
+
+    if (props.variant !== 'bare' && target) {
+        event.preventDefault();
+        target.focus();
     }
 }
 
@@ -73,6 +89,7 @@ const flyoutPositions = {
                         props.class,
                     )
                 "
+                @open-auto-focus="focusFirst"
                 @pointer-down-outside="(event) => !dismissible && event.preventDefault()"
                 @interact-outside="(event) => !dismissible && event.preventDefault()"
             >
@@ -86,18 +103,19 @@ const flyoutPositions = {
                         }}</DialogDescription>
                     </div>
                     <VisuallyHidden v-else>
-                        <DialogTitle>{{ name ?? 'Dialog' }}</DialogTitle>
+                        <DialogTitle>{{ label ?? 'Dialog' }}</DialogTitle>
                     </VisuallyHidden>
                     <DialogClose
                         v-if="closable"
                         class="absolute top-4 right-4 rounded-md p-1 text-zinc-400 hover:bg-zinc-800/5 hover:text-zinc-800 dark:hover:bg-white/10 dark:hover:text-white"
                         aria-label="Close"
+                        data-modal-x
                     >
                         <Icon name="x-mark" variant="mini" />
                     </DialogClose>
                 </template>
                 <VisuallyHidden v-else>
-                    <DialogTitle>{{ name ?? 'Dialog' }}</DialogTitle>
+                    <DialogTitle>{{ label ?? 'Dialog' }}</DialogTitle>
                 </VisuallyHidden>
                 <slot />
             </DialogContent>

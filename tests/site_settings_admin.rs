@@ -373,8 +373,8 @@ async fn design_rejects_values_outside_the_choices(app: Application) {
         .await
         .assert_invalid_messages(&[
             ("radius", "Select one of the options."),
-            ("colors.background", "Enter a colour like #1a2b3c."),
-            ("colors.text", "Pick a colour for text."),
+            ("colors.background", "Enter a color like #1a2b3c."),
+            ("colors.text", "Pick a color for text."),
             ("heading_font_custom", "Enter the Google font name for the heading."),
             (
                 "body_font_custom",

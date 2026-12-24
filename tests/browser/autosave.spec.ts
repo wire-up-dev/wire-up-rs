@@ -153,7 +153,7 @@ test('a record’s fields come back after leaving without saving', async ({ page
     await expect(page.locator('[data-kept-notice]')).toContainText('These are your unsaved changes');
     await expect(field).toHaveValue('Walnut');
 
-    await page.getByRole('button', { name: 'Update', exact: true }).click();
+    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
     await expect(page.locator('[data-kept-notice]')).toHaveCount(0);
     await page.reload();
     await expect(field).toHaveValue('Walnut');

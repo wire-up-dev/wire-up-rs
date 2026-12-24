@@ -171,7 +171,8 @@ async fn the_records_list_has_columns_filters_search_and_sorting_from_field_flag
     list("?sort=notes&direction=asc")
         .await
         .assert_inertia()
-        .equals("filters.sort", "created_at");
+        .equals("filters.sort", "updated_at")
+        .equals("filters.direction", "asc");
 }
 
 #[laravel::test]

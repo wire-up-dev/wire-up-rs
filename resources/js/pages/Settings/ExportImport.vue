@@ -272,7 +272,13 @@ function dismiss(): void {
                                     ></Text
                                 >
                             </div>
-                            <Button size="sm" variant="ghost" icon="x-mark" @click="forgetInspection" />
+                            <Button
+                                size="sm"
+                                variant="ghost"
+                                icon="x-mark"
+                                aria-label="Close"
+                                @click="forgetInspection"
+                            />
                         </div>
 
                         <div v-if="inspection.problems.length" class="grid gap-1">

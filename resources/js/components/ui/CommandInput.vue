@@ -15,7 +15,7 @@ const model = defineModel<string>({ default: '' });
             v-model="model"
             :auto-focus="autofocus"
             :placeholder="placeholder"
-            class="h-12 w-full bg-transparent text-base text-zinc-800 placeholder:text-zinc-400 focus:outline-hidden sm:text-sm dark:text-white"
+            class="h-12 w-full bg-transparent text-base text-zinc-800 placeholder:text-zinc-500 dark:placeholder:text-white/60 focus:outline-hidden sm:text-sm dark:text-white"
         />
         <ModalClose v-if="closable">
             <button

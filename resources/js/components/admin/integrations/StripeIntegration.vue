@@ -58,7 +58,7 @@ watch(
         </template>
     </IntegrationCard>
 
-    <Modal v-model:open="open" class="w-full md:max-w-lg">
+    <Modal label="Connect Stripe" v-model:open="open" class="w-full md:max-w-lg">
         <form class="space-y-6" data-stripe-form @submit.prevent="save">
             <div>
                 <Heading size="lg">Connect Stripe</Heading>

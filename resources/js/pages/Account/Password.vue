@@ -48,7 +48,7 @@ function update(): void {
                 @blur="checkPassword"
             />
 
-            <Button variant="primary" type="submit" :loading="form.processing">Update</Button>
+            <Button variant="primary" type="submit" icon="check" :loading="form.processing" data-save>Save</Button>
         </form>
     </AccountLayout>
 </template>

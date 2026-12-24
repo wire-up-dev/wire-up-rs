@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
+import SaveBar from '@/components/admin/SaveBar.vue';
 import SettingsTabs from '@/components/admin/SettingsTabs.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { warnWhenDirty } from '@/lib/dirty';
@@ -184,6 +185,7 @@ function save(): void {
                                     variant="subtle"
                                     square
                                     :icon="role.open ? 'chevron-up' : 'chevron-down'"
+                                    :aria-expanded="role.open"
                                     icon-variant="micro"
                                     tooltip="Toggle"
                                     @click="role.open = !role.open"
@@ -236,9 +238,7 @@ function save(): void {
                         </div>
                     </div>
 
-                    <div v-if="can_edit">
-                        <Button type="submit" variant="primary" icon="check" :loading="form.processing">Update</Button>
-                    </div>
+                    <SaveBar v-if="can_edit" sticky :loading="form.processing" />
                 </form>
             </div>
         </div>

@@ -64,21 +64,24 @@ export async function addBlock(page: Page, label: string): Promise<void> {
 }
 
 const pageUpdate = /\/admin\/pages\/\d+$/;
-const saveButton = /^(Update|Publish changes)$/;
 
-export async function savePage(page: Page): Promise<Record<string, unknown>> {
+async function savedBy(page: Page, button: Locator): Promise<Record<string, unknown>> {
     const request = page.waitForRequest((sent) => sent.method() === 'PUT' && pageUpdate.test(sent.url()));
     const response = page.waitForResponse(
         (received) => received.request().method() === 'PUT' && pageUpdate.test(received.url()),
     );
 
-    await page.getByRole('button', { name: saveButton }).click();
+    await button.click();
 
     const sent = (await request).postDataJSON() as Record<string, unknown>;
     expect((await response).status()).toBeLessThan(400);
-    await expect(page.getByRole('button', { name: saveButton })).toBeEnabled();
+    await expect(page.locator('[data-editor-actions] [type="submit"]')).toBeEnabled();
 
     return sent;
+}
+
+export async function savePage(page: Page): Promise<Record<string, unknown>> {
+    return savedBy(page, page.locator('[data-editor-actions] [type="submit"]'));
 }
 
 export async function pageProps(page: Page): Promise<Record<string, unknown>> {
@@ -103,21 +106,10 @@ export function labelledField(scope: Page | Locator, label: string): Locator {
 }
 
 export async function publishPage(page: Page): Promise<string> {
-    const status = page.getByRole('button', { name: /^Status/ });
+    await savedBy(page, page.getByRole('button', { name: 'Publish', exact: true }));
+    await expect(page.getByRole('button', { name: /^Status/ })).toContainText('Published');
 
-    if ((await status.getAttribute('aria-expanded')) !== 'true') {
-        await status.click();
-    }
-
-    await page
-        .getByRole('button', { name: 'Show popup' })
-        .filter({ hasText: /^Draft$/ })
-        .click();
-    await page.locator('[role="option"]:visible').filter({ hasText: 'Published' }).click();
-    await expect(status).toContainText('Published');
-    await savePage(page);
-
-    const slug = await translatedField(page, 'Web Address').getByRole('textbox').inputValue();
+    const slug = await translatedField(page, 'Web Address').locator('input').inputValue();
     expect(slug).not.toBe('');
 
     return `/${slug}`;
@@ -128,7 +120,7 @@ export async function saveSettings(page: Page, path: string, button?: Locator): 
         (received) => received.request().method() === 'PUT' && received.url().endsWith(path),
     );
 
-    await (button ?? page.getByRole('button', { name: 'Update', exact: true })).click();
+    await (button ?? page.getByRole('button', { name: 'Save', exact: true })).click();
     expect((await response).status()).toBeLessThan(400);
 }
 

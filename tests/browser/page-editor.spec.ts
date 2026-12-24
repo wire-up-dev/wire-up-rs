@@ -10,7 +10,7 @@ import {
     uniqueTitle,
 } from './support';
 
-const header = (block: Locator) => block.locator('xpath=./div[./div[@data-block-handle]]/button');
+const header = (block: Locator) => block.locator('xpath=./div[./div[@data-block-handle]]/button/div[1]');
 const itemHeader = (item: Locator) => item.locator('xpath=./div[./div[@data-item-handle]]/button');
 
 async function writeSource(field: Locator, html: string): Promise<void> {
@@ -67,8 +67,8 @@ test('every editor in a block offers links and badges, and a badge keeps its col
     await editor.fill('New arrivals');
     await editor.press('ControlOrMeta+a');
     await body.getByRole('button', { name: 'Badge', exact: true }).click();
-    await page.locator('input[type="color"][aria-label="Background colour"]').fill('#16a34a');
-    await page.locator('input[type="color"][aria-label="Text colour"]').fill('#fefce8');
+    await page.locator('input[type="color"][aria-label="Background color"]').fill('#16a34a');
+    await page.locator('input[type="color"][aria-label="Text color"]').fill('#fefce8');
     await page.getByRole('button', { name: 'Apply', exact: true }).click();
 
     const badge = editor.locator('span[data-badge]');

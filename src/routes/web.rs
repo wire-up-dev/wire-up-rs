@@ -210,6 +210,7 @@ pub fn routes(route: &mut Router) {
             route.get("/admin/orders/export", orders_admin::export);
             route.get("/admin/orders/{order}", orders_admin::show);
             route.post("/admin/orders/{order}/fulfil", orders_admin::fulfil);
+            route.post("/admin/orders/{order}/unfulfil", orders_admin::unfulfil);
             route.post("/admin/orders/{order}/cancel", orders_admin::cancel);
             route.post("/admin/orders/{order}/refund", orders_admin::refund);
             route.get("/admin/settings/shop", shop_settings::edit);

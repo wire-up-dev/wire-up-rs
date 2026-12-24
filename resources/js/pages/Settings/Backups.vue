@@ -434,6 +434,7 @@ function destroy(): void {
                         v-if="backups && rows.length === 0"
                         icon="circle-stack"
                         heading="No backups yet"
+                        help="settings"
                         text="Scheduled and manual backups show up here."
                     />
 
@@ -476,7 +477,13 @@ function destroy(): void {
                                 <TableCell align="end">
                                     <Dropdown v-if="can_edit" align="end">
                                         <template #trigger>
-                                            <Button variant="ghost" size="sm" icon="ellipsis-horizontal" square />
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                icon="ellipsis-horizontal"
+                                                square
+                                                :aria-label="`Actions for ${row.created_at}`"
+                                            />
                                         </template>
                                         <Menu>
                                             <MenuItem icon="arrow-down-tray" :href="downloadUrl(row)" external

@@ -8,6 +8,8 @@ import ContentChanged from '@/components/admin/ContentChanged.vue';
 import BlockBuilder from '@/components/admin/BlockBuilder.vue';
 import type { BlockOptions } from '@/components/admin/blocks/fields';
 import LayoutFields, { type LayoutForm } from '@/components/admin/LayoutFields.vue';
+import EditorActions from '@/components/admin/EditorActions.vue';
+import EditorSection from '@/components/admin/EditorSection.vue';
 import DraftNotice from '@/components/admin/DraftNotice.vue';
 import KeptNotice from '@/components/admin/KeptNotice.vue';
 import MediaSelector from '@/components/admin/MediaSelector.vue';
@@ -16,6 +18,7 @@ import RevisionHistory from '@/components/admin/RevisionHistory.vue';
 import RecordField from '@/components/admin/fields/RecordField.vue';
 import type { Currency, EditorField, FieldData } from '@/components/admin/fields/types';
 import SlugInput from '@/components/admin/SlugInput.vue';
+import StatusBadge from '@/components/admin/StatusBadge.vue';
 import TranslatedField from '@/components/admin/TranslatedField.vue';
 import {
     Accordion,
@@ -55,6 +58,7 @@ import {
     type MediaValue,
 } from '@/lib/media';
 import type { BlockTypeOption, EditorBlock, LinkedBlocks } from '@/lib/blocks';
+import { errorSummary, saveMode } from '@/lib/saving';
 import { relativeTime } from '@/lib/time';
 import { toast } from '@/lib/toast';
 
@@ -105,13 +109,6 @@ const props = defineProps<{
     currency: Currency;
     can: { developer: boolean; create_categories: boolean };
 }>();
-
-const statusColors: Record<string, string> = {
-    green: 'text-green-600 dark:text-green-400',
-    orange: 'text-orange-600 dark:text-orange-400',
-    red: 'text-red-600 dark:text-red-400',
-    zinc: 'text-zinc-500 dark:text-zinc-400',
-};
 
 const TRANSLATED = ['title', 'description', 'slugs'];
 
@@ -277,12 +274,14 @@ function showSaved(): void {
     autosave.reset();
 }
 
-async function save(url: string, onSaved: () => void): Promise<void> {
+async function save(url: string, onSaved: () => void, onFailed?: () => void): Promise<void> {
     await autosave.settle();
     form.transform(payload).put(url, {
         preserveScroll: true,
         onSuccess: onSaved,
         onError: (errors) => {
+            onFailed?.();
+
             if (errors.version) {
                 changedElsewhere.value = true;
                 stale.value = true;
@@ -291,7 +290,7 @@ async function save(url: string, onSaved: () => void): Promise<void> {
             }
 
             revealErrors(errors);
-            toast({ text: 'Please review the highlighted fields before saving.', variant: 'danger' });
+            toast({ text: errorSummary(errors), variant: 'danger' });
         },
         onFinish: autosave.track,
     });
@@ -299,6 +298,13 @@ async function save(url: string, onSaved: () => void): Promise<void> {
 
 function update(): void {
     save(basePath.value, showSaved);
+}
+
+function publish(): void {
+    const status = form.status;
+    form.status = 'published';
+
+    save(basePath.value, showSaved, () => (form.status = status));
 }
 
 function saveDraft(): void {
@@ -315,6 +321,26 @@ function saveDraft(): void {
 }
 
 const publishing = computed(() => props.can_draft && form.status === 'published');
+
+const mode = computed(() =>
+    saveMode({
+        hasStatus: !props.record_type.admin_only,
+        live: props.can_draft,
+        status: form.status,
+        savedStatus: props.form.status,
+    }),
+);
+const keepWith = computed(() => {
+    if (publishing.value) {
+        return 'Save draft or Publish changes';
+    }
+
+    return mode.value === 'publish' && form.status === 'draft' ? 'Save draft' : 'Save';
+});
+
+function hasError(...fields: string[]): boolean {
+    return Object.keys(form.errors).some((key) => fields.some((field) => key.startsWith(field)));
+}
 
 const showHistory = ref(false);
 
@@ -363,7 +389,7 @@ function restoreRevision(id: number): void {
                     variant="warning"
                     icon="clock"
                     :heading="`Showing the version from ${relativeTime(restored_from)}`"
-                    :text="`Click ${publishing ? 'Save draft or Publish changes' : 'Update'} to keep it, or discard it to go back to what is saved.`"
+                    :text="`Click ${keepWith} to keep it, or discard it to go back to what is saved.`"
                 >
                     <template #actions>
                         <Button size="sm" :href="editUrl()">Discard</Button>
@@ -381,12 +407,19 @@ function restoreRevision(id: number): void {
                     <DraftNotice v-if="draft" :draft="draft" :url="`${basePath}/draft`" :before="autosave.settle" />
                 </template>
 
+                <TranslatedField
+                    label="Title"
+                    :locale="locale"
+                    :multi-locale="multiLocale"
+                    :error="form.errors[`title.${locale}`]"
+                    @switch-locale="switchLocale"
+                >
+                    <Input :key="`title-${locale}`" v-model="form.title[locale]" />
+                </TranslatedField>
+
                 <template v-if="fields.length > 0 || record_type.sellable">
                     <fieldset class="grid gap-2">
-                        <Heading :level="2">Fields</Heading>
-                        <Description>Custom fields for this content type.</Description>
-
-                        <div class="mt-4 grid grid-cols-1 gap-6 md:grid-cols-2">
+                        <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
                             <template v-for="field in fields" :key="field.key">
                                 <Input
                                     v-if="field.key === stockBefore"
@@ -443,7 +476,7 @@ function restoreRevision(id: number): void {
                         </div>
                     </fieldset>
 
-                    <Separator />
+                    <Separator v-if="!record_type.admin_only" />
                 </template>
 
                 <template v-if="!record_type.admin_only">
@@ -470,71 +503,57 @@ function restoreRevision(id: number): void {
                     <Separator />
                 </template>
 
-                <fieldset class="grid gap-2 pb-6">
-                    <Heading :level="2">{{ record_type.admin_only ? 'Details' : 'SEO Settings' }}</Heading>
-                    <Description v-if="!record_type.admin_only"
-                        >The main information for this record and how it appears in search results.</Description
+                <template v-if="!record_type.admin_only">
+                    <EditorSection
+                        heading="SEO Settings"
+                        description="Manage how this record appears in search results."
+                        :fields="['slugs', 'description', 'media.og_image', 'noindex']"
+                        :errors="form.errors"
                     >
-
-                    <div class="mt-4 flex flex-col gap-6">
                         <TranslatedField
-                            label="Title"
+                            label="Web Address"
                             :locale="locale"
                             :multi-locale="multiLocale"
-                            :error="form.errors[`title.${locale}`]"
+                            :error="form.errors[`slugs.${locale}`]"
                             @switch-locale="switchLocale"
                         >
-                            <Input :key="`title-${locale}`" v-model="form.title[locale]" />
+                            <SlugInput
+                                :key="`slugs-${locale}`"
+                                v-model="form.slugs[locale]"
+                                :prefix="pathPrefix"
+                                :error="form.errors[`slugs.${locale}`]"
+                            />
                         </TranslatedField>
 
-                        <template v-if="!record_type.admin_only">
-                            <TranslatedField
-                                label="Web Address"
-                                :locale="locale"
-                                :multi-locale="multiLocale"
-                                :error="form.errors[`slugs.${locale}`]"
-                                @switch-locale="switchLocale"
-                            >
-                                <SlugInput
-                                    :key="`slugs-${locale}`"
-                                    v-model="form.slugs[locale]"
-                                    :prefix="pathPrefix"
-                                    :error="form.errors[`slugs.${locale}`]"
-                                />
-                            </TranslatedField>
+                        <TranslatedField
+                            label="Description"
+                            :locale="locale"
+                            :multi-locale="multiLocale"
+                            :error="form.errors[`description.${locale}`]"
+                            @switch-locale="switchLocale"
+                        >
+                            <Textarea :key="`description-${locale}`" v-model="form.description[locale]" :rows="3" />
+                        </TranslatedField>
 
-                            <TranslatedField
-                                label="Description"
-                                :locale="locale"
-                                :multi-locale="multiLocale"
-                                :error="form.errors[`description.${locale}`]"
-                                @switch-locale="switchLocale"
-                            >
-                                <Textarea :key="`description-${locale}`" v-model="form.description[locale]" :rows="3" />
-                            </TranslatedField>
+                        <MediaSelector
+                            :key="`og-image-${locale}`"
+                            v-model="form.media.og_image![locale]!"
+                            label="Open Graph Image"
+                            :types="['image']"
+                            :crops="ogImageCrops"
+                            :locale="multiLocale ? locale : undefined"
+                            :error="form.errors[`media.og_image.${locale}`]"
+                            @change-locale="switchLocale"
+                        />
 
-                            <MediaSelector
-                                :key="`og-image-${locale}`"
-                                v-model="form.media.og_image![locale]!"
-                                label="Open Graph Image"
-                                :types="['image']"
-                                :crops="ogImageCrops"
-                                :locale="multiLocale ? locale : undefined"
-                                :error="form.errors[`media.og_image.${locale}`]"
-                                @change-locale="switchLocale"
-                            />
+                        <Switch
+                            v-model="form.noindex"
+                            label="Discourage search engines from indexing this record"
+                            description="Adds a noindex tag to this record only and leaves it out of the sitemap."
+                            align="left"
+                        />
+                    </EditorSection>
 
-                            <Switch
-                                v-model="form.noindex"
-                                label="Discourage search engines from indexing this record"
-                                description="Adds a noindex tag to this record only and leaves it out of the sitemap."
-                                align="left"
-                            />
-                        </template>
-                    </div>
-                </fieldset>
-
-                <template v-if="!record_type.admin_only">
                     <Separator />
 
                     <LayoutFields
@@ -549,15 +568,15 @@ function restoreRevision(id: number): void {
                 </template>
             </div>
 
-            <div class="mb-10 md:col-span-2 md:mb-0">
+            <div class="mb-20 md:col-span-2 md:mb-0">
                 <Card class="flex flex-col gap-6 md:sticky md:top-24">
                     <Accordion>
                         <template v-if="!record_type.admin_only">
-                            <AccordionItem>
+                            <AccordionItem :expanded="hasError('status', 'published_at', 'unpublish_at')">
                                 <AccordionHeading>
                                     <div class="flex flex-1 items-center justify-between">
                                         Status
-                                        <Text :class="statusColors[status?.color ?? 'zinc']">{{ status?.label }}</Text>
+                                        <StatusBadge :color="status?.color">{{ status?.label }}</StatusBadge>
                                     </div>
                                 </AccordionHeading>
                                 <AccordionContent class="mt-3 flex flex-col gap-6">
@@ -606,7 +625,7 @@ function restoreRevision(id: number): void {
                                 </AccordionContent>
                             </AccordionItem>
 
-                            <AccordionItem v-if="multiLocale">
+                            <AccordionItem v-if="multiLocale" :expanded="hasError('published_locales')">
                                 <AccordionHeading>
                                     <div class="flex flex-1 items-center justify-between">
                                         Languages
@@ -632,7 +651,7 @@ function restoreRevision(id: number): void {
                             </AccordionItem>
                         </template>
 
-                        <AccordionItem>
+                        <AccordionItem :expanded="hasError('categories', 'new_categories')">
                             <AccordionHeading>
                                 <div class="flex flex-1 items-center justify-between">
                                     Categories
@@ -656,37 +675,17 @@ function restoreRevision(id: number): void {
                         </AccordionItem>
                     </Accordion>
 
-                    <Button
-                        v-if="!record_type.admin_only"
-                        type="button"
-                        variant="filled"
-                        icon="eye"
-                        :loading="previewing"
-                        class="w-full"
-                        @click="preview"
-                        >Preview</Button
-                    >
-
-                    <div class="grid grid-cols-2 gap-4">
-                        <Button
-                            type="submit"
-                            variant="primary"
-                            icon="check"
-                            :loading="form.processing"
-                            :class="publishing ? 'col-span-2' : ''"
-                            >{{ publishing ? 'Publish changes' : 'Update' }}</Button
-                        >
-                        <Button
-                            v-if="publishing"
-                            type="button"
-                            variant="filled"
-                            icon="document-text"
-                            :disabled="form.processing"
-                            @click="saveDraft"
-                            >Save draft</Button
-                        >
-                        <Button :href="base" variant="filled" icon="arrow-left">Back</Button>
-                    </div>
+                    <EditorActions
+                        :mode="mode"
+                        :saving="form.processing"
+                        :previewing="previewing"
+                        :preview="!record_type.admin_only"
+                        :draft="form.status === 'draft'"
+                        :back="base"
+                        @preview="preview"
+                        @publish="publish"
+                        @save-draft="saveDraft"
+                    />
 
                     <div class="flex items-center justify-between gap-2">
                         <AutosaveStatus :status="autosaveStatus" :edited="record.updated_at" />

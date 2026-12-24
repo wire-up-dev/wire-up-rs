@@ -19,12 +19,12 @@ const props = defineProps<{
             <Icon v-else name="chevron-right" variant="mini" class="rtl:rotate-180" />
         </span>
         <component
-            :is="href ? Link : 'span'"
+            :is="href ? Link : 'h1'"
             :href="href"
             :aria-current="href ? undefined : 'page'"
             :class="
                 cn(
-                    'inline-flex min-w-0 items-center gap-1.5 truncate',
+                    icon ? 'inline-flex min-w-0 items-center gap-1.5' : 'block min-w-0 truncate',
                     href
                         ? 'text-zinc-800 decoration-zinc-800/20 underline-offset-4 hover:underline dark:text-white'
                         : 'text-gray-500 dark:text-white/80',

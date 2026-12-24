@@ -16,6 +16,8 @@ const props = defineProps<{
 
 defineEmits<{ switchLocale: [] }>();
 
+const oneLine = computed(() => props.field === 'heading' && !props.toolbar);
+
 const value = computed({
     get: () => fieldText(props.target, props.field, props.locale),
     set: (html) => setFieldText(props.target, props.field, props.locale, html),
@@ -28,8 +30,14 @@ const value = computed({
             :key="`${field}-${locale}`"
             v-model="value"
             :placeholder="placeholder"
-            :toolbar="toolbar ? `${toolbar} | badge | source` : undefined"
-            min-height="min-h-25"
+            :toolbar="
+                oneLine
+                    ? 'bold italic | textcolor | align | link | badge | source'
+                    : toolbar
+                      ? `${toolbar} | badge | source`
+                      : undefined
+            "
+            :min-height="oneLine ? 'min-h-0' : 'min-h-25'"
         />
     </TranslatedField>
 </template>

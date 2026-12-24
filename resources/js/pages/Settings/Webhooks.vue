@@ -212,28 +212,28 @@ function destroy(): void {
                 <Button v-if="can_edit" variant="primary" icon="plus" @click="add">Add webhook</Button>
             </EmptyState>
 
-            <Table v-else class="md:[&_table]:table-fixed">
+            <Table v-else>
                 <TableColumns>
-                    <TableColumn>Webhook</TableColumn>
-                    <TableColumn>Sends</TableColumn>
-                    <TableColumn class="w-44">Last delivery</TableColumn>
-                    <TableColumn class="w-20">Active</TableColumn>
+                    <TableColumn class="w-full md:w-1/2">Webhook</TableColumn>
+                    <TableColumn class="w-1/2 max-md:hidden">Sends</TableColumn>
+                    <TableColumn class="whitespace-nowrap max-md:hidden">Last delivery</TableColumn>
+                    <TableColumn>Active</TableColumn>
                     <TableColumn class="w-12" />
                 </TableColumns>
                 <TableRows>
                     <TableRow v-for="row in webhooks" :key="row.id">
-                        <TableCell>
+                        <TableCell class="max-w-0">
                             <Text variant="strong" class="truncate">{{ row.name }}</Text>
                             <Text size="sm" class="truncate" :title="row.url">{{ row.url }}</Text>
                         </TableCell>
-                        <TableCell>
+                        <TableCell class="max-md:hidden">
                             <div class="flex flex-wrap gap-1">
                                 <Badge v-for="event in row.events" :key="event.value" size="sm">{{
                                     event.label
                                 }}</Badge>
                             </div>
                         </TableCell>
-                        <TableCell>
+                        <TableCell class="max-md:hidden">
                             <StatusBadge v-if="row.last_error !== null" color="red" :title="row.last_error">{{
                                 row.last_status !== null ? `Failed (${row.last_status})` : 'Failed'
                             }}</StatusBadge>
@@ -254,7 +254,13 @@ function destroy(): void {
                         <TableCell align="end">
                             <Dropdown align="end">
                                 <template #trigger>
-                                    <Button variant="ghost" size="sm" icon="ellipsis-horizontal" square />
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        icon="ellipsis-horizontal"
+                                        square
+                                        :aria-label="`Actions for ${row.name}`"
+                                    />
                                 </template>
                                 <Menu>
                                     <MenuItem icon="clock" @select="showDeliveries(row)">Recent deliveries</MenuItem>

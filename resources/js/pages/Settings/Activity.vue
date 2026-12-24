@@ -4,6 +4,7 @@ import { router } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import EmptyState from '@/components/admin/EmptyState.vue';
 import SettingsTabs from '@/components/admin/SettingsTabs.vue';
+import RowDetails from '@/components/admin/RowDetails.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import {
     Badge,
@@ -130,27 +131,27 @@ function clearFilters(): void {
                 />
             </div>
 
-            <Table :paginate="activities" class="md:[&_table]:table-fixed">
+            <Table :paginate="activities">
                 <TableColumns>
-                    <TableColumn class="w-40">When</TableColumn>
-                    <TableColumn class="w-48">Who</TableColumn>
-                    <TableColumn>What</TableColumn>
-                    <TableColumn>Subject</TableColumn>
+                    <TableColumn class="whitespace-nowrap max-md:hidden">When</TableColumn>
+                    <TableColumn class="max-md:hidden">Who</TableColumn>
+                    <TableColumn class="w-full md:w-1/2">What</TableColumn>
+                    <TableColumn class="w-1/2 max-md:hidden">Subject</TableColumn>
                 </TableColumns>
                 <TableRows>
                     <TableRow v-for="activity in activities.data" :key="activity.id">
-                        <TableCell class="whitespace-nowrap">
+                        <TableCell class="whitespace-nowrap max-md:hidden">
                             <div>{{ activity.when }}</div>
                             <Text v-if="activity.ip" size="sm" class="tabular-nums">{{ activity.ip }}</Text>
                         </TableCell>
-                        <TableCell>
+                        <TableCell class="whitespace-nowrap max-md:hidden">
                             <Text variant="strong" class="truncate">{{ activity.actor }}</Text>
                             <Text v-if="activity.acting_as" size="sm" class="truncate"
                                 >as {{ activity.acting_as }}</Text
                             >
                             <Badge v-if="activity.via_assistant" color="violet" size="sm">AI assistant</Badge>
                         </TableCell>
-                        <TableCell>
+                        <TableCell class="max-w-0">
                             <div class="flex min-w-0 items-start gap-2">
                                 <Icon
                                     v-if="activity.icon"
@@ -167,10 +168,17 @@ function clearFilters(): void {
                                         :title="activity.details"
                                         >{{ activity.details }}</Text
                                     >
+                                    <RowDetails>
+                                        <span v-if="activity.subject" class="max-w-full truncate">{{
+                                            activity.subject
+                                        }}</span>
+                                        <span>{{ activity.actor }}</span>
+                                        <span>{{ activity.when }}</span>
+                                    </RowDetails>
                                 </div>
                             </div>
                         </TableCell>
-                        <TableCell>
+                        <TableCell class="max-w-0 max-md:hidden">
                             <Link v-if="activity.subject_url" :href="activity.subject_url" class="block truncate">{{
                                 activity.subject
                             }}</Link>
@@ -185,7 +193,12 @@ function clearFilters(): void {
                 v-if="activities.data.length === 0"
                 icon="clock"
                 :heading="filtered ? 'Nothing matches' : 'No activity yet'"
-                :text="filtered ? 'Try another search or filter.' : 'Changes made in the admin show up here.'"
+                :text="filtered ? undefined : 'Changes made in the admin show up here.'"
+                :filtered="filtered"
+                @clear="
+                    search = '';
+                    clearFilters();
+                "
             />
 
             <Text size="sm">Entries are kept for {{ days }} days.</Text>

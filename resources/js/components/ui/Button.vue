@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
 import { computed, useSlots } from 'vue';
+import type { ClassValue } from 'clsx';
 import { cn } from '@/lib/cn';
 import Icon from './Icon.vue';
 import Tooltip from './Tooltip.vue';
@@ -27,7 +28,7 @@ const props = withDefaults(
         external?: boolean;
         tooltip?: string;
         tooltipPosition?: 'top' | 'bottom' | 'left' | 'right';
-        class?: string;
+        class?: ClassValue;
     }>(),
     { variant: 'outline', size: 'base', type: 'button', iconVariant: undefined, square: undefined },
 );

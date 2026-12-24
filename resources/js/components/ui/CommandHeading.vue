@@ -1,5 +1,5 @@
 <template>
-    <div class="px-2 pt-3 pb-1 text-xs font-medium text-zinc-400 first:pt-1">
+    <div class="px-2 pt-3 pb-1 text-xs font-medium text-zinc-500 first:pt-1">
         <slot />
     </div>
 </template>

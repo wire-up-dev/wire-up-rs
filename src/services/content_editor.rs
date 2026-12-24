@@ -5,6 +5,7 @@ use laravel::validation::InvalidInput;
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
+use crate::http::handlers::users::toast;
 use crate::localization;
 use crate::models::behaviours::{
     BlockInput, Content, HasCategories, HasPublishing, HasRevisions, HasSlugs, PageLayout, PublishingStatus,
@@ -14,9 +15,16 @@ use crate::models::{Category, Slug};
 use crate::services::admin_shell::Access;
 use crate::services::site_settings::SiteSettings;
 use crate::services::structured_data;
-use crate::services::{block_editor, categories, editor_media, linked_blocks};
+use crate::services::{block_editor, categories, editor_media, linked_blocks, redirects};
 
 pub const CHANGED_ELSEWHERE: &str = "This was changed after you opened it. Reload to see the latest version.";
+pub const DRAFT_KEPT: &str = "Draft saved. Visitors can’t see it yet.";
+pub const PUBLISHED: &str = "Published.";
+pub const CHANGES_PUBLISHED: &str = "Changes published.";
+pub const SCHEDULED: &str = "Scheduled.";
+pub const UNPUBLISHED: &str = "Unpublished. Visitors can’t see it.";
+pub const CHANGES_SAVED: &str = "Changes saved.";
+const VIEW: &str = "View page";
 const CUSTOM_CSS_MAX: usize = 50_000;
 
 #[laravel::input]
@@ -643,6 +651,37 @@ pub async fn edit_redirect(path: &str, locale: Option<&str>) -> laravel::Result<
     };
 
     Ok(laravel::http::Redirect::to(target))
+}
+
+pub async fn view_link(path: &str) -> Value {
+    json!({ "label": localization::t(VIEW).await, "href": localization::strip_default_locale(path) })
+}
+
+pub async fn saved_toast<C: HasPublishing + redirects::Movable>(
+    content: &C,
+    before: PublishingStatus,
+    locale: Option<&str>,
+) -> laravel::Result<Value> {
+    let after = content.computed_status();
+    let text = match (before, after) {
+        (PublishingStatus::Published, PublishingStatus::Published) => CHANGES_PUBLISHED,
+        (_, PublishingStatus::Published) => PUBLISHED,
+        (PublishingStatus::Draft, PublishingStatus::Draft) => DRAFT_KEPT,
+        (_, PublishingStatus::Scheduled) if before != after => SCHEDULED,
+        (_, PublishingStatus::Draft | PublishingStatus::Private) if before.is_public() => UNPUBLISHED,
+        _ => CHANGES_SAVED,
+    };
+    let mut toast = toast(localization::t(text).await, "success", None);
+    let paths = redirects::live_paths(content).await?;
+    let path = locale
+        .and_then(|locale| paths.get(locale))
+        .or_else(|| paths.get(&localization::default_locale()));
+
+    if let Some(path) = path {
+        toast["link"] = view_link(path).await;
+    }
+
+    Ok(toast)
 }
 
 #[laravel::query]

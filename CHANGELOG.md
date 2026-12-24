@@ -24,6 +24,23 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - Search results have a “Show all” link when there are more than the block shows.
 - A Search block can name a content type by its key as well as its number.
 - Fixed an error on pages with certain letters, such as the Turkish “İ”, in formatted text.
+- The page and record editors say what saving does. A draft has **Publish** and **Save draft**, a live page has **Publish changes** and **Save draft**, and the message afterwards says whether visitors can see it, with a link to the page. On phones the buttons stay at the bottom of the screen.
+- Title is the first field in the editors. SEO Settings and Layout are closed until you need them, and closed blocks show their type next to their title.
+- When a save fails, the editor opens the section with the problem, scrolls to the field and puts the cursor in it.
+- Move blocks up and down from their menu, without dragging. The block picker is sorted into groups.
+- Typing a space in a web address turns it into a dash instead of an error.
+- Dialogs start in their first field, so you can type a title and press Enter. Delete dialogs start on Cancel.
+- Lists on phones show the status and date under each title. Lists start with the last updated item first, and an empty search result has a **Clear search and filters** button.
+- Cancelling an unpaid order asks first. An order marked as fulfilled by mistake can go back with **Mark as not fulfilled**.
+- **Reply** on a message fills in the subject and quotes the message, and the message itself is easier to read.
+- Every settings page has a **Save** button that stays on screen on long pages. ⌘S or Ctrl+S saves, and opening a content type no longer counts as an unsaved change.
+- The media library on phones keeps Edit, Download, Delete and Close at the bottom of the screen.
+- Help is in the sidebar and covers messages, email, orders, refunds, bookings and restoring a backup.
+- Owners and administrators see a plain message on the dashboard when backups, updates or emails have stopped. The technical details still go to developers.
+- Text in the admin has more contrast, the keyboard focus outline is visible everywhere, and form errors, row menus and page titles are announced by screen readers.
+- The revenue chart no longer dips below zero between days.
+- The price field of new shop and booking content types is called “Price” instead of “Current price”. Existing types keep the name they have; change it in **Settings → Content Types**.
+- The unused “AI Assistant” permission is gone from user roles.
 
 ## v0.2.2 — 2026-12-23
 

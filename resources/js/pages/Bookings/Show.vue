@@ -188,10 +188,10 @@ onMounted(() => {
                     <div class="grid grid-cols-2 gap-4">
                         <Button href="/admin/bookings" variant="filled" icon="arrow-left">Back</Button>
                         <ModalTrigger v-if="canCancel && can.edit" name="cancel-booking">
-                            <Button variant="danger" icon="x-mark" class="w-full">Cancel</Button>
+                            <Button icon="x-mark" class="w-full text-red-600 dark:text-red-400">Cancel booking</Button>
                         </ModalTrigger>
                         <ModalTrigger v-else-if="!canCancel && booking.can_delete && can.delete" name="delete-booking">
-                            <Button variant="danger" icon="trash" class="w-full">Delete</Button>
+                            <Button icon="trash" class="w-full text-red-600 dark:text-red-400">Delete</Button>
                         </ModalTrigger>
                     </div>
                     <Text size="sm">{{

@@ -2,23 +2,13 @@
 import { useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import MediaSelector from '@/components/admin/MediaSelector.vue';
+import SaveBar from '@/components/admin/SaveBar.vue';
 import SettingsTabs from '@/components/admin/SettingsTabs.vue';
 import TranslatedField from '@/components/admin/TranslatedField.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { warnWhenDirty } from '@/lib/dirty';
 import { attachmentPayload, type CropVariant, type MediaValue } from '@/lib/media';
-import {
-    Breadcrumbs,
-    BreadcrumbsItem,
-    Button,
-    Heading,
-    Icon,
-    Input,
-    Separator,
-    Switch,
-    Text,
-    Textarea,
-} from '@/components/ui';
+import { Breadcrumbs, BreadcrumbsItem, Heading, Icon, Input, Separator, Switch, Text, Textarea } from '@/components/ui';
 
 interface IdentityForm {
     title: Record<string, string>;
@@ -146,12 +136,10 @@ function update(): void {
                     v-model="form.noindex"
                     align="left"
                     label="Discourage search engines from indexing this site"
-                    description="Adds a noindex tag to every page and blocks crawlers in robots.txt. It is up to search engines to honour this request."
+                    description="Adds a noindex tag to every page and blocks crawlers in robots.txt. It is up to search engines to honor this request."
                 />
 
-                <div v-if="can_edit">
-                    <Button type="submit" variant="primary" icon="check" :loading="form.processing">Update</Button>
-                </div>
+                <SaveBar v-if="can_edit" sticky :loading="form.processing" />
             </div>
 
             <div class="md:sticky md:top-20 md:col-span-2">

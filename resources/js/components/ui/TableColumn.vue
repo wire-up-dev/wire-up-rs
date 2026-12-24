@@ -41,11 +41,15 @@ const aligns = { start: 'text-left', center: 'text-center', end: 'text-right' };
             "
             @click="emit('sort')"
         >
-            <slot />
+            <span class="self-baseline"><slot /></span>
             <Icon
                 :name="sorted ? (direction === 'asc' ? 'chevron-up' : 'chevron-down') : 'chevron-up-down'"
                 variant="micro"
-                :class="sorted ? 'text-zinc-800 dark:text-white' : 'text-zinc-400 opacity-0 group-hover:opacity-100'"
+                :class="
+                    sorted
+                        ? 'text-zinc-800 dark:text-white'
+                        : 'text-zinc-400 group-hover:text-zinc-600 dark:text-zinc-500 dark:group-hover:text-zinc-300'
+                "
             />
         </button>
         <slot v-else />

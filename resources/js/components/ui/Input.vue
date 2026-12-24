@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, ref, useId } from 'vue';
+import { computed, ref } from 'vue';
 import { cn } from '@/lib/cn';
+import { useField } from '@/lib/field';
 import Description from './Description.vue';
 import Field from './Field.vue';
 import FieldError from './FieldError.vue';
@@ -36,7 +37,7 @@ const props = withDefaults(
 
 const model = defineModel<string | number | null>();
 
-const id = useId();
+const { id, errorId, invalid, describedBy } = useField(() => props.error);
 const revealed = ref(false);
 const copied = ref(false);
 
@@ -65,7 +66,7 @@ const padding = computed(() => ({
 
 const sizes = {
     base: 'h-10 py-2 text-base sm:text-sm',
-    sm: 'h-8 py-1.5 text-sm',
+    sm: 'h-8 py-1.5 text-base sm:text-sm',
 };
 </script>
 
@@ -100,12 +101,13 @@ const sizes = {
                 :readonly="readonly"
                 :required="required"
                 :style="padding"
-                :aria-invalid="error ? 'true' : undefined"
+                :aria-invalid="invalid ? 'true' : undefined"
+                :aria-describedby="describedBy"
                 :class="
                     cn(
-                        'w-full rounded-lg border border-zinc-200 border-b-zinc-300/80 bg-white px-3 text-zinc-700 shadow-xs placeholder:text-zinc-400 dark:border-white/10 dark:bg-white/10 dark:text-zinc-300 dark:placeholder:text-zinc-500',
+                        'w-full rounded-lg border border-zinc-200 border-b-zinc-300/80 bg-white px-3 text-zinc-700 shadow-xs placeholder:text-zinc-500 dark:placeholder:text-white/60 dark:border-white/10 dark:bg-white/10 dark:text-zinc-300',
                         'disabled:opacity-75 disabled:shadow-none',
-                        error && 'border-red-500 dark:border-red-500',
+                        invalid && 'border-red-500 dark:border-red-500',
                         sizes[size],
                         icon && 'pl-10',
                         hasTrailing && 'pr-10',
@@ -155,7 +157,7 @@ const sizes = {
                 </button>
             </div>
         </div>
-        <FieldError :message="error" />
+        <FieldError :id="errorId" :message="error" />
     </Field>
     <div v-else :class="cn('relative', props.class)">
         <Icon
@@ -186,7 +188,7 @@ const sizes = {
             :style="padding"
             :class="
                 cn(
-                    'w-full rounded-lg border border-zinc-200 border-b-zinc-300/80 bg-white px-3 text-zinc-700 shadow-xs placeholder:text-zinc-400 dark:border-white/10 dark:bg-white/10 dark:text-zinc-300 dark:placeholder:text-zinc-500',
+                    'w-full rounded-lg border border-zinc-200 border-b-zinc-300/80 bg-white px-3 text-zinc-700 shadow-xs placeholder:text-zinc-500 dark:placeholder:text-white/60 dark:border-white/10 dark:bg-white/10 dark:text-zinc-300',
                     'disabled:opacity-75 disabled:shadow-none',
                     sizes[size],
                     icon && 'pl-10',

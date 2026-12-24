@@ -119,7 +119,7 @@ function regenerate(): void {
             >
         </Callout>
 
-        <Modal name="show-recovery-codes">
+        <Modal label="Show recovery codes" name="show-recovery-codes">
             <form class="space-y-6" @submit.prevent="showCodes">
                 <div>
                     <Heading size="lg">Show recovery codes</Heading>
@@ -146,7 +146,7 @@ function regenerate(): void {
             </form>
         </Modal>
 
-        <Modal name="disable-two-factor">
+        <Modal label="Turn off two-factor authentication?" name="disable-two-factor">
             <form class="space-y-6" @submit.prevent="disable">
                 <div>
                     <Heading size="lg">Turn off two-factor authentication?</Heading>

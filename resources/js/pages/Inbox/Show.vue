@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import BreadcrumbsMenu from '@/components/admin/BreadcrumbsMenu.vue';
 import { router } from '@inertiajs/vue3';
+import { computed } from 'vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { modal } from '@/lib/modals';
 import { relativeTime } from '@/lib/time';
@@ -15,7 +16,6 @@ import {
     Modal,
     ModalClose,
     ModalTrigger,
-    Separator,
     Spacer,
     Text,
 } from '@/components/ui';
@@ -52,6 +52,24 @@ const props = defineProps<{
 }>();
 
 const base = `/admin/inbox/${props.submission.id}`;
+
+const QUOTE_LIMIT = 1500;
+
+const reply = computed(() => {
+    const { email, form_name, message, name, received } = props.submission;
+    const about = props.details.find((detail) => detail.label.toLowerCase() === 'subject')?.value ?? form_name;
+    const quoted = (message ?? '').slice(0, QUOTE_LIMIT).replace(/^/gm, '> ');
+    const query = [
+        `subject=${encodeURIComponent(`Re: ${about ?? 'your message'}`)}`,
+        ...(message
+            ? [
+                  `body=${encodeURIComponent(`\n\n${name ?? email} wrote on ${received}:\n${quoted}`.replace(/\n/g, '\r\n'))}`,
+              ]
+            : []),
+    ];
+
+    return `mailto:${encodeURIComponent(email ?? '').replace('%40', '@')}?${query.join('&')}`;
+});
 
 function retry(): void {
     router.post(`${base}/newsletter`, {}, { preserveScroll: true });
@@ -91,21 +109,27 @@ function destroy(): void {
                         <Button v-if="newsletter.failed" size="sm" @click="retry">Send again</Button>
                     </div>
 
-                    <dl v-if="details.length > 0" class="mt-6 grid gap-x-6 gap-y-4 sm:grid-cols-[8rem_1fr]">
+                    <p
+                        v-if="submission.message"
+                        class="mt-6 text-base leading-relaxed break-words whitespace-pre-line text-zinc-800 dark:text-white"
+                        data-message
+                    >
+                        {{ submission.message }}
+                    </p>
+
+                    <dl
+                        v-if="details.length > 0"
+                        :class="[
+                            'mt-6 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[8rem_1fr]',
+                            submission.message && 'border-t border-zinc-200 pt-6 dark:border-white/10',
+                        ]"
+                    >
                         <template v-for="(detail, index) in details" :key="index">
-                            <dt class="text-sm font-medium text-zinc-500 dark:text-zinc-400">{{ detail.label }}</dt>
-                            <dd class="break-words text-zinc-800 dark:text-white">{{ detail.value }}</dd>
+                            <dt class="text-zinc-500 dark:text-zinc-400">{{ detail.label }}</dt>
+                            <dd class="break-words text-zinc-700 dark:text-zinc-200">{{ detail.value }}</dd>
                         </template>
                     </dl>
                 </section>
-
-                <template v-if="submission.message">
-                    <Separator />
-                    <section class="grid gap-2">
-                        <Heading :level="2">Message</Heading>
-                        <Text class="mt-4 leading-relaxed whitespace-pre-line">{{ submission.message }}</Text>
-                    </section>
-                </template>
 
                 <Text size="sm" variant="subtle">
                     From IP {{ submission.ip ?? 'unknown' }}
@@ -124,7 +148,7 @@ function destroy(): void {
                 <Card class="flex flex-col gap-6 md:sticky md:top-24">
                     <Button
                         v-if="submission.email"
-                        :href="`mailto:${submission.email}`"
+                        :href="reply"
                         external
                         variant="primary"
                         icon="arrow-uturn-left"
@@ -134,7 +158,7 @@ function destroy(): void {
                     <div class="grid grid-cols-2 gap-4">
                         <Button href="/admin/inbox" variant="filled" icon="arrow-left">Back</Button>
                         <ModalTrigger v-if="can.delete" name="delete-submission">
-                            <Button variant="danger" icon="trash" class="w-full">Delete</Button>
+                            <Button icon="trash" class="w-full text-red-600 dark:text-red-400">Delete</Button>
                         </ModalTrigger>
                     </div>
                     <Text v-if="submission.read_at" size="sm">Read {{ relativeTime(submission.read_at) }}</Text>

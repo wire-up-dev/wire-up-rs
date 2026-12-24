@@ -542,7 +542,7 @@ pub async fn turnstile_test(secret: &str) -> Result<String, String> {
         .is_some_and(|codes| codes.iter().any(|code| code == "invalid-input-secret"));
 
     if rejected {
-        Err(t("Cloudflare doesn’t recognise this secret key.").await)
+        Err(t("Cloudflare doesn’t recognize this secret key.").await)
     } else {
         Ok(t("Cloudflare accepted the secret key.").await)
     }

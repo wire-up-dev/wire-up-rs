@@ -45,7 +45,7 @@ const hasBadge = () => props.badge !== null && props.badge !== undefined && prop
         @click="emit('click')"
     >
         <span class="flex-1 truncate"><slot /></span>
-        <span v-if="hasBadge()" class="ms-auto ps-2 text-xs text-zinc-400">{{ badge }}</span>
+        <span v-if="hasBadge()" class="ms-auto ps-2 text-xs text-zinc-500 dark:text-zinc-300">{{ badge }}</span>
     </component>
     <Tooltip v-else :content="sidebar.collapsed ? label : undefined" position="right">
         <component

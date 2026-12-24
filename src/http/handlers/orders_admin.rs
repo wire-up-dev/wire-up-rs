@@ -170,6 +170,7 @@ pub async fn index(auth: Auth<User>, Query(filters): Query<OrderFilters>) -> lar
             "total": shop::format_minor(order.total_amount, &order.currency),
             "placed": viewer_clock::shown(order.created_at),
             "can_fulfil": order.status == OrderStatus::Paid && !booked.contains(&order.id),
+            "fulfilled": order.status == OrderStatus::Fulfilled,
             "can_refund": order.status.can_be_refunded(),
             "pending": order.status == OrderStatus::Pending,
         }));
@@ -325,6 +326,7 @@ pub async fn show(
                 "ship_to": order.shipping_address.as_ref().filter(|shipping| shipping.is_object()).map(|_| json!({ "name": ship_name, "lines": ship_lines })),
                 "booking": booking,
                 "can_fulfil": order.can_be_fulfilled().await?,
+                "can_unfulfil": order.status == OrderStatus::Fulfilled,
                 "fulfilled": order.fulfilled_at.map(viewer_clock::shown),
                 "pending": order.status == OrderStatus::Pending,
                 "held_until": order.expires_at.map(viewer_clock::shown_time),
@@ -349,6 +351,22 @@ pub async fn fulfil(auth: Auth<User>, Params(id): Params<i64>) -> laravel::Resul
 
     if orders::mark_fulfilled(&order).await? {
         return Ok(Redirect::back().with("toast", toast(t("Order marked as fulfilled.").await, "success", None)));
+    }
+
+    Ok(Redirect::back())
+}
+
+pub async fn unfulfil(auth: Auth<User>, Params(id): Params<i64>) -> laravel::Result<Redirect> {
+    authorize(&auth, "orders.edit").await?;
+    let Some(order) = Order::find(id).await? else {
+        return Ok(Redirect::back());
+    };
+
+    if orders::mark_unfulfilled(&order).await? {
+        return Ok(Redirect::back().with(
+            "toast",
+            toast(t("Order marked as not fulfilled.").await, "success", None),
+        ));
     }
 
     Ok(Redirect::back())

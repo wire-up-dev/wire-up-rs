@@ -14,8 +14,9 @@ import {
     TagsInputItemText,
     TagsInputRoot,
 } from 'reka-ui';
-import { provide, reactive, ref, useId } from 'vue';
+import { provide, reactive, ref } from 'vue';
 import { cn } from '@/lib/cn';
+import { useField } from '@/lib/field';
 import Description from './Description.vue';
 import Field from './Field.vue';
 import FieldError from './FieldError.vue';
@@ -41,7 +42,7 @@ const props = withDefaults(
 
 const model = defineModel<SelectValue[]>({ default: () => [] });
 
-const id = useId();
+const { id, errorId, invalid, describedBy } = useField(() => props.error);
 
 const search = ref('');
 
@@ -86,7 +87,7 @@ function display(value: SelectValue): string {
                         cn(
                             'flex min-h-10 w-full cursor-text items-center rounded-lg border border-zinc-200 border-b-zinc-300/80 bg-white py-[calc(0.5rem-1px)] ps-[calc(0.5rem-1px)] pe-3 text-base shadow-xs sm:text-sm dark:border-white/10 dark:bg-white/10',
                             'has-focus-visible:outline-default',
-                            error && 'border-red-500 dark:border-red-500',
+                            invalid && 'border-red-500 dark:border-red-500',
                             disabled && 'opacity-75 shadow-none',
                         )
                     "
@@ -109,7 +110,7 @@ function display(value: SelectValue): string {
                             <TagsInputInput
                                 :id="id"
                                 :placeholder="model.length ? '' : placeholder"
-                                class="ms-1 h-6 min-w-12 flex-1 bg-transparent text-zinc-800 placeholder:text-zinc-400 focus:outline-hidden dark:text-white"
+                                class="ms-1 h-6 min-w-12 flex-1 bg-transparent text-zinc-800 placeholder:text-zinc-500 dark:placeholder:text-white/60 focus:outline-hidden dark:text-white"
                             />
                         </ComboboxInput>
                     </div>
@@ -138,6 +139,6 @@ function display(value: SelectValue): string {
                 </ComboboxContent>
             </ComboboxPortal>
         </ComboboxRoot>
-        <FieldError :message="error" />
+        <FieldError :id="errorId" :message="error" />
     </Field>
 </template>

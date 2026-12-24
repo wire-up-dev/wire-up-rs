@@ -21,18 +21,20 @@ import type { IconName } from '@/components/ui/icons';
 type Category = { key: string; label: string; icon: IconName };
 type Faq = { category: string; question: string; answer: string };
 
-const props = defineProps<{ categories: Category[]; faqs: Faq[] }>();
+const props = defineProps<{ categories: Category[]; faqs: Faq[]; topic: string }>();
 
 const tones: Record<string, string> = {
     'getting-started': 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
     content: 'bg-sky-500/10 text-sky-600 dark:text-sky-400',
+    messages: 'bg-teal-500/10 text-teal-600 dark:text-teal-400',
+    shop: 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400',
     design: 'bg-violet-500/10 text-violet-600 dark:text-violet-400',
     users: 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
     settings: 'bg-rose-500/10 text-rose-600 dark:text-rose-400',
 };
 
 const search = ref('');
-const topic = ref('all');
+const topic = ref(props.topic);
 
 const categoryByKey = computed(() => new Map(props.categories.map((category) => [category.key, category])));
 

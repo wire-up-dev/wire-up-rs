@@ -91,7 +91,7 @@ test('switching the edit language alone leaves the menus unchanged, and a hidden
         expect(dialogs).toEqual(['You have unsaved changes. Leave anyway?']);
         await expect(page).toHaveURL(/\/admin\/settings\/menus$/);
 
-        await page.getByRole('button', { name: 'Update', exact: true }).click();
+        await page.getByRole('button', { name: 'Save', exact: true }).click();
         await expect(menus.getByRole('button', { name: 'FR', exact: true })).toBeVisible();
         const revealed = itemCards(menus).last();
         await expect(revealed.getByLabel('Label', { exact: true })).toBeVisible();

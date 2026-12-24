@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Deferred, router, useForm, usePoll } from '@inertiajs/vue3';
 import Skeleton from '@/components/admin/Skeleton.vue';
+import SaveBar from '@/components/admin/SaveBar.vue';
 import SettingsTabs from '@/components/admin/SettingsTabs.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { warnWhenDirty } from '@/lib/dirty';
@@ -149,10 +150,9 @@ function sendTest(): void {
                     :error="form.errors.sentry_traces_sample_rate"
                 />
 
-                <div class="flex items-center gap-2">
-                    <Button type="submit" variant="primary" icon="check" :loading="form.processing">Update</Button>
+                <SaveBar :loading="form.processing">
                     <Button :disabled="!sentry.hint && !sentry.env_hint" @click="sendTest">Send a test event</Button>
-                </div>
+                </SaveBar>
             </form>
         </div>
     </AdminLayout>

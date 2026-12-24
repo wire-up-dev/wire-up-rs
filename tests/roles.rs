@@ -44,7 +44,7 @@ async fn a_fresh_install_has_the_six_preset_roles(_app: Application) {
             ("developer", "Developer", true, true),
         ]
     );
-    assert_eq!(roles[1].abilities.0.len(), 28);
+    assert_eq!(roles[1].abilities.0.len(), 27);
     assert_eq!(
         roles[2].abilities.0,
         strings(&[
@@ -99,7 +99,7 @@ async fn presets_grant_record_types_by_role(_app: Application) {
         author.abilities,
         strings(&["records.events.view", "records.events.create", "records.events.edit"])
     );
-    assert_eq!(admin.abilities.0.len(), 32);
+    assert_eq!(admin.abilities.0.len(), 31);
     assert_eq!(Role::query().filter(Role::key.eq("admin")).count().await.unwrap(), 1);
     assert!(role_presets::find("guest").await.unwrap().is_none());
     assert!(Role::preset("guest").await.is_err());

@@ -102,6 +102,7 @@ activity_events! {
     AccessTokenCreated => "auth.token_created", "Created MCP token";
     AccessTokenRevoked => "auth.token_revoked", "Revoked MCP token";
     OrderFulfilled => "order.fulfilled", "Fulfilled order";
+    OrderReopened => "order.reopened", "Marked order as not fulfilled";
     OrderRefunded => "order.refunded", "Refunded order";
     OrderCancelled => "order.cancelled", "Cancelled order";
     BookingCreated => "booking.created", "Added booking";

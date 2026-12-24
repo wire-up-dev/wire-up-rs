@@ -513,6 +513,24 @@ pub async fn mark_fulfilled(order: &Order) -> laravel::Result<bool> {
     Ok(true)
 }
 
+pub async fn mark_unfulfilled(order: &Order) -> laravel::Result<bool> {
+    if order.status != OrderStatus::Fulfilled {
+        return Ok(false);
+    }
+    let mut reopened = order.clone();
+    update!(reopened {
+        status: OrderStatus::Paid,
+        fulfilled_at: None,
+    })
+    .await?;
+    activity_log::entry(ActivityEvent::OrderReopened)
+        .subject("order", reopened.id, &reopened.reference)
+        .record()
+        .await;
+
+    Ok(true)
+}
+
 pub async fn issue_refund(order: &Order, amount: i64, restock: bool) -> laravel::Result<()> {
     let refundable = order.total_amount - order.refunded_amount;
     let Some(payment_intent) = order

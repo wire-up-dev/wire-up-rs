@@ -9,6 +9,7 @@ test('a take-down date starts at midnight where the editor is', async ({ page })
     await createPage(page, title);
     await publishPage(page);
 
+    await page.getByRole('button', { name: /^Status/ }).click();
     const picker = labelledField(page, 'Take down on').getByRole('button').first();
     await picker.click();
     await page.getByRole('button', { name: 'Next month' }).click();
@@ -23,7 +24,7 @@ test('a take-down date starts at midnight where the editor is', async ({ page })
     await expect(picker).toContainText('15');
 
     await page.goto('/admin/pages?status=ending');
-    await expect(page.getByRole('row', { name: title }).locator('[data-publishing-date]')).toHaveText(
+    await expect(page.getByRole('row', { name: title }).locator('[data-publishing-date]:visible')).toHaveText(
         /^Comes down \w{3} 15(, \d{4})?$/,
     );
     expect(errors).toEqual([]);

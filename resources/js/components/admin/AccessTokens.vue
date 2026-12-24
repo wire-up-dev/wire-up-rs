@@ -112,7 +112,7 @@ function revoke(): void {
             <Button variant="primary" icon="key" @click="modal('create-token').show()">Create a token</Button>
         </div>
 
-        <Modal name="create-token" class="w-full md:max-w-md">
+        <Modal label="Create a token" name="create-token" class="w-full md:max-w-md">
             <form class="space-y-6" @submit.prevent="create">
                 <Heading size="lg">Create a token</Heading>
 
@@ -161,7 +161,13 @@ function revoke(): void {
             </form>
         </Modal>
 
-        <Modal name="token-created" class="w-full md:max-w-lg" :dismissible="false" :closable="false">
+        <Modal
+            label="Copy your token"
+            name="token-created"
+            class="w-full md:max-w-lg"
+            :dismissible="false"
+            :closable="false"
+        >
             <div class="space-y-6">
                 <div>
                     <Heading size="lg">Copy your token</Heading>
@@ -180,7 +186,7 @@ function revoke(): void {
             </div>
         </Modal>
 
-        <Modal name="revoke-token">
+        <Modal label="Revoke this token?" name="revoke-token">
             <form class="space-y-6" @submit.prevent="revoke">
                 <div>
                     <Heading size="lg">Revoke this token?</Heading>

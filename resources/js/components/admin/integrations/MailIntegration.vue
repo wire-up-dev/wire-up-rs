@@ -99,7 +99,7 @@ function disconnect(): void {
         </template>
     </IntegrationCard>
 
-    <Modal v-model:open="open" class="w-full md:max-w-lg">
+    <Modal label="Connect email (SMTP)" v-model:open="open" class="w-full md:max-w-lg">
         <form class="space-y-6" @submit.prevent="save">
             <div>
                 <Heading size="lg">Connect email (SMTP)</Heading>

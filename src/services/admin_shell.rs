@@ -178,7 +178,7 @@ pub async fn navigation(user: &User, photo_url: Option<String>) -> laravel::Resu
         if access.can(&format!("records.{}.view", record_type.key)) {
             items.push(json!({
                 "label": record_type.display_name().await?,
-                "icon": record_type.icon,
+                "icon": record_type.shown_icon(),
                 "href": format!("/admin/records/{}", record_type.key),
                 "badge": null,
             }));

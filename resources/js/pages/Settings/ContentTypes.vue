@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { router, useForm } from '@inertiajs/vue3';
 import { VueDraggable } from 'vue-draggable-plus';
-import { computed, ref } from 'vue';
+import { computed, reactive, ref } from 'vue';
 import EmptyState from '@/components/admin/EmptyState.vue';
+import SaveBar from '@/components/admin/SaveBar.vue';
 import SettingsTabs from '@/components/admin/SettingsTabs.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { warnWhenDirty } from '@/lib/dirty';
@@ -46,7 +47,6 @@ interface FieldDraft {
     record_type: string;
     multiple: boolean;
     placement: string;
-    open: boolean;
 }
 
 interface TypeDraft {
@@ -67,7 +67,6 @@ interface TypeDraft {
     record_count: number;
     feed_url: string | null;
     linked_from: string[];
-    open: boolean;
 }
 
 type StoredField = Omit<FieldDraft, '_key' | 'open'>;
@@ -108,15 +107,28 @@ const props = defineProps<{
 let sequence = 0;
 const nextKey = (): string => String(sequence++);
 
-const draftField = (field: StoredField, open = false): FieldDraft => ({ ...field, _key: nextKey(), open });
+const opened = reactive(new Set<string>());
 
-const draftType = (type: StoredType, open = false): TypeDraft => ({
+function toggle(key: string): void {
+    if (!opened.delete(key)) {
+        opened.add(key);
+    }
+}
+
+const draftField = (field: StoredField): FieldDraft => ({ ...field, _key: nextKey() });
+
+const draftType = (type: StoredType): TypeDraft => ({
     ...type,
     translations: Array.isArray(type.translations) ? {} : { ...type.translations },
     fields: type.fields.map((field) => draftField(field)),
     _key: nextKey(),
-    open,
 });
+
+function addType(type: StoredType): void {
+    const draft = draftType(type);
+    form.types.push(draft);
+    opened.add(draft._key);
+}
 
 const form = useForm({ types: props.types.map((type) => draftType(type)) });
 
@@ -155,24 +167,19 @@ function blankType(): StoredType {
 }
 
 function addPreset(preset: Preset): void {
-    form.types.push(
-        draftType(
-            {
-                ...blankType(),
-                key: preset.key,
-                name: preset.name,
-                slug_prefix: preset.slug_prefix,
-                icon: preset.icon,
-                sellable: preset.sellable,
-                fields: preset.fields,
-            },
-            true,
-        ),
-    );
+    addType({
+        ...blankType(),
+        key: preset.key,
+        name: preset.name,
+        slug_prefix: preset.slug_prefix,
+        icon: preset.icon,
+        sellable: preset.sellable,
+        fields: preset.fields,
+    });
 }
 
 function addCustom(): void {
-    form.types.push(draftType(blankType(), true));
+    addType(blankType());
 }
 
 function appendMissing(type: TypeDraft, additions: StoredField[]): void {
@@ -224,8 +231,9 @@ function uniqueFieldKey(type: TypeDraft): string {
 }
 
 function addField(type: TypeDraft, option: FieldTypeOption): void {
+    const _key = nextKey();
     type.fields.push({
-        _key: nextKey(),
+        _key,
         key: uniqueFieldKey(type),
         type: option.value,
         label: '',
@@ -241,8 +249,8 @@ function addField(type: TypeDraft, option: FieldTypeOption): void {
         record_type: '',
         multiple: false,
         placement: option.placement,
-        open: true,
     });
+    opened.add(_key);
 }
 
 function removeField(type: TypeDraft, field: FieldDraft): void {
@@ -306,13 +314,13 @@ function revealErrors(failed: Record<string, string>): void {
             continue;
         }
 
-        type.open = true;
+        opened.add(type._key);
 
         if (section === 'fields') {
             const field = type.fields[Number(fieldPosition)];
 
             if (field) {
-                field.open = true;
+                opened.add(field._key);
             }
         }
     }
@@ -321,23 +329,18 @@ function revealErrors(failed: Record<string, string>): void {
 function update(): void {
     form.transform((data) => ({
         types: data.types.map(
-            ({
-                _key: _unusedKey,
-                open: _open,
-                record_count: _count,
-                feed_url: _feed,
-                linked_from: _linked,
-                fields,
-                ...type
-            }) => ({
+            ({ _key: _unusedKey, record_count: _count, feed_url: _feed, linked_from: _linked, fields, ...type }) => ({
                 ...type,
-                fields: fields.map(({ _key: _fieldKey, open: _fieldOpen, ...field }) => field),
+                fields: fields.map(({ _key: _fieldKey, ...field }) => field),
             }),
         ),
     })).put('/admin/settings/content-types', {
         preserveScroll: true,
         onSuccess: () => {
+            const wasOpen = form.types.map((type) => opened.has(type._key));
+            opened.clear();
             form.types = props.types.map((type) => draftType(type));
+            form.types.forEach((type, position) => wasOpen[position] && opened.add(type._key));
             form.defaults();
         },
         onError: revealErrors,
@@ -404,11 +407,7 @@ const recordsInUse = (count: number): string =>
                                         :name="(type.icon || 'rectangle-stack') as IconName"
                                         class="size-4 shrink-0 text-zinc-400"
                                     />
-                                    <button
-                                        type="button"
-                                        class="min-w-0 flex-1 text-left"
-                                        @click="type.open = !type.open"
-                                    >
+                                    <button type="button" class="min-w-0 flex-1 text-left" @click="toggle(type._key)">
                                         <Heading class="truncate text-sm!">{{ type.name || 'Untitled type' }}</Heading>
                                     </button>
                                     <Button
@@ -416,10 +415,11 @@ const recordsInUse = (count: number): string =>
                                         size="sm"
                                         variant="subtle"
                                         square
-                                        :icon="type.open ? 'chevron-up' : 'chevron-down'"
+                                        :icon="opened.has(type._key) ? 'chevron-up' : 'chevron-down'"
+                                        :aria-expanded="opened.has(type._key)"
                                         icon-variant="micro"
                                         tooltip="Toggle"
-                                        @click="type.open = !type.open"
+                                        @click="toggle(type._key)"
                                     />
                                     <Button
                                         type="button"
@@ -432,7 +432,7 @@ const recordsInUse = (count: number): string =>
                                     />
                                 </div>
 
-                                <div v-if="type.open" class="grid gap-6 p-4">
+                                <div v-if="opened.has(type._key)" class="grid gap-6 p-4">
                                     <div class="grid items-start gap-4 sm:grid-cols-2">
                                         <Input
                                             v-model="type.name"
@@ -560,7 +560,7 @@ const recordsInUse = (count: number): string =>
                                                     <button
                                                         type="button"
                                                         class="min-w-0 flex-1 text-left"
-                                                        @click="field.open = !field.open"
+                                                        @click="toggle(field._key)"
                                                     >
                                                         <Heading class="truncate text-sm!">{{
                                                             field.label || 'New field'
@@ -585,10 +585,11 @@ const recordsInUse = (count: number): string =>
                                                         size="sm"
                                                         variant="subtle"
                                                         square
-                                                        :icon="field.open ? 'chevron-up' : 'chevron-down'"
+                                                        :icon="opened.has(field._key) ? 'chevron-up' : 'chevron-down'"
+                                                        :aria-expanded="opened.has(field._key)"
                                                         icon-variant="micro"
                                                         tooltip="Toggle"
-                                                        @click="field.open = !field.open"
+                                                        @click="toggle(field._key)"
                                                     />
                                                     <Button
                                                         type="button"
@@ -602,7 +603,7 @@ const recordsInUse = (count: number): string =>
                                                 </div>
 
                                                 <div
-                                                    v-if="field.open"
+                                                    v-if="opened.has(field._key)"
                                                     class="grid items-start gap-3 p-4 sm:grid-cols-2"
                                                 >
                                                     <Input
@@ -730,9 +731,7 @@ const recordsInUse = (count: number): string =>
                         </div>
                     </div>
 
-                    <div v-if="can_edit">
-                        <Button type="submit" variant="primary" icon="check" :loading="form.processing">Update</Button>
-                    </div>
+                    <SaveBar v-if="can_edit" sticky :loading="form.processing" />
                 </form>
             </div>
         </div>

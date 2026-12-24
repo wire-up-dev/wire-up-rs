@@ -208,6 +208,7 @@ async fn editors_save_content_types_with_friendly_errors(app: Application) {
         .collect();
     assert_eq!(keys, ["sku", "current_price", "billing", "shippable"]);
     assert_eq!(saved[1].field_list()[0]["label"], json!({ "en": "SKU" }));
+    assert_eq!(saved[1].field_list()[1]["label"], json!({ "en": "Price" }));
     assert_eq!(
         record_types::name_translations(saved[1].id).await.unwrap().get("fr"),
         Some(&"Produits".to_owned())

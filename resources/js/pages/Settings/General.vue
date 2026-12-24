@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { router, useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
+import SaveBar from '@/components/admin/SaveBar.vue';
 import SettingsTabs from '@/components/admin/SettingsTabs.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { warnWhenDirty } from '@/lib/dirty';
@@ -155,9 +156,7 @@ function clearPageCache(): void {
                     >
                 </div>
 
-                <div v-if="can_edit">
-                    <Button type="submit" variant="primary" icon="check" :loading="form.processing">Update</Button>
-                </div>
+                <SaveBar v-if="can_edit" sticky :loading="form.processing" />
             </div>
         </form>
     </AdminLayout>

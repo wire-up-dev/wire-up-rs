@@ -225,7 +225,9 @@ function impersonate(): void {
                     </Accordion>
 
                     <div class="grid grid-cols-2 gap-4">
-                        <Button type="submit" variant="primary" icon="check" :loading="form.processing">Update</Button>
+                        <Button type="submit" variant="primary" icon="check" :loading="form.processing" data-save
+                            >Save</Button
+                        >
                         <Button href="/admin/users" variant="filled" icon="arrow-left">Back</Button>
                     </div>
 

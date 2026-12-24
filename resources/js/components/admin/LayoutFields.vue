@@ -17,6 +17,7 @@ import {
     Switch,
     Textarea,
 } from '@/components/ui';
+import EditorSection from '@/components/admin/EditorSection.vue';
 import MediaSelector from '@/components/admin/MediaSelector.vue';
 import type { MediaValue } from '@/lib/media';
 import { computed } from 'vue';
@@ -55,69 +56,67 @@ const structuredDataModal = `${props.name}-structured-data`;
 </script>
 
 <template>
-    <fieldset class="grid gap-2 pb-6">
-        <Heading :level="2">Layout</Heading>
-        <Description>{{ description ?? 'Optional design overrides for this page.' }}</Description>
-
-        <div class="mt-4 flex flex-col gap-6">
-            <div class="grid gap-4 md:grid-cols-2">
-                <Switch v-model="layout.hideHeader" label="Hide site header" align="left" />
-                <Switch v-model="layout.hideFooter" label="Hide site footer" align="left" />
-            </div>
-
-            <MediaSelector
-                v-model="background"
-                label="Background image"
-                :types="['image']"
-                :error="errors['layout.backgroundImage']"
-            />
-
-            <div class="grid gap-4 md:grid-cols-2">
-                <ColorPicker
-                    v-model="layout.backgroundColor"
-                    clearable
-                    label="Background color"
-                    placeholder="Theme"
-                    :error="errors['layout.backgroundColor']"
-                />
-                <div class="flex md:h-full md:items-center md:pt-5">
-                    <Switch v-model="layout.backgroundFixed" label="Fixed background" align="left" />
-                </div>
-            </div>
-
-            <Separator variant="subtle" />
-
-            <Field>
-                <Label>Menus to show</Label>
-                <Pillbox
-                    v-model="layout.sidebar.menus"
-                    variant="combobox"
-                    placeholder="Select menus…"
-                    empty="No menus yet."
-                >
-                    <PillboxOption v-for="menu in menus" :key="menu.key" :value="menu.key">{{
-                        menu.label
-                    }}</PillboxOption>
-                </Pillbox>
-                <Description>
-                    Create and edit menus in <Link href="/admin/settings/menus">Settings → Menus</Link>.
-                </Description>
-            </Field>
-
-            <div class="flex flex-wrap gap-2">
-                <ModalTrigger :name="cssModal">
-                    <Button type="button" icon="code-bracket" variant="filled">{{
-                        layout.customCss ? 'Edit custom CSS' : 'Add custom CSS'
-                    }}</Button>
-                </ModalTrigger>
-                <ModalTrigger v-if="developer" :name="structuredDataModal">
-                    <Button type="button" icon="code-bracket-square" variant="filled">{{
-                        layout.structuredData ? 'Edit structured data' : 'Add structured data'
-                    }}</Button>
-                </ModalTrigger>
-            </div>
-            <FieldError :message="errors['layout.customCss'] ?? errors['layout.structuredData']" />
+    <EditorSection
+        heading="Layout"
+        :description="description ?? 'Optional design overrides for this page.'"
+        :fields="['layout']"
+        :errors="errors"
+    >
+        <div class="grid gap-4 md:grid-cols-2">
+            <Switch v-model="layout.hideHeader" label="Hide site header" align="left" />
+            <Switch v-model="layout.hideFooter" label="Hide site footer" align="left" />
         </div>
+
+        <MediaSelector
+            v-model="background"
+            label="Background image"
+            :types="['image']"
+            :error="errors['layout.backgroundImage']"
+        />
+
+        <div class="grid gap-4 md:grid-cols-2">
+            <ColorPicker
+                v-model="layout.backgroundColor"
+                clearable
+                label="Background color"
+                placeholder="Theme"
+                :error="errors['layout.backgroundColor']"
+            />
+            <div class="flex md:h-full md:items-center md:pt-5">
+                <Switch v-model="layout.backgroundFixed" label="Fixed background" align="left" />
+            </div>
+        </div>
+
+        <Separator variant="subtle" />
+
+        <Field>
+            <Label>Menus to show</Label>
+            <Pillbox
+                v-model="layout.sidebar.menus"
+                variant="combobox"
+                placeholder="Select menus…"
+                empty="No menus yet."
+            >
+                <PillboxOption v-for="menu in menus" :key="menu.key" :value="menu.key">{{ menu.label }}</PillboxOption>
+            </Pillbox>
+            <Description>
+                Create and edit menus in <Link href="/admin/settings/menus">Settings → Menus</Link>.
+            </Description>
+        </Field>
+
+        <div class="flex flex-wrap gap-2">
+            <ModalTrigger :name="cssModal">
+                <Button type="button" icon="code-bracket" variant="filled">{{
+                    layout.customCss ? 'Edit custom CSS' : 'Add custom CSS'
+                }}</Button>
+            </ModalTrigger>
+            <ModalTrigger v-if="developer" :name="structuredDataModal">
+                <Button type="button" icon="code-bracket-square" variant="filled">{{
+                    layout.structuredData ? 'Edit structured data' : 'Add structured data'
+                }}</Button>
+            </ModalTrigger>
+        </div>
+        <FieldError :message="errors['layout.customCss'] ?? errors['layout.structuredData']" />
 
         <Modal
             :name="cssModal"
@@ -163,5 +162,5 @@ const structuredDataModal = `${props.name}-structured-data`;
                 </div>
             </div>
         </Modal>
-    </fieldset>
+    </EditorSection>
 </template>

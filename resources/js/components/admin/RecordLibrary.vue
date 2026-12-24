@@ -156,7 +156,12 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <Modal v-model:open="open" :closable="false" class="w-[calc(100vw-2rem)] max-w-3xl sm:w-[calc(100vw-4rem)]">
+    <Modal
+        :label="heading"
+        v-model:open="open"
+        :closable="false"
+        class="w-[calc(100vw-2rem)] max-w-3xl sm:w-[calc(100vw-4rem)]"
+    >
         <div class="flex flex-col gap-6">
             <div class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
                 <Heading size="lg">{{ heading }}</Heading>

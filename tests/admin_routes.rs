@@ -160,6 +160,7 @@ const ROUTES: &[AdminRoute] = &[
     get("/admin/orders/export", Some("orders.view")),
     get("/admin/orders/{order}", Some("orders.view")),
     write("POST", "/admin/orders/{order}/fulfil", Some("orders.edit")),
+    write("POST", "/admin/orders/{order}/unfulfil", Some("orders.edit")),
     write("POST", "/admin/orders/{order}/cancel", Some("orders.edit")),
     write("POST", "/admin/orders/{order}/refund", Some("orders.edit")),
     get("/admin/inbox", Some("inbox.view")),

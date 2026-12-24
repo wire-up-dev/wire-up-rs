@@ -9,8 +9,9 @@ import {
     ComboboxTrigger,
     ComboboxViewport,
 } from 'reka-ui';
-import { computed, provide, reactive, useId } from 'vue';
+import { computed, provide, reactive } from 'vue';
 import { cn } from '@/lib/cn';
+import { useField } from '@/lib/field';
 import Description from './Description.vue';
 import Field from './Field.vue';
 import FieldError from './FieldError.vue';
@@ -50,7 +51,7 @@ const props = withDefaults(
 
 const model = defineModel<SelectValue | SelectValue[] | null>();
 
-const id = useId();
+const { id, errorId, invalid, describedBy } = useField(() => props.error);
 
 const labels = reactive(new Map<SelectValue, string>());
 
@@ -78,13 +79,13 @@ function clear() {
     model.value = props.multiple ? [] : null;
 }
 
-const sizes = { base: 'h-10 text-base sm:text-sm', sm: 'h-8 text-sm' };
+const sizes = { base: 'h-10 text-base sm:text-sm', sm: 'h-8 text-base sm:text-sm' };
 
 const control = computed(() =>
     cn(
         'w-full rounded-lg border border-zinc-200 border-b-zinc-300/80 bg-white pl-3 text-zinc-700 shadow-xs dark:border-white/10 dark:bg-white/10 dark:text-zinc-300',
         'disabled:opacity-75 disabled:shadow-none',
-        props.error && 'border-red-500 dark:border-red-500',
+        invalid.value && 'border-red-500 dark:border-red-500',
         sizes[props.size],
     ),
 );
@@ -102,7 +103,8 @@ const control = computed(() =>
                 v-model="model"
                 :disabled="disabled"
                 :required="required"
-                :aria-invalid="error ? 'true' : undefined"
+                :aria-invalid="invalid ? 'true' : undefined"
+                :aria-describedby="describedBy"
                 :class="cn(control, 'appearance-none pr-10')"
             >
                 <option v-if="placeholder" value="" disabled>{{ placeholder }}</option>
@@ -137,7 +139,8 @@ const control = computed(() =>
                 <ComboboxTrigger
                     v-bind="$attrs"
                     :id="id"
-                    :aria-invalid="error ? 'true' : undefined"
+                    :aria-invalid="invalid ? 'true' : undefined"
+                    :aria-describedby="describedBy"
                     :class="
                         cn(
                             control,
@@ -147,7 +150,7 @@ const control = computed(() =>
                     "
                 >
                     <span v-if="selected.length" class="flex-1 truncate">{{ display }}</span>
-                    <span v-else class="flex-1 truncate text-zinc-400 dark:text-zinc-500">{{ placeholder }}</span>
+                    <span v-else class="flex-1 truncate text-zinc-500 dark:text-white/60">{{ placeholder }}</span>
                 </ComboboxTrigger>
             </ComboboxAnchor>
             <Icon
@@ -186,7 +189,7 @@ const control = computed(() =>
                         <ComboboxInput
                             :display-value="() => ''"
                             :placeholder="searchPlaceholder"
-                            class="h-9 w-full bg-transparent text-sm text-zinc-800 placeholder:text-zinc-400 focus:outline-hidden dark:text-white"
+                            class="h-9 w-full bg-transparent text-base sm:text-sm text-zinc-800 placeholder:text-zinc-500 dark:placeholder:text-white/60 focus:outline-hidden dark:text-white"
                         />
                     </div>
                     <ComboboxViewport class="max-h-64 overflow-y-auto p-1">
@@ -199,6 +202,6 @@ const control = computed(() =>
             </ComboboxPortal>
         </ComboboxRoot>
 
-        <FieldError :message="error" />
+        <FieldError :id="errorId" :message="error" />
     </Field>
 </template>

@@ -99,7 +99,7 @@ const rowClasses =
         </HoverCardRoot>
     </template>
     <div v-else :class="cn('flex flex-col group-data-[collapsed]/sidebar:lg:hidden', props.class)">
-        <div class="truncate px-3 py-2 text-sm leading-none font-medium text-zinc-400">{{ heading }}</div>
+        <div class="truncate px-3 py-2 text-sm leading-none font-medium text-zinc-500">{{ heading }}</div>
         <div class="flex min-w-0 flex-col">
             <slot />
         </div>

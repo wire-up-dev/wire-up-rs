@@ -30,7 +30,7 @@ async function saveDraft(page: Page): Promise<void> {
 test('a draft of a live page is saved, shared, discarded and published', async ({ page, browser }) => {
     const errors = collectErrors(page);
     const editor = await createPage(page, uniqueTitle('Drafted'));
-    await expect(page.getByRole('button', { name: 'Save draft', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Publish', exact: true })).toBeVisible();
 
     await addBlock(page, 'Rich Text');
     await body(page).fill('Live words');
@@ -67,7 +67,7 @@ test('a draft of a live page is saved, shared, discarded and published', async (
         .filter({ hasText: /^Published$/ })
         .click();
     await page.locator('[role="option"]:visible').filter({ hasText: 'Draft' }).click();
-    await expect(page.getByRole('button', { name: 'Update', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Save draft', exact: true })).toHaveCount(0);
     await page.reload();
     await openBlock(page);

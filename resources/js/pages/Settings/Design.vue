@@ -2,6 +2,7 @@
 import { useForm } from '@inertiajs/vue3';
 import { computed, onBeforeUnmount, ref, watchEffect } from 'vue';
 import MediaSelector from '@/components/admin/MediaSelector.vue';
+import SaveBar from '@/components/admin/SaveBar.vue';
 import SettingsTabs from '@/components/admin/SettingsTabs.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { warnWhenDirty } from '@/lib/dirty';
@@ -313,7 +314,7 @@ function update(): void {
 
         <form class="grid items-start gap-10 md:grid-cols-5" @submit.prevent="update">
             <div class="order-2 md:sticky md:top-4 md:col-span-2">
-                <Text class="mb-6">Design the look of your public site — colours, fonts, and shape.</Text>
+                <Text class="mb-6">Design the look of your public site — colors, fonts, and shape.</Text>
                 <div v-if="form.theme_dark" class="mb-2 flex items-center justify-end gap-1">
                     <Button
                         type="button"
@@ -409,9 +410,9 @@ function update(): void {
                     <div class="pb-6" :style="{ background: c.background ?? '', color: c.text ?? '' }">
                         <div class="mb-6 px-4 py-6" :style="{ background: c.hero_bg ?? '', color: c.hero_text ?? '' }">
                             <div class="space-y-3 text-center">
-                                <h1 class="font-bold" :style="{ fontFamily: headingFont, fontSize: headingSize }">
+                                <p class="font-bold" :style="{ fontFamily: headingFont, fontSize: headingSize }">
                                     Build something great
-                                </h1>
+                                </p>
                                 <p
                                     class="mx-auto max-w-xs opacity-90"
                                     :style="{ fontFamily: bodyFont, fontSize: bodySize }"
@@ -632,7 +633,7 @@ function update(): void {
                                 v-model="form.colors[slot.key]"
                                 :label="slot.label"
                                 :clearable="slot.optional"
-                                :placeholder="slot.optional ? 'Text colour' : undefined"
+                                :placeholder="slot.optional ? 'Text color' : undefined"
                                 :error="errorFor(`colors.${slot.key}`)"
                             />
                         </div>
@@ -656,7 +657,7 @@ function update(): void {
                                 v-model="form.colors_dark[slot.key]"
                                 :label="slot.label"
                                 :clearable="slot.optional"
-                                :placeholder="slot.optional ? 'Text colour' : undefined"
+                                :placeholder="slot.optional ? 'Text color' : undefined"
                                 :error="errorFor(`colors_dark.${slot.key}`)"
                             />
                         </div>
@@ -1058,9 +1059,7 @@ function update(): void {
                     </div>
                 </Modal>
 
-                <div v-if="can_edit">
-                    <Button type="submit" variant="primary" icon="check" :loading="form.processing">Update</Button>
-                </div>
+                <SaveBar v-if="can_edit" sticky :loading="form.processing" />
             </div>
         </form>
     </AdminLayout>

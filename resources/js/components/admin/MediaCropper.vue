@@ -263,7 +263,7 @@ function apply(): void {
 </script>
 
 <template>
-    <Modal v-model:open="open" class="w-[calc(100vw-2rem)] max-w-5xl sm:w-[calc(100vw-4rem)]">
+    <Modal label="Edit image crop" v-model:open="open" class="w-[calc(100vw-2rem)] max-w-5xl sm:w-[calc(100vw-4rem)]">
         <div class="flex max-h-[85vh] flex-col gap-4">
             <Heading size="lg">Edit image crop</Heading>
 

@@ -28,6 +28,18 @@ function typing(target: EventTarget | null): boolean {
     return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
 }
 
+function save(): void {
+    const button = document.querySelector<HTMLButtonElement>('main [data-save]:not(:disabled)');
+    const active = document.activeElement;
+
+    if (active instanceof HTMLInputElement) {
+        active.blur();
+        active.focus();
+    }
+
+    button?.click();
+}
+
 export function useShortcuts(admin: Ref<AdminShell | null | undefined>) {
     const shortcuts = computed<Shortcut[]>(() => {
         const hrefs = new Set((admin.value?.items ?? []).map((item) => item.href));
@@ -42,7 +54,19 @@ export function useShortcuts(admin: Ref<AdminShell | null | undefined>) {
             list.push({ keys: ['g', 's'], label: 'Go to Settings', run: () => router.visit(settings.href) });
         }
 
+        (admin.value?.items ?? [])
+            .filter((item) => item.href?.startsWith('/admin/records/'))
+            .slice(0, 9)
+            .forEach((item, index) =>
+                list.push({
+                    keys: ['g', String(index + 1)],
+                    label: `Go to ${item.label}`,
+                    run: () => router.visit(item.href!),
+                }),
+            );
+
         return [
+            { keys: ['⌘S'], label: 'Save', run: save },
             ...list,
             { keys: ['g', 'm'], label: 'Open the media library', run: openMediaGallery },
             { keys: ['/'], label: 'Search', run: () => modal('admin-search').show() },
@@ -63,6 +87,16 @@ export function useShortcuts(admin: Ref<AdminShell | null | undefined>) {
     let timer: ReturnType<typeof setTimeout> | undefined;
 
     function onKeydown(event: KeyboardEvent) {
+        if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 's') {
+            event.preventDefault();
+
+            if (!event.repeat && !document.querySelector('[role="dialog"]')) {
+                save();
+            }
+
+            return;
+        }
+
         if (
             event.metaKey ||
             event.ctrlKey ||

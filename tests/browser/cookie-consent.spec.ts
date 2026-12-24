@@ -29,7 +29,7 @@ test.describe.serial('cookie consent', () => {
         await saveSettings(
             page,
             '/admin/settings/custom-code',
-            customCode.getByRole('button', { name: 'Update', exact: true }),
+            customCode.getByRole('button', { name: 'Save', exact: true }),
         );
 
         await page.goto('/admin/settings/cookie-consent');

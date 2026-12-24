@@ -1,19 +1,22 @@
 use laravel::auth::Auth;
+use laravel::axum::extract::Query;
 use laravel::inertia::{self, Page, props};
 use serde_json::{Value, json};
 
 use crate::localization::t;
 use crate::models::User;
 
-const CATEGORIES: [(&str, &str, &str); 5] = [
+const CATEGORIES: [(&str, &str, &str); 7] = [
     ("getting-started", "Getting Started", "rocket-launch"),
     ("content", "Content", "document-text"),
+    ("messages", "Inbox & Email", "inbox"),
+    ("shop", "Shop & Bookings", "shopping-bag"),
     ("design", "Design", "swatch"),
     ("users", "Users & Roles", "user-group"),
     ("settings", "Settings", "cog-6-tooth"),
 ];
 
-const FAQS: [(&str, &str, &str); 18] = [
+const FAQS: [(&str, &str, &str); 25] = [
     (
         "getting-started",
         "Where do I start after setting up my site?",
@@ -32,7 +35,7 @@ const FAQS: [(&str, &str, &str); 18] = [
     (
         "content",
         "How do I publish or unpublish a page?",
-        "Open the page from Pages, then use the status control in the editor. Unpublished pages stay hidden from visitors but remain fully editable and previewable by your team.",
+        "Open the page from Pages and click Publish. To take a page down, change its Status to Draft and click Save. Unpublished pages stay hidden from visitors but remain fully editable and previewable by your team.",
     ),
     (
         "content",
@@ -46,7 +49,7 @@ const FAQS: [(&str, &str, &str); 18] = [
     ),
     (
         "content",
-        "How do I organise content with categories?",
+        "How do I organize content with categories?",
         "Use Categories in the sidebar to create and manage taxonomies, then assign them to records while editing. Categories help group and filter related content on the front end.",
     ),
     (
@@ -55,9 +58,39 @@ const FAQS: [(&str, &str, &str); 18] = [
         "Everything you upload is stored in the Media library, opened from the sidebar. You can reuse any item across pages, records, and settings, so there is no need to upload the same file twice.",
     ),
     (
+        "messages",
+        "Where do contact form messages go?",
+        "Every message is saved in the Inbox. Open one to read it, reply from your own email app, or delete it. Messages are also emailed to your site’s contact email, or to the addresses set in the Contact Form block.",
+    ),
+    (
+        "messages",
+        "How do I set up email?",
+        "Go to Settings → Integrations and connect an email provider. Until you do, invitations, password resets and notifications are not sent.",
+    ),
+    (
+        "shop",
+        "How do I handle an order?",
+        "Open it from Orders. Paid orders have a Mark as fulfilled button to click once you have sent the items. If you clicked it by mistake, use Mark as not fulfilled.",
+    ),
+    (
+        "shop",
+        "How do I refund an order?",
+        "Open the order and click Refund. You can refund part of the amount, and choose whether the items go back in stock. The money goes back to the customer through Stripe.",
+    ),
+    (
+        "shop",
+        "How do I start selling products?",
+        "Connect Stripe under Settings → Integrations. Then open Settings → Content Types and turn on Sell these records for the type that holds your products. Shipping and tax are under Settings → Integrations → Shop.",
+    ),
+    (
+        "shop",
+        "How do I take bookings?",
+        "In Settings → Content Types, turn on Take bookings for the type that holds your services. Set your weekly hours under Settings → Availability, then add the Booking block to a page. New bookings show up under Bookings.",
+    ),
+    (
         "design",
-        "How do I change my site colours and fonts?",
-        "Go to Settings → Design. Theme tokens for colours, typography, and spacing apply across the whole front end, so a change there updates every page consistently.",
+        "How do I change my site colors and fonts?",
+        "Go to Settings → Design. Theme tokens for colors, typography, and spacing apply across the whole front end, so a change there updates every page consistently.",
     ),
     (
         "design",
@@ -101,12 +134,23 @@ const FAQS: [(&str, &str, &str); 18] = [
     ),
     (
         "settings",
+        "How do I restore a backup?",
+        "Settings → Backups lists every backup, and you can download any of them. Restoring replaces the whole site, so it is done on the server with the command shown on that page. Ask your developer if you don’t have access to the server.",
+    ),
+    (
+        "settings",
         "Where do I update my own name, email, or password?",
         "Open the account menu at the top right and choose Account. From there you can edit your profile, and change your password under Account → Password.",
     ),
 ];
 
-pub async fn show(auth: Auth<User>) -> laravel::Result<Page> {
+#[derive(serde::Deserialize)]
+pub struct HelpFilters {
+    #[serde(default)]
+    topic: String,
+}
+
+pub async fn show(auth: Auth<User>, Query(filters): Query<HelpFilters>) -> laravel::Result<Page> {
     auth.user().await?.ok_or_else(|| laravel::abort(403))?;
 
     let mut categories: Vec<Value> = Vec::with_capacity(CATEGORIES.len());
@@ -119,8 +163,14 @@ pub async fn show(auth: Auth<User>) -> laravel::Result<Page> {
         faqs.push(json!({ "category": category, "question": t(question).await, "answer": t(answer).await }));
     }
 
+    let topic = CATEGORIES
+        .iter()
+        .map(|(key, _, _)| *key)
+        .find(|key| *key == filters.topic)
+        .unwrap_or("all");
+
     Ok(inertia::render(
         "Help",
-        props! { categories => categories, faqs => faqs },
+        props! { categories => categories, faqs => faqs, topic => topic },
     ))
 }

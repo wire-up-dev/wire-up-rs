@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { router, useForm } from '@inertiajs/vue3';
+import SaveBar from '@/components/admin/SaveBar.vue';
 import SettingsTabs from '@/components/admin/SettingsTabs.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { warnWhenDirty } from '@/lib/dirty';
@@ -94,10 +95,9 @@ function sendTest(): void {
                 <FieldError :message="form.errors.error_report_slack_webhook_url" />
             </div>
 
-            <div class="flex items-center gap-2">
-                <Button type="submit" variant="primary" icon="check" :loading="form.processing">Update</Button>
+            <SaveBar :loading="form.processing">
                 <Button type="button" @click="sendTest">Send a test report</Button>
-            </div>
+            </SaveBar>
         </form>
     </AdminLayout>
 </template>

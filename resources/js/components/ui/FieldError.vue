@@ -7,6 +7,7 @@ const props = defineProps<{ message?: string; class?: string }>();
 <template>
     <div
         v-if="message || $slots.default"
+        data-field-error
         :class="cn('text-sm font-medium text-red-500 dark:text-red-400', props.class)"
     >
         <slot>{{ message }}</slot>

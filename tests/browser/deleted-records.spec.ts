@@ -18,9 +18,9 @@ test('a deleted record can be restored from its list', async ({ page }) => {
     const row = page.getByRole('row').filter({ hasText: title });
     await row.getByRole('button').last().click();
     await page.getByRole('menuitem', { name: 'Delete' }).click();
-    const confirm = page.getByRole('dialog', { name: 'Confirm delete' });
+    const confirm = page.getByRole('dialog', { name: /^Delete / });
     await expect(confirm.getByText('You can restore it for 30 days.')).toBeVisible();
-    await confirm.getByRole('button', { name: 'Yes, Delete it!' }).click();
+    await confirm.getByRole('button', { name: /^Delete / }).click();
     await expect(row).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Filter' }).click();

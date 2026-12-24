@@ -12,8 +12,8 @@ async fn any_staff_member_can_read_the_help_topics(app: Application) {
 
     let categories = props["categories"].as_array().unwrap();
     let faqs = props["faqs"].as_array().unwrap();
-    assert_eq!(categories.len(), 5);
-    assert_eq!(faqs.len(), 18);
+    assert_eq!(categories.len(), 7);
+    assert_eq!(faqs.len(), 25);
     assert!(
         faqs.iter()
             .all(|faq| { categories.iter().any(|category| category["key"] == faq["category"]) })
@@ -22,6 +22,14 @@ async fn any_staff_member_can_read_the_help_topics(app: Application) {
         faqs.iter()
             .any(|faq| faq["question"] == "How do I keep Wire Up up to date?")
     );
+
+    for (query, topic) in [("shop", "shop"), ("nothing", "all")] {
+        app.get(format!("/admin/help?topic={query}"))
+            .acting_as(&editor)
+            .await
+            .assert_inertia()
+            .equals("topic", topic);
+    }
 
     app.get("/admin/help").await.assert_redirect_to("/login");
 }

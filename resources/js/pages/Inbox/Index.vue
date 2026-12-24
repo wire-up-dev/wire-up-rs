@@ -4,6 +4,7 @@ import { router } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import BulkBar from '@/components/admin/BulkBar.vue';
 import EmptyState from '@/components/admin/EmptyState.vue';
+import RowDetails from '@/components/admin/RowDetails.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { modal } from '@/lib/modals';
 import { useSelection } from '@/lib/selection';
@@ -65,6 +66,11 @@ function params(changes: Partial<Filters> = {}): Record<string, string> {
     const query: Record<string, string> = { ...props.filters, q: search.value, status: status.value, ...changes };
 
     return Object.fromEntries(Object.entries(query).filter(([, value]) => value !== ''));
+}
+
+function clearAll(): void {
+    search.value = '';
+    status.value = '';
 }
 
 function visit(changes: Partial<Filters> = {}): void {
@@ -183,13 +189,14 @@ function destroy(): void {
                 </template>
             </BulkBar>
 
-            <Table :paginate="submissions" scroll class="md:[&_table]:table-fixed">
+            <Table :paginate="submissions" scroll>
                 <TableColumns>
                     <TableColumn class="w-11 ps-3!">
                         <Checkbox v-model="all" :indeterminate="some" aria-label="Select all" />
                     </TableColumn>
                     <TableColumn class="w-6" />
                     <TableColumn
+                        class="w-full md:w-1/2 md:min-w-40"
                         sortable
                         :sorted="filters.sort === 'name'"
                         :direction="filters.direction"
@@ -197,15 +204,16 @@ function destroy(): void {
                         >Name</TableColumn
                     >
                     <TableColumn
+                        class="w-1/2 min-w-48 max-md:hidden"
                         sortable
                         :sorted="filters.sort === 'email'"
                         :direction="filters.direction"
                         @sort="sortBy('email')"
                         >Email</TableColumn
                     >
-                    <TableColumn class="w-1/6">Form</TableColumn>
+                    <TableColumn class="max-md:hidden">Form</TableColumn>
                     <TableColumn
-                        class="w-1/6"
+                        class="whitespace-nowrap max-md:hidden"
                         sortable
                         :sorted="filters.sort === 'created_at'"
                         :direction="filters.direction"
@@ -231,23 +239,42 @@ function destroy(): void {
                         </TableCell>
                         <TableCell>
                             <Tooltip v-if="!row.read" content="Unread">
-                                <span class="bg-accent inline-block size-2.5 rounded-full" aria-label="Unread" />
+                                <span
+                                    class="inline-block size-2 rounded-full bg-sky-500"
+                                    role="img"
+                                    aria-label="Unread"
+                                />
                             </Tooltip>
                         </TableCell>
-                        <TableCell class="truncate">
-                            <a :href="`${base}/${row.id}`">
-                                <Text :variant="row.read ? 'default' : 'strong'" class="truncate hover:underline">{{
-                                    row.name ?? 'Unknown'
-                                }}</Text>
+                        <TableCell class="max-w-0">
+                            <a :href="`${base}/${row.id}`" class="block min-w-0">
+                                <Text
+                                    :variant="row.read ? 'default' : 'strong'"
+                                    :class="['truncate hover:underline', !row.read && 'font-medium']"
+                                    :title="row.name ?? undefined"
+                                    >{{ row.name ?? 'Unknown' }}</Text
+                                >
                             </a>
+                            <RowDetails>
+                                <span class="min-w-0 truncate">{{ row.email ?? row.form_name }}</span>
+                                <span>{{ row.created_at }}</span>
+                            </RowDetails>
                         </TableCell>
-                        <TableCell class="truncate">{{ row.email ?? '—' }}</TableCell>
-                        <TableCell class="truncate">{{ row.form_name ?? '—' }}</TableCell>
-                        <TableCell class="whitespace-nowrap">{{ row.created_at }}</TableCell>
+                        <TableCell class="max-w-0 truncate max-md:hidden" :title="row.email ?? undefined">{{
+                            row.email ?? '—'
+                        }}</TableCell>
+                        <TableCell class="whitespace-nowrap max-md:hidden">{{ row.form_name ?? '—' }}</TableCell>
+                        <TableCell class="whitespace-nowrap max-md:hidden">{{ row.created_at }}</TableCell>
                         <TableCell align="end">
                             <Dropdown align="end">
                                 <template #trigger>
-                                    <Button variant="ghost" size="sm" icon="ellipsis-horizontal" square />
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        icon="ellipsis-horizontal"
+                                        square
+                                        :aria-label="`Actions for ${row.name ?? 'Unknown'}`"
+                                    />
                                 </template>
                                 <Menu>
                                     <MenuItem icon="eye" :href="`${base}/${row.id}`">View</MenuItem>
@@ -272,7 +299,10 @@ function destroy(): void {
                 v-if="submissions.data.length === 0"
                 icon="inbox"
                 :heading="filtered ? 'Nothing matches' : 'No messages yet'"
-                :text="filtered ? 'Try another search or filter.' : 'Form submissions show up here.'"
+                :text="filtered ? undefined : 'Form submissions show up here.'"
+                help="messages"
+                :filtered="filtered"
+                @clear="clearAll"
             />
         </div>
 

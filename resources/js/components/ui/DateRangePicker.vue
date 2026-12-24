@@ -173,7 +173,9 @@ function heading(value: DateValue): string {
                     :class="disabled && 'text-zinc-500 dark:text-zinc-400'"
                     >{{ display }}</span
                 >
-                <span v-else class="flex-1 truncate text-start text-zinc-400">{{ placeholder }}</span>
+                <span v-else class="flex-1 truncate text-start text-zinc-500 dark:text-white/60">{{
+                    placeholder
+                }}</span>
                 <span
                     v-if="clearable && display && !disabled"
                     role="button"

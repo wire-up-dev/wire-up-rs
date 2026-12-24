@@ -6,6 +6,7 @@ import BulkBar from '@/components/admin/BulkBar.vue';
 import EmptyState from '@/components/admin/EmptyState.vue';
 import SettingsTabs from '@/components/admin/SettingsTabs.vue';
 import StatusBadge from '@/components/admin/StatusBadge.vue';
+import RowDetails from '@/components/admin/RowDetails.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { modal } from '@/lib/modals';
 import { useSelection } from '@/lib/selection';
@@ -89,6 +90,11 @@ function params(changes: Record<string, string | number> = {}): Record<string, s
     return Object.fromEntries(
         Object.entries(query).filter(([key, value]) => value !== '' && !(key === 'page' && value === 1)),
     );
+}
+
+function clearAll(): void {
+    search.value = '';
+    status.value = '';
 }
 
 function visit(changes: Record<string, string | number> = {}): void {
@@ -222,15 +228,15 @@ async function copyForAi(): Promise<void> {
                 <MenuItem icon="trash" variant="danger" @select="modal('bulk-delete').show()">Delete</MenuItem>
             </BulkBar>
 
-            <Table :paginate="errors" class="md:[&_table]:table-fixed">
+            <Table :paginate="errors">
                 <TableColumns>
                     <TableColumn class="w-11 ps-3!">
                         <Checkbox v-model="all" :indeterminate="some" aria-label="Select all" />
                     </TableColumn>
-                    <TableColumn>Error</TableColumn>
-                    <TableColumn class="w-32 text-end">Occurrences</TableColumn>
-                    <TableColumn class="w-40">Last seen</TableColumn>
-                    <TableColumn class="w-28">Status</TableColumn>
+                    <TableColumn class="w-full">Error</TableColumn>
+                    <TableColumn class="text-end max-md:hidden">Occurrences</TableColumn>
+                    <TableColumn class="whitespace-nowrap max-md:hidden">Last seen</TableColumn>
+                    <TableColumn class="max-md:hidden">Status</TableColumn>
                     <TableColumn class="w-12" />
                 </TableColumns>
                 <TableRows>
@@ -244,24 +250,37 @@ async function copyForAi(): Promise<void> {
                         <TableCell class="ps-3!">
                             <Checkbox v-model="selected" :value="row.id" :aria-label="`Select ${row.type}`" />
                         </TableCell>
-                        <TableCell class="truncate">
+                        <TableCell class="max-w-0">
                             <button type="button" class="block max-w-full text-start" @click="show(row.id)">
                                 <Text variant="strong" class="truncate hover:underline"
                                     >{{ row.type }}: {{ row.message }}</Text
                                 >
                                 <Text size="sm" class="truncate font-mono">{{ row.where }}</Text>
                             </button>
+                            <RowDetails>
+                                <StatusBadge v-if="row.resolved" color="green">Resolved</StatusBadge>
+                                <StatusBadge v-else color="red">Unresolved</StatusBadge>
+                                <span>{{ row.last_seen }}</span>
+                            </RowDetails>
                         </TableCell>
-                        <TableCell class="text-end tabular-nums">{{ numbers.format(row.occurrences) }}</TableCell>
-                        <TableCell class="whitespace-nowrap">{{ row.last_seen }}</TableCell>
-                        <TableCell>
+                        <TableCell class="text-end tabular-nums max-md:hidden">{{
+                            numbers.format(row.occurrences)
+                        }}</TableCell>
+                        <TableCell class="whitespace-nowrap max-md:hidden">{{ row.last_seen }}</TableCell>
+                        <TableCell class="max-md:hidden">
                             <StatusBadge v-if="row.resolved" color="green">Resolved</StatusBadge>
                             <StatusBadge v-else color="red">Unresolved</StatusBadge>
                         </TableCell>
                         <TableCell align="end">
                             <Dropdown align="end">
                                 <template #trigger>
-                                    <Button variant="ghost" size="sm" icon="ellipsis-horizontal" square />
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        icon="ellipsis-horizontal"
+                                        square
+                                        :aria-label="`Actions for ${row.type}`"
+                                    />
                                 </template>
                                 <Menu>
                                     <MenuItem icon="eye" @select="show(row.id)">View details</MenuItem>
@@ -286,14 +305,14 @@ async function copyForAi(): Promise<void> {
                 :icon="filters.status === '' && filters.q === '' ? 'check-circle' : 'bug-ant'"
                 :heading="filters.status === '' && filters.q === '' ? 'No unresolved errors' : 'Nothing matches'"
                 :text="
-                    filters.status === '' && filters.q === ''
-                        ? 'Errors the site runs into show up here.'
-                        : 'Try another search or filter.'
+                    filters.status === '' && filters.q === '' ? 'Errors the site runs into show up here.' : undefined
                 "
+                :filtered="filters.status !== '' || filters.q !== ''"
+                @clear="clearAll"
             />
         </div>
 
-        <Modal name="error-details" class="w-full md:max-w-3xl" @close="closeDetails">
+        <Modal label="Error details" name="error-details" class="w-full md:max-w-3xl" @close="closeDetails">
             <div v-if="viewing" class="space-y-6">
                 <div class="space-y-2 pe-8">
                     <div class="flex items-center gap-2">

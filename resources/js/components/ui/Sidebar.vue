@@ -51,8 +51,8 @@ onBeforeUnmount(() => stopListening?.());
         :data-peek="collapsed && hovered ? '' : undefined"
         :class="
             cn(
-                'group/sidebar fixed inset-y-0 start-0 z-50 flex w-64 shrink-0 flex-col gap-4 overflow-y-auto overscroll-contain p-4 transition-transform duration-200 lg:static lg:z-auto lg:translate-x-0',
-                sidebar.mobileOpen ? 'translate-x-0' : '-translate-x-full',
+                'group/sidebar fixed inset-y-0 start-0 z-50 flex w-64 shrink-0 flex-col gap-4 overflow-y-auto overscroll-contain p-4 transition-[transform,visibility] duration-200 motion-reduce:transition-none lg:visible lg:static lg:z-auto lg:translate-x-0',
+                sidebar.mobileOpen ? 'translate-x-0' : 'invisible -translate-x-full',
                 sticky && 'lg:sticky lg:top-0 lg:h-dvh',
                 collapsed && 'lg:w-14 lg:cursor-e-resize lg:px-2',
                 props.class,

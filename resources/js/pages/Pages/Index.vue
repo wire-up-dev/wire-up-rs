@@ -7,6 +7,7 @@ import EmptyState from '@/components/admin/EmptyState.vue';
 import LanguageCodes, { type LocaleOption } from '@/components/admin/LanguageCodes.vue';
 import PublishingDate, { type PublishingDay } from '@/components/admin/PublishingDate.vue';
 import StatusBadge from '@/components/admin/StatusBadge.vue';
+import RowDetails from '@/components/admin/RowDetails.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { modal } from '@/lib/modals';
 import { useSelection } from '@/lib/selection';
@@ -82,7 +83,14 @@ const statusLabel = computed(() => props.statuses.find((option) => option.value 
 const bulkEnabled = computed(() => props.can.edit || props.can.delete);
 
 function visit(changes: Partial<Filters>): void {
-    const query = { ...props.filters, q: search.value, status: status.value, ...changes };
+    const byDefault = props.filters.sort === 'updated_at' && props.filters.direction === 'desc';
+    const query = {
+        ...props.filters,
+        ...(byDefault ? { sort: '', direction: '' } : {}),
+        q: search.value,
+        status: status.value,
+        ...changes,
+    };
     const params = Object.fromEntries(Object.entries(query).filter(([, value]) => value !== ''));
 
     router.get('/admin/pages', params, { preserveState: true, preserveScroll: true, replace: true });
@@ -94,6 +102,11 @@ watch(search, () => {
     timer = setTimeout(() => visit({}), 300);
 });
 watch(status, () => visit({}));
+
+function clearAll(): void {
+    search.value = '';
+    status.value = '';
+}
 
 function sortBy(column: string): void {
     const direction = props.filters.sort === column && props.filters.direction === 'asc' ? 'desc' : 'asc';
@@ -238,17 +251,17 @@ function deleteSelected(): void {
                         <Checkbox v-model="all" :indeterminate="some" aria-label="Select all" />
                     </TableColumn>
                     <TableColumn
-                        class="w-full min-w-56"
+                        class="w-full md:min-w-56"
                         sortable
                         :sorted="filters.sort === 'title'"
                         :direction="filters.direction"
                         @sort="sortBy('title')"
                         >Title</TableColumn
                     >
-                    <TableColumn v-if="locales.length > 0">Languages</TableColumn>
-                    <TableColumn>Status</TableColumn>
+                    <TableColumn v-if="locales.length > 0" class="max-md:hidden">Languages</TableColumn>
+                    <TableColumn class="max-md:hidden">Status</TableColumn>
                     <TableColumn
-                        class="whitespace-nowrap"
+                        class="whitespace-nowrap max-md:hidden"
                         sortable
                         :sorted="filters.sort === 'updated_at'"
                         :direction="filters.direction"
@@ -277,22 +290,34 @@ function deleteSelected(): void {
                                 </a>
                                 <Badge v-if="row.is_home" size="sm" class="md:mr-6">Homepage</Badge>
                             </div>
+                            <RowDetails>
+                                <StatusBadge :color="row.status.color">{{ row.status.label }}</StatusBadge>
+                                <StatusBadge v-if="row.has_draft" color="amber">Unpublished changes</StatusBadge>
+                                <PublishingDate :date="row.publishing_date" />
+                                <span>{{ row.updated_at }}</span>
+                            </RowDetails>
                         </TableCell>
-                        <TableCell v-if="locales.length > 0" class="whitespace-nowrap">
+                        <TableCell v-if="locales.length > 0" class="whitespace-nowrap max-md:hidden">
                             <LanguageCodes :locales="locales" :active="row.published_locales" />
                         </TableCell>
-                        <TableCell>
+                        <TableCell class="max-md:hidden">
                             <div class="flex flex-wrap gap-1">
                                 <StatusBadge :color="row.status.color">{{ row.status.label }}</StatusBadge>
                                 <StatusBadge v-if="row.has_draft" color="amber">Unpublished changes</StatusBadge>
                             </div>
                             <PublishingDate :date="row.publishing_date" />
                         </TableCell>
-                        <TableCell class="whitespace-nowrap">{{ row.updated_at }}</TableCell>
+                        <TableCell class="whitespace-nowrap max-md:hidden">{{ row.updated_at }}</TableCell>
                         <TableCell align="end">
                             <Dropdown align="end">
                                 <template #trigger>
-                                    <Button variant="ghost" size="sm" icon="ellipsis-horizontal" square />
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        icon="ellipsis-horizontal"
+                                        square
+                                        :aria-label="`Actions for ${row.title}`"
+                                    />
                                 </template>
                                 <Menu>
                                     <MenuItem icon="eye" :href="row.url" external>View</MenuItem>
@@ -318,9 +343,11 @@ function deleteSelected(): void {
                 v-if="pages.data.length === 0"
                 icon="document-text"
                 :heading="filtered ? 'Nothing matches' : 'No pages yet'"
-                :text="filtered ? 'Try another search or filter.' : 'Pages you add show up here.'"
+                :text="filtered ? undefined : 'Pages you add show up here.'"
+                :filtered="filtered"
+                @clear="clearAll"
             >
-                <Button v-if="!filtered && can.create" variant="primary" icon="plus" @click="modal('add-new').show()">
+                <Button v-if="can.create" variant="primary" icon="plus" @click="modal('add-new').show()">
                     Add page
                 </Button>
             </EmptyState>
@@ -381,28 +408,24 @@ function deleteSelected(): void {
         </Modal>
 
         <Modal v-if="can.delete" name="bulk-delete" heading="Delete the selected pages?" class="min-w-88">
-            <Text>This action cannot be reversed.</Text>
+            <Text>This can’t be undone.</Text>
             <div class="mt-6 flex gap-3">
                 <Spacer />
                 <ModalClose>
-                    <Button>No, Keep them.</Button>
+                    <Button variant="ghost">Cancel</Button>
                 </ModalClose>
-                <Button variant="danger" @click="deleteSelected">Yes, Delete them!</Button>
+                <Button variant="danger" @click="deleteSelected">Delete pages</Button>
             </div>
         </Modal>
 
-        <Modal name="confirm-delete" heading="Confirm delete" class="min-w-88">
-            <Text>
-                Are you sure you want to delete "<span class="text-black dark:text-white">{{ deleting?.title }}</span>"
-                ?
-            </Text>
-            <Text>This action cannot be reversed.</Text>
+        <Modal name="confirm-delete" heading="Delete page" class="min-w-88">
+            <Text>Delete “{{ deleting?.title }}”? This can’t be undone.</Text>
             <div class="mt-6 flex gap-3">
                 <Spacer />
                 <ModalClose>
-                    <Button>No, Keep it.</Button>
+                    <Button variant="ghost">Cancel</Button>
                 </ModalClose>
-                <Button variant="danger" @click="destroy">Yes, Delete it!</Button>
+                <Button variant="danger" @click="destroy">Delete page</Button>
             </div>
         </Modal>
     </AdminLayout>

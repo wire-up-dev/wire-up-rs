@@ -56,8 +56,6 @@ pub struct RecordFilters {
     ids: Vec<i64>,
 }
 
-pub const RECORD_UPDATED: &str = "Changes saved.";
-
 async fn record_type(key: &str) -> laravel::Result<RecordType> {
     RecordType::query()
         .filter(RecordType::key.eq(key))
@@ -87,11 +85,15 @@ fn field_path(field: &Field) -> String {
     }
 }
 
-fn sort_column(record_type: &RecordType, sort: &str) -> String {
-    if sort == "title" || sort == "updated_at" || record_type.sortable_field_keys().iter().any(|key| key == sort) {
+fn sort_column(record_type: &RecordType, filters: &RecordFilters) -> String {
+    let sort = filters.sort.as_str();
+
+    if sort == "title" || record_type.sortable_field_keys().iter().any(|key| key == sort) {
         sort.to_owned()
+    } else if sort.is_empty() && !record_type.admin_only && soonest_first::<Record>(&filters.status).is_some() {
+        String::new()
     } else {
-        "created_at".to_owned()
+        "updated_at".to_owned()
     }
 }
 
@@ -136,9 +138,8 @@ fn records_query(record_type: &RecordType, filters: &RecordFilters) -> Builder<R
     }
 
     let descending = sort_direction(&filters.direction) == "desc";
-    let column = sort_column(record_type, &filters.sort);
-    if column == "created_at"
-        && !record_type.admin_only
+    let column = sort_column(record_type, filters);
+    if column.is_empty()
         && let Some(soonest) = soonest_first::<Record>(&filters.status)
     {
         return query.order_by(soonest).order_by(Record::id.asc());
@@ -146,10 +147,8 @@ fn records_query(record_type: &RecordType, filters: &RecordFilters) -> Builder<R
 
     match column.as_str() {
         "title" => Record::order_by_translation(query, "title", descending),
-        "updated_at" if descending => query.order_by(Record::updated_at.desc()),
-        "updated_at" => query.order_by(Record::updated_at.asc()),
-        "created_at" if descending => query.order_by(Record::created_at.desc()),
-        "created_at" => query.order_by(Record::created_at.asc()),
+        "updated_at" if descending => query.order_by(Record::updated_at.desc()).order_by(Record::id.desc()),
+        "updated_at" => query.order_by(Record::updated_at.asc()).order_by(Record::id.asc()),
         key => {
             let path = Record::data.path(
                 record_type
@@ -289,7 +288,7 @@ pub async fn index(
                 } else {
                     String::new()
                 },
-                "sort": sort_column(&record_type, &filters.sort),
+                "sort": sort_column(&record_type, &filters),
                 "direction": sort_direction(&filters.direction),
                 "f": filter_values(&record_type, &filters),
             }),
@@ -529,9 +528,10 @@ pub async fn update(
         .map(|stock| stock as u32);
     let stock_changed = record_type.sellable && stock != loaded_stock;
 
+    let before = record.computed_status();
+
     db::transaction(async |_| {
         record.record_baseline_revision().await?;
-        let before = record.computed_status();
         let previous_paths = redirects::live_paths(&record).await?;
         let (status, published_at) = record.publication_attributes(checked.status, checked.published_at);
 
@@ -562,14 +562,17 @@ pub async fn update(
     .await?;
     autosave::saved(&record, editor.id, form.version.as_deref()).await?;
 
-    if record_type.admin_only {
+    let toast = if record_type.admin_only {
         editor_media::make_documents_private(&record).await?;
-    }
+        toast(localization::t(content_editor::CHANGES_SAVED).await, "success", None)
+    } else {
+        content_editor::saved_toast(&record, before, form.locale.as_deref()).await?
+    };
 
     Ok(
         content_editor::edit_redirect(&edit_path(&record_type, record.id), form.locale.as_deref())
             .await?
-            .with("toast", toast(localization::t(RECORD_UPDATED).await, "success", None)),
+            .with("toast", toast),
     )
 }
 

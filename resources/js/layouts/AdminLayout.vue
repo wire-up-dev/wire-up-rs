@@ -51,6 +51,11 @@ function logout() {
 <template>
     <Head :title="props.title" />
 
+    <a
+        href="#main"
+        class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-zinc-800 focus:shadow-lg dark:focus:bg-zinc-700 dark:focus:text-white"
+        >Skip to content</a
+    >
     <div class="flex min-h-screen bg-white dark:bg-zinc-800">
         <Sidebar class="border-r border-zinc-200 bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900">
             <SidebarHeader>
@@ -82,7 +87,7 @@ function logout() {
                             <Icon name="cog-6-tooth" variant="outline" class="size-4" />
                             <span
                                 v-if="admin.update_available"
-                                class="absolute -end-0.5 -top-0.5 size-2 animate-pulse rounded-full bg-red-500"
+                                class="absolute -end-0.5 -top-0.5 size-2 animate-pulse rounded-full motion-reduce:animate-none bg-red-500"
                             />
                         </span>
                     </template>
@@ -99,6 +104,13 @@ function logout() {
                 </SidebarGroup>
             </SidebarNav>
             <Spacer />
+            <SidebarItem
+                icon="question-mark-circle"
+                href="/admin/help"
+                :current="isCurrent(url, '/admin/help')"
+                label="Help"
+                >Help</SidebarItem
+            >
             <Text size="xs" variant="subtle" class="px-2 group-data-[collapsed]/sidebar:lg:hidden">
                 Made with <a :href="'https://wire-up.dev'" target="_blank" class="underline">Wire Up</a>
                 {{ admin?.version }}
@@ -108,7 +120,9 @@ function logout() {
         <div class="flex min-w-0 flex-1 flex-col">
             <Header class="border-b border-zinc-200 bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900">
                 <SidebarToggle />
-                <div class="flex min-w-0 items-center max-md:[&_nav[aria-label=Breadcrumb]]:hidden">
+                <div
+                    class="flex min-w-0 items-center max-md:[&:has([data-breadcrumbs-menu])_nav[aria-label=Breadcrumb]]:hidden max-md:[&_nav[aria-label=Breadcrumb]_li:not(:last-child)]:hidden max-md:[&_nav[aria-label=Breadcrumb]_li>span]:hidden"
+                >
                     <slot name="header" />
                 </div>
                 <Spacer />
@@ -120,14 +134,15 @@ function logout() {
                         aria-label="Search"
                     >
                         <span
-                            class="absolute inset-y-0 start-0 flex items-center ps-3 text-zinc-400/75 dark:text-white/60"
+                            class="absolute inset-y-0 start-0 flex items-center ps-3 text-zinc-500 dark:text-white/70"
                         >
                             <Icon name="magnifying-glass" variant="mini" />
                         </span>
-                        <span class="hidden flex-1 text-start font-medium text-zinc-400 lg:block dark:text-white/40"
+                        <span class="hidden flex-1 text-start font-medium text-zinc-600 lg:block dark:text-white/70"
                             >Search...</span
                         >
-                        <span class="absolute inset-y-0 end-0 hidden items-center pe-4 text-xs text-zinc-400/75 lg:flex"
+                        <span
+                            class="absolute inset-y-0 end-0 hidden items-center pe-4 text-xs text-zinc-600 lg:flex dark:text-white/70"
                             >⌘K</span
                         >
                     </button>

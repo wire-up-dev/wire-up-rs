@@ -104,7 +104,7 @@ function remove(): void {
         </div>
         <Text v-else>This browser can't create passkeys.</Text>
 
-        <Modal name="add-passkey">
+        <Modal label="Add a passkey" name="add-passkey">
             <form class="space-y-6" @submit.prevent="add">
                 <div>
                     <Heading size="lg">Add a passkey</Heading>
@@ -142,7 +142,7 @@ function remove(): void {
             </form>
         </Modal>
 
-        <Modal name="remove-passkey">
+        <Modal label="Remove this passkey?" name="remove-passkey">
             <form class="space-y-6" @submit.prevent="remove">
                 <div>
                     <Heading size="lg">Remove this passkey?</Heading>

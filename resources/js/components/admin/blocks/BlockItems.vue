@@ -59,7 +59,8 @@ function remove(index: number): void {
 
                     <button
                         type="button"
-                        class="flex min-w-0 grow items-center gap-2 text-left"
+                        class="flex min-w-0 grow items-center gap-2 rounded-md text-left"
+                        :aria-expanded="open.has(key(item, index))"
                         @click="toggle(item, index)"
                     >
                         <Heading class="truncate">{{ title(item) || `${noun} ${index + 1}` }}</Heading>
@@ -72,6 +73,7 @@ function remove(index: number): void {
                             variant="subtle"
                             :icon="open.has(key(item, index)) ? 'chevron-up' : 'chevron-down'"
                             aria-label="Toggle"
+                            :aria-expanded="open.has(key(item, index))"
                             @click="toggle(item, index)"
                         />
                         <Button

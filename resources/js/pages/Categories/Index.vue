@@ -2,6 +2,7 @@
 import { router, useForm } from '@inertiajs/vue3';
 import { ref, watch } from 'vue';
 import EmptyState from '@/components/admin/EmptyState.vue';
+import RowDetails from '@/components/admin/RowDetails.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { modal } from '@/lib/modals';
 import {
@@ -109,18 +110,19 @@ function destroy(): void {
                 />
             </div>
 
-            <Table :paginate="categories" scroll class="md:[&_table]:table-fixed">
+            <Table :paginate="categories" scroll>
                 <TableColumns>
                     <TableColumn
+                        class="w-full"
                         sortable
                         :sorted="filters.sort === 'name'"
                         :direction="filters.direction"
                         @sort="sortBy('name')"
                         >Name</TableColumn
                     >
-                    <TableColumn class="w-24">Used</TableColumn>
+                    <TableColumn>Used</TableColumn>
                     <TableColumn
-                        class="w-1/6"
+                        class="whitespace-nowrap max-md:hidden"
                         sortable
                         :sorted="filters.sort === 'updated_at'"
                         :direction="filters.direction"
@@ -131,7 +133,7 @@ function destroy(): void {
                 </TableColumns>
                 <TableRows>
                     <TableRow v-for="row in categories.data" :key="row.id">
-                        <TableCell>
+                        <TableCell class="max-w-0">
                             <component
                                 :is="can.edit ? 'a' : 'div'"
                                 :href="can.edit ? `/admin/categories/${row.id}/edit` : undefined"
@@ -141,13 +143,20 @@ function destroy(): void {
                                     row.name !== '' ? row.name : 'Untitled'
                                 }}</Text>
                             </component>
+                            <RowDetails>{{ row.updated_at }}</RowDetails>
                         </TableCell>
                         <TableCell>{{ row.used }}</TableCell>
-                        <TableCell class="whitespace-nowrap">{{ row.updated_at }}</TableCell>
+                        <TableCell class="whitespace-nowrap max-md:hidden">{{ row.updated_at }}</TableCell>
                         <TableCell align="end">
                             <Dropdown v-if="can.edit || can.delete" align="end">
                                 <template #trigger>
-                                    <Button variant="ghost" size="sm" icon="ellipsis-horizontal" square />
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        icon="ellipsis-horizontal"
+                                        square
+                                        :aria-label="`Actions for ${row.name || 'Untitled'}`"
+                                    />
                                 </template>
                                 <Menu>
                                     <MenuItem v-if="can.edit" icon="pencil" :href="`/admin/categories/${row.id}/edit`"
@@ -169,14 +178,11 @@ function destroy(): void {
                 v-if="categories.data.length === 0"
                 icon="tag"
                 :heading="filters.q !== '' ? 'Nothing matches' : 'No categories yet'"
-                :text="filters.q !== '' ? 'Try another search.' : 'Group pages and records by topic.'"
+                :text="filters.q !== '' ? undefined : 'Group pages and records by topic.'"
+                :filtered="filters.q !== ''"
+                @clear="search = ''"
             >
-                <Button
-                    v-if="filters.q === '' && can.create"
-                    variant="primary"
-                    icon="plus"
-                    @click="modal('add-new').show()"
-                >
+                <Button v-if="can.create" variant="primary" icon="plus" @click="modal('add-new').show()">
                     Add category
                 </Button>
             </EmptyState>
@@ -192,17 +198,14 @@ function destroy(): void {
             </form>
         </Modal>
 
-        <Modal name="confirm-delete" heading="Confirm delete" class="min-w-88">
-            <Text>
-                Are you sure you want to delete "<span class="text-black dark:text-white">{{ deleting?.name }}</span>" ?
-            </Text>
-            <Text>This action cannot be reversed.</Text>
+        <Modal name="confirm-delete" heading="Delete category" class="min-w-88">
+            <Text>Delete “{{ deleting?.name }}”? This can’t be undone.</Text>
             <div class="mt-6 flex gap-3">
                 <Spacer />
                 <ModalClose>
-                    <Button>No, Keep it.</Button>
+                    <Button variant="ghost">Cancel</Button>
                 </ModalClose>
-                <Button variant="danger" @click="destroy">Yes, Delete it!</Button>
+                <Button variant="danger" @click="destroy">Delete category</Button>
             </div>
         </Modal>
     </AdminLayout>

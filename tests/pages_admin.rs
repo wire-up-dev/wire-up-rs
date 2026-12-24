@@ -7,7 +7,7 @@ use app::models::{
     HasTranslations, Media, Mediable, Page, Role, Translation, User,
 };
 use app::services::settings;
-use laravel::db::Json;
+use laravel::db::{self, Json, col, values};
 use laravel::model::{MorphType, create, update};
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
@@ -106,7 +106,19 @@ async fn the_pages_list_filters_searches_and_sorts(app: Application) {
         .equals("pages.data.2.deletable", false)
         .equals("pages.data.1.url", "/contact")
         .equals("can.create", false)
-        .equals("can.delete", false);
+        .equals("can.delete", false)
+        .equals("filters.sort", "updated_at");
+
+    db::table("pages")
+        .filter(col("id").eq(about.id))
+        .update(values! { updated_at: laravel::now().timestamp() + 1.hours() })
+        .await
+        .unwrap();
+    app.get("/admin/pages")
+        .acting_as(&author)
+        .await
+        .assert_inertia()
+        .equals("pages.data.0.title", "About");
 
     app.get("/admin/pages?status=scheduled")
         .acting_as(&author)

@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import { provideField } from '@/lib/field';
 import { Badge, Field, FieldError, Label, Text, Tooltip } from '@/components/ui';
 
-defineProps<{
+const props = defineProps<{
     label: string;
     locale: string;
     multiLocale: boolean;
@@ -10,12 +11,14 @@ defineProps<{
 }>();
 
 defineEmits<{ switchLocale: [] }>();
+
+const { id, labelId, errorId } = provideField(() => props.error);
 </script>
 
 <template>
     <Field>
         <div class="flex items-center gap-3">
-            <Label>{{ label }}</Label>
+            <Label :id="labelId" :for="id">{{ label }}</Label>
             <Tooltip v-if="multiLocale" content="Change language">
                 <Badge
                     as="button"
@@ -29,6 +32,6 @@ defineEmits<{ switchLocale: [] }>();
             <Text v-if="note" size="sm" class="ml-auto">{{ note }}</Text>
         </div>
         <slot />
-        <FieldError :message="error" />
+        <FieldError :id="errorId" :message="error" />
     </Field>
 </template>

@@ -306,7 +306,12 @@ function remove(): void {
 
         <MediaCropper :item="cropping?.item ?? null" :crops="crops" @apply="applyCrops" @close="cropping = null" />
 
-        <Modal :open="removing !== null" class="sm:min-w-sm" @update:open="(value) => !value && (removing = null)">
+        <Modal
+            label="Remove media?"
+            :open="removing !== null"
+            class="sm:min-w-sm"
+            @update:open="(value) => !value && (removing = null)"
+        >
             <div class="space-y-6">
                 <div>
                     <Heading size="lg">Remove media?</Heading>

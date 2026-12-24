@@ -184,7 +184,7 @@ async fn turnstile_keys_are_checked_and_tested_with_cloudflare(app: Application)
         .await;
     assert_eq!(
         toast(&tested),
-        json!({ "id": toast(&tested)["id"], "text": "Cloudflare doesn’t recognise this secret key.", "variant": "danger", "duration": null })
+        json!({ "id": toast(&tested)["id"], "text": "Cloudflare doesn’t recognize this secret key.", "variant": "danger", "duration": null })
     );
 
     let _http = client::fake().with(

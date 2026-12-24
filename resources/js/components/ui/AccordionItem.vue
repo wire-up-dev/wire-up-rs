@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { AccordionItem } from 'reka-ui';
-import { inject, provide, toRef, useId } from 'vue';
+import { inject, provide, toRef, useId, watch } from 'vue';
 import { cn } from '@/lib/cn';
 import { accordionItemKey, accordionKey } from './accordion';
 import AccordionContent from './AccordionContent.vue';
@@ -10,7 +10,13 @@ const props = defineProps<{ expanded?: boolean; disabled?: boolean; heading?: st
 
 const value = useId();
 
-inject(accordionKey)?.register(value, props.expanded ?? false);
+const group = inject(accordionKey, null);
+
+watch(
+    () => props.expanded,
+    (expanded) => group?.register(value, expanded ?? false),
+    { immediate: true },
+);
 
 provide(accordionItemKey, { disabled: toRef(() => props.disabled ?? false) });
 </script>

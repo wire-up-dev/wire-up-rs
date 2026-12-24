@@ -227,7 +227,7 @@ impl BlockType {
                 "Links to the record published before and after this one, for reading a series in order. Shows nothing on a page."
             }
             Self::Spacer => "Adjustable vertical spacing between blocks.",
-            Self::Divider => "A horizontal divider line, in your chosen thickness, style and colour.",
+            Self::Divider => "A horizontal divider line, in your chosen thickness, style and color.",
             Self::Linked => "Shows a block from another page. Editing the original changes it everywhere.",
         }
     }

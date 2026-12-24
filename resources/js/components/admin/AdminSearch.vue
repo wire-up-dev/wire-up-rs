@@ -92,8 +92,14 @@ onBeforeUnmount(() => stopListening?.());
 </script>
 
 <template>
-    <Modal name="admin-search" variant="bare" class="top-24 w-full max-w-xl translate-y-0" @close="reset">
-        <Command @select="open">
+    <Modal
+        name="admin-search"
+        label="Search"
+        variant="bare"
+        class="top-24 w-[calc(100vw-2rem)] max-w-xl translate-y-0 sm:w-full"
+        @close="reset"
+    >
+        <Command class="w-full" @select="open">
             <CommandInput v-model="query" placeholder="Search pages, records, users, settings…" closable />
             <CommandItems>
                 <template v-for="group in shown" :key="group.heading">

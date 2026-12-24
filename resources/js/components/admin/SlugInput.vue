@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Icon } from '@/components/ui';
 import { cn } from '@/lib/cn';
+import { useField } from '@/lib/field';
 
 const props = defineProps<{
     prefix: string;
@@ -10,10 +11,15 @@ const props = defineProps<{
 
 const model = defineModel<string | null>({ default: '' });
 
+const { id, invalid, describedBy } = useField(() => props.error);
+
 function sanitize(event: Event): void {
     const input = event.target as HTMLInputElement;
     const value = input.value
+        .normalize('NFKD')
+        .replace(/\p{M}/gu, '')
         .toLowerCase()
+        .replace(/[\s_]+/g, '-')
         .replace(/[^a-z0-9-]/g, '')
         .replace(/-{2,}/g, '-');
 
@@ -35,14 +41,16 @@ function open(): void {
         >
         <div class="relative min-w-0 flex-1">
             <input
+                :id="id"
                 :value="model ?? ''"
                 :readonly="readonly"
-                :aria-invalid="error ? 'true' : undefined"
+                :aria-invalid="invalid ? 'true' : undefined"
+                :aria-describedby="describedBy"
                 :class="
                     cn(
                         'h-10 w-full rounded-r-lg border border-zinc-200 border-b-zinc-300/80 bg-white py-2 pr-10 pl-3 text-base text-zinc-700 sm:text-sm dark:border-white/10 dark:bg-white/10 dark:text-zinc-300',
                         readonly && 'bg-zinc-50 text-zinc-500 dark:bg-white/5 dark:text-zinc-400',
-                        error && 'border-red-500 dark:border-red-500',
+                        invalid && 'border-red-500 dark:border-red-500',
                     )
                 "
                 @input="sanitize"

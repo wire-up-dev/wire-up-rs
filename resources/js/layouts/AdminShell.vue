@@ -10,6 +10,7 @@ import type { SearchGroup } from '@/components/admin/search';
 import { ToastGroup } from '@/components/ui';
 import { useAdmin } from '@/lib/admin';
 import { applyAppearance } from '@/lib/appearance';
+import { focusFirstError } from '@/lib/field';
 import { hasUnsavedChanges, unsavedChangesMessage } from '@/lib/dirty';
 import { usePresence } from '@/lib/presence';
 import { useShortcuts } from '@/lib/shortcuts';
@@ -43,9 +44,13 @@ function beforeUnload(event: BeforeUnloadEvent) {
 }
 
 let removeBefore: (() => void) | undefined;
+let removeError: (() => void) | undefined;
 
 onMounted(() => {
     window.addEventListener('beforeunload', beforeUnload);
+    removeError = router.on('error', () => {
+        setTimeout(() => !document.querySelector('[role="dialog"]') && focusFirstError(), 60);
+    });
     removeBefore = router.on('before', (event) => {
         const visit = event.detail.visit;
 
@@ -63,6 +68,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
     window.removeEventListener('beforeunload', beforeUnload);
     removeBefore?.();
+    removeError?.();
 });
 </script>
 

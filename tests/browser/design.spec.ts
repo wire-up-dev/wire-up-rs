@@ -14,7 +14,7 @@ async function openDesign(page: Page): Promise<void> {
     await page.goto('/admin/settings/design');
 }
 
-const previewHeading = (page: Page) => page.locator('h1').filter({ hasText: 'Build something great' });
+const previewHeading = (page: Page) => page.locator('p').filter({ hasText: 'Build something great' });
 const fontOf = (page: Page, selector: string) =>
     page
         .locator(selector)

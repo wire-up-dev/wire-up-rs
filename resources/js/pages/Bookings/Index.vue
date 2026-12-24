@@ -4,6 +4,7 @@ import { router, useForm } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import EmptyState from '@/components/admin/EmptyState.vue';
 import StatusBadge from '@/components/admin/StatusBadge.vue';
+import RowDetails from '@/components/admin/RowDetails.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { modal } from '@/lib/modals';
 import {
@@ -73,6 +74,11 @@ const filtered = computed(() => props.filters.q !== '' || props.filters.status !
 const search = ref(props.filters.q);
 const status = ref(props.filters.status);
 const when = ref(props.filters.when);
+
+function clearAll(): void {
+    search.value = '';
+    status.value = '';
+}
 
 function visit(): void {
     const query: Record<string, string> = { q: search.value, status: status.value };
@@ -218,28 +224,41 @@ function run(): void {
                 >
             </div>
 
-            <Table :paginate="bookings" class="md:[&_table]:table-fixed">
+            <Table :paginate="bookings">
                 <TableColumns>
-                    <TableColumn class="w-60">When</TableColumn>
-                    <TableColumn>Who</TableColumn>
-                    <TableColumn>Service</TableColumn>
-                    <TableColumn class="w-40">Status</TableColumn>
+                    <TableColumn class="max-md:w-full">When</TableColumn>
+                    <TableColumn class="w-1/2 max-md:hidden">Who</TableColumn>
+                    <TableColumn class="w-1/2 max-md:hidden">Service</TableColumn>
+                    <TableColumn class="max-md:hidden">Status</TableColumn>
                     <TableColumn class="w-12" />
                 </TableColumns>
                 <TableRows>
                     <TableRow v-for="row in bookings.data" :key="row.id" :data-booking="row.id">
-                        <TableCell class="whitespace-nowrap">
+                        <TableCell class="max-md:max-w-0 md:whitespace-nowrap">
                             <a :href="`${base}/${row.id}`" class="font-medium hover:underline">{{ row.when }}</a>
+                            <RowDetails>
+                                <StatusBadge :color="row.status.color">{{ row.status.label }}</StatusBadge>
+                                <Badge v-if="row.clashed" size="sm" color="red" icon="exclamation-triangle"
+                                    >Clash</Badge
+                                >
+                                <span class="min-w-0 truncate">{{
+                                    [row.name ?? 'Blocked time', row.service].filter(Boolean).join(' · ')
+                                }}</span>
+                            </RowDetails>
                         </TableCell>
-                        <TableCell>
+                        <TableCell class="max-w-0 max-md:hidden">
                             <div class="min-w-0">
-                                <Text variant="strong" class="truncate">{{ row.name ?? 'Blocked time' }}</Text>
-                                <Text v-if="row.email" class="truncate">{{ row.email }}</Text>
+                                <Text variant="strong" class="truncate" :title="row.name ?? undefined">{{
+                                    row.name ?? 'Blocked time'
+                                }}</Text>
+                                <Text v-if="row.email" class="truncate" :title="row.email">{{ row.email }}</Text>
                             </div>
                         </TableCell>
-                        <TableCell class="truncate">{{ row.service }}</TableCell>
-                        <TableCell>
-                            <div class="flex flex-wrap items-center gap-2">
+                        <TableCell class="max-w-0 truncate max-md:hidden" :title="row.service">{{
+                            row.service
+                        }}</TableCell>
+                        <TableCell class="max-md:hidden">
+                            <div class="flex items-center gap-2">
                                 <StatusBadge :color="row.status.color">{{ row.status.label }}</StatusBadge>
                                 <Badge v-if="row.clashed" size="sm" color="red" icon="exclamation-triangle"
                                     >Clash</Badge
@@ -254,7 +273,7 @@ function run(): void {
                                         size="sm"
                                         icon="ellipsis-horizontal"
                                         square
-                                        aria-label="Actions"
+                                        :aria-label="`Actions for ${row.name ?? row.when}`"
                                     />
                                 </template>
                                 <Menu>
@@ -288,7 +307,10 @@ function run(): void {
                 :heading="
                     filtered ? 'Nothing matches' : filters.when === 'past' ? 'No past bookings' : 'No upcoming bookings'
                 "
-                :text="filtered ? 'Try another search or filter.' : 'Bookings made on the site show up here.'"
+                :text="filtered ? undefined : 'Bookings made on the site show up here.'"
+                help="shop"
+                :filtered="filtered"
+                @clear="clearAll"
             />
         </div>
 

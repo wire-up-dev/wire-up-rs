@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { PopoverAnchor, PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui';
-import { computed, ref, useId, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { cn } from '@/lib/cn';
+import { useField } from '@/lib/field';
 import { defaultSwatches, normalizeHex, toSwatches, type Swatch } from './color';
 import Description from './Description.vue';
 import Field from './Field.vue';
@@ -28,7 +29,7 @@ const props = withDefaults(
 
 const model = defineModel<string | null>({ default: null });
 
-const id = useId();
+const { id, errorId, invalid, describedBy } = useField(() => props.error);
 const open = ref(false);
 const draft = ref(model.value ?? '');
 const copied = ref(false);
@@ -76,7 +77,7 @@ async function copy() {
 
 const sizes = {
     base: { field: 'h-10 rounded-lg pl-[7px] text-base sm:text-sm', chip: 'size-6 rounded' },
-    sm: { field: 'h-8 rounded-md pl-[5px] text-sm', chip: 'size-5 rounded' },
+    sm: { field: 'h-8 rounded-md pl-[5px] text-base sm:text-sm', chip: 'size-5 rounded' },
     xs: { field: 'h-6 rounded-md pl-[3px] text-xs', chip: 'size-[17px] rounded-[4px]' },
 };
 
@@ -94,7 +95,7 @@ const hasTrailing = computed(() => props.clearable || props.copyable);
                         cn(
                             'flex w-full items-center gap-2 border border-zinc-200 border-b-zinc-300/80 bg-white text-zinc-700 shadow-xs dark:border-white/10 dark:bg-white/10 dark:text-zinc-300',
                             'has-focus-visible:outline-default',
-                            error && 'border-red-500 dark:border-red-500',
+                            invalid && 'border-red-500 dark:border-red-500',
                             disabled && 'opacity-75 shadow-none',
                             hasTrailing ? 'pr-[3px]' : 'pr-3',
                             sizes[size].field,
@@ -122,7 +123,7 @@ const hasTrailing = computed(() => props.clearable || props.copyable);
                         :placeholder="placeholder"
                         :disabled="disabled"
                         aria-label="Color"
-                        class="min-w-0 flex-1 border-0 bg-transparent p-0 font-mono text-[length:inherit] leading-[inherit] text-zinc-700 placeholder:text-zinc-400 focus:outline-hidden dark:text-zinc-300 dark:placeholder:text-zinc-500"
+                        class="min-w-0 flex-1 border-0 bg-transparent p-0 font-mono text-[length:inherit] leading-[inherit] text-zinc-700 placeholder:text-zinc-500 dark:placeholder:text-white/60 focus:outline-hidden dark:text-zinc-300"
                         @blur="commitDraft"
                         @keydown.enter.prevent="commitDraft"
                     />
@@ -185,7 +186,7 @@ const hasTrailing = computed(() => props.clearable || props.copyable);
                                 class="size-5 rounded border border-black/10 dark:border-white/10"
                                 :style="{ backgroundColor: preview }"
                             />
-                            <span class="flex-1">Custom colour</span>
+                            <span class="flex-1">Custom color</span>
                             <input
                                 type="color"
                                 class="size-0 opacity-0"
@@ -197,6 +198,6 @@ const hasTrailing = computed(() => props.clearable || props.copyable);
                 </PopoverContent>
             </PopoverPortal>
         </PopoverRoot>
-        <FieldError :message="error" />
+        <FieldError :id="errorId" :message="error" />
     </Field>
 </template>

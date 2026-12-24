@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
+import SaveBar from '@/components/admin/SaveBar.vue';
 import SettingsTabs from '@/components/admin/SettingsTabs.vue';
 import GoogleAnalyticsIntegration from '@/components/admin/integrations/GoogleAnalyticsIntegration.vue';
 import KeyIntegration from '@/components/admin/integrations/KeyIntegration.vue';
@@ -176,9 +177,7 @@ function updateCode(): void {
                     </div>
                 </Modal>
 
-                <div v-if="can_edit" class="flex items-center gap-4">
-                    <Button type="submit" variant="primary" icon="check" :loading="code.processing">Update</Button>
-                </div>
+                <SaveBar v-if="can_edit" sticky :loading="code.processing" />
             </form>
         </div>
     </AdminLayout>

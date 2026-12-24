@@ -2,6 +2,7 @@
 import { useForm } from '@inertiajs/vue3';
 import { VueDraggable } from 'vue-draggable-plus';
 import { computed, ref } from 'vue';
+import SaveBar from '@/components/admin/SaveBar.vue';
 import SettingsTabs from '@/components/admin/SettingsTabs.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { warnWhenDirty } from '@/lib/dirty';
@@ -86,7 +87,12 @@ function hydrate(menu: StoredMenu): Menu {
 
 const form = useForm({ menus: props.menus.map(hydrate) });
 
-warnWhenDirty(() => form.isDirty && !form.processing);
+const contents = (): string =>
+    JSON.stringify(form.menus, (key, value: unknown) => (['open', 'design', '_key'].includes(key) ? undefined : value));
+
+const saved = ref(contents());
+
+warnWhenDirty(() => !form.processing && contents() !== saved.value);
 
 const locale = ref(props.locale);
 const multiLocale = computed(() => props.locales.length > 1);
@@ -223,7 +229,9 @@ function update(): void {
         })),
     })).put('/admin/settings/menus', {
         preserveScroll: true,
-        onSuccess: () => form.defaults(),
+        onSuccess: () => {
+            saved.value = contents();
+        },
         onError: revealErrors,
     });
 }
@@ -360,6 +368,7 @@ function update(): void {
                                         variant="subtle"
                                         square
                                         :icon="item.open ? 'chevron-up' : 'chevron-down'"
+                                        :aria-expanded="item.open"
                                         icon-variant="micro"
                                         tooltip="Toggle"
                                         @click="item.open = !item.open"
@@ -558,9 +567,7 @@ function update(): void {
                     <Button type="button" size="sm" icon="plus" class="mt-6" @click="addMenu">Add menu</Button>
                 </div>
 
-                <div v-if="can_edit" class="flex flex-wrap items-center gap-3">
-                    <Button type="submit" variant="primary" icon="check" :loading="form.processing">Update</Button>
-                </div>
+                <SaveBar v-if="can_edit" sticky :loading="form.processing" />
             </div>
         </form>
     </AdminLayout>

@@ -8,6 +8,7 @@ import EmptyState from '@/components/admin/EmptyState.vue';
 import LanguageCodes, { type LocaleOption } from '@/components/admin/LanguageCodes.vue';
 import PublishingDate, { type PublishingDay } from '@/components/admin/PublishingDate.vue';
 import StatusBadge from '@/components/admin/StatusBadge.vue';
+import RowDetails from '@/components/admin/RowDetails.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { modal } from '@/lib/modals';
 import { useSelection } from '@/lib/selection';
@@ -115,8 +116,10 @@ const statusLabel = computed(() => statusOptions.value.find((option) => option.v
 const hasFilters = computed(() => status.value !== '' || Object.values(fields.value).some((value) => value !== ''));
 
 function params(changes: Partial<Filters> = {}): Record<string, unknown> {
+    const byDefault = props.filters.sort === 'updated_at' && props.filters.direction === 'desc';
     const query: Record<string, unknown> = {
         ...props.filters,
+        ...(byDefault ? { sort: '', direction: '' } : {}),
         q: search.value,
         status: status.value,
         f: Object.fromEntries(Object.entries(fields.value).filter(([, value]) => value !== '')),
@@ -149,6 +152,11 @@ function setField(key: string, value: string): void {
 function clearFilters(): void {
     status.value = '';
     fields.value = {};
+}
+
+function clearAll(): void {
+    search.value = '';
+    clearFilters();
 }
 
 function filterChip(filter: FieldFilter): string {
@@ -363,7 +371,7 @@ function titleOf(row: RecordRow): string {
                         <Checkbox v-model="all" :indeterminate="some" aria-label="Select all" />
                     </TableColumn>
                     <TableColumn
-                        class="w-full min-w-56"
+                        class="w-full md:min-w-56"
                         sortable
                         :sorted="filters.sort === 'title'"
                         :direction="filters.direction"
@@ -373,18 +381,19 @@ function titleOf(row: RecordRow): string {
                     <template v-for="column in columns" :key="column.key">
                         <TableColumn
                             v-if="column.sortable"
+                            class="max-md:hidden"
                             sortable
                             :sorted="filters.sort === column.key"
                             :direction="filters.direction"
                             @sort="sortBy(column.key)"
                             >{{ column.label }}</TableColumn
                         >
-                        <TableColumn v-else>{{ column.label }}</TableColumn>
+                        <TableColumn v-else class="max-md:hidden">{{ column.label }}</TableColumn>
                     </template>
-                    <TableColumn v-if="locales.length > 0">Languages</TableColumn>
-                    <TableColumn v-if="!record_type.admin_only">Status</TableColumn>
+                    <TableColumn v-if="locales.length > 0" class="max-md:hidden">Languages</TableColumn>
+                    <TableColumn v-if="!record_type.admin_only" class="max-md:hidden">Status</TableColumn>
                     <TableColumn
-                        class="whitespace-nowrap"
+                        class="whitespace-nowrap max-md:hidden"
                         sortable
                         :sorted="filters.sort === 'updated_at'"
                         :direction="filters.direction"
@@ -428,25 +437,42 @@ function titleOf(row: RecordRow): string {
                                     titleOf(row)
                                 }}</Text>
                             </a>
+                            <RowDetails>
+                                <template v-if="!record_type.admin_only">
+                                    <StatusBadge :color="row.status.color">{{ row.status.label }}</StatusBadge>
+                                    <StatusBadge v-if="row.has_draft" color="amber">Unpublished changes</StatusBadge>
+                                    <PublishingDate :date="row.publishing_date" />
+                                </template>
+                                <span>{{ row.updated_at }}</span>
+                            </RowDetails>
                         </TableCell>
-                        <TableCell v-for="(value, index) in row.columns" :key="index" class="whitespace-nowrap">{{
-                            value
-                        }}</TableCell>
-                        <TableCell v-if="locales.length > 0" class="whitespace-nowrap">
+                        <TableCell
+                            v-for="(value, index) in row.columns"
+                            :key="index"
+                            class="whitespace-nowrap max-md:hidden"
+                            >{{ value }}</TableCell
+                        >
+                        <TableCell v-if="locales.length > 0" class="whitespace-nowrap max-md:hidden">
                             <LanguageCodes :locales="locales" :active="row.published_locales" />
                         </TableCell>
-                        <TableCell v-if="!record_type.admin_only">
+                        <TableCell v-if="!record_type.admin_only" class="max-md:hidden">
                             <div class="flex flex-wrap gap-1">
                                 <StatusBadge :color="row.status.color">{{ row.status.label }}</StatusBadge>
                                 <StatusBadge v-if="row.has_draft" color="amber">Unpublished changes</StatusBadge>
                             </div>
                             <PublishingDate :date="row.publishing_date" />
                         </TableCell>
-                        <TableCell class="whitespace-nowrap">{{ row.updated_at }}</TableCell>
+                        <TableCell class="whitespace-nowrap max-md:hidden">{{ row.updated_at }}</TableCell>
                         <TableCell align="end">
                             <Dropdown align="end">
                                 <template #trigger>
-                                    <Button variant="ghost" size="sm" icon="ellipsis-horizontal" square />
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        icon="ellipsis-horizontal"
+                                        square
+                                        :aria-label="`Actions for ${titleOf(row)}`"
+                                    />
                                 </template>
                                 <Menu>
                                     <MenuItem v-if="row.url" icon="eye" :href="row.url" external>View</MenuItem>
@@ -472,9 +498,11 @@ function titleOf(row: RecordRow): string {
                 v-if="!deleted && records.data.length === 0"
                 icon="rectangle-stack"
                 :heading="filtered ? 'Nothing matches' : `No ${record_type.name.toLowerCase()} yet`"
-                :text="filtered ? 'Try another search or filter.' : 'Anything you add shows up here.'"
+                :text="filtered ? undefined : 'Anything you add shows up here.'"
+                :filtered="filtered"
+                @clear="clearAll"
             >
-                <Button v-if="!filtered && can.create" variant="primary" icon="plus" @click="modal('add-new').show()">
+                <Button v-if="can.create" variant="primary" icon="plus" @click="modal('add-new').show()">
                     Add {{ record_type.singular.toLowerCase() }}
                 </Button>
             </EmptyState>
@@ -539,26 +567,20 @@ function titleOf(row: RecordRow): string {
             <div class="mt-6 flex gap-3">
                 <Spacer />
                 <ModalClose>
-                    <Button>No, Keep them.</Button>
+                    <Button variant="ghost">Cancel</Button>
                 </ModalClose>
-                <Button variant="danger" @click="deleteSelected">Yes, Delete them!</Button>
+                <Button variant="danger" @click="deleteSelected">Delete items</Button>
             </div>
         </Modal>
 
-        <Modal name="confirm-delete" heading="Confirm delete" class="min-w-88">
-            <Text>
-                Are you sure you want to delete "<span class="text-black dark:text-white">{{
-                    deleting ? titleOf(deleting) : ''
-                }}</span
-                >" ?
-            </Text>
-            <Text>You can restore it for 30 days.</Text>
+        <Modal name="confirm-delete" :heading="`Delete ${record_type.singular.toLowerCase()}`" class="min-w-88">
+            <Text>Delete “{{ deleting ? titleOf(deleting) : '' }}”? You can restore it for 30 days.</Text>
             <div class="mt-6 flex gap-3">
                 <Spacer />
                 <ModalClose>
-                    <Button>No, Keep it.</Button>
+                    <Button variant="ghost">Cancel</Button>
                 </ModalClose>
-                <Button variant="danger" @click="destroy">Yes, Delete it!</Button>
+                <Button variant="danger" @click="destroy">Delete {{ record_type.singular.toLowerCase() }}</Button>
             </div>
         </Modal>
     </AdminLayout>

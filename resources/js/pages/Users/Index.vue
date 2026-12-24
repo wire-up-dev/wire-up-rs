@@ -3,6 +3,8 @@ import FilterChip from '@/components/admin/FilterChip.vue';
 import { router, useForm } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import EmptyState from '@/components/admin/EmptyState.vue';
+import RowDetails from '@/components/admin/RowDetails.vue';
+import StatusBadge from '@/components/admin/StatusBadge.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { modal } from '@/lib/modals';
 import {
@@ -59,6 +61,11 @@ const filtered = computed(() => props.filters.q !== '' || props.filters.status !
 
 const search = ref(props.filters.q);
 const status = ref(props.filters.status);
+
+function clearAll(): void {
+    search.value = '';
+    status.value = '';
+}
 
 function visit(changes: Partial<typeof props.filters>): void {
     const query = { ...props.filters, q: search.value, status: status.value, ...changes };
@@ -147,16 +154,17 @@ function impersonate(user: UserRow): void {
             <Table :paginate="users" scroll>
                 <TableColumns>
                     <TableColumn
+                        class="w-full"
                         sortable
                         :sorted="filters.sort === 'name'"
                         :direction="filters.direction"
                         @sort="sortBy('name')"
                         >Name</TableColumn
                     >
-                    <TableColumn class="w-1/6">Role</TableColumn>
-                    <TableColumn class="w-1/6">Status</TableColumn>
+                    <TableColumn class="max-md:hidden">Role</TableColumn>
+                    <TableColumn class="max-md:hidden">Status</TableColumn>
                     <TableColumn
-                        class="w-1/6"
+                        class="whitespace-nowrap max-md:hidden"
                         sortable
                         :sorted="filters.sort === 'last_seen_at'"
                         :direction="filters.direction"
@@ -167,7 +175,7 @@ function impersonate(user: UserRow): void {
                 </TableColumns>
                 <TableRows>
                     <TableRow v-for="row in users.data" :key="row.id">
-                        <TableCell>
+                        <TableCell class="max-w-0">
                             <component
                                 :is="row.can_manage ? 'a' : 'div'"
                                 :href="row.can_manage ? `/admin/users/${row.id}/edit` : undefined"
@@ -181,20 +189,33 @@ function impersonate(user: UserRow): void {
                                         >{{ row.name }}</Text
                                     >
                                     <Text class="truncate">{{ row.email }}</Text>
+                                    <RowDetails>
+                                        <StatusBadge :color="row.active ? 'green' : 'zinc'">{{
+                                            row.active ? 'Active' : 'Disabled'
+                                        }}</StatusBadge>
+                                        <span>{{ row.role }}</span>
+                                        <span>{{ row.last_seen }}</span>
+                                    </RowDetails>
                                 </div>
                             </component>
                         </TableCell>
-                        <TableCell class="whitespace-nowrap">{{ row.role }}</TableCell>
-                        <TableCell>
-                            <Badge :color="row.active ? 'green' : 'zinc'" size="sm" variant="pill">
-                                {{ row.active ? 'Active' : 'Disabled' }}
-                            </Badge>
+                        <TableCell class="whitespace-nowrap max-md:hidden">{{ row.role }}</TableCell>
+                        <TableCell class="max-md:hidden">
+                            <StatusBadge :color="row.active ? 'green' : 'zinc'">{{
+                                row.active ? 'Active' : 'Disabled'
+                            }}</StatusBadge>
                         </TableCell>
-                        <TableCell class="whitespace-nowrap">{{ row.last_seen }}</TableCell>
+                        <TableCell class="whitespace-nowrap max-md:hidden">{{ row.last_seen }}</TableCell>
                         <TableCell align="end">
                             <Dropdown v-if="row.can_manage" align="end">
                                 <template #trigger>
-                                    <Button variant="ghost" size="sm" icon="ellipsis-horizontal" square />
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        icon="ellipsis-horizontal"
+                                        square
+                                        :aria-label="`Actions for ${row.name}`"
+                                    />
                                 </template>
                                 <Menu>
                                     <MenuItem icon="pencil" :href="`/admin/users/${row.id}/edit`">Edit</MenuItem>
@@ -221,7 +242,8 @@ function impersonate(user: UserRow): void {
                 v-if="users.data.length === 0"
                 icon="users"
                 :heading="filtered ? 'Nothing matches' : 'No users yet'"
-                :text="filtered ? 'Try another search or filter.' : undefined"
+                :filtered="filtered"
+                @clear="clearAll"
             />
         </div>
 
