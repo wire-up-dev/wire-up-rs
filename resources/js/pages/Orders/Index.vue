@@ -161,6 +161,7 @@ function cancel(): void {
 
                 <Input
                     v-model="search"
+                    aria-label="Search orders"
                     icon="magnifying-glass"
                     size="sm"
                     placeholder="Search..."

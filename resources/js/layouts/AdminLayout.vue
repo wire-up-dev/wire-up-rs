@@ -29,6 +29,7 @@ import {
 } from '@/components/ui';
 import { isCurrent, useAdmin, type AdminNavItem } from '@/lib/admin';
 import { openMediaGallery } from '@/lib/media';
+import { sidebar } from '@/lib/sidebar';
 
 const props = defineProps<{ title?: string }>();
 
@@ -53,6 +54,7 @@ function logout() {
 
     <a
         href="#main"
+        :inert="sidebar.mobileOpen"
         class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-zinc-800 focus:shadow-lg dark:focus:bg-zinc-700 dark:focus:text-white"
         >Skip to content</a
     >
@@ -117,7 +119,7 @@ function logout() {
             </Text>
         </Sidebar>
 
-        <div class="flex min-w-0 flex-1 flex-col">
+        <div class="flex min-w-0 flex-1 flex-col" :inert="sidebar.mobileOpen">
             <Header class="border-b border-zinc-200 bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900">
                 <SidebarToggle />
                 <div
@@ -169,7 +171,7 @@ function logout() {
                     </Menu>
                 </Dropdown>
             </Header>
-            <Main>
+            <Main :aria-label="props.title">
                 <slot />
             </Main>
         </div>

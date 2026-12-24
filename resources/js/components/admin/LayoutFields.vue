@@ -93,6 +93,7 @@ const structuredDataModal = `${props.name}-structured-data`;
             <Label>Menus to show</Label>
             <Pillbox
                 v-model="layout.sidebar.menus"
+                aria-label="Menus to show"
                 variant="combobox"
                 placeholder="Select menus…"
                 empty="No menus yet."

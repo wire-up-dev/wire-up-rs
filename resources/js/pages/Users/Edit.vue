@@ -212,6 +212,7 @@ function impersonate(): void {
                                 <Select
                                     v-model="form.role_id"
                                     variant="listbox"
+                                    aria-label="Role"
                                     :disabled="is_self"
                                     :description="is_self ? 'You cannot change your own role.' : undefined"
                                     :error="form.errors.role_id"

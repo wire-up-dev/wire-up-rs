@@ -29,7 +29,7 @@ const props = withDefaults(
 
 const model = defineModel<string | null>({ default: null });
 
-const { id, errorId, invalid, describedBy } = useField(() => props.error);
+const { id, errorId, invalid, describedBy, outerLabel } = useField(() => props.error);
 const open = ref(false);
 const draft = ref(model.value ?? '');
 const copied = ref(false);
@@ -122,7 +122,9 @@ const hasTrailing = computed(() => props.clearable || props.copyable);
                         size="1"
                         :placeholder="placeholder"
                         :disabled="disabled"
-                        aria-label="Color"
+                        :aria-label="label || outerLabel ? undefined : 'Color'"
+                        :aria-invalid="invalid ? 'true' : undefined"
+                        :aria-describedby="describedBy"
                         class="min-w-0 flex-1 border-0 bg-transparent p-0 font-mono text-[length:inherit] leading-[inherit] text-zinc-700 placeholder:text-zinc-500 dark:placeholder:text-white/60 focus:outline-hidden dark:text-zinc-300"
                         @blur="commitDraft"
                         @keydown.enter.prevent="commitDraft"

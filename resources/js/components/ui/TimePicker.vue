@@ -42,7 +42,7 @@ const props = withDefaults(
 
 const model = defineModel<string | null>({ default: null });
 
-const { id, errorId } = useField(() => props.error);
+const { id, errorId, invalid, describedBy } = useField(() => props.error);
 
 const open = ref(false);
 
@@ -131,9 +131,11 @@ function clear() {
                     :id="id"
                     v-bind="$attrs"
                     type="button"
-                    :class="pickerTrigger(size, Boolean(error))"
+                    :class="pickerTrigger(size, invalid)"
                     :disabled="disabled"
-                    :aria-label="display ?? placeholder"
+                    :aria-label="[label, display ?? placeholder].filter(Boolean).join(', ')"
+                    :aria-invalid="invalid ? 'true' : undefined"
+                    :aria-describedby="describedBy"
                 >
                     <Icon
                         name="clock"

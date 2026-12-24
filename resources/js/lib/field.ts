@@ -27,20 +27,32 @@ export function useField(error: () => string | undefined) {
         errorId,
         invalid,
         describedBy: computed(() => (invalid.value ? errorId : undefined)),
+        outerLabel: outer !== null,
     };
 }
 
 const controls = 'input:not([type="hidden"]), textarea, select, [contenteditable="true"], button';
 
+function around(mark: HTMLElement): HTMLElement {
+    let field = mark.closest<HTMLElement>('[data-field]') ?? mark;
+
+    while (!field.querySelector(controls) && field.parentElement && !field.matches('main, form, [role="dialog"]')) {
+        field = field.parentElement;
+    }
+
+    return field;
+}
+
 export function focusFirstError(): void {
-    const mark = document.querySelector<HTMLElement>('main [data-field-error]');
+    const dialog = [...document.querySelectorAll<HTMLElement>('[role="dialog"]')].at(-1);
+    const mark = (dialog ?? document.querySelector('main'))?.querySelector<HTMLElement>('[data-field-error]');
 
     if (!mark) {
         return;
     }
 
-    const field = mark.closest<HTMLElement>('[data-field]') ?? mark;
-    field.scrollIntoView({ block: 'center' });
+    const field = around(mark);
+    field.scrollIntoView({ block: dialog ? 'nearest' : 'center' });
     (field.querySelector<HTMLElement>('[aria-invalid="true"]') ?? field.querySelector<HTMLElement>(controls))?.focus({
         preventScroll: true,
     });

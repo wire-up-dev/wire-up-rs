@@ -47,13 +47,31 @@ function beforeUnload(event: BeforeUnloadEvent) {
 
 let removeBefore: (() => void) | undefined;
 let removeError: (() => void) | undefined;
+let removeNavigate: (() => void) | undefined;
+let path = '';
+
+function focusPage() {
+    const next = location.pathname;
+
+    if (path && next !== path) {
+        setTimeout(() => {
+            if (document.activeElement === document.body) {
+                document.getElementById('main')?.focus({ preventScroll: true });
+            }
+        });
+    }
+
+    path = next;
+}
 let stopWatching: (() => void) | undefined;
 
 onMounted(() => {
     window.addEventListener('beforeunload', beforeUnload);
     stopWatching = watchConnection();
+    path = location.pathname;
+    removeNavigate = router.on('navigate', focusPage);
     removeError = router.on('error', () => {
-        setTimeout(() => !document.querySelector('[role="dialog"]') && focusFirstError(), 60);
+        setTimeout(focusFirstError, 60);
     });
     removeBefore = router.on('before', (event) => {
         const visit = event.detail.visit;
@@ -73,6 +91,7 @@ onBeforeUnmount(() => {
     window.removeEventListener('beforeunload', beforeUnload);
     removeBefore?.();
     removeError?.();
+    removeNavigate?.();
     stopWatching?.();
 });
 </script>

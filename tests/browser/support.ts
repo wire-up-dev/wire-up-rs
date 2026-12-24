@@ -132,7 +132,7 @@ export async function addFrench(page: Page): Promise<void> {
     await publishPage(page);
     await page.goto('/admin/settings/general');
 
-    const homepage = labelledField(page, 'Homepage').getByRole('button', { name: 'Show popup' });
+    const homepage = labelledField(page, 'Homepage').getByRole('button', { name: /^Homepage/ });
     if ((await homepage.textContent())?.includes('Select a page')) {
         await homepage.click();
         await page.locator('[role="option"]:visible').filter({ hasText: title }).click();

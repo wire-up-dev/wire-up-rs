@@ -47,6 +47,12 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - Cancelling a booking from the list says when the customer gets an email and when a payment still needs a refund, as the booking’s own page does. Moving a booking says so too.
 - Adding a booking asks for the service first. Blocking time is its own choice and no longer asks for customer details.
 - A price that isn’t a number shows an error instead of being saved as no price, and “25,00” is read as 25.00 instead of 2500.
+- The admin is easier to use with a keyboard or a screen reader:
+  - The phone menu takes the focus, closes with Escape and returns to the menu button. Opening another page moves the focus to its content.
+  - With the sidebar collapsed, its links have names and the Settings menu opens and closes from the keyboard.
+  - Select menus and the date, time and color pickers are announced with their label and value.
+  - A form with an error moves to the first field that needs attention, in dialogs too, and the error is read out with its field.
+  - The fields on the sign-in and account pages show which one is focused.
 - The unused “AI Assistant” permission is gone from user roles.
 
 ## v0.2.2 — 2026-12-23

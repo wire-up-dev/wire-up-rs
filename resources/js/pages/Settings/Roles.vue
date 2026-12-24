@@ -171,6 +171,7 @@ function save(): void {
                                 <button
                                     type="button"
                                     class="flex min-w-0 flex-1 items-center gap-2 text-left"
+                                    :aria-expanded="role.open"
                                     @click="role.open = !role.open"
                                 >
                                     <span class="truncate text-sm font-medium text-zinc-800 dark:text-white">{{

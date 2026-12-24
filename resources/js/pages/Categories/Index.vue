@@ -102,6 +102,7 @@ function destroy(): void {
 
                 <Input
                     v-model="search"
+                    aria-label="Search categories"
                     icon="magnifying-glass"
                     size="sm"
                     placeholder="Search..."

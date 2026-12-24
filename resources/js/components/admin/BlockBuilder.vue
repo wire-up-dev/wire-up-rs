@@ -380,7 +380,13 @@ function error(index: number): string | undefined {
                 </Tabs>
                 <TabPanel name="new" class="grid gap-4">
                     <div ref="searchInput">
-                        <Input v-model="search" icon="magnifying-glass" clearable placeholder="Search blocks…" />
+                        <Input
+                            v-model="search"
+                            aria-label="Search blocks"
+                            icon="magnifying-glass"
+                            clearable
+                            placeholder="Search blocks…"
+                        />
                     </div>
                     <div
                         class="grid min-h-100 grid-cols-1 content-start gap-3 overflow-y-auto overscroll-contain p-1 sm:grid-cols-3 md:h-[calc(100vh-24rem)]"

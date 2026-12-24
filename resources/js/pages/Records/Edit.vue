@@ -599,6 +599,7 @@ function restoreRevision(id: number): void {
                                     <Select
                                         v-model="form.status"
                                         variant="listbox"
+                                        aria-label="Status"
                                         placeholder="Choose status"
                                         :error="form.errors.status"
                                     >
@@ -680,6 +681,7 @@ function restoreRevision(id: number): void {
                                 <Pillbox
                                     v-model="form.categories"
                                     variant="combobox"
+                                    aria-label="Categories"
                                     placeholder="Add a category…"
                                     :error="form.errors.categories"
                                 >

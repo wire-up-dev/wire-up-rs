@@ -24,6 +24,8 @@ import Icon from './Icon.vue';
 import Label from './Label.vue';
 import { selectRegistryKey, type SelectValue } from './select';
 
+defineOptions({ inheritAttrs: false });
+
 const props = withDefaults(
     defineProps<{
         variant?: 'default' | 'combobox';
@@ -108,6 +110,9 @@ function display(value: SelectValue): string {
                         </TagsInputItem>
                         <ComboboxInput v-model="search" as-child>
                             <TagsInputInput
+                                v-bind="$attrs"
+                                :aria-invalid="invalid ? 'true' : undefined"
+                                :aria-describedby="describedBy"
                                 :id="id"
                                 :placeholder="model.length ? '' : placeholder"
                                 class="ms-1 h-6 min-w-12 flex-1 bg-transparent text-zinc-800 placeholder:text-zinc-500 dark:placeholder:text-white/60 focus:outline-hidden dark:text-white"

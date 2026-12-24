@@ -14,7 +14,9 @@ test('a new menu item asks for a page instead of picking one', async ({ page }) 
 
     await header.getByRole('button', { name: 'Add item' }).click();
 
-    const picker = labelledField(header, 'Select Page').nth(before).getByRole('button', { name: 'Show popup' });
+    const picker = labelledField(header, 'Select Page')
+        .nth(before)
+        .getByRole('button', { name: /^Select Page/ });
     await expect(picker).toBeVisible();
     await expect(picker).toHaveText('Choose a page...');
     await expect(picker).not.toContainText(title);

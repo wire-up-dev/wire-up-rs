@@ -32,6 +32,8 @@ import Icon from './Icon.vue';
 const props = withDefaults(
     defineProps<{
         id?: string;
+        label?: string;
+        describedBy?: string;
         min?: string;
         max?: string;
         locale?: string;
@@ -120,7 +122,9 @@ const headerSelect =
                 type="button"
                 :class="pickerTrigger(size, invalid)"
                 :disabled="disabled"
-                :aria-label="display ?? placeholder"
+                :aria-label="[label, display ?? placeholder].filter(Boolean).join(', ')"
+                :aria-invalid="invalid ? 'true' : undefined"
+                :aria-describedby="describedBy"
             >
                 <Icon
                     name="calendar"

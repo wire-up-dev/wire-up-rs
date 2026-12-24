@@ -9,7 +9,7 @@ import {
     ComboboxTrigger,
     ComboboxViewport,
 } from 'reka-ui';
-import { computed, provide, reactive } from 'vue';
+import { computed, provide, reactive, useAttrs } from 'vue';
 import { cn } from '@/lib/cn';
 import { useField } from '@/lib/field';
 import Description from './Description.vue';
@@ -51,7 +51,13 @@ const props = withDefaults(
 
 const model = defineModel<SelectValue | SelectValue[] | null>();
 
-const { id, errorId, invalid, describedBy } = useField(() => props.error);
+const attrs = useAttrs();
+const { id, labelId, errorId, invalid, describedBy, outerLabel } = useField(() => props.error);
+const labelledBy = computed(() => {
+    const name = props.label || outerLabel ? labelId : attrs['aria-label'] ? id : '';
+
+    return `${name} ${id}-value`.trim();
+});
 
 const labels = reactive(new Map<SelectValue, string>());
 
@@ -93,7 +99,7 @@ const control = computed(() =>
 
 <template>
     <Field :class="props.class">
-        <Label v-if="label" :for="id" :badge="badge">{{ label }}</Label>
+        <Label v-if="label" :id="labelId" :for="id" :badge="badge">{{ label }}</Label>
         <Description v-if="description">{{ description }}</Description>
 
         <div v-if="variant === 'default'" class="group/select relative">
@@ -139,6 +145,7 @@ const control = computed(() =>
                 <ComboboxTrigger
                     v-bind="$attrs"
                     :id="id"
+                    :aria-labelledby="labelledBy"
                     :aria-invalid="invalid ? 'true' : undefined"
                     :aria-describedby="describedBy"
                     :class="
@@ -149,8 +156,10 @@ const control = computed(() =>
                         )
                     "
                 >
-                    <span v-if="selected.length" class="flex-1 truncate">{{ display }}</span>
-                    <span v-else class="flex-1 truncate text-zinc-500 dark:text-white/60">{{ placeholder }}</span>
+                    <span v-if="selected.length" :id="`${id}-value`" class="flex-1 truncate">{{ display }}</span>
+                    <span v-else :id="`${id}-value`" class="flex-1 truncate text-zinc-500 dark:text-white/60">{{
+                        placeholder
+                    }}</span>
                 </ComboboxTrigger>
             </ComboboxAnchor>
             <Icon

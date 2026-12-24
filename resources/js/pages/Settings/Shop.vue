@@ -97,9 +97,15 @@ function update(): void {
                 <div class="space-y-3">
                     <Label class="flex">Shipping rates</Label>
 
-                    <template v-for="(rate, index) in form.rates" :key="index">
+                    <div v-for="(rate, index) in form.rates" :key="index" class="space-y-3" data-field>
                         <div class="grid grid-cols-[1fr_9rem_auto] items-start gap-3" data-shipping-rate>
-                            <Input v-model="rate.name" placeholder="e.g. Standard delivery" aria-label="Rate name" />
+                            <Input
+                                v-model="rate.name"
+                                placeholder="e.g. Standard delivery"
+                                aria-label="Rate name"
+                                :aria-invalid="error(`rates.${index}.name`) ? 'true' : undefined"
+                                :aria-describedby="`rate-${index}-name`"
+                            />
                             <Input
                                 v-model="rate.amount"
                                 type="number"
@@ -107,6 +113,8 @@ function update(): void {
                                 step="0.01"
                                 placeholder="Price"
                                 aria-label="Rate price"
+                                :aria-invalid="error(`rates.${index}.amount`) ? 'true' : undefined"
+                                :aria-describedby="`rate-${index}-amount`"
                                 :prefix="currency_symbol"
                             />
                             <Button
@@ -116,9 +124,9 @@ function update(): void {
                                 @click="removeRate(index)"
                             />
                         </div>
-                        <FieldError :message="error(`rates.${index}.name`)" />
-                        <FieldError :message="error(`rates.${index}.amount`)" />
-                    </template>
+                        <FieldError :id="`rate-${index}-name`" :message="error(`rates.${index}.name`)" />
+                        <FieldError :id="`rate-${index}-amount`" :message="error(`rates.${index}.amount`)" />
+                    </div>
                     <FieldError :message="error('rates')" />
 
                     <Button v-if="form.rates.length < max_rates" size="sm" icon="plus" @click="addRate"

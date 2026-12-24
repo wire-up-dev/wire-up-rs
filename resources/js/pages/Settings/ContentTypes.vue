@@ -407,7 +407,12 @@ const recordsInUse = (count: number): string =>
                                         :name="(type.icon || 'rectangle-stack') as IconName"
                                         class="size-4 shrink-0 text-zinc-400"
                                     />
-                                    <button type="button" class="min-w-0 flex-1 text-left" @click="toggle(type._key)">
+                                    <button
+                                        type="button"
+                                        :aria-expanded="opened.has(type._key)"
+                                        class="min-w-0 flex-1 text-left"
+                                        @click="toggle(type._key)"
+                                    >
                                         <Heading class="truncate text-sm!">{{ type.name || 'Untitled type' }}</Heading>
                                     </button>
                                     <Button
@@ -559,6 +564,7 @@ const recordsInUse = (count: number): string =>
                                                     </button>
                                                     <button
                                                         type="button"
+                                                        :aria-expanded="opened.has(field._key)"
                                                         class="min-w-0 flex-1 text-left"
                                                         @click="toggle(field._key)"
                                                     >

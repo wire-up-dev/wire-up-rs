@@ -223,6 +223,7 @@ function deleteSelected(): void {
 
                 <Input
                     v-model="search"
+                    aria-label="Search pages"
                     icon="magnifying-glass"
                     size="sm"
                     placeholder="Search..."

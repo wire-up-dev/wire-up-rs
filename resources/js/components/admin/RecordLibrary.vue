@@ -167,6 +167,7 @@ onBeforeUnmount(() => {
                 <Heading size="lg">{{ heading }}</Heading>
                 <Input
                     v-model="search"
+                    aria-label="Search"
                     icon="magnifying-glass"
                     size="sm"
                     placeholder="Search..."

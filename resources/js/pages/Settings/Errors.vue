@@ -213,6 +213,7 @@ async function copyForAi(): Promise<void> {
 
                 <Input
                     v-model="search"
+                    aria-label="Search errors"
                     icon="magnifying-glass"
                     size="sm"
                     placeholder="Search..."

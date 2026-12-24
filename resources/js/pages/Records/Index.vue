@@ -330,6 +330,7 @@ function titleOf(row: RecordRow): string {
                 <Input
                     v-if="!deleted"
                     v-model="search"
+                    :aria-label="`Search ${record_type.name.toLowerCase()}`"
                     icon="magnifying-glass"
                     size="sm"
                     placeholder="Search..."

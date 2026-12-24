@@ -68,12 +68,17 @@ const results = computed(() => {
                     v-model="search"
                     type="search"
                     icon="magnifying-glass"
+                    aria-label="Search for answers"
                     placeholder="Search for answers…"
                     clearable
                 />
 
                 <div class="flex flex-wrap gap-2">
-                    <Button size="sm" :variant="topic === 'all' ? 'primary' : 'filled'" @click="topic = 'all'"
+                    <Button
+                        size="sm"
+                        :variant="topic === 'all' ? 'primary' : 'filled'"
+                        :aria-pressed="topic === 'all'"
+                        @click="topic = 'all'"
                         >All Topics</Button
                     >
                     <Button
@@ -81,6 +86,7 @@ const results = computed(() => {
                         :key="category.key"
                         size="sm"
                         :variant="topic === category.key ? 'primary' : 'filled'"
+                        :aria-pressed="topic === category.key"
                         @click="topic = category.key"
                         >{{ category.label }}</Button
                     >

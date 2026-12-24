@@ -178,6 +178,7 @@ watch(range, (value) => {
                     <div class="w-full sm:w-64">
                         <DatePicker
                             v-model="range"
+                            aria-label="Dates"
                             mode="range"
                             :max="today"
                             presets="today yesterday thisWeek last7Days thisMonth last30Days last3Months last6Months yearToDate"

@@ -166,12 +166,13 @@ onBeforeUnmount(() => {
             <div class="mb-6 flex flex-col justify-between gap-4 md:flex-row md:items-center md:gap-6">
                 <Heading class="me-1 text-lg">Search Pexels</Heading>
                 <div class="flex items-center gap-3">
-                    <Select v-if="kinds.length > 1" v-model="kind" class="w-full sm:shrink-0 md:w-40">
+                    <Select v-if="kinds.length > 1" v-model="kind" aria-label="Type" class="w-full sm:shrink-0 md:w-40">
                         <option value="image">Photos</option>
                         <option value="video">Videos</option>
                     </Select>
                     <Input
                         v-model="query"
+                        aria-label="Search Pexels"
                         icon="magnifying-glass"
                         placeholder="Search Pexels..."
                         clearable

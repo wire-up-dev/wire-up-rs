@@ -1,6 +1,9 @@
 <script setup lang="ts">
-import { closeSidebar, isDesktop, toggleSidebarCollapsed } from '@/lib/sidebar';
+import { closeSidebar, isDesktop, sidebar, toggleSidebarCollapsed } from '@/lib/sidebar';
+import { computed } from 'vue';
 import Tooltip from './Tooltip.vue';
+
+const label = computed(() => (sidebar.mobileOpen ? 'Close navigation' : 'Toggle sidebar'));
 
 function toggle() {
     if (isDesktop()) {
@@ -13,12 +16,12 @@ function toggle() {
 
 <template>
     <div
-        class="flex h-8 w-10 shrink-0 items-center justify-center lg:-me-2 group-data-[collapsed]/sidebar:lg:absolute group-data-[collapsed]/sidebar:lg:me-0 group-data-[collapsed]/sidebar:lg:opacity-0 group-data-[peek]/sidebar:lg:opacity-100"
+        class="flex h-8 w-10 shrink-0 items-center justify-center lg:-me-2 group-data-[collapsed]/sidebar:lg:absolute group-data-[collapsed]/sidebar:lg:me-0 group-data-[collapsed]/sidebar:lg:opacity-0 group-data-[peek]/sidebar:lg:opacity-100 group-data-[collapsed]/sidebar:lg:focus-within:opacity-100"
     >
-        <Tooltip content="Toggle sidebar" position="right">
+        <Tooltip :content="label" position="right">
             <button
                 type="button"
-                aria-label="Toggle sidebar"
+                :aria-label="label"
                 class="relative inline-flex size-10 items-center justify-center rounded-lg text-zinc-500 hover:bg-zinc-800/5 hover:text-zinc-800 group-data-[collapsed]/sidebar:lg:cursor-e-resize dark:text-zinc-400 dark:hover:bg-white/15 dark:hover:text-white rtl:rotate-180"
                 @click="toggle"
             >

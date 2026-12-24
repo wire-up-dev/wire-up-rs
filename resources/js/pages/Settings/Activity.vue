@@ -123,6 +123,7 @@ function clearFilters(): void {
 
                 <Input
                     v-model="search"
+                    aria-label="Search activity"
                     icon="magnifying-glass"
                     size="sm"
                     placeholder="Search..."

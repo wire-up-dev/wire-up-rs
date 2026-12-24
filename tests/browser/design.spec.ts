@@ -39,7 +39,9 @@ test('the preview loads its web fonts and a font change restyles only the previe
     const requests: string[] = [];
     page.on('request', (request) => request.url().includes('/admin/settings/design') && requests.push(request.url()));
 
-    await labelledField(page, 'Heading font').getByRole('button', { name: 'Show popup' }).click();
+    await labelledField(page, 'Heading font')
+        .getByRole('button', { name: /^Heading font/ })
+        .click();
     await page.locator('[role="option"]:visible').filter({ hasText: next.label }).first().click();
 
     const family = next.stack.split(',')[0].replace(/['"]/g, '').trim();

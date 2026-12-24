@@ -204,6 +204,7 @@ const summaryClean = computed(() => summary.value?.skipped.length === 0);
 
                         <Input
                             v-model="search"
+                            aria-label="Search redirects"
                             icon="magnifying-glass"
                             size="sm"
                             placeholder="Search..."
@@ -394,12 +395,15 @@ const summaryClean = computed(() => summary.value?.skipped.length === 0);
                     <div class="grid gap-2">
                         <input
                             ref="fileInput"
+                            aria-label="CSV file"
+                            :aria-invalid="upload.errors.csv ? 'true' : undefined"
+                            aria-describedby="redirects-csv-error"
                             type="file"
                             accept=".csv,text/csv"
                             class="block w-full text-sm text-zinc-700 file:me-3 file:rounded-lg file:border-0 file:bg-zinc-800/5 file:px-3 file:py-2 file:text-sm file:font-medium file:text-zinc-800 hover:file:bg-zinc-800/10 dark:text-zinc-300 dark:file:bg-white/10 dark:file:text-white dark:hover:file:bg-white/20"
                             @change="chooseFile"
                         />
-                        <FieldError :message="upload.errors.csv" />
+                        <FieldError id="redirects-csv-error" :message="upload.errors.csv" />
                     </div>
                     <div class="flex">
                         <Spacer />

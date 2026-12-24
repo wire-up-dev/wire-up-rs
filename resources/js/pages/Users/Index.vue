@@ -143,6 +143,7 @@ function impersonate(user: UserRow): void {
 
                 <Input
                     v-model="search"
+                    aria-label="Search users"
                     icon="magnifying-glass"
                     size="sm"
                     placeholder="Search..."

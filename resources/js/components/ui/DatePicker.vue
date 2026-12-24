@@ -36,7 +36,7 @@ const props = withDefaults(
 
 const model = defineModel<string | DateRangeStrings | null>({ default: null });
 
-const { id, errorId, invalid } = useField(() => props.error);
+const { id, errorId, invalid, describedBy } = useField(() => props.error);
 
 const single = computed({
     get: (): string | null => (typeof model.value === 'string' && model.value !== '' ? model.value : null),
@@ -61,6 +61,8 @@ const range = computed({
         <SingleDatePicker
             v-if="mode === 'single'"
             :id="id"
+            :label="label ?? ($attrs['aria-label'] as string | undefined)"
+            :described-by="describedBy"
             v-model="single"
             :min="min"
             :max="max"
@@ -77,6 +79,8 @@ const range = computed({
         <DateRangePicker
             v-else
             :id="id"
+            :label="label ?? ($attrs['aria-label'] as string | undefined)"
+            :described-by="describedBy"
             v-model="range"
             :min="min"
             :max="max"

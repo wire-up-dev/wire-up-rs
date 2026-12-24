@@ -62,10 +62,7 @@ test('a draft of a live page is saved, shared, discarded and published', async (
     await expect(body(page)).toHaveText('Live words');
 
     await page.getByRole('button', { name: /^Status/ }).click();
-    await page
-        .getByRole('button', { name: 'Show popup' })
-        .filter({ hasText: /^Published$/ })
-        .click();
+    await page.getByRole('button', { name: 'Status Published', exact: true }).last().click();
     await page.locator('[role="option"]:visible').filter({ hasText: 'Draft' }).click();
     await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Save draft', exact: true })).toHaveCount(0);

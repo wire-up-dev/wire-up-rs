@@ -14,7 +14,7 @@
         {% if readonly %}readonly{% endif %}
         {% if required %}required{% endif %}
         {% if message %}aria-invalid="true" aria-describedby="{{ dialog ~ name }}-error"{% endif %}
-        class="block h-10 w-full appearance-none rounded-(--wire-radius) border border-zinc-200 bg-white px-3 py-2 text-base text-zinc-700 shadow-xs outline-none read-only:opacity-75 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-800 aria-invalid:border-red-500 sm:text-sm dark:border-white/10 dark:bg-white/10 dark:text-zinc-300 dark:focus-visible:outline-white"
+        class="block h-10 w-full appearance-none rounded-(--wire-radius) border border-zinc-200 bg-white px-3 py-2 text-base text-zinc-700 shadow-xs read-only:opacity-75 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-800 aria-invalid:border-red-500 sm:text-sm dark:border-white/10 dark:bg-white/10 dark:text-zinc-300 dark:focus-visible:outline-white"
     >
     {% if description %}<p class="text-sm opacity-70">{{ description }}</p>{% endif %}
     {% if message %}<p id="{{ dialog ~ name }}-error" role="alert" class="text-sm font-medium text-red-500">{{ message }}</p>{% endif %}

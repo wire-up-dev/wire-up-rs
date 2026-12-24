@@ -125,12 +125,19 @@ function newFeedLink(): void {
                 >
                     <Text variant="strong" class="w-28 pt-2">{{ weekday.label }}</Text>
                     <div class="flex-1 space-y-2">
-                        <template v-for="(range, index) in form.hours[weekday.value] ?? []" :key="index">
+                        <div
+                            v-for="(range, index) in form.hours[weekday.value] ?? []"
+                            :key="index"
+                            class="space-y-2"
+                            data-field
+                        >
                             <div class="flex items-start gap-2">
                                 <Input
                                     v-model="range.start"
                                     size="sm"
-                                    aria-label="Start"
+                                    :aria-label="`${weekday.label}, start`"
+                                    :aria-invalid="error(`hours.${weekday.value}.${index}.start`) ? 'true' : undefined"
+                                    :aria-describedby="`hours-${weekday.value}-${index}-start`"
                                     placeholder="09:00"
                                     class="max-w-24"
                                 />
@@ -138,7 +145,9 @@ function newFeedLink(): void {
                                 <Input
                                     v-model="range.end"
                                     size="sm"
-                                    aria-label="End"
+                                    :aria-label="`${weekday.label}, end`"
+                                    :aria-invalid="error(`hours.${weekday.value}.${index}.end`) ? 'true' : undefined"
+                                    :aria-describedby="`hours-${weekday.value}-${index}-end`"
                                     placeholder="17:00"
                                     class="max-w-24"
                                 />
@@ -150,12 +159,25 @@ function newFeedLink(): void {
                                     @click="removeRange(weekday.value, index)"
                                 />
                             </div>
-                            <FieldError :message="error(`hours.${weekday.value}.${index}.start`)" />
-                            <FieldError :message="error(`hours.${weekday.value}.${index}.end`)" />
-                        </template>
+                            <FieldError
+                                :id="`hours-${weekday.value}-${index}-start`"
+                                :message="error(`hours.${weekday.value}.${index}.start`)"
+                            />
+                            <FieldError
+                                :id="`hours-${weekday.value}-${index}-end`"
+                                :message="error(`hours.${weekday.value}.${index}.end`)"
+                            />
+                        </div>
                         <Text v-if="(form.hours[weekday.value] ?? []).length === 0" class="pt-2">Closed</Text>
                     </div>
-                    <Button size="sm" variant="ghost" icon="plus" @click="addRange(weekday.value)">Add hours</Button>
+                    <Button
+                        size="sm"
+                        variant="ghost"
+                        icon="plus"
+                        :aria-label="`Add hours on ${weekday.label}`"
+                        @click="addRange(weekday.value)"
+                        >Add hours</Button
+                    >
                 </div>
             </div>
 
@@ -203,10 +225,29 @@ function newFeedLink(): void {
 
             <div class="space-y-3">
                 <Heading>Closed days</Heading>
-                <div v-for="(range, index) in form.closed" :key="index" class="flex flex-wrap items-start gap-2">
-                    <Input v-model="range.from" type="date" size="sm" aria-label="From" />
+                <div
+                    v-for="(range, index) in form.closed"
+                    :key="index"
+                    class="flex flex-wrap items-start gap-2"
+                    data-field
+                >
+                    <Input
+                        v-model="range.from"
+                        type="date"
+                        size="sm"
+                        aria-label="From"
+                        :aria-invalid="error(`closed.${index}.from`) ? 'true' : undefined"
+                        :aria-describedby="`closed-${index}`"
+                    />
                     <span class="pt-1.5">–</span>
-                    <Input v-model="range.to" type="date" size="sm" aria-label="To" />
+                    <Input
+                        v-model="range.to"
+                        type="date"
+                        size="sm"
+                        aria-label="To"
+                        :aria-invalid="error(`closed.${index}.to`) ? 'true' : undefined"
+                        :aria-describedby="`closed-${index}`"
+                    />
                     <Button
                         size="sm"
                         variant="ghost"
@@ -215,6 +256,7 @@ function newFeedLink(): void {
                         @click="form.closed.splice(index, 1)"
                     />
                     <FieldError
+                        :id="`closed-${index}`"
                         class="w-full"
                         :message="error(`closed.${index}.from`) ?? error(`closed.${index}.to`)"
                     />

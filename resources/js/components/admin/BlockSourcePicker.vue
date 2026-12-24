@@ -110,7 +110,13 @@ defineExpose({ back });
             </div>
         </template>
         <template v-else>
-            <Input v-model="search" icon="magnifying-glass" clearable placeholder="Search pages and records…" />
+            <Input
+                v-model="search"
+                aria-label="Search pages and records"
+                icon="magnifying-glass"
+                clearable
+                placeholder="Search pages and records…"
+            />
             <div class="grid grid-cols-1 gap-6">
                 <div v-for="group in groups" :key="group.heading" class="grid grid-cols-1 gap-2">
                     <Heading class="text-zinc-500 dark:text-zinc-400">{{ group.heading }}</Heading>

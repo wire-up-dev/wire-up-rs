@@ -177,6 +177,8 @@ const sizes = {
             >{{ suffix }}</span
         >
         <input
+            :aria-invalid="invalid ? 'true' : undefined"
+            :aria-describedby="describedBy"
             v-bind="$attrs"
             :id="id"
             v-model="model"
@@ -190,6 +192,7 @@ const sizes = {
                 cn(
                     'w-full rounded-lg border border-zinc-200 border-b-zinc-300/80 bg-white px-3 text-zinc-700 shadow-xs placeholder:text-zinc-500 dark:placeholder:text-white/60 dark:border-white/10 dark:bg-white/10 dark:text-zinc-300',
                     'disabled:opacity-75 disabled:shadow-none',
+                    'aria-invalid:border-red-500 dark:aria-invalid:border-red-500',
                     sizes[size],
                     icon && 'pl-10',
                     hasTrailing && 'pr-10',

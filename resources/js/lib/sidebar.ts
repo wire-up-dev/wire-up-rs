@@ -19,8 +19,12 @@ export function toggleSidebarCollapsed(): void {
     }
 }
 
+export function desktop(): MediaQueryList {
+    return window.matchMedia('(min-width: 1024px)');
+}
+
 export function isDesktop(): boolean {
-    return typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches;
+    return typeof window !== 'undefined' && desktop().matches;
 }
 
 export function openSidebar(): void {

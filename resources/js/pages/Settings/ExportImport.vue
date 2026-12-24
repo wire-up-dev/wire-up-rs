@@ -221,9 +221,12 @@ function dismiss(): void {
                 <template v-if="can_edit && !busy">
                     <form v-if="!inspection" class="space-y-6" @submit.prevent="inspect">
                         <div class="grid gap-2">
-                            <Label>Bundle file</Label>
+                            <Label for="bundle-file">Bundle file</Label>
                             <input
+                                id="bundle-file"
                                 ref="fileInput"
+                                :aria-invalid="check.errors.bundle ? 'true' : undefined"
+                                aria-describedby="bundle-file-error"
                                 type="file"
                                 accept=".zip,application/zip"
                                 class="block w-full text-sm text-zinc-700 file:me-3 file:rounded-lg file:border-0 file:bg-zinc-800/5 file:px-3 file:py-2 file:text-sm file:font-medium file:text-zinc-800 hover:file:bg-zinc-800/10 dark:text-zinc-300 dark:file:bg-white/10 dark:file:text-white dark:hover:file:bg-white/20"
@@ -242,7 +245,7 @@ function dismiss(): void {
                                     :style="{ width: `${check.progress.percentage ?? 0}%` }"
                                 />
                             </div>
-                            <FieldError :message="check.errors.bundle" />
+                            <FieldError id="bundle-file-error" :message="check.errors.bundle" />
                         </div>
 
                         <Input

@@ -613,6 +613,7 @@ onBeforeUnmount(() => {
                     <div class="flex items-center gap-3">
                         <Input
                             v-model="search"
+                            aria-label="Search media"
                             icon="magnifying-glass"
                             placeholder="Search..."
                             clearable
