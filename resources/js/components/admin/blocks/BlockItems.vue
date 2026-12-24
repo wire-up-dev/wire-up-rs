@@ -63,11 +63,16 @@ function remove(index: number): void {
 
                     <button
                         type="button"
-                        class="flex min-w-0 grow items-center gap-2 rounded-md text-left"
+                        class="group relative flex min-w-0 grow touch-target-y items-center gap-2 rounded-md text-left"
                         :aria-expanded="open.has(key(item, index))"
                         @click="toggle(item, index)"
                     >
                         <Heading class="truncate">{{ title(item) || `${noun} ${index + 1}` }}</Heading>
+                        <Icon
+                            :name="open.has(key(item, index)) ? 'chevron-up' : 'chevron-down'"
+                            variant="mini"
+                            class="ml-auto shrink-0 text-zinc-400 group-hover:text-zinc-800 dark:group-hover:text-white"
+                        />
                     </button>
 
                     <div class="flex shrink-0 items-center gap-1">
@@ -75,17 +80,8 @@ function remove(index: number): void {
                             type="button"
                             size="sm"
                             variant="subtle"
-                            :icon="open.has(key(item, index)) ? 'chevron-up' : 'chevron-down'"
-                            aria-label="Toggle"
-                            :aria-expanded="open.has(key(item, index))"
-                            @click="toggle(item, index)"
-                        />
-                        <Button
-                            type="button"
-                            size="sm"
-                            variant="subtle"
                             icon="trash"
-                            :aria-label="`Remove ${noun.toLowerCase()}`"
+                            :aria-label="`Remove ${title(item) || `${noun.toLowerCase()} ${index + 1}`}`"
                             @click="remove(index)"
                         />
                     </div>

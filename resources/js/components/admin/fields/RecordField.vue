@@ -121,6 +121,7 @@ const selected = computed({
     <TranslatedField
         v-else
         :label="field.label"
+        :badge="field.required ? 'Required' : undefined"
         :locale="locale"
         :multi-locale="multiLocale && field.translatable"
         :error="error"

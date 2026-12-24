@@ -207,10 +207,16 @@ function title(token: string): string {
 
                         <button
                             type="button"
-                            class="flex min-w-0 grow items-center gap-2 text-left"
+                            class="group relative flex min-w-0 grow touch-target-y items-center gap-2 rounded-md text-left"
+                            :aria-expanded="isOpen(token)"
                             @click="toggle(token)"
                         >
                             <Heading class="truncate">{{ title(token) }}</Heading>
+                            <Icon
+                                :name="isOpen(token) ? 'chevron-up' : 'chevron-down'"
+                                variant="mini"
+                                class="ml-auto shrink-0 text-zinc-400 group-hover:text-zinc-800 dark:group-hover:text-white"
+                            />
                         </button>
 
                         <div class="flex shrink-0 items-center gap-1">
@@ -218,16 +224,8 @@ function title(token: string): string {
                                 type="button"
                                 size="sm"
                                 variant="subtle"
-                                :icon="isOpen(token) ? 'chevron-up' : 'chevron-down'"
-                                aria-label="Toggle"
-                                @click="toggle(token)"
-                            />
-                            <Button
-                                type="button"
-                                size="sm"
-                                variant="subtle"
                                 icon="trash"
-                                aria-label="Remove field"
+                                :aria-label="`Remove ${title(token)}`"
                                 @click="remove(token)"
                             />
                         </div>

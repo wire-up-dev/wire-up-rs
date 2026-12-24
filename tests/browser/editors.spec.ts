@@ -1,0 +1,108 @@
+import { expect, test } from '@playwright/test';
+import { addBlock, blockCards, createContentType, createPage, labelledField, uniqueTitle } from './support';
+
+test('a new Hero block keeps its sizing and spacing under More options', async ({ page }) => {
+    await createPage(page, uniqueTitle('Hero'));
+    await addBlock(page, 'Hero');
+    const card = blockCards(page).last();
+
+    await expect(card.getByLabel('Heading size in pixels', { exact: true })).toBeHidden();
+    await card.getByRole('button', { name: 'More options' }).click();
+    await expect(card.getByLabel('Heading size in pixels', { exact: true })).toBeVisible();
+    await expect(card.getByRole('switch', { name: 'No space below the hero' })).toBeVisible();
+});
+
+test('deleting a block moves the focus to the next one, then to Add block', async ({ page }) => {
+    await createPage(page, uniqueTitle('Focus'));
+    await addBlock(page, 'Divider');
+    await addBlock(page, 'Spacer');
+
+    for (const [name, next] of [
+        ['Divider', blockCards(page).first().locator('button[aria-expanded]').first()],
+        ['Spacer', page.getByRole('button', { name: 'Add block' })],
+    ] as const) {
+        await page.getByRole('button', { name: `Options for ${name}` }).click();
+        await page.getByRole('menuitem', { name: 'Delete' }).click();
+        await expect(next).toBeFocused();
+    }
+
+    await page.getByRole('button', { name: 'Undo' }).last().click();
+    await expect(blockCards(page).first().locator('button[aria-expanded]').first()).toBeFocused();
+});
+
+test('a required field of a content type is marked before publishing', async ({ page }) => {
+    const key = await createContentType(page, 'Lengths', [
+        { key: 'length', type: 'number', label: 'Length', placement: 'main', required: true },
+        { key: 'place', type: 'text', label: 'Place', placement: 'main' },
+    ]);
+    await page.goto(`/admin/records/${key}`);
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Title').fill('Fitting');
+    await dialog.getByRole('button', { name: 'Create' }).click();
+    await expect(page).toHaveURL(/\/edit$/);
+
+    await expect(page.locator('main label').filter({ hasText: 'Length' })).toContainText('Required');
+    await expect(page.locator('main label').filter({ hasText: 'Place' })).not.toContainText('Required');
+});
+
+test('the keyboard adds a booking, starting at the first opening hour', async ({ page }) => {
+    await page.goto('/admin/bookings');
+    await expect(page.getByRole('button', { name: 'Add', exact: true })).toBeVisible();
+    await page.keyboard.press('n');
+    const dialog = page.getByRole('dialog', { name: 'Add booking' });
+    await expect(dialog).toBeVisible();
+
+    await labelledField(dialog, 'Time').getByRole('button').click();
+    const list = page.getByRole('listbox').last();
+    await expect(list.getByRole('option', { name: '9:00 AM', exact: true })).toBeInViewport();
+    const above = await list.evaluate((element) => {
+        const top = element.getBoundingClientRect().top;
+        const first = [...element.querySelectorAll('[role="option"]')].find(
+            (option) => option.getBoundingClientRect().bottom > top + 8,
+        );
+
+        return first?.textContent?.trim();
+    });
+    expect(above).toBe('9:00 AM');
+});
+
+test.describe('on a phone', () => {
+    test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+    test('Design shows its preview from the save bar', async ({ page }) => {
+        await page.route('https://fonts.googleapis.com/**', (route) => route.abort());
+        await page.goto('/admin/settings/design');
+        const preview = page.getByText('Build something great');
+        await expect(preview).toBeHidden();
+        await page.getByRole('button', { name: 'Preview', exact: true }).tap();
+        await expect(preview.filter({ visible: true })).toBeInViewport();
+    });
+
+    test('no tooltip stays behind after a menu closes', async ({ page }) => {
+        await createPage(page, uniqueTitle('Tooltip'));
+        await addBlock(page, 'Divider');
+        await page.getByRole('button', { name: 'Options for Divider' }).tap();
+        await expect(page.getByRole('menu')).toBeVisible();
+        await page.touchscreen.tap(20, 700);
+        await expect(page.getByRole('menu')).toBeHidden();
+        await page.waitForTimeout(500);
+        await expect(page.getByRole('tooltip')).toHaveCount(0);
+    });
+
+    test('the dashboard trend lines stay below their labels', async ({ page }) => {
+        await page.goto('/admin');
+        const trends = page.locator('main [role="img"]');
+        await expect(trends.first()).toBeVisible();
+        const gaps = await trends.evaluateAll((lines) =>
+            lines.map((line) => {
+                const label = line.previousElementSibling?.lastElementChild;
+
+                return line.getBoundingClientRect().top - (label?.getBoundingClientRect().bottom ?? 0);
+            }),
+        );
+        for (const gap of gaps) {
+            expect(gap).toBeGreaterThanOrEqual(0);
+        }
+    });
+});

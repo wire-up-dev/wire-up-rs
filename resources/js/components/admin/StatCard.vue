@@ -45,7 +45,7 @@ const linked = computed(() => Boolean(props.href) || props.clickable);
     >
         <Card
             :class="[
-                'relative flex h-full items-center gap-4 overflow-hidden pb-8 sm:pb-9',
+                'relative flex h-full items-center gap-4 overflow-hidden pb-10 sm:pb-11',
                 linked && 'transition hover:shadow-md',
             ]"
         >

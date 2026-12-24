@@ -125,6 +125,17 @@ impl BookingSettings<'_> {
         hours
     }
 
+    pub fn opening_times(&self) -> BTreeMap<String, String> {
+        self.hours()
+            .into_iter()
+            .filter_map(|(weekday, ranges)| {
+                let first = ranges.into_iter().map(|range| range.start).min()?;
+
+                Some((weekday.to_string(), first))
+            })
+            .collect()
+    }
+
     pub fn interval(&self) -> i64 {
         self.minutes("booking_interval", 30, 5, 240)
     }

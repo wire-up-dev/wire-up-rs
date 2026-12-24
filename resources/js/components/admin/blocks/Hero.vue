@@ -6,8 +6,9 @@ import BlockCta, { type Cta } from './BlockCta.vue';
 import BlockRichText from './BlockRichText.vue';
 import type { BlockFormProps, Translated } from './fields';
 import HeadingLevel from './HeadingLevel.vue';
+import MoreOptions from './MoreOptions.vue';
 
-defineProps<
+const props = defineProps<
     BlockFormProps & {
         content: {
             heading: Translated;
@@ -34,6 +35,10 @@ defineProps<
 >();
 
 defineEmits<{ switchLocale: [] }>();
+
+const { headingColor, subheadingColor, headingSize, subheadingSize, dimSubheading, flush } = props.content;
+const customized =
+    Boolean(headingColor || subheadingColor || headingSize || subheadingSize) || !dimSubheading || !flush;
 </script>
 
 <template>
@@ -55,16 +60,6 @@ defineEmits<{ switchLocale: [] }>();
             :multi-locale="multiLocale"
             @switch-locale="$emit('switchLocale')"
         />
-
-        <div class="grid gap-4 sm:grid-cols-2">
-            <ColorPicker v-model="content.headingColor" clearable label="Heading color" placeholder="Header text" />
-            <ColorPicker
-                v-model="content.subheadingColor"
-                clearable
-                label="Subheading color"
-                placeholder="Header text"
-            />
-        </div>
 
         <RadioGroup v-model="content.background.type" label="Background" variant="segmented">
             <Radio value="image" label="Image" icon="photo" />
@@ -109,7 +104,7 @@ defineEmits<{ switchLocale: [] }>();
             </RadioGroup>
         </div>
 
-        <div class="grid gap-4 sm:grid-cols-2">
+        <div class="grid gap-4 2xl:grid-cols-2">
             <RadioGroup v-model="content.align" label="Text alignment" variant="segmented">
                 <Radio value="left" icon="bars-3-bottom-left" label="Left" />
                 <Radio value="center" icon="bars-3" label="Center" />
@@ -144,34 +139,6 @@ defineEmits<{ switchLocale: [] }>();
             label="Height in pixels"
         />
 
-        <div class="grid gap-4 sm:grid-cols-2">
-            <Input
-                v-model="content.headingSize"
-                type="number"
-                min="12"
-                max="160"
-                label="Heading size in pixels"
-                description="Empty follows the theme."
-            />
-            <Input
-                v-model="content.subheadingSize"
-                type="number"
-                min="10"
-                max="96"
-                label="Subheading size in pixels"
-                description="Empty follows the theme."
-            />
-        </div>
-
-        <Switch v-model="content.dimSubheading" label="Fade the subheading" align="left" />
-        <Switch
-            v-if="(content.width ?? 'full') !== 'container'"
-            v-model="content.flush"
-            label="Butt the next block against the hero"
-            description="Off leaves the usual block spacing below."
-            align="left"
-        />
-
         <BlockCta
             :cta="content.ctaPrimary"
             label="Show primary button"
@@ -188,5 +155,44 @@ defineEmits<{ switchLocale: [] }>();
             :options="options"
             @switch-locale="$emit('switchLocale')"
         />
+
+        <MoreOptions :used="customized">
+            <div class="grid gap-4 sm:grid-cols-2">
+                <ColorPicker v-model="content.headingColor" clearable label="Heading color" placeholder="Header text" />
+                <ColorPicker
+                    v-model="content.subheadingColor"
+                    clearable
+                    label="Subheading color"
+                    placeholder="Header text"
+                />
+            </div>
+
+            <div class="grid gap-4 sm:grid-cols-2">
+                <Input
+                    v-model="content.headingSize"
+                    type="number"
+                    min="12"
+                    max="160"
+                    label="Heading size in pixels"
+                    description="Empty follows the theme."
+                />
+                <Input
+                    v-model="content.subheadingSize"
+                    type="number"
+                    min="10"
+                    max="96"
+                    label="Subheading size in pixels"
+                    description="Empty follows the theme."
+                />
+            </div>
+
+            <Switch v-model="content.dimSubheading" label="Fade the subheading" align="left" />
+            <Switch
+                v-if="(content.width ?? 'full') !== 'container'"
+                v-model="content.flush"
+                label="No space below the hero"
+                align="left"
+            />
+        </MoreOptions>
     </div>
 </template>

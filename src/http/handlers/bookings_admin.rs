@@ -254,6 +254,7 @@ pub async fn index(auth: Auth<User>, Query(filters): Query<BookingFilters>) -> l
             statuses => statuses,
             services => service_options,
             timezone => zone,
+            opens => rules.opening_times(),
             availability_set => rules.availability_is_set(),
             emails_customers => settings.mail_configured(),
             can => json!({

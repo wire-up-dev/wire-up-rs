@@ -728,7 +728,7 @@ onBeforeUnmount(() => {
                             <img
                                 v-if="item.preview_url"
                                 :src="item.preview_url"
-                                :alt="item.alt_text ?? ''"
+                                :alt="item.alt_text || item.filename || ''"
                                 class="size-full object-contain"
                                 loading="lazy"
                             />
@@ -803,7 +803,7 @@ onBeforeUnmount(() => {
                                 <img
                                     v-if="first.preview_url"
                                     :src="first.preview_url"
-                                    :alt="first.alt_text ?? ''"
+                                    :alt="first.alt_text || first.filename || ''"
                                     class="size-full object-contain"
                                 />
                                 <Icon v-else :name="first.icon" class="size-10 text-zinc-400" />

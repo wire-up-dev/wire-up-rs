@@ -15,6 +15,8 @@ pub const CACHE_KEY: &str = "site-config";
 
 const VERSION_KEY: &str = "settings.version";
 
+const UNREADABLE_KEY: &str = "settings.unreadable";
+
 pub type SettingsMap = BTreeMap<String, Value>;
 
 pub async fn cached() -> laravel::Result<Arc<SettingsMap>> {
@@ -30,12 +32,34 @@ async fn loaded(_version: u64) -> laravel::Result<Arc<SettingsMap>> {
                 cache::put(CACHE_KEY, &stored, 3650.days()).await.ok();
                 stored
             }
-            Err(_) => SettingsMap::new(),
+            Err(error) => unreadable(&error).await,
         },
-        Err(_) => rows(None).await.unwrap_or_default(),
+        Err(_) => match rows(None).await {
+            Ok(stored) => stored,
+            Err(error) => unreadable(&error).await,
+        },
     };
 
     Ok(Arc::new(decrypted(stored)))
+}
+
+async fn unreadable(error: &laravel::Error) -> SettingsMap {
+    let missing = match db::default_connection() {
+        Ok(connection) => matches!(connection.schema().has_table("settings").await, Ok(false)),
+        Err(_) => false,
+    };
+
+    if !missing {
+        context::add_hidden(UNREADABLE_KEY, error.to_string());
+    }
+
+    SettingsMap::new()
+}
+
+pub async fn read_failure() -> laravel::Result<Option<String>> {
+    cached().await?;
+
+    Ok(context::get_hidden(UNREADABLE_KEY))
 }
 
 pub async fn uncached(keys: &[&str]) -> laravel::Result<SettingsMap> {
@@ -115,6 +139,7 @@ pub async fn update(values: impl IntoIterator<Item = (String, Value)>) -> larave
 
 pub async fn flush() -> laravel::Result<()> {
     cache::forget(CACHE_KEY).await?;
+    context::forget_hidden(UNREADABLE_KEY);
     context::add_hidden(
         VERSION_KEY,
         context::get_hidden::<u64>(VERSION_KEY).unwrap_or_default() + 1,

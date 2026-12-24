@@ -54,7 +54,7 @@ test('edits made in the source view are kept after switching back and saving', a
     expect(stored).toHaveLength(1);
     expect(bodyHtml(stored[0].content)).toContain('<p>Edited in <strong>source</strong></p>');
 
-    await blockCards(page).first().getByRole('button', { name: 'Toggle', exact: true }).click();
+    await blockCards(page).first().locator('button[aria-expanded]').first().click();
     const reloaded = translatedField(blockCards(page).first(), 'Text');
     await expect(reloaded.locator('[contenteditable="true"]')).toContainText('Edited in source');
     await expect(reloaded.locator('[contenteditable="true"] strong')).toHaveText('source');

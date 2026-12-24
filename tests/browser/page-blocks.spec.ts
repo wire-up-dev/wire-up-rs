@@ -67,10 +67,10 @@ test('a duplicated block gets fresh ids and edits to it leave the original alone
     await expect(blockCards(page)).toHaveCount(2);
 
     const copy = blockCards(page).nth(1);
-    await copy.getByRole('button', { name: 'Toggle', exact: true }).click();
+    await copy.locator('button[aria-expanded]').first().click();
 
     const copyField = fieldCards(copy).filter({ hasText: 'Original question' });
-    await copyField.getByRole('button', { name: 'Toggle' }).click();
+    await copyField.locator('button[aria-expanded]').first().click();
     await translatedField(copyField, 'Label').getByRole('textbox').fill('Copied question');
 
     await expect(copy.getByText('Copied question', { exact: true })).toBeVisible();
@@ -107,8 +107,8 @@ test('a duplicated block gets fresh ids and edits to it leave the original alone
     expect(second.fieldOrder).toContain(copyId);
     expect(second.fieldOrder).not.toContain(originalId);
 
-    await blockCards(page).nth(0).getByRole('button', { name: 'Toggle', exact: true }).click();
-    await blockCards(page).nth(1).getByRole('button', { name: 'Toggle', exact: true }).click();
+    await blockCards(page).nth(0).locator('button[aria-expanded]').first().click();
+    await blockCards(page).nth(1).locator('button[aria-expanded]').first().click();
     await expect(blockCards(page).nth(0).getByText('Original question', { exact: true })).toBeVisible();
     await expect(blockCards(page).nth(1).getByText('Copied question', { exact: true })).toBeVisible();
 

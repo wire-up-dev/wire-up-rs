@@ -63,6 +63,7 @@ const insertAt = ref<number | null>(null);
 const search = ref('');
 const sourcePicker = ref<InstanceType<typeof BlockSourcePicker> | null>(null);
 const searchInput = ref<HTMLElement | null>(null);
+const addArea = ref<HTMLElement | null>(null);
 
 const types = computed(() => new Map(props.blockTypes.map((type) => [type.value, type])));
 
@@ -233,9 +234,18 @@ function move(block: EditorBlock, by: -1 | 1): void {
     blocks.value = next;
 }
 
+function focusBlock(block: EditorBlock | undefined): void {
+    void nextTick(() => {
+        const card = block ? document.getElementById(`block-${key(block)}`) : addArea.value;
+        card?.querySelector<HTMLElement>(block ? 'button[aria-expanded]' : 'button')?.focus();
+    });
+}
+
 function remove(block: EditorBlock): void {
     const index = blocks.value.indexOf(block);
-    blocks.value = blocks.value.filter((candidate) => candidate !== block);
+    const left = blocks.value.filter((candidate) => candidate !== block);
+    blocks.value = left;
+    focusBlock(left[index] ?? left.at(-1));
 
     toast({
         text: `${title(block)} removed.`,
@@ -246,6 +256,7 @@ function remove(block: EditorBlock): void {
                 const next = [...blocks.value];
                 next.splice(Math.min(index, next.length), 0, block);
                 blocks.value = next;
+                focusBlock(block);
             },
         },
     });
@@ -282,7 +293,7 @@ function error(index: number): string | undefined {
 
                     <button
                         type="button"
-                        class="relative flex min-w-0 grow touch-target-y items-center gap-2 rounded-md text-left"
+                        class="group relative flex min-w-0 grow touch-target-y items-center gap-2 rounded-md text-left"
                         :aria-expanded="open.has(key(block))"
                         @click="toggle(block)"
                     >
@@ -296,18 +307,14 @@ function error(index: number): string | undefined {
                             variant="micro"
                             class="shrink-0 text-zinc-400"
                         />
+                        <Icon
+                            :name="open.has(key(block)) ? 'chevron-up' : 'chevron-down'"
+                            variant="mini"
+                            class="ml-auto shrink-0 text-zinc-400 group-hover:text-zinc-800 dark:group-hover:text-white"
+                        />
                     </button>
 
                     <div class="flex shrink-0 items-center gap-1">
-                        <Button
-                            type="button"
-                            size="sm"
-                            variant="subtle"
-                            :icon="open.has(key(block)) ? 'chevron-up' : 'chevron-down'"
-                            tooltip="Toggle"
-                            :aria-expanded="open.has(key(block))"
-                            @click="toggle(block)"
-                        />
                         <Dropdown align="end">
                             <template #trigger>
                                 <Button
@@ -316,6 +323,7 @@ function error(index: number): string | undefined {
                                     variant="subtle"
                                     icon="ellipsis-horizontal"
                                     tooltip="Options"
+                                    :aria-label="`Options for ${title(block)}`"
                                 />
                             </template>
                             <Menu>
@@ -399,7 +407,7 @@ function error(index: number): string | undefined {
             </Card>
         </VueDraggable>
 
-        <div>
+        <div ref="addArea">
             <Button type="button" icon="plus" variant="filled" @click="openPicker()">Add block</Button>
         </div>
 

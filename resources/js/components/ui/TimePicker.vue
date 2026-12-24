@@ -31,6 +31,7 @@ const props = withDefaults(
         interval?: number;
         min?: string;
         max?: string;
+        start?: string;
         locale?: string;
         size?: 'base' | 'sm';
         clearable?: boolean;
@@ -83,9 +84,9 @@ const options = computed(() => {
 
 const display = computed(() => (selected.value ? format(selected.value) : null));
 
-function nearestToNow(): string | undefined {
+function firstShown(): string | undefined {
     const now = new Date();
-    const current = now.getHours() * 60 + now.getMinutes();
+    const current = props.start ? minutes(props.start) : now.getHours() * 60 + now.getMinutes();
 
     return options.value.find((option) => minutes(option.value) >= current)?.value ?? options.value.at(-1)?.value;
 }
@@ -97,11 +98,11 @@ function onOpen(value: boolean) {
 function focusSelected(event: Event) {
     event.preventDefault();
 
-    const target = selected.value ?? nearestToNow();
+    const target = selected.value ?? firstShown();
     const element = list.value?.$el as HTMLElement | undefined;
     const item = element?.querySelector<HTMLElement>(`[data-value="${target}"]`);
 
-    item?.scrollIntoView({ block: 'center' });
+    item?.scrollIntoView({ block: selected.value || !props.start ? 'center' : 'start' });
 
     if (target) {
         requestAnimationFrame(() => listbox.value?.highlightItem(target));

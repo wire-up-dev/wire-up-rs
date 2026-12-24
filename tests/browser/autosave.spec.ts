@@ -16,7 +16,7 @@ function body(page: Page) {
 }
 
 async function openBlock(page: Page): Promise<void> {
-    await blockCards(page).first().getByRole('button', { name: 'Toggle', exact: true }).click();
+    await blockCards(page).first().locator('button[aria-expanded]').first().click();
 }
 
 async function typeAndKeep(page: Page, words: string): Promise<void> {

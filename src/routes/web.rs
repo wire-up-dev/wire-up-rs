@@ -10,7 +10,9 @@ use crate::http::handlers::{
     redirects, roles, shop_settings, shop_site, site, social, stripe_integration, translations, ui, updates, users,
     visitor_stats, webhooks,
 };
-use crate::http::middleware::{SECURITY_PATH, cache_public_pages, only_admins, redirect_signed_in, require_two_factor};
+use crate::http::middleware::{
+    SECURITY_PATH, cache_public_pages, only_admins, redirect_signed_in, require_readable_settings, require_two_factor,
+};
 
 pub fn routes(route: &mut Router) {
     route.get("/robots.txt", site::robots);
@@ -96,6 +98,7 @@ pub fn routes(route: &mut Router) {
     route
         .middleware(only_admins)
         .middleware(require_two_factor)
+        .middleware(require_readable_settings)
         .group(|route| {
             route.get("/admin", dashboard::show);
             route.post("/admin/dashboard/dismiss-failed-jobs", dashboard::dismiss_failed_jobs);

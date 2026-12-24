@@ -14,6 +14,8 @@ const DESTINATIONS: [string, string, string][] = [
     ['d', '/admin', 'Go to the dashboard'],
     ['a', '/admin/analytics', 'Go to Analytics'],
     ['i', '/admin/inbox', 'Go to the inbox'],
+    ['o', '/admin/orders', 'Go to Orders'],
+    ['b', '/admin/bookings', 'Go to Bookings'],
     ['p', '/admin/pages', 'Go to Pages'],
     ['u', '/admin/users', 'Go to Users'],
     ['c', '/admin/categories', 'Go to Categories'],
@@ -73,11 +75,10 @@ export function useShortcuts(admin: Ref<AdminShell | null | undefined>) {
             {
                 keys: ['n'],
                 label: 'Add new on this page',
-                run: () => {
-                    if (document.querySelector('[data-modal-trigger="add-new"]')) {
-                        modal('add-new').show();
-                    }
-                },
+                run: () =>
+                    document
+                        .querySelector<HTMLElement>('main [data-modal-trigger="add-new"], main [data-add-new]')
+                        ?.click(),
             },
             { keys: ['?'], label: 'Show keyboard shortcuts', run: () => modal('shortcuts').show() },
         ];

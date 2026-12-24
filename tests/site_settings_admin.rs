@@ -711,3 +711,48 @@ async fn a_saved_custom_palette_comes_back_while_a_preset_is_active(app: Applica
         .equals("form.theme", "slate")
         .equals("form.colors.primary_bg", "#abcdef");
 }
+
+#[laravel::test(app = app::testing::create_on_sqlite)]
+async fn settings_that_cannot_be_read_are_neither_shown_blank_nor_saved_over(app: Application) {
+    let editor = editor().await;
+    settings::set([
+        ("site_name".to_owned(), json!("Acme")),
+        ("social".to_owned(), json!({ "github": "https://github.com/acme" })),
+    ])
+    .await
+    .unwrap();
+    laravel::db::query!("UPDATE settings SET value = 'broken' WHERE \"key\" = 'site_name'")
+        .statement()
+        .await
+        .unwrap();
+    settings::flush().await.unwrap();
+
+    for uri in [
+        "/admin/settings/general",
+        "/admin/settings/social",
+        "/admin/settings/design",
+    ] {
+        app.get(uri).acting_as(&editor).await.assert_redirect_to("/admin");
+    }
+
+    app.put("/admin/settings/social")
+        .acting_as(&editor)
+        .header("referer", "/admin/settings/social")
+        .header("x-inertia", "true")
+        .json(json!({ "links": { "github": "" }, "variant": "solid" }))
+        .await
+        .assert_redirect_to("/admin/settings/social");
+    let kept = settings::uncached(&["social"]).await.unwrap();
+    assert_eq!(kept["social"], json!({ "github": "https://github.com/acme" }));
+
+    app.get("/admin/settings/export-import")
+        .acting_as(&editor)
+        .await
+        .assert_ok();
+
+    laravel::db::query!("UPDATE settings SET value = '\"Acme\"' WHERE \"key\" = 'site_name'")
+        .statement()
+        .await
+        .unwrap();
+    app.get("/admin/settings/general").acting_as(&editor).await.assert_ok();
+}

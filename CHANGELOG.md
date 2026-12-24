@@ -66,6 +66,13 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - A new block opens at its start, with the cursor in its first field. The editor used to stay at the end of the new block.
 - On a phone or tablet, tapping anywhere in a list row opens it. Before, only its title or order number did.
 - The unused “AI Assistant” permission is gone from user roles.
+- The Hero block keeps its colors, pixel sizes and spacing under **More options**, which opens by itself when one of them has been changed.
+- On phones, **Settings → Design** has a **Preview** button next to Save. The preview was below all the settings.
+- Required fields in the record editor are marked **Required**, such as a service's length. You found out only when publishing.
+- Adding a booking opens the time list at your first opening hour of that day. The `n` shortcut adds a booking, `g` then `b` goes to Bookings, and `g` then `o` goes to Orders.
+- After you delete a block, the keyboard focus moves to the next block. Screen readers hear which block an Options button belongs to, and the file name of images without a description.
+- Dashboard trend lines no longer cross their labels, and button hints no longer stay on screen on phones.
+- If your settings can't be read, the settings pages say so instead of showing empty forms that could be saved over the real values.
 
 ## v0.2.2 — 2026-12-23
 

@@ -12,7 +12,7 @@ withDefaults(
 
 <template>
     <slot v-if="!content" />
-    <TooltipProvider v-else :delay-duration="300">
+    <TooltipProvider v-else :delay-duration="300" ignore-non-keyboard-focus>
         <TooltipRoot>
             <TooltipTrigger as-child>
                 <slot />

@@ -66,6 +66,7 @@ const props = defineProps<{
     statuses: { value: string; label: string }[];
     services: { id: number; title: string }[];
     timezone: string;
+    opens: Record<string, string>;
     availability_set: boolean;
     emails_customers: boolean;
     can: { edit: boolean; delete: boolean; settings: boolean };
@@ -123,6 +124,13 @@ const adding = useForm({
     email: '',
     phone: '',
     notes: '',
+});
+
+const opensAt = computed(() => {
+    const [year, month, day] = (adding.day ?? '').split('-').map(Number);
+    const weekday = day ? new Date(year, month - 1, day).getDay() || 7 : 0;
+
+    return props.opens[weekday] ?? Object.values(props.opens).sort()[0];
 });
 
 function openAdd(): void {
@@ -188,6 +196,7 @@ function destroy(): void {
                     icon="plus"
                     icon-variant="outline"
                     class="shrink-0"
+                    data-add-new
                     @click="openAdd"
                     >Add</Button
                 >
@@ -367,7 +376,13 @@ function destroy(): void {
 
                 <div class="grid gap-4 sm:grid-cols-2">
                     <DatePicker v-model="adding.day" label="Day" :error="adding.errors.day" />
-                    <TimePicker v-model="adding.time" :interval="15" label="Time" :error="adding.errors.time" />
+                    <TimePicker
+                        v-model="adding.time"
+                        :interval="15"
+                        :start="opensAt"
+                        label="Time"
+                        :error="adding.errors.time"
+                    />
                 </div>
 
                 <Input

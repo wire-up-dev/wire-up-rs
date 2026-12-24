@@ -99,14 +99,14 @@ test('list items open and close, start closed after a reload, and only a new one
     await translatedField(first, 'Title').getByRole('textbox').fill('Shipping');
     await expect(itemHeader(first)).toHaveText('Shipping');
 
-    await first.getByRole('button', { name: 'Toggle' }).click();
+    await first.locator('button[aria-expanded]').first().click();
     await expect(translatedField(first, 'Title')).toBeHidden();
     await itemHeader(first).click();
     await expect(translatedField(first, 'Title')).toBeVisible();
 
     await savePage(page);
     await page.reload();
-    await blockCards(page).first().getByRole('button', { name: 'Toggle', exact: true }).click();
+    await blockCards(page).first().locator('button[aria-expanded]').first().click();
 
     const reloaded = blockCards(page).first().locator('xpath=.//div[./div/div[@data-item-handle]]');
     const count = await reloaded.count();

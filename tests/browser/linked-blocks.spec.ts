@@ -43,7 +43,7 @@ test('a linked block follows its original until it is unlinked', async ({ page }
     await expect(page.getByText('First offer')).toBeVisible();
 
     await page.goto(homeEditor);
-    await blockCards(page).nth(0).getByRole('button', { name: 'Toggle', exact: true }).click();
+    await blockCards(page).nth(0).locator('button[aria-expanded]').first().click();
     await expect(page.getByText(`Also shown on ${about}.`)).toBeVisible();
     await heading.fill('Second offer');
     await savePage(page);
@@ -52,7 +52,7 @@ test('a linked block follows its original until it is unlinked', async ({ page }
     await expect(page.getByText('Second offer')).toBeVisible();
 
     await page.goto(aboutEditor);
-    await linked.getByRole('button', { name: 'Toggle', exact: true }).click();
+    await linked.locator('button[aria-expanded]').first().click();
     await expect(linked.getByRole('link', { name: 'Edit original' })).toHaveAttribute('href', homeEditor);
     await linked.getByRole('button', { name: 'Unlink' }).click();
     await expect(translatedField(linked, 'Heading').getByRole('textbox')).toContainText('Second offer');

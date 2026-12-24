@@ -4,6 +4,7 @@ import { Badge, Field, FieldError, Label, Text, Tooltip } from '@/components/ui'
 
 const props = defineProps<{
     label: string;
+    badge?: string;
     locale: string;
     multiLocale: boolean;
     note?: string;
@@ -18,7 +19,7 @@ const { id, labelId, errorId } = provideField(() => props.error);
 <template>
     <Field>
         <div class="flex items-center gap-3">
-            <Label :id="labelId" :for="id">{{ label }}</Label>
+            <Label :id="labelId" :for="id" :badge="badge">{{ label }}</Label>
             <Tooltip v-if="multiLocale" content="Change language">
                 <Badge
                     as="button"

@@ -179,7 +179,7 @@ function updateCode(): void {
                     </div>
                 </Modal>
 
-                <SaveBar v-if="can_edit" sticky :loading="code.processing" />
+                <SaveBar v-if="can_edit" :loading="code.processing" />
             </form>
         </div>
     </AdminLayout>
