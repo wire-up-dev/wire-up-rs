@@ -554,7 +554,7 @@ function restoreRevision(id: number): void {
                         <MediaSelector
                             :key="`og-image-${locale}`"
                             v-model="form.media.og_image![locale]!"
-                            label="Open Graph Image"
+                            label="Share image"
                             :types="['image']"
                             :crops="ogImageCrops"
                             :locale="multiLocale ? locale : undefined"

@@ -32,7 +32,7 @@ defineEmits<{ switchLocale: [] }>();
             v-if="!options.newsletter_connected"
             icon="information-circle"
             variant="secondary"
-            text="Sign-ups are kept in the Inbox. Connect Mailchimp, Kit or Buttondown in Settings → App Integrations to add them to your list as well."
+            text="Sign-ups are kept in the Inbox. Connect Mailchimp, Kit or Buttondown in Settings → Integrations to add them to your list as well."
         />
 
         <BlockRichText

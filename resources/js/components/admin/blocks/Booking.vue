@@ -30,7 +30,7 @@ defineEmits<{ switchLocale: [] }>();
             v-if="options.services.length === 0"
             icon="information-circle"
             variant="secondary"
-            text="Turn on “Take bookings for these records” for a content type in Settings → Content Types, then add your services there."
+            text="Turn on “Take bookings for these records” for a content type in Settings → Content → Content Types, then add your services there."
         />
         <Callout v-else-if="!options.bookings_ready" icon="clock" variant="warning" data-availability-missing>
             Visitors can book once you set your hours and time zone.

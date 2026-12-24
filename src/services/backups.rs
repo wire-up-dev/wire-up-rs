@@ -701,7 +701,7 @@ pub async fn notify_failure(settings: &SiteSettings, reason: &str, saved_locally
                 "greeting": t("Hello,").await,
                 "summary": summary,
                 "reason": t_with("Reason: :reason", &[("reason", &reason)]).await,
-                "action": t("Open Settings → Backups").await,
+                "action": t("Open Settings → System → Backups").await,
                 "url": url,
             }),
         };

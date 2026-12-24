@@ -74,6 +74,11 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - Dashboard trend lines no longer cross their labels, and button hints no longer stay on screen on phones.
 - If your settings can't be read, the settings pages say so instead of showing empty forms that could be saved over the real values.
 - Required two-factor sign-in stays required while the settings can't be read. The rule was skipped until they could be.
+- Help answers link to the page they describe and use the names in the sidebar. The answer about languages now says where to add one.
+- **Settings → Translations** explains that English texts can be reworded, instead of counting them as left to translate.
+- New content types call their second title field “Heading on the page”, and it uses the title when left empty. Existing types keep the name they have.
+- Clearer names: “Open Graph Image” is now “Share image”, an order nobody has paid for says “Not paid yet” instead of “Started”, and the button to add a user says “Add user” when no email provider is set up.
+- The admin search finds Integrations when you type “stripe”, and Availability when you type “timezone”.
 
 ## v0.2.2 — 2026-12-23
 

@@ -101,7 +101,7 @@ const structuredDataModal = `${props.name}-structured-data`;
                 <PillboxOption v-for="menu in menus" :key="menu.key" :value="menu.key">{{ menu.label }}</PillboxOption>
             </Pillbox>
             <Description>
-                Create and edit menus in <Link href="/admin/settings/menus">Settings → Menus</Link>.
+                Create and edit menus in <Link href="/admin/settings/menus">Settings → Design → Menus</Link>.
             </Description>
         </Field>
 

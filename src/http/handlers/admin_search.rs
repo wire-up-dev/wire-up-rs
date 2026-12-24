@@ -268,7 +268,7 @@ async fn places(access: &Access, record_types: &[RecordType]) -> laravel::Result
             t("Orders").await,
             "",
             "shopping-bag",
-            "shop sales purchases checkout stripe customers",
+            "shop sales purchases checkout customers",
             "/admin/orders",
             access.can("orders.view") && admin_shell::orders_in_use().await?,
         ),
@@ -317,7 +317,7 @@ async fn places(access: &Access, record_types: &[RecordType]) -> laravel::Result
     let keywords = [
         (
             "/admin/settings/general",
-            "homepage timezone contact email registration",
+            "homepage languages currency contact email registration",
         ),
         ("/admin/settings/content-types", "records blueprint fields presets"),
         (
@@ -334,7 +334,7 @@ async fn places(access: &Access, record_types: &[RecordType]) -> laravel::Result
         ("/admin/settings/cookie-consent", "cookies consent banner gdpr privacy"),
         (
             "/admin/settings/integrations",
-            "slack email smtp pexels analytics maps assistant api keys turnstile captcha",
+            "stripe payments slack email smtp pexels analytics maps assistant api keys turnstile captcha",
         ),
         (
             "/admin/settings/webhooks",
@@ -343,7 +343,7 @@ async fn places(access: &Access, record_types: &[RecordType]) -> laravel::Result
         ("/admin/settings/shop", "shipping countries rates tax stripe checkout"),
         (
             "/admin/settings/bookings",
-            "bookings hours schedule calendar feed time zone notice",
+            "bookings hours schedule calendar feed time zone timezone notice",
         ),
         ("/admin/settings/updates", "version upgrade release changelog"),
         (

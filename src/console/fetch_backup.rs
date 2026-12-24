@@ -14,7 +14,8 @@ async fn fetch_backup(
     let connection = Connection::saved(&SiteSettings::current().await?);
 
     if !connection.connected() {
-        let message = "Off-site backups are not connected. Turn on off-site copies in Settings → Backups first.";
+        let message =
+            "Off-site backups are not connected. Turn on off-site copies in Settings → System → Backups first.";
         console.error(message);
 
         return Err(laravel::Error::msg(message));

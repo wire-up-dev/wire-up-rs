@@ -20,7 +20,7 @@ const FAQS: [(&str, &str, &str); 25] = [
     (
         "getting-started",
         "Where do I start after setting up my site?",
-        "The Dashboard is your home base — it shows recent activity and quick links. From the left sidebar you can jump to Pages, your content types, Media, and Settings. A good first step is Settings → General to set your site title and details.",
+        "The [Dashboard](/admin) shows recent activity and quick links. The sidebar leads to [Pages](/admin/pages), your content types, Media and Settings. A good first step is [Settings → Site → Identity](/admin/settings/identity), where you set your site title and favicon.",
     ),
     (
         "getting-started",
@@ -35,7 +35,7 @@ const FAQS: [(&str, &str, &str); 25] = [
     (
         "content",
         "How do I publish or unpublish a page?",
-        "Open the page from Pages and click Publish. To take a page down, change its Status to Draft and click Save. Unpublished pages stay hidden from visitors but remain fully editable and previewable by your team.",
+        "Open the page from [Pages](/admin/pages) and click Publish. To take a page down, change its Status to Draft and click Save. Unpublished pages stay hidden from visitors but remain fully editable and previewable by your team.",
     ),
     (
         "content",
@@ -50,7 +50,7 @@ const FAQS: [(&str, &str, &str); 25] = [
     (
         "content",
         "How do I organize content with categories?",
-        "Use Categories in the sidebar to create and manage taxonomies, then assign them to records while editing. Categories help group and filter related content on the front end.",
+        "Create them under [Categories](/admin/categories), then assign them to records while editing. Categories help group and filter related content on the front end.",
     ),
     (
         "content",
@@ -60,17 +60,17 @@ const FAQS: [(&str, &str, &str); 25] = [
     (
         "messages",
         "Where do contact form messages go?",
-        "Every message is saved in the Inbox. Open one to read it, reply from your own email app, or delete it. Messages are also emailed to your site’s contact email, or to the addresses set in the Contact Form block.",
+        "Every message is saved in the [Inbox](/admin/inbox). Open one to read it, reply from your own email app, or delete it. Messages are also emailed to the communication email in [Settings → Site → General](/admin/settings/general), or to the addresses set in the Contact Form block.",
     ),
     (
         "messages",
         "How do I set up email?",
-        "Go to Settings → Integrations and connect an email provider. Until you do, invitations, password resets and notifications are not sent.",
+        "Go to [Settings → Integrations](/admin/settings/integrations) and connect an email provider. Until you do, invitations, password resets and notifications are not sent.",
     ),
     (
         "shop",
         "How do I handle an order?",
-        "Open it from Orders. Paid orders have a Mark as fulfilled button to click once you have sent the items. If you clicked it by mistake, use Mark as not fulfilled.",
+        "Open it from [Orders](/admin/orders). Paid orders have a Mark as fulfilled button to click once you have sent the items. If you clicked it by mistake, use Mark as not fulfilled.",
     ),
     (
         "shop",
@@ -80,67 +80,67 @@ const FAQS: [(&str, &str, &str); 25] = [
     (
         "shop",
         "How do I start selling products?",
-        "Connect Stripe under Settings → Integrations. Then open Settings → Content Types and turn on Sell these records for the type that holds your products. Shipping and tax are under Settings → Integrations → Shop.",
+        "Connect Stripe under [Settings → Integrations](/admin/settings/integrations). Then open [Settings → Content → Content Types](/admin/settings/content-types) and turn on Sell these records for the type that holds your products. Shipping and tax are under [Settings → Integrations → Shop](/admin/settings/shop).",
     ),
     (
         "shop",
         "How do I take bookings?",
-        "In Settings → Content Types, turn on Take bookings for the type that holds your services. Set your weekly hours under Settings → Availability, then add the Booking block to a page. New bookings show up under Bookings.",
+        "In [Settings → Content → Content Types](/admin/settings/content-types), turn on Take bookings for the type that holds your services. Set your weekly hours under [Settings → Availability](/admin/settings/bookings), then add the Booking block to a page. New bookings show up under [Bookings](/admin/bookings).",
     ),
     (
         "design",
         "How do I change my site colors and fonts?",
-        "Go to Settings → Design. Theme tokens for colors, typography, and spacing apply across the whole front end, so a change there updates every page consistently.",
+        "Go to [Settings → Design](/admin/settings/design). Colors, fonts and spacing apply to the whole site, so a change there updates every page.",
     ),
     (
         "design",
         "Can I use my own logo and favicon?",
-        "Yes. Add your logo under Settings → Design. The favicon, the small icon in the browser tab, is under Settings → Site → Identity.",
+        "Yes. Add your logo under [Settings → Design](/admin/settings/design). The favicon, the small icon in the browser tab, is under [Settings → Site → Identity](/admin/settings/identity).",
     ),
     (
         "design",
         "How do I edit the site navigation menus?",
-        "Settings → Menus lets you build header and footer menus, link to pages or custom URLs, and reorder items by dragging.",
+        "In [Settings → Design → Menus](/admin/settings/menus) you can build header and footer menus, link to pages or custom URLs, and reorder items by dragging.",
     ),
     (
         "design",
         "Can I switch the admin between light and dark mode?",
-        "Yes. Open the account menu at the top right, choose Account → Appearance, and pick Light, Dark, or System. Your choice is saved to your profile.",
+        "Yes. Go to [Account → Appearance](/admin/account/appearance), from the menu at the top right, and pick Light, Dark, or System. Your choice is saved to your profile.",
     ),
     (
         "users",
         "How do I invite a team member?",
-        "Go to Users in the sidebar and add a new user with their email and role. They will be able to sign in to the admin with the permissions their role allows.",
+        "Go to [Users](/admin/users) and add them with their email and role. They get an invitation by email, which needs an email provider under [Settings → Integrations](/admin/settings/integrations).",
     ),
     (
         "users",
         "How do roles and permissions work?",
-        "Each user has a role, and roles define what they can see and do. Manage roles and their permissions under Settings → Roles — for example, limiting an editor to content while reserving settings for administrators.",
+        "Each user has a role, and roles define what they can see and do. Manage them under [Settings → Team → User Roles](/admin/settings/roles). For example, an editor can work on content while only administrators change settings.",
     ),
     (
         "settings",
         "How do I connect Google Analytics?",
-        "Add your credentials under Settings → Integrations. Once connected, visitor stats appear on the Analytics page in the sidebar.",
+        "Add your credentials under [Settings → Integrations](/admin/settings/integrations). Once connected, visitor stats appear on the [Analytics](/admin/analytics) page.",
     ),
     (
         "settings",
         "Can I run my site in more than one language?",
-        "Yes. Settings → Translations lets you manage locales and translate both your content and the interface labels your visitors see.",
+        "Yes. Add languages under [Settings → Site → General](/admin/settings/general). Pages and records can then be edited in each language, and [Settings → Content → Translations](/admin/settings/translations) covers the words around your content, such as buttons and form messages.",
     ),
     (
         "settings",
         "How do I keep Wire Up up to date?",
-        "Settings → Updates shows your current version and any available release. You can review the changelog and apply updates from there.",
+        "[Settings → System → Updates](/admin/settings/updates) shows your current version and any available release. You can review the changelog and apply updates from there.",
     ),
     (
         "settings",
         "How do I restore a backup?",
-        "Settings → Backups lists every backup, and you can download any of them. Restoring replaces the whole site, so it is done on the server with the command shown on that page. Ask your developer if you don’t have access to the server.",
+        "[Settings → System → Backups](/admin/settings/backups) lists every backup, and you can download any of them. Restoring replaces the whole site, so it is done on the server with the command shown on that page. Ask your developer if you don’t have access to the server.",
     ),
     (
         "settings",
         "Where do I update my own name, email, or password?",
-        "Open the account menu at the top right and choose Account. From there you can edit your profile, and change your password under Account → Password.",
+        "Edit your name and email in your [Account](/admin/account), from the menu at the top right, and your password under [Account → Password](/admin/account/password).",
     ),
 ];
 

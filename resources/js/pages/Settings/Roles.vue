@@ -246,7 +246,10 @@ function save(): void {
 
         <Modal name="confirm-remove-role" heading="Delete role" class="md:w-96">
             <template v-if="removing && removing.members > 0">
-                <Text>This role is assigned to {{ removing.members }} member(s). Reassign them before deleting.</Text>
+                <Text
+                    >{{ removing.members === 1 ? '1 person has' : `${removing.members} people have` }} this role. Give
+                    {{ removing.members === 1 ? 'them' : 'each of them' }} another role before you delete it.</Text
+                >
                 <div class="mt-6 flex justify-end">
                     <ModalClose>
                         <Button>Close</Button>

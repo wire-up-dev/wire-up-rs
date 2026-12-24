@@ -277,7 +277,9 @@ function impersonate(user: UserRow): void {
                 </Select>
                 <div class="flex">
                     <Spacer />
-                    <Button type="submit" variant="primary" :loading="form.processing">Send Invite</Button>
+                    <Button type="submit" variant="primary" :loading="form.processing">{{
+                        mail_configured ? 'Send invite' : 'Add user'
+                    }}</Button>
                 </div>
             </form>
         </Modal>

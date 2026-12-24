@@ -715,7 +715,7 @@ async fn notify(tag: &str, failed: Option<(&str, &str)>, rolled_back_to: Option<
             "output_label": t("Last output:").await,
             "output": reason,
             "closing": closing,
-            "action": t("Open Settings → Updates").await,
+            "action": t("Open Settings → System → Updates").await,
             "url": url,
             "failed": failed.is_some(),
         }),

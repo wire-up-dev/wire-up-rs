@@ -41,7 +41,7 @@ impl OrderStatus {
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::Pending => "Started",
+            Self::Pending => "Not paid yet",
             Self::Processing => "Payment processing",
             Self::Paid => "Paid",
             Self::Fulfilled => "Fulfilled",

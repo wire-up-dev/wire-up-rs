@@ -175,7 +175,9 @@ function reload(): void {
                         @click="checkNow"
                         >Check now</Button
                     >
-                    <Text data-last-checked>Last checked {{ checked_at ? relativeTime(checked_at) : 'never' }}</Text>
+                    <Text data-last-checked>{{
+                        checked_at ? `Last checked ${relativeTime(checked_at)}` : 'Not checked yet'
+                    }}</Text>
                     <Text v-if="held_back" data-held-back
                         >{{ held_back }} is out and will be offered once its files are ready.</Text
                     >

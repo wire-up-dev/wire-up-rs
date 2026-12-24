@@ -29,7 +29,8 @@ use crate::services::site_settings::SiteSettings;
 use crate::services::{linked_blocks, redirects, revision_history, viewer_clock};
 
 pub const PER_PAGE: u64 = 20;
-pub const HOME_PAGE_KEPT: &str = "The homepage can’t be deleted. Choose another homepage in Settings → General first.";
+pub const HOME_PAGE_KEPT: &str =
+    "The homepage can’t be deleted. Choose another homepage in Settings → Site → General first.";
 pub const PAGE_DELETED: &str = "Page deleted successfully.";
 
 #[laravel::query]
@@ -623,7 +624,7 @@ pub async fn bulk(auth: Auth<User>, form: ValidRequest<BulkAction>) -> laravel::
                     format!(
                         "{message} {}",
                         localization::t(
-                            "The homepage was kept. Choose another homepage in Settings → General to delete it."
+                            "The homepage was kept. Choose another homepage in Settings → Site → General to delete it."
                         )
                         .await
                     ),

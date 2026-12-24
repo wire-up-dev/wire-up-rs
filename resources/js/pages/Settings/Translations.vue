@@ -34,6 +34,8 @@ const localeName = computed(() => props.locales.find((option) => option.code ===
 const current = computed(() => drafts[locale.value] ?? {});
 const isUntranslated = (string: string): boolean => (current.value[string] ?? '').trim() === '';
 
+const rewording = computed(() => /^en\b/.test(locale.value));
+
 const allStrings = computed(() => props.catalog.flatMap((group) => group.strings));
 const untranslated = computed(() => allStrings.value.filter(isUntranslated).length);
 
@@ -41,7 +43,9 @@ const rows = computed(() =>
     props.catalog
         .map((group) => ({
             group: group.group,
-            strings: group.strings.filter((string) => !hideTranslated.value || isUntranslated(string)),
+            strings: group.strings.filter(
+                (string) => rewording.value || !hideTranslated.value || isUntranslated(string),
+            ),
         }))
         .filter((group) => group.strings.length > 0),
 );
@@ -112,7 +116,9 @@ const vGrow = {
                             :rows="1"
                             resize="none"
                             :readonly="!can_edit"
-                            :placeholder="`Write the ${localeName} translation here`"
+                            :placeholder="
+                                rewording ? 'Write your own wording here' : `Write the ${localeName} translation here`
+                            "
                             style="overflow: hidden"
                             @input="grow"
                             @focus="remember"
@@ -132,7 +138,7 @@ const vGrow = {
 
             <div class="order-first md:order-none md:col-span-2">
                 <Card class="flex flex-col gap-6 md:sticky md:top-24">
-                    <Select v-if="locales.length > 1" v-model="locale" variant="listbox" label="Translating into">
+                    <Select v-if="locales.length > 1" v-model="locale" variant="listbox" label="Language">
                         <SelectOption
                             v-for="option in locales"
                             :key="option.code"
@@ -141,17 +147,23 @@ const vGrow = {
                         />
                     </Select>
 
-                    <Switch v-model="hideTranslated" label="Hide translated" align="left" />
+                    <Text v-if="rewording"
+                        >These are the words your site shows around your content. Fill one in to replace it, or leave it
+                        empty to keep it.</Text
+                    >
+                    <template v-else>
+                        <Switch v-model="hideTranslated" label="Hide translated" align="left" />
 
-                    <Separator />
+                        <Separator />
 
-                    <div>
-                        <Heading size="xl">{{ untranslated }}</Heading>
-                        <Text>left to translate</Text>
-                        <Text variant="subtle" class="mt-1"
-                            >{{ allStrings.length - untranslated }} of {{ allStrings.length }} done</Text
-                        >
-                    </div>
+                        <div>
+                            <Heading size="xl">{{ untranslated }}</Heading>
+                            <Text>left to translate</Text>
+                            <Text variant="subtle" class="mt-1"
+                                >{{ allStrings.length - untranslated }} of {{ allStrings.length }} done</Text
+                            >
+                        </div>
+                    </template>
                 </Card>
             </div>
         </div>

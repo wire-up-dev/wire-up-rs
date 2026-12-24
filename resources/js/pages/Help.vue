@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
+import { ACCOUNT_TABS, useAdmin } from '@/lib/admin';
 import { containsWords } from '@/lib/words';
 import {
     Accordion,
@@ -14,6 +15,7 @@ import {
     Heading,
     Icon,
     Input,
+    Link,
     Subheading,
     Text,
 } from '@/components/ui';
@@ -34,6 +36,33 @@ const tones: Record<string, string> = {
     settings: 'bg-rose-500/10 text-rose-600 dark:text-rose-400',
 };
 
+const { admin } = useAdmin();
+
+const reachable = computed(
+    () =>
+        new Set([
+            ...(admin.value?.items ?? []).map((item) => item.href),
+            ...(admin.value?.settings ?? []).flatMap((section) => section.tabs.map((tab) => tab.href)),
+            ...ACCOUNT_TABS.map((tab) => tab.href),
+        ]),
+);
+
+function linked(answer: string): { text: string; href?: string }[] {
+    const parts = answer.split(/\[([^\]]+)\]\(([^)]+)\)/);
+
+    return parts.flatMap((text, index) =>
+        index % 3 === 2 ? [] : [{ text, href: index % 3 === 1 ? parts[index + 1] : undefined }],
+    );
+}
+
+const answers = computed(() =>
+    props.faqs.map((faq) => {
+        const parts = linked(faq.answer);
+
+        return { ...faq, parts, text: parts.map((part) => part.text).join('') };
+    }),
+);
+
 const search = ref('');
 const topic = ref(props.topic);
 
@@ -42,10 +71,10 @@ const categoryByKey = computed(() => new Map(props.categories.map((category) => 
 const results = computed(() => {
     const term = search.value.trim();
 
-    return props.faqs.filter(
+    return answers.value.filter(
         (faq) =>
             (topic.value === 'all' || faq.category === topic.value) &&
-            containsWords(`${faq.question} ${faq.answer}`, term),
+            containsWords(`${faq.question} ${faq.text}`, term),
     );
 });
 </script>
@@ -121,7 +150,14 @@ const results = computed(() => {
                     </AccordionHeading>
                     <AccordionContent>
                         <div class="ps-11">
-                            <Text>{{ faq.answer }}</Text>
+                            <Text>
+                                <template v-for="(part, index) in faq.parts" :key="index"
+                                    ><Link v-if="part.href && reachable.has(part.href)" :href="part.href">{{
+                                        part.text
+                                    }}</Link
+                                    ><template v-else>{{ part.text }}</template></template
+                                >
+                            </Text>
                         </div>
                     </AccordionContent>
                 </AccordionItem>

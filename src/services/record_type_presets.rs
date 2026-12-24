@@ -47,8 +47,12 @@ fn content_fields(placement: FieldPlacement) -> Vec<Value> {
         field(
             "heading",
             FieldType::Text,
-            "Title",
-            json!({ "prefills": "title", "placement": placement.value() }),
+            "Heading on the page",
+            json!({
+                "prefills": "title",
+                "placement": placement.value(),
+                "help": "Leave empty to use the title.",
+            }),
         ),
         field(
             "overview",
