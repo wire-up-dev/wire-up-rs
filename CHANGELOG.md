@@ -73,6 +73,7 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - After you delete a block, the keyboard focus moves to the next block. Screen readers hear which block an Options button belongs to, and the file name of images without a description.
 - Dashboard trend lines no longer cross their labels, and button hints no longer stay on screen on phones.
 - If your settings can't be read, the settings pages say so instead of showing empty forms that could be saved over the real values.
+- Required two-factor sign-in stays required while the settings can't be read. The rule was skipped until they could be.
 
 ## v0.2.2 — 2026-12-23
 

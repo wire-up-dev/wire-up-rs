@@ -62,6 +62,10 @@ pub async fn read_failure() -> laravel::Result<Option<String>> {
     Ok(context::get_hidden(UNREADABLE_KEY))
 }
 
+pub async fn stored(key: &str) -> laravel::Result<SettingsMap> {
+    Ok(decrypted(rows(Some(&[key])).await?))
+}
+
 pub async fn uncached(keys: &[&str]) -> laravel::Result<SettingsMap> {
     Ok(rows(Some(keys)).await.map(decrypted).unwrap_or_default())
 }

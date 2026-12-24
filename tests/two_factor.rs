@@ -204,6 +204,37 @@ async fn required_two_factor_sends_staff_to_set_it_up(app: Application) {
     app.get("/admin").acting_as(&editor).await.assert_ok();
 }
 
+#[laravel::test(app = app::testing::create_on_sqlite)]
+async fn required_two_factor_holds_while_settings_cannot_be_read(app: Application) {
+    let admin = user_with("admin").await;
+
+    for (required, broken, allowed) in [
+        (true, "site_name", false),
+        (false, "site_name", true),
+        (false, "require_two_factor", false),
+    ] {
+        laravel::db::query!("DELETE FROM settings").statement().await.unwrap();
+        settings::set([
+            ("site_name".to_owned(), json!("Acme")),
+            ("require_two_factor".to_owned(), json!(required)),
+        ])
+        .await
+        .unwrap();
+        laravel::db::query!("UPDATE settings SET value = 'broken' WHERE \"key\" = {broken}")
+            .statement()
+            .await
+            .unwrap();
+        settings::flush().await.unwrap();
+
+        let response = app.get("/admin/pages").acting_as(&admin).await;
+        if allowed {
+            response.assert_ok();
+        } else {
+            response.assert_redirect_to(SECURITY_PATH);
+        }
+    }
+}
+
 #[laravel::test]
 async fn recovery_codes_are_only_replaced_after_the_password_revealed_them(app: Application) {
     let member = with_two_factor(user_with("member").await).await;
