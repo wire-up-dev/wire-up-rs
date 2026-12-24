@@ -16,6 +16,7 @@ use crate::services::site_forms;
 use crate::services::site_settings::SiteSettings;
 
 pub const INDEX: &str = "/admin/bookings";
+const BLOCKED: &str = "blocked";
 
 #[laravel::query]
 pub struct BookingFilters {
@@ -185,6 +186,24 @@ pub async fn index(auth: Auth<User>, Query(filters): Query<BookingFilters>) -> l
     let locale = localization::current_locale();
     let paginator = bookings_query(&filters).paginate(PER_PAGE).await?.with_query_string();
 
+    let order_ids: Vec<i64> = paginator
+        .items()
+        .iter()
+        .filter_map(|booking| booking.order_id)
+        .collect();
+    let refundable: Vec<i64> = if order_ids.is_empty() {
+        Vec::new()
+    } else {
+        Order::query()
+            .filter(Order::id.is_in(order_ids))
+            .get()
+            .await?
+            .into_iter()
+            .filter(|order| order.status.can_be_refunded())
+            .map(|order| order.id)
+            .collect()
+    };
+
     let mut rows = Vec::new();
     for booking in paginator.items() {
         rows.push(json!({
@@ -195,6 +214,7 @@ pub async fn index(auth: Auth<User>, Query(filters): Query<BookingFilters>) -> l
             "service": booking.service_name,
             "status": status(booking).await,
             "clashed": booking.clashed,
+            "refundable": booking.order_id.is_some_and(|id| refundable.contains(&id)),
             "confirmed": booking.status == BookingStatus::Confirmed,
             "upcoming": upcoming(booking),
             "can_delete": booking.can_be_deleted().await,
@@ -229,6 +249,7 @@ pub async fn index(auth: Auth<User>, Query(filters): Query<BookingFilters>) -> l
             services => service_options,
             timezone => zone,
             availability_set => rules.availability_is_set(),
+            emails_customers => settings.mail_configured(),
             can => json!({
                 "edit": viewer.may("bookings.edit").await?,
                 "delete": viewer.may("bookings.delete").await?,
@@ -253,7 +274,8 @@ pub async fn store(auth: Auth<User>, form: ValidRequest<AddBooking>) -> laravel:
         Some(id) => services().await?.into_iter().find(|record| record.id == id),
         None => None,
     };
-    if service_id.is_some() && service.is_none() {
+    let blocking = form.service == json!(BLOCKED);
+    if !blocking && service.is_none() {
         errors.add("service", t("Select a service.").await);
     }
     let start = start_from(
@@ -268,7 +290,7 @@ pub async fn store(auth: Auth<User>, form: ValidRequest<AddBooking>) -> laravel:
         Value::String(text) => text.trim().parse().ok(),
         _ => None,
     };
-    if service.is_none() {
+    if blocking {
         match duration {
             Some(minutes) if !(5..=720).contains(&minutes) => {
                 errors.add("duration", t("Enter a length from 5 to 720 minutes.").await);
@@ -418,6 +440,7 @@ pub async fn show(
                 "day": local.date().to_string(),
                 "time": local.strftime("%H:%M").to_string(),
             }),
+            emails_customers => settings.mail_configured(),
             open_move => query.r#move == "1" && confirmed && can_edit,
             can => json!({
                 "edit": can_edit,

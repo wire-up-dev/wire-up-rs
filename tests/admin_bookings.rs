@@ -237,17 +237,17 @@ async fn staff_add_bookings_or_block_time_without_overlapping(app: Application) 
     assert_eq!(toast(&added), "Booking added.");
 
     app.post("/admin/bookings")
-        .json(json!({ "service": "", "day": "2026-11-18", "time": "19:30", "duration": 30 }))
+        .json(json!({ "service": "blocked", "day": "2026-11-18", "time": "19:30", "duration": 30 }))
         .acting_as(&owner)
         .await
         .assert_invalid_messages(&[("time", "That time was just taken. Please pick another.")]);
     app.post("/admin/bookings")
-        .json(json!({ "service": "", "day": "2026-11-18", "time": "7pm", "duration": 30 }))
+        .json(json!({ "service": "blocked", "day": "2026-11-18", "time": "7pm", "duration": 30 }))
         .acting_as(&owner)
         .await
         .assert_invalid_messages(&[("time", "Enter the time as hours and minutes, like 14:30.")]);
     app.post("/admin/bookings")
-        .json(json!({ "service": "", "day": "", "time": "21:00", "duration": 33, "email": "nope" }))
+        .json(json!({ "service": "blocked", "day": "", "time": "21:00", "duration": 33, "email": "nope" }))
         .acting_as(&owner)
         .await
         .assert_invalid_messages(&[
@@ -256,7 +256,7 @@ async fn staff_add_bookings_or_block_time_without_overlapping(app: Application) 
             ("email", "Enter a valid email address."),
         ]);
     app.post("/admin/bookings")
-        .json(json!({ "service": "", "day": "2026-11-18", "time": "21:00", "duration": 120 }))
+        .json(json!({ "service": "blocked", "day": "2026-11-18", "time": "21:00", "duration": 120 }))
         .acting_as(&owner)
         .await
         .assert_redirect();
@@ -477,6 +477,64 @@ async fn the_list_reminds_the_owner_to_set_availability(app: Application) {
         .await
         .assert_inertia()
         .equals("availability_set", true);
+}
+
+#[laravel::test]
+async fn availability_starts_in_the_owners_time_zone_until_one_is_saved(app: Application) {
+    let owner = owner().await;
+    let shown = async || {
+        app.get("/admin/settings/bookings")
+            .cookie("admin_timezone", "America/Toronto")
+            .acting_as(&owner)
+            .await
+            .assert_inertia()
+            .prop("form.timezone")
+            .unwrap()
+            .clone()
+    };
+
+    assert_eq!(shown().await, "America/Toronto");
+
+    settings::set([("booking_timezone".to_owned(), json!("Europe/Lisbon"))])
+        .await
+        .unwrap();
+    assert_eq!(shown().await, "Europe/Lisbon");
+}
+
+#[laravel::test]
+async fn cancelling_from_the_list_knows_about_emails_and_payments(app: Application) {
+    app.travel_to(at("2026-11-16 08:00"));
+    open_booking_hours().await;
+    let owner = owner().await;
+    let paid = create!(Order::factory() { status: OrderStatus::Paid }).await.unwrap();
+    let pending = create!(Order::factory() { status: OrderStatus::Pending })
+        .await
+        .unwrap();
+    for (start, order_id) in [
+        ("2026-11-17 10:00", Some(paid.id)),
+        ("2026-11-18 10:00", Some(pending.id)),
+        ("2026-11-19 10:00", None),
+    ] {
+        create!(Booking::factory().starting(at(start), 60) { order_id: order_id })
+            .await
+            .unwrap();
+    }
+
+    app.get("/admin/bookings")
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .equals("emails_customers", false)
+        .equals("bookings.data.0.refundable", true)
+        .equals("bookings.data.1.refundable", false)
+        .equals("bookings.data.2.refundable", false);
+
+    configure_mail().await;
+    app.get("/admin/bookings")
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .equals("emails_customers", true);
 }
 
 #[laravel::test]
@@ -723,17 +781,26 @@ async fn adding_a_booking_checks_the_service_length_and_details(app: Application
         .assert_invalid_messages(&[
             ("service", "Select a service."),
             ("time", "Enter the time as hours and minutes, like 14:30."),
-            ("duration", "Enter a length in minutes."),
             ("name", "The name must not be longer than 120 characters."),
             ("email", "The email must not be longer than 255 characters."),
             ("phone", "The phone must not be longer than 40 characters."),
             ("notes", "The notes must not be longer than 2000 characters."),
         ]);
     app.post("/admin/bookings")
-        .json(json!({ "service": "", "day": "2026-11-18", "time": "10:00", "duration": "725" }))
+        .json(json!({ "service": "blocked", "day": "2026-11-18", "time": "10:00", "duration": "725" }))
         .acting_as(&owner)
         .await
         .assert_invalid_messages(&[("duration", "Enter a length from 5 to 720 minutes.")]);
+    app.post("/admin/bookings")
+        .json(json!({ "service": "blocked", "day": "2026-11-18", "time": "10:00", "duration": null }))
+        .acting_as(&owner)
+        .await
+        .assert_invalid_messages(&[("duration", "Enter a length in minutes.")]);
+    app.post("/admin/bookings")
+        .json(json!({ "service": "", "day": "2026-11-18", "time": "10:00", "duration": 60 }))
+        .acting_as(&owner)
+        .await
+        .assert_invalid_messages(&[("service", "Select a service.")]);
     let added = app
         .post("/admin/bookings")
         .json(json!({ "service": service.id.to_string(), "day": "2026-11-18", "time": "10:00" }))
@@ -753,7 +820,7 @@ async fn times_skipped_by_a_clock_change_are_refused(app: Application) {
     let gap = "That time doesn’t exist on that day because the clocks change.";
 
     app.post("/admin/bookings")
-        .json(json!({ "service": "", "day": "2026-03-08", "time": "02:30", "duration": 30 }))
+        .json(json!({ "service": "blocked", "day": "2026-03-08", "time": "02:30", "duration": 30 }))
         .acting_as(&owner)
         .await
         .assert_invalid_messages(&[("time", gap)]);

@@ -95,7 +95,7 @@ const FAQS: [(&str, &str, &str); 25] = [
     (
         "design",
         "Can I use my own logo and favicon?",
-        "Yes — set them under Settings → Identity. They appear in the admin sidebar, the browser tab, and on your live site.",
+        "Yes. Add your logo under Settings → Design. The favicon, the small icon in the browser tab, is under Settings → Site → Identity.",
     ),
     (
         "design",

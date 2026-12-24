@@ -19,13 +19,15 @@ export const toasts = reactive<ToastItem[]>([]);
 
 let nextId = 1;
 
-export function toast(options: ToastOptions): void {
+export function toast(options: ToastOptions): number {
     const item: ToastItem = { id: nextId++, variant: 'default', duration: 5000, ...options };
     toasts.push(item);
 
     if (item.duration && item.duration > 0) {
         setTimeout(() => dismissToast(item.id), item.duration);
     }
+
+    return item.id;
 }
 
 export function dismissToast(id: number): void {

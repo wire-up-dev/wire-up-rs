@@ -834,7 +834,7 @@ async fn saving_a_record_normalizes_loose_values_and_prefills_the_description(ap
                     "count": 7,
                     "extra": {},
                     "other": [],
-                    "price": { "en": "abc" },
+                    "price": { "en": "25,00 $" },
                 }),
             )
             .await,
@@ -855,10 +855,56 @@ async fn saving_a_record_normalizes_loose_values_and_prefills_the_description(ap
             "count": 7,
             "extra": null,
             "other": null,
-            "price": {},
+            "price": { "en": "25.00" },
         }))
     );
     assert_eq!(note.translation("description").await.unwrap(), "Short summary");
+}
+
+#[laravel::test]
+async fn prices_are_read_as_typed_and_words_are_refused(app: Application) {
+    let mugs = record_type(
+        "mugs",
+        false,
+        json!([{ "key": "price", "type": "money", "translatable": false }]),
+    )
+    .await;
+    let editor = user_with("editor").await;
+    let mug = record(&mugs, "Mug", json!({ "price": 12 })).await;
+
+    for (typed, stored) in [
+        ("25,00", json!(25)),
+        ("1,200", json!(1200)),
+        ("1,200.50", json!(1200.5)),
+        ("1.200,50 €", json!(1200.5)),
+        ("", Value::Null),
+        ("CA$ 18.5", json!(18.5)),
+    ] {
+        let mug = Record::find(mug.id).await.unwrap().unwrap();
+        app.put(format!("/admin/records/mugs/{}", mug.id))
+            .json(editor_form(&mug, json!({ "price": typed })).await)
+            .from(&format!("/admin/records/mugs/{}/edit", mug.id))
+            .acting_as(&editor)
+            .await
+            .assert_redirect_back_without_errors();
+
+        assert_eq!(
+            Record::find(mug.id).await.unwrap().unwrap().data,
+            Some(json!({ "price": stored })),
+            "{typed}"
+        );
+    }
+
+    let mug = Record::find(mug.id).await.unwrap().unwrap();
+    app.put(format!("/admin/records/mugs/{}", mug.id))
+        .json(editor_form(&mug, json!({ "price": "abc" })).await)
+        .acting_as(&editor)
+        .await
+        .assert_invalid_messages(&[("data.price", "The price field must be a number.")]);
+    assert_eq!(
+        Record::find(mug.id).await.unwrap().unwrap().data,
+        Some(json!({ "price": 18.5 }))
+    );
 }
 
 #[laravel::test]

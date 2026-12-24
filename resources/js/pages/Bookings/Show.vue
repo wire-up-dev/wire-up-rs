@@ -2,6 +2,7 @@
 import { router, useForm } from '@inertiajs/vue3';
 import { computed, onMounted } from 'vue';
 import BreadcrumbsMenu from '@/components/admin/BreadcrumbsMenu.vue';
+import CancelBooking from '@/components/admin/CancelBooking.vue';
 import StatusBadge from '@/components/admin/StatusBadge.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { modal } from '@/lib/modals';
@@ -53,6 +54,7 @@ const props = defineProps<{
     booking: Booking;
     move_to: { day: string; time: string };
     open_move: boolean;
+    emails_customers: boolean;
     can: { edit: boolean; delete: boolean };
 }>();
 
@@ -219,21 +221,12 @@ onMounted(() => {
             </div>
         </Modal>
 
-        <Modal v-if="canCancel && can.edit" name="cancel-booking" heading="Cancel this booking?" class="min-w-88">
-            <Text>{{
-                booking.email ? 'They get an email saying it’s cancelled.' : 'The time becomes free again.'
-            }}</Text>
-            <Text v-if="booking.order?.refundable" class="mt-2"
-                >The payment isn’t refunded automatically. Refund it from the order.</Text
-            >
-            <div class="mt-6 flex gap-3">
-                <Spacer />
-                <ModalClose>
-                    <Button variant="ghost">Keep it</Button>
-                </ModalClose>
-                <Button variant="danger" @click="cancel">Cancel booking</Button>
-            </div>
-        </Modal>
+        <CancelBooking
+            v-if="canCancel && can.edit"
+            :emailed="emails_customers && !!booking.email"
+            :refundable="booking.order?.refundable ?? false"
+            @confirm="cancel"
+        />
 
         <Modal v-if="can.edit" name="reschedule-booking" heading="Move booking" class="w-full md:max-w-md">
             <form class="space-y-6" data-move-booking @submit.prevent="move">
@@ -242,6 +235,7 @@ onMounted(() => {
                     <TimePicker v-model="moving.time" :interval="15" label="Time" :error="moving.errors.time" />
                 </div>
                 <Text>Times are in {{ booking.timezone }}.</Text>
+                <Text v-if="emails_customers && booking.email">The customer gets an email with the new time.</Text>
                 <div class="flex gap-2">
                     <Spacer />
                     <ModalClose>

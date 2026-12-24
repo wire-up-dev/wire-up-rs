@@ -3,6 +3,7 @@ use laravel::http::{Next, middleware};
 use laravel::model::update;
 use laravel::prelude::*;
 
+use crate::http::middleware::admin_access::signed_out;
 use crate::models::User;
 use crate::models::behaviours::userstamps;
 use crate::services::activity_log::{ActivityEvent, entry};
@@ -22,7 +23,7 @@ pub async fn log_out_inactive_users(auth: Auth<User>, request: Request, next: Ne
             return Err(laravel::abort(401));
         }
 
-        return Ok(Redirect::to("/login").into_response());
+        return Ok(signed_out(&request));
     }
 
     Ok(next.run(request).await)

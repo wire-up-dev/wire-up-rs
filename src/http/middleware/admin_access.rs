@@ -1,5 +1,5 @@
 use laravel::auth::Auth;
-use laravel::http::{Next, middleware};
+use laravel::http::{Next, StatusCode, middleware};
 use laravel::prelude::*;
 
 use crate::models::User;
@@ -14,6 +14,14 @@ pub async fn two_factor_satisfied(user: &User, session: &Session) -> laravel::Re
         || session.get::<bool>(PASSKEY_SESSION_KEY) == Some(true))
 }
 
+pub fn signed_out(request: &Request) -> Response {
+    if request.header("x-inertia").is_some() {
+        StatusCode::UNAUTHORIZED.into_response()
+    } else {
+        Redirect::to("/login").into_response()
+    }
+}
+
 #[middleware]
 pub async fn redirect_signed_in(auth: Auth<User>, request: Request, next: Next) -> laravel::Result<Response> {
     let Some(user) = auth.user().await? else {
@@ -26,7 +34,7 @@ pub async fn redirect_signed_in(auth: Auth<User>, request: Request, next: Next) 
 #[middleware]
 pub async fn only_admins(auth: Auth<User>, request: Request, next: Next) -> laravel::Result<Response> {
     let Some(user) = auth.user().await? else {
-        return Ok(Redirect::to("/login").into_response());
+        return Ok(signed_out(&request));
     };
 
     if !user.can_access_admin().await? {

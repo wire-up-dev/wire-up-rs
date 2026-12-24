@@ -2,6 +2,7 @@
 import FilterChip from '@/components/admin/FilterChip.vue';
 import { router, useForm } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
+import CancelBooking from '@/components/admin/CancelBooking.vue';
 import EmptyState from '@/components/admin/EmptyState.vue';
 import StatusBadge from '@/components/admin/StatusBadge.vue';
 import RowDetails from '@/components/admin/RowDetails.vue';
@@ -47,6 +48,7 @@ interface BookingRow {
     service: string;
     status: { value: string; label: string; color: string };
     clashed: boolean;
+    refundable: boolean;
     confirmed: boolean;
     upcoming: boolean;
     can_delete: boolean;
@@ -65,6 +67,7 @@ const props = defineProps<{
     services: { id: number; title: string }[];
     timezone: string;
     availability_set: boolean;
+    emails_customers: boolean;
     can: { edit: boolean; delete: boolean; settings: boolean };
 }>();
 
@@ -109,6 +112,8 @@ function statusLabel(value: string): string {
     return props.statuses.find((option) => option.value === value)?.label ?? value;
 }
 
+const BLOCKED = 'blocked';
+
 const adding = useForm({
     service: '' as string | number,
     day: '' as string | null,
@@ -122,36 +127,42 @@ const adding = useForm({
 
 function openAdd(): void {
     adding.reset();
+    adding.service = props.services.length === 0 ? BLOCKED : '';
     adding.clearErrors();
     modal('add-booking').show();
 }
 
 function add(): void {
-    adding.post(base, {
+    adding
+        .transform((data) =>
+            data.service === BLOCKED ? { ...data, name: '', email: '', phone: '' } : { ...data, duration: null },
+        )
+        .post(base, {
+            preserveScroll: true,
+            onSuccess: () => modal('add-booking').close(),
+        });
+}
+
+const chosen = ref<BookingRow | null>(null);
+
+function confirm(name: 'cancel-booking' | 'delete-booking', row: BookingRow): void {
+    chosen.value = row;
+    modal(name).show();
+}
+
+function cancel(): void {
+    router.post(
+        `${base}/${chosen.value?.id}/cancel`,
+        {},
+        { preserveScroll: true, onFinish: () => modal('cancel-booking').close() },
+    );
+}
+
+function destroy(): void {
+    router.delete(`${base}/${chosen.value?.id}`, {
         preserveScroll: true,
-        onSuccess: () => modal('add-booking').close(),
+        onFinish: () => modal('delete-booking').close(),
     });
-}
-
-const pending = ref<{ action: 'cancel' | 'delete'; row: BookingRow } | null>(null);
-
-function confirm(action: 'cancel' | 'delete', row: BookingRow): void {
-    pending.value = { action, row };
-    modal('confirm-booking').show();
-}
-
-function run(): void {
-    if (!pending.value) {
-        return;
-    }
-    const { action, row } = pending.value;
-    const done = { preserveScroll: true, onFinish: () => modal('confirm-booking').close() };
-
-    if (action === 'cancel') {
-        router.post(`${base}/${row.id}/cancel`, {}, done);
-    } else {
-        router.delete(`${base}/${row.id}`, done);
-    }
 }
 </script>
 
@@ -284,14 +295,17 @@ function run(): void {
                                         >
                                         <template v-if="row.upcoming">
                                             <MenuSeparator />
-                                            <MenuItem icon="x-circle" variant="danger" @select="confirm('cancel', row)"
+                                            <MenuItem
+                                                icon="x-circle"
+                                                variant="danger"
+                                                @select="confirm('cancel-booking', row)"
                                                 >Cancel</MenuItem
                                             >
                                         </template>
                                     </template>
                                     <template v-if="can.delete && row.can_delete">
                                         <MenuSeparator />
-                                        <MenuItem icon="trash" variant="danger" @select="confirm('delete', row)"
+                                        <MenuItem icon="trash" variant="danger" @select="confirm('delete-booking', row)"
                                             >Delete</MenuItem
                                         >
                                     </template>
@@ -314,34 +328,36 @@ function run(): void {
             />
         </div>
 
-        <Modal
-            name="confirm-booking"
-            :heading="pending?.action === 'delete' ? 'Delete booking' : 'Cancel this booking?'"
-            class="min-w-88"
-        >
-            <Text>{{
-                pending?.action === 'delete'
-                    ? 'Delete this booking? This cannot be undone.'
-                    : 'The time becomes free again.'
-            }}</Text>
+        <CancelBooking
+            v-if="can.edit"
+            :emailed="emails_customers && !!chosen?.email"
+            :refundable="chosen?.refundable ?? false"
+            @confirm="cancel"
+        />
+
+        <Modal v-if="can.delete" name="delete-booking" heading="Delete booking" class="min-w-88">
+            <Text>Delete this booking? This cannot be undone.</Text>
             <div class="mt-6 flex gap-3">
                 <Spacer />
                 <ModalClose>
-                    <Button variant="ghost">{{ pending?.action === 'delete' ? 'Cancel' : 'Keep it' }}</Button>
+                    <Button variant="ghost">Cancel</Button>
                 </ModalClose>
-                <Button variant="danger" @click="run">{{
-                    pending?.action === 'delete' ? 'Delete' : 'Cancel booking'
-                }}</Button>
+                <Button variant="danger" @click="destroy">Delete</Button>
             </div>
         </Modal>
 
         <Modal v-if="can.edit" name="add-booking" heading="Add booking" class="w-full md:max-w-lg">
             <form class="space-y-6" data-add-booking @submit.prevent="add">
-                <Select v-model="adding.service" label="Service" :error="adding.errors.service">
-                    <SelectOption value="">Blocked time (no service)</SelectOption>
+                <Select
+                    v-model="adding.service"
+                    label="Service"
+                    placeholder="Select a service"
+                    :error="adding.errors.service"
+                >
                     <SelectOption v-for="service in services" :key="service.id" :value="service.id">{{
                         service.title
                     }}</SelectOption>
+                    <SelectOption :value="BLOCKED">Block time without a customer</SelectOption>
                 </Select>
 
                 <div class="grid gap-4 sm:grid-cols-2">
@@ -350,7 +366,7 @@ function run(): void {
                 </div>
 
                 <Input
-                    v-if="adding.service === ''"
+                    v-if="adding.service === BLOCKED"
                     v-model="adding.duration"
                     type="number"
                     step="5"
@@ -364,24 +380,31 @@ function run(): void {
                     must be free.</Text
                 >
 
-                <div class="grid gap-4 sm:grid-cols-2">
+                <div v-if="adding.service !== BLOCKED" class="grid gap-4 sm:grid-cols-2">
                     <Input v-model="adding.name" label="Name" :error="adding.errors.name" />
                     <Input
                         v-model="adding.email"
                         type="email"
                         label="Email"
-                        description="They get a confirmation email."
+                        :description="emails_customers ? 'They get a confirmation email.' : undefined"
                         :error="adding.errors.email"
                     />
                 </div>
-                <Input v-model="adding.phone" label="Phone" :error="adding.errors.phone" />
+                <Input
+                    v-if="adding.service !== BLOCKED"
+                    v-model="adding.phone"
+                    label="Phone"
+                    :error="adding.errors.phone"
+                />
                 <Textarea v-model="adding.notes" :rows="3" label="Notes" :error="adding.errors.notes" />
 
                 <div class="flex justify-end gap-2">
                     <ModalClose>
                         <Button variant="ghost">Cancel</Button>
                     </ModalClose>
-                    <Button type="submit" variant="primary" :loading="adding.processing">Add booking</Button>
+                    <Button type="submit" variant="primary" :loading="adding.processing">{{
+                        adding.service === BLOCKED ? 'Block time' : 'Add booking'
+                    }}</Button>
                 </div>
             </form>
         </Modal>

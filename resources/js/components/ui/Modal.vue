@@ -49,12 +49,15 @@ function setOpen(value: boolean) {
 
 function focusFirst(event: Event) {
     const content = event.target as HTMLElement;
-    const target =
-        content.querySelector<HTMLElement>('[autofocus]') ??
-        content.querySelector<HTMLElement>(
-            'form :is(input:not([type="hidden"]), textarea, select, [role="combobox"], [contenteditable="true"])',
-        ) ??
-        content.querySelector<HTMLElement>('button:not([data-modal-x])');
+    const target = [
+        '[autofocus]',
+        'form :is(input:not([type="hidden"]), textarea, select, [role="combobox"], [contenteditable="true"])',
+        'button:not([data-modal-x])',
+    ]
+        .map((selector) =>
+            [...content.querySelectorAll<HTMLElement>(selector)].find((element) => element.checkVisibility()),
+        )
+        .find(Boolean);
 
     if (props.variant !== 'bare' && target) {
         event.preventDefault();

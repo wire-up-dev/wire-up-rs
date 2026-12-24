@@ -1,3 +1,9 @@
+let unanswered = (): void => {};
+
+export function whenUnanswered(run: () => void): void {
+    unanswered = run;
+}
+
 export class ValidationFailed extends Error {
     constructor(public errors: Record<string, string>) {
         super(Object.values(errors)[0] ?? 'Validation failed');
@@ -50,6 +56,10 @@ export async function sendJson<T>(
         keepalive,
         headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-XSRF-TOKEN': xsrfToken() },
         body: body === undefined ? undefined : JSON.stringify(body),
+    }).catch((error: unknown) => {
+        unanswered();
+
+        throw error;
     });
     const payload = (await response.json().catch(() => ({}))) as T & ErrorPayload;
 
@@ -95,7 +105,10 @@ export function uploadForm<T>(url: string, form: FormData, onProgress?: (fractio
                 reject(error);
             }
         });
-        request.addEventListener('error', () => reject(new Error('The upload was interrupted.')));
+        request.addEventListener('error', () => {
+            unanswered();
+            reject(new Error('The upload was interrupted.'));
+        });
         request.send(form);
     });
 }

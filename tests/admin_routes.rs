@@ -438,6 +438,14 @@ async fn guests_and_members_never_reach_the_admin(app: Application) {
             .json(body.clone())
             .await
             .assert_redirect_to("/login");
+        if route.method != "GET" {
+            app.request(method(route.method), &path)
+                .header("x-inertia", "true")
+                .json(body.clone())
+                .await
+                .assert_status(401)
+                .assert_header_missing("x-inertia");
+        }
         app.request(method(route.method), &path)
             .json(body)
             .acting_as(&fixtures.member)

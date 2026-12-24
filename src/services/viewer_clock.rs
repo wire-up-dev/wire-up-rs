@@ -34,8 +34,12 @@ pub fn remember(headers: &HeaderMap) {
     }
 }
 
+pub fn zone_name() -> Option<String> {
+    context::get_hidden::<String>(ZONE_KEY)
+}
+
 fn local(at: Timestamp, format: &str) -> String {
-    let zone = context::get_hidden::<String>(ZONE_KEY)
+    let zone = zone_name()
         .and_then(|name| bookings::named_zone(&name))
         .unwrap_or(TimeZone::UTC);
 

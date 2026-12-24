@@ -8,8 +8,8 @@ use crate::http::handlers::users::{authorize, toast};
 use crate::localization::{t, t_with};
 use crate::models::User;
 use crate::services::bookings::{self, BookingSettings};
-use crate::services::settings;
 use crate::services::site_settings::SiteSettings;
+use crate::services::{settings, viewer_clock};
 
 pub const INTERVALS: [i64; 9] = [5, 10, 15, 20, 30, 45, 60, 90, 120];
 pub const BUFFERS: [i64; 8] = [0, 5, 10, 15, 20, 30, 45, 60];
@@ -90,12 +90,15 @@ pub async fn edit(auth: Auth<User>) -> laravel::Result<InertiaPage> {
         weekdays.push(json!({ "value": (index + 1).to_string(), "label": t(name).await }));
     }
     let token = rules.feed_token();
+    let timezone = viewer_clock::zone_name()
+        .filter(|_| !rules.availability_is_set())
+        .unwrap_or_else(|| rules.timezone());
 
     Ok(inertia::render(
         "Settings/Bookings",
         props! {
             form => json!({
-                "timezone": rules.timezone(),
+                "timezone": timezone,
                 "hours": hours,
                 "interval": rules.interval(),
                 "buffer": rules.buffer(),

@@ -81,7 +81,9 @@ async function savedBy(page: Page, button: Locator): Promise<Record<string, unkn
 }
 
 export async function savePage(page: Page): Promise<Record<string, unknown>> {
-    return savedBy(page, page.locator('[data-editor-actions] [type="submit"]'));
+    const publish = page.getByRole('button', { name: 'Publish changes', exact: true });
+
+    return savedBy(page, (await publish.isVisible()) ? publish : page.locator('[data-editor-actions] [type="submit"]'));
 }
 
 export async function pageProps(page: Page): Promise<Record<string, unknown>> {

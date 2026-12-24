@@ -229,13 +229,24 @@ fn strip_money(value: &Value) -> Value {
     let Value::String(text) = value else {
         return value.clone();
     };
+    let decimal_comma = text.rsplit_once(',').filter(|(whole, rest)| {
+        !whole.contains(',')
+            && !rest.contains('.')
+            && (1..=2).contains(&rest.chars().filter(char::is_ascii_digit).count())
+    });
+    let text = match decimal_comma {
+        Some((whole, rest)) => format!("{}.{rest}", whole.replace('.', "")),
+        None => text.clone(),
+    };
     let clean: String = text
         .chars()
         .filter(|character| character.is_ascii_digit() || *character == '.' || *character == '-')
         .collect();
 
-    if clean.is_empty() {
+    if text.trim().is_empty() {
         Value::Null
+    } else if !clean.contains(|character: char| character.is_ascii_digit()) {
+        Value::String(text)
     } else {
         Value::String(clean)
     }

@@ -16,7 +16,6 @@ import MediaSelector from '@/components/admin/MediaSelector.vue';
 import PreviewFrame from '@/components/admin/PreviewFrame.vue';
 import RevisionHistory from '@/components/admin/RevisionHistory.vue';
 import SlugInput from '@/components/admin/SlugInput.vue';
-import StatusBadge from '@/components/admin/StatusBadge.vue';
 import TranslatedField from '@/components/admin/TranslatedField.vue';
 import {
     Accordion,
@@ -94,6 +93,13 @@ const props = defineProps<{
     members: boolean;
     can: { developer: boolean; create_categories: boolean };
 }>();
+
+const statusColors: Record<string, string> = {
+    green: 'text-green-600 dark:text-green-400',
+    orange: 'text-orange-600 dark:text-orange-400',
+    red: 'text-red-600 dark:text-red-400',
+    zinc: 'text-zinc-500 dark:text-zinc-400',
+};
 
 const TRANSLATED = ['title', 'description', 'slugs'];
 
@@ -237,6 +243,8 @@ async function save(url: string, onSaved: () => void, onFailed?: () => void): Pr
     form.transform(payload).put(url, {
         preserveScroll: true,
         onSuccess: onSaved,
+        onNetworkError: () => onFailed?.(),
+        onHttpException: () => onFailed?.(),
         onError: (errors) => {
             onFailed?.();
 
@@ -263,6 +271,14 @@ function publish(): void {
     form.status = 'published';
 
     save(basePath.value, showSaved, () => (form.status = status));
+}
+
+function submit(): void {
+    if (mode.value === 'changes') {
+        saveDraft();
+    } else {
+        update();
+    }
 }
 
 function saveDraft(): void {
@@ -325,7 +341,7 @@ function restoreRevision(id: number): void {
             <BreadcrumbsMenu :title="page.title" :parent="{ label: 'Pages', href: '/admin/pages' }" />
         </template>
 
-        <form class="grid grid-cols-1 items-stretch gap-10 md:grid-cols-5" @submit.prevent="update">
+        <form class="grid grid-cols-1 items-stretch gap-10 md:grid-cols-5" @submit.prevent="submit">
             <div class="grid min-w-0 grid-cols-1 content-start gap-6 md:col-span-3">
                 <ContentChanged
                     v-model:open="changedElsewhere"
@@ -461,7 +477,7 @@ function restoreRevision(id: number): void {
                             <AccordionHeading>
                                 <div class="flex flex-1 items-center justify-between">
                                     Status
-                                    <StatusBadge :color="status?.color">{{ status?.label }}</StatusBadge>
+                                    <Text :class="statusColors[status?.color ?? 'zinc']">{{ status?.label }}</Text>
                                 </div>
                             </AccordionHeading>
                             <AccordionContent class="mt-3 flex flex-col gap-6">
@@ -568,7 +584,6 @@ function restoreRevision(id: number): void {
                         :back="'/admin/pages'"
                         @preview="preview"
                         @publish="publish"
-                        @save-draft="saveDraft"
                     />
 
                     <div class="flex items-center justify-between gap-2">

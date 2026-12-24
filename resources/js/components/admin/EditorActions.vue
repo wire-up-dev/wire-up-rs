@@ -12,7 +12,7 @@ const props = defineProps<{
     back: string;
 }>();
 
-defineEmits<{ preview: []; publish: []; saveDraft: [] }>();
+defineEmits<{ preview: []; publish: [] }>();
 
 const labels: Record<SaveMode, string> = {
     changes: 'Publish changes',
@@ -21,8 +21,7 @@ const labels: Record<SaveMode, string> = {
     save: 'Save',
 };
 
-const publishing = computed(() => props.mode === 'publish' && props.draft);
-const twoWays = computed(() => props.mode === 'changes' || publishing.value);
+const twoWays = computed(() => props.mode === 'changes' || (props.mode === 'publish' && props.draft));
 </script>
 
 <template>
@@ -41,24 +40,23 @@ const twoWays = computed(() => props.mode === 'changes' || publishing.value);
             ><span class="max-md:sr-only">Preview</span></Button
         >
         <Button
-            :type="publishing ? 'button' : 'submit'"
+            :type="twoWays ? 'button' : 'submit'"
             variant="primary"
             icon="check"
             :loading="saving"
             :data-save="twoWays ? undefined : ''"
             :class="['max-md:order-last max-md:flex-1 max-md:px-3', twoWays && 'md:col-span-2']"
-            @click="publishing && $emit('publish')"
+            @click="twoWays && $emit('publish')"
             >{{ labels[mode] }}</Button
         >
         <Button
             v-if="twoWays"
-            :type="publishing ? 'submit' : 'button'"
+            type="submit"
             variant="filled"
             icon="document-text"
             :disabled="saving"
             data-save
             class="max-md:flex-1 max-md:px-3"
-            @click="!publishing && $emit('saveDraft')"
             >Save draft</Button
         >
         <Button :href="back" variant="filled" icon="arrow-left" class="max-md:hidden">Back</Button>

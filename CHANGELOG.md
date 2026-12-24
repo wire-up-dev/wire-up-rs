@@ -40,6 +40,13 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - Text in the admin has more contrast, the keyboard focus outline is visible everywhere, and form errors, row menus and page titles are announced by screen readers.
 - The revenue chart no longer dips below zero between days.
 - The price field of new shop and booking content types is called “Price” instead of “Current price”. Existing types keep the name they have; change it in **Settings → Content Types**.
+- A message appears when the connection to the site is lost, and another when it’s back. Saving without a connection says it didn’t go through.
+- When you’ve been signed out, saving keeps your changes on the page and offers a sign-in page in a new tab.
+- Enter in the title of a live page saves a draft. Only **Publish changes** makes it live.
+- The time zone in **Settings → Availability** starts as yours instead of UTC until you save one. If yours was saved as UTC by mistake, change it there.
+- Cancelling a booking from the list says when the customer gets an email and when a payment still needs a refund, as the booking’s own page does. Moving a booking says so too.
+- Adding a booking asks for the service first. Blocking time is its own choice and no longer asks for customer details.
+- A price that isn’t a number shows an error instead of being saved as no price, and “25,00” is read as 25.00 instead of 2500.
 - The unused “AI Assistant” permission is gone from user roles.
 
 ## v0.2.2 — 2026-12-23

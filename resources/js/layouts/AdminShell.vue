@@ -6,10 +6,12 @@ import DropToUpload from '@/components/admin/DropToUpload.vue';
 import KeyboardShortcuts from '@/components/admin/KeyboardShortcuts.vue';
 import MediaLibrary from '@/components/admin/MediaLibrary.vue';
 import RecordLibrary from '@/components/admin/RecordLibrary.vue';
+import SignedOut from '@/components/admin/SignedOut.vue';
 import type { SearchGroup } from '@/components/admin/search';
 import { ToastGroup } from '@/components/ui';
 import { useAdmin } from '@/lib/admin';
 import { applyAppearance } from '@/lib/appearance';
+import { watchConnection } from '@/lib/connection';
 import { focusFirstError } from '@/lib/field';
 import { hasUnsavedChanges, unsavedChangesMessage } from '@/lib/dirty';
 import { usePresence } from '@/lib/presence';
@@ -45,9 +47,11 @@ function beforeUnload(event: BeforeUnloadEvent) {
 
 let removeBefore: (() => void) | undefined;
 let removeError: (() => void) | undefined;
+let stopWatching: (() => void) | undefined;
 
 onMounted(() => {
     window.addEventListener('beforeunload', beforeUnload);
+    stopWatching = watchConnection();
     removeError = router.on('error', () => {
         setTimeout(() => !document.querySelector('[role="dialog"]') && focusFirstError(), 60);
     });
@@ -69,6 +73,7 @@ onBeforeUnmount(() => {
     window.removeEventListener('beforeunload', beforeUnload);
     removeBefore?.();
     removeError?.();
+    stopWatching?.();
 });
 </script>
 
@@ -80,4 +85,5 @@ onBeforeUnmount(() => {
     <DropToUpload />
     <MediaLibrary />
     <RecordLibrary />
+    <SignedOut />
 </template>
