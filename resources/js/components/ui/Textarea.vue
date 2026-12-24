@@ -49,7 +49,7 @@ const resizes = { vertical: 'resize-y', none: 'resize-none', both: 'resize' };
             :aria-describedby="describedBy"
             :class="
                 cn(
-                    'w-full rounded-lg border border-zinc-200 border-b-zinc-300/80 bg-white px-3 py-2 text-base text-zinc-700 shadow-xs placeholder:text-zinc-500 dark:placeholder:text-white/60 sm:text-sm dark:border-white/10 dark:bg-white/10 dark:text-zinc-300',
+                    'w-full rounded-lg border border-zinc-200 border-b-zinc-300/80 bg-white px-3 py-2 text-base text-zinc-700 shadow-xs placeholder:text-zinc-500 dark:placeholder:text-white/68 sm:text-sm dark:border-white/10 dark:bg-white/10 dark:text-white',
                     'disabled:opacity-75 disabled:shadow-none',
                     invalid && 'border-red-500 dark:border-red-500',
                     resizes[resize],

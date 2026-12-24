@@ -14,7 +14,7 @@ defineProps<{ value: string; icon?: IconName; description?: string; disabled?: b
     >
         <Icon v-if="icon" :name="icon" variant="mini" class="shrink-0 text-zinc-400" />
         <span class="truncate"><slot /></span>
-        <span v-if="description" class="ml-auto truncate pl-2 text-xs text-zinc-500 dark:text-zinc-300">{{
+        <span v-if="description" class="ml-auto truncate pl-2 text-xs text-zinc-600 dark:text-zinc-300">{{
             description
         }}</span>
     </ListboxItem>

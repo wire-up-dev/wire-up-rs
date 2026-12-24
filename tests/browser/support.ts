@@ -161,3 +161,89 @@ export async function removeFrench(page: Page): Promise<void> {
     await expect(tag).toHaveCount(0);
     await saveSettings(page, '/admin/settings/general');
 }
+
+export async function lowContrast(page: Page): Promise<string[]> {
+    return page.evaluate(() => {
+        type Color = [number, number, number, number];
+
+        const context = document
+            .createElement('canvas')
+            .getContext('2d', { willReadFrequently: true }) as CanvasRenderingContext2D;
+
+        const parse = (value: string): Color => {
+            context.clearRect(0, 0, 1, 1);
+            context.fillStyle = value;
+            context.fillRect(0, 0, 1, 1);
+            const [red, green, blue, alpha] = context.getImageData(0, 0, 1, 1).data;
+
+            return [red, green, blue, alpha / 255];
+        };
+
+        const over = (top: Color, below: Color): Color => [
+            top[0] * top[3] + below[0] * (1 - top[3]),
+            top[1] * top[3] + below[1] * (1 - top[3]),
+            top[2] * top[3] + below[2] * (1 - top[3]),
+            1,
+        ];
+
+        const luminance = (color: Color): number => {
+            const [red, green, blue] = color.slice(0, 3).map((channel) => {
+                const value = channel / 255;
+
+                return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+            });
+
+            return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+        };
+
+        const ancestors = (element: Element): Element[] =>
+            element.parentElement ? [element, ...ancestors(element.parentElement)] : [element];
+
+        const ratio = (element: Element, color: string): number => {
+            const chain = ancestors(element);
+            const background = chain
+                .map((ancestor) => {
+                    const { backgroundImage, backgroundColor } = getComputedStyle(ancestor);
+
+                    return parse(
+                        backgroundImage.match(/(?:rgba?|ok(?:lch|lab)|color)\([^)]*\)/)?.[0] ?? backgroundColor,
+                    );
+                })
+                .reverse()
+                .reduce((below, top) => over(top, below), [255, 255, 255, 1]);
+            const opacity = chain.reduce((total, ancestor) => total * Number(getComputedStyle(ancestor).opacity), 1);
+            const text = parse(color);
+            const shown = over([text[0], text[1], text[2], text[3] * opacity], background);
+            const [lighter, darker] = [luminance(shown), luminance(background)].sort((a, b) => b - a);
+
+            return (lighter + 0.05) / (darker + 0.05);
+        };
+
+        const skipped = '[disabled], [data-disabled], [aria-disabled="true"], [aria-hidden="true"], script, style';
+
+        return [...document.body.querySelectorAll('*')]
+            .filter((element) => element.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+            .filter((element) => !element.closest(skipped) && element.getBoundingClientRect().width > 1)
+            .flatMap((element) => {
+                const style = getComputedStyle(element);
+                const text = [...element.childNodes]
+                    .filter((node) => node.nodeType === Node.TEXT_NODE)
+                    .map((node) => node.textContent!.trim())
+                    .join('');
+                const placeholder =
+                    element instanceof HTMLInputElement && element.value === '' ? element.placeholder.trim() : '';
+                const color = placeholder
+                    ? getComputedStyle(element, '::placeholder').color
+                    : element instanceof SVGElement
+                      ? style.fill
+                      : style.color;
+                const size = parseFloat(style.fontSize);
+                const large = size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700);
+                const found = ratio(element, color);
+
+                return (text || placeholder) && found < (large ? 3 : 4.5)
+                    ? [`${text || placeholder} (${found.toFixed(2)})`]
+                    : [];
+            });
+    });
+}

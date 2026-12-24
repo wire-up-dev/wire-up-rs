@@ -93,7 +93,7 @@ const hasTrailing = computed(() => props.clearable || props.copyable);
                 <div
                     :class="
                         cn(
-                            'flex w-full items-center gap-2 border border-zinc-200 border-b-zinc-300/80 bg-white text-zinc-700 shadow-xs dark:border-white/10 dark:bg-white/10 dark:text-zinc-300',
+                            'flex w-full items-center gap-2 border border-zinc-200 border-b-zinc-300/80 bg-white text-zinc-700 shadow-xs dark:border-white/10 dark:bg-white/10 dark:text-white',
                             'has-focus-visible:outline-default',
                             invalid && 'border-red-500 dark:border-red-500',
                             disabled && 'opacity-75 shadow-none',
@@ -125,7 +125,7 @@ const hasTrailing = computed(() => props.clearable || props.copyable);
                         :aria-label="label || outerLabel ? undefined : 'Color'"
                         :aria-invalid="invalid ? 'true' : undefined"
                         :aria-describedby="describedBy"
-                        class="min-w-0 flex-1 border-0 bg-transparent p-0 font-mono text-[length:inherit] leading-[inherit] text-zinc-700 placeholder:text-zinc-500 dark:placeholder:text-white/60 focus:outline-hidden dark:text-zinc-300"
+                        class="min-w-0 flex-1 border-0 bg-transparent p-0 font-mono text-[length:inherit] leading-[inherit] text-zinc-700 placeholder:text-zinc-500 dark:placeholder:text-white/68 focus:outline-hidden dark:text-white"
                         @blur="commitDraft"
                         @keydown.enter.prevent="commitDraft"
                     />

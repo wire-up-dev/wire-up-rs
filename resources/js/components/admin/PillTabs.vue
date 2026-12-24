@@ -28,7 +28,14 @@ function selected(href: string): boolean {
             "
         >
             {{ tab.label }}
-            <Badge v-if="tab.badge" size="sm" class="ms-1.5">{{ tab.badge }}</Badge>
+            <Badge
+                v-if="tab.badge"
+                size="sm"
+                :class="
+                    cn('ms-1.5', selected(tab.href) && 'bg-white/20 text-white dark:bg-zinc-800/10 dark:text-zinc-800')
+                "
+                >{{ tab.badge }}</Badge
+            >
         </Link>
     </nav>
 </template>

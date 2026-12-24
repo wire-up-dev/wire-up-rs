@@ -288,7 +288,7 @@ function dismiss(): void {
                             <Text
                                 v-for="problem in inspection.problems"
                                 :key="problem"
-                                class="text-red-600 dark:text-red-400"
+                                class="text-red-600 dark:text-red-300"
                                 >{{ problem }}</Text
                             >
                         </div>

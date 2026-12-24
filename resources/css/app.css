@@ -209,7 +209,11 @@
     float: left;
     height: 0;
     pointer-events: none;
-    color: var(--color-zinc-400);
+    color: var(--color-zinc-500);
+}
+
+.dark .wire-editor-content p.is-editor-empty:first-child::before {
+    color: color-mix(in oklab, var(--color-white) 68%, transparent);
 }
 
 [data-admin-main] {

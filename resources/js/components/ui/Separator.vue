@@ -20,7 +20,7 @@ const colors = {
 <template>
     <div v-if="text" :class="cn('flex items-center gap-3', props.class)" role="separator">
         <div :class="cn('flex-1 border-t', colors[variant])" />
-        <span class="text-sm text-zinc-500 dark:text-zinc-400">{{ text }}</span>
+        <span class="text-sm text-zinc-500 dark:text-zinc-300">{{ text }}</span>
         <div :class="cn('flex-1 border-t', colors[variant])" />
     </div>
     <div

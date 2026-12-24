@@ -319,12 +319,12 @@ const popoverCard = 'grid gap-3';
                                 v-model="linkUrl"
                                 type="url"
                                 :placeholder="'https://'"
-                                class="h-8 w-full rounded-md border border-zinc-200 bg-white px-2 text-base sm:text-sm text-zinc-800 dark:border-white/10 dark:bg-white/10 dark:text-white"
+                                class="h-8 w-full rounded-md border border-zinc-200 bg-white px-2 text-base sm:text-sm text-zinc-800 placeholder:text-zinc-500 dark:placeholder:text-white/68 dark:border-white/10 dark:bg-white/10 dark:text-white"
                             />
                             <div class="flex items-center justify-between gap-2">
                                 <button
                                     type="button"
-                                    class="text-sm text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-white"
+                                    class="text-sm text-zinc-500 hover:text-zinc-800 dark:text-zinc-300 dark:hover:text-white"
                                     @click="
                                         linkUrl = '';
                                         applyLink(close);
@@ -347,7 +347,7 @@ const popoverCard = 'grid gap-3';
                         @open="loadColor"
                     >
                         <div :class="popoverCard">
-                            <span class="text-xs font-medium text-zinc-500 dark:text-zinc-400">Theme colors</span>
+                            <span class="text-xs font-medium text-zinc-500 dark:text-zinc-300">Theme colors</span>
                             <button
                                 v-for="(token, key) in colorTokens"
                                 :key="key"
@@ -386,7 +386,7 @@ const popoverCard = 'grid gap-3';
                             </div>
                             <button
                                 type="button"
-                                class="text-left text-sm text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-white"
+                                class="text-left text-sm text-zinc-500 hover:text-zinc-800 dark:text-zinc-300 dark:hover:text-white"
                                 @click="
                                     editor.chain().focus().unsetTextColor().run();
                                     close();
@@ -432,7 +432,7 @@ const popoverCard = 'grid gap-3';
                             <div class="flex items-center justify-between gap-2 pt-1">
                                 <button
                                     type="button"
-                                    class="text-sm text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-white"
+                                    class="text-sm text-zinc-500 hover:text-zinc-800 dark:text-zinc-300 dark:hover:text-white"
                                     @click="
                                         editor.chain().focus().unsetBadge().run();
                                         close();
@@ -467,7 +467,7 @@ const popoverCard = 'grid gap-3';
                 v-model="sourceHtml"
                 spellcheck="false"
                 rows="8"
-                class="block w-full resize-y border-0 bg-transparent p-3 font-mono text-xs leading-relaxed text-zinc-700 focus:ring-0 focus:outline-hidden dark:text-zinc-300"
+                class="block w-full resize-y border-0 bg-transparent p-3 font-mono text-xs leading-relaxed text-zinc-700 focus:ring-0 focus:outline-hidden dark:text-white"
                 @change="syncSource"
             />
         </div>

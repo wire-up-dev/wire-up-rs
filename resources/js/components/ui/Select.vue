@@ -89,7 +89,7 @@ const sizes = { base: 'h-10 text-base sm:text-sm', sm: 'h-8 text-base sm:text-sm
 
 const control = computed(() =>
     cn(
-        'w-full rounded-lg border border-zinc-200 border-b-zinc-300/80 bg-white pl-3 text-zinc-700 shadow-xs dark:border-white/10 dark:bg-white/10 dark:text-zinc-300',
+        'w-full rounded-lg border border-zinc-200 border-b-zinc-300/80 bg-white pl-3 text-zinc-700 shadow-xs dark:border-white/10 dark:bg-white/10 dark:text-white',
         'disabled:opacity-75 disabled:shadow-none',
         invalid.value && 'border-red-500 dark:border-red-500',
         sizes[props.size],
@@ -157,7 +157,7 @@ const control = computed(() =>
                     "
                 >
                     <span v-if="selected.length" :id="`${id}-value`" class="flex-1 truncate">{{ display }}</span>
-                    <span v-else :id="`${id}-value`" class="flex-1 truncate text-zinc-500 dark:text-white/60">{{
+                    <span v-else :id="`${id}-value`" class="flex-1 truncate text-zinc-500 dark:text-white/68">{{
                         placeholder
                     }}</span>
                 </ComboboxTrigger>
@@ -198,12 +198,12 @@ const control = computed(() =>
                         <ComboboxInput
                             :display-value="() => ''"
                             :placeholder="searchPlaceholder"
-                            class="h-9 w-full bg-transparent text-base sm:text-sm text-zinc-800 placeholder:text-zinc-500 dark:placeholder:text-white/60 focus:outline-hidden dark:text-white"
+                            class="h-9 w-full bg-transparent text-base sm:text-sm text-zinc-800 placeholder:text-zinc-500 dark:placeholder:text-white/68 focus:outline-hidden dark:text-white"
                         />
                     </div>
                     <ComboboxViewport class="max-h-64 overflow-y-auto p-1">
                         <slot />
-                        <ComboboxEmpty class="px-2 py-1.5 text-sm text-zinc-500 dark:text-zinc-400">{{
+                        <ComboboxEmpty class="px-2 py-1.5 text-sm text-zinc-500 dark:text-zinc-300">{{
                             empty
                         }}</ComboboxEmpty>
                     </ComboboxViewport>

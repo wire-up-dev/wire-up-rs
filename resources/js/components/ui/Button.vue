@@ -39,8 +39,8 @@ const variants: Record<ButtonVariant, string> = {
     primary: 'bg-accent hover:bg-accent/90 text-accent-foreground border border-black/10 dark:border-0 shadow-xs',
     filled: 'bg-zinc-800/5 hover:bg-zinc-800/10 dark:bg-white/10 dark:hover:bg-white/20 text-zinc-800 dark:text-white',
     ghost: 'bg-transparent hover:bg-zinc-800/5 dark:hover:bg-white/15 text-zinc-800 dark:text-white',
-    subtle: 'bg-transparent hover:bg-zinc-800/5 dark:hover:bg-white/15 text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-white',
-    danger: 'bg-red-500 hover:bg-red-600 text-white border border-red-600 shadow-xs',
+    subtle: 'bg-transparent hover:bg-zinc-800/5 dark:hover:bg-white/15 text-zinc-500 hover:text-zinc-800 dark:text-zinc-300 dark:hover:text-white',
+    danger: 'bg-red-600 hover:bg-red-700 text-white border border-red-700 shadow-xs',
 };
 
 const sizes: Record<ButtonSize, { base: string; square: string; inset: string }> = {

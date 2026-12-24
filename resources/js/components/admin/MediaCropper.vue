@@ -279,7 +279,7 @@ function apply(): void {
                         '-mb-px border-b-2 px-3 py-2 text-sm font-medium transition-colors',
                         variant.key === active
                             ? 'border-zinc-900 text-zinc-900 dark:border-white dark:text-white'
-                            : 'border-transparent text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200',
+                            : 'border-transparent text-zinc-500 hover:text-zinc-800 dark:text-zinc-300 dark:hover:text-zinc-200',
                     ]"
                     @click="switchTo(variant.key)"
                 >

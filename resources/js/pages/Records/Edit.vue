@@ -661,9 +661,12 @@ function restoreRevision(id: number): void {
                                             form.published_locales.includes(option.code)
                                         "
                                     />
-                                    <Text v-if="form.errors.published_locales" size="sm" class="text-red-500">{{
-                                        form.errors.published_locales
-                                    }}</Text>
+                                    <Text
+                                        v-if="form.errors.published_locales"
+                                        size="sm"
+                                        class="text-red-700 dark:text-red-300"
+                                        >{{ form.errors.published_locales }}</Text
+                                    >
                                 </AccordionContent>
                             </AccordionItem>
                         </template>

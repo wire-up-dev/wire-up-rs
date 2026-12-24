@@ -135,11 +135,11 @@ const headerSelect =
                 />
                 <span
                     v-if="display"
-                    class="flex-1 truncate text-start text-zinc-700 dark:text-zinc-300"
+                    class="flex-1 truncate text-start text-zinc-700 dark:text-white"
                     :class="disabled && 'text-zinc-500 dark:text-zinc-400'"
                     >{{ display }}</span
                 >
-                <span v-else class="flex-1 truncate text-start text-zinc-500 dark:text-white/60">{{
+                <span v-else class="flex-1 truncate text-start text-zinc-500 dark:text-white/68">{{
                     placeholder
                 }}</span>
                 <span
@@ -301,7 +301,7 @@ const headerSelect =
                                                 :class="
                                                     cn(
                                                         pickerCellSize,
-                                                        'group/day flex items-center justify-center rounded-lg p-0 text-sm font-medium text-zinc-800 hover:bg-zinc-800/5 data-[disabled]:pointer-events-none data-[disabled]:text-zinc-400 data-[outside-view]:opacity-50 data-[selected]:bg-accent data-[selected]:text-accent-foreground data-[unavailable]:line-through dark:text-white dark:hover:bg-white/5 dark:data-[disabled]:text-zinc-500',
+                                                        'group/day flex items-center justify-center rounded-lg p-0 text-sm font-medium text-zinc-800 hover:bg-zinc-800/5 data-[disabled]:pointer-events-none data-[disabled]:text-zinc-400 data-[outside-view]:opacity-65 data-[selected]:bg-accent data-[selected]:text-accent-foreground data-[unavailable]:line-through dark:text-white dark:hover:bg-white/5 dark:data-[disabled]:text-zinc-500',
                                                     )
                                                 "
                                             >

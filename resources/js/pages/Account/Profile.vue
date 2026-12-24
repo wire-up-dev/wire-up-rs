@@ -111,13 +111,13 @@ function destroy(): void {
                             Remove
                         </Button>
                     </div>
-                    <Text v-if="form.errors.photo" class="text-red-500 dark:text-red-400">{{ form.errors.photo }}</Text>
+                    <Text v-if="form.errors.photo" class="text-red-700 dark:text-red-300">{{ form.errors.photo }}</Text>
                 </div>
                 <div
                     class="relative flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-zinc-200 bg-zinc-100 dark:border-white/10 dark:bg-white/10"
                 >
                     <img v-if="shownPhoto" :src="shownPhoto" :alt="user.name" class="size-full object-cover" />
-                    <Icon v-else name="user" variant="solid" class="text-zinc-500 dark:text-zinc-400" />
+                    <Icon v-else name="user" variant="solid" class="text-zinc-500 dark:text-zinc-300" />
                 </div>
             </div>
 
@@ -151,7 +151,7 @@ function destroy(): void {
                 <Subheading>Delete your account and all of its resources</Subheading>
             </div>
 
-            <Button class="text-red-600 dark:text-red-400" @click="modal('confirm-user-deletion').show()"
+            <Button class="text-red-600 dark:text-red-300" @click="modal('confirm-user-deletion').show()"
                 >Delete account</Button
             >
         </section>

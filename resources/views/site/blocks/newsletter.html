@@ -3,7 +3,7 @@
 {% set data = block.data %}
 {% set level = heading_level(block.content.headingLevel) %}
 {% set has_bg = flag(block.content.hasBackground) %}
-{% set input_class = "wire-field w-full min-w-0 rounded-(--wire-btn-radius) bg-(--wire-input-bg) px-4 py-3 text-base text-(--wire-input-text) focus:outline-none" %}
+{% set input_class = "wire-field w-full min-w-0 rounded-(--wire-btn-radius) bg-(--wire-input-bg) px-4 py-3 text-base text-(--wire-input-text)" %}
 {% set error_class = "inline-block rounded-(--wire-radius) bg-red-100 px-2 py-0.5 text-sm font-medium text-red-700" %}
 {% set mine = old("_form") == data.form %}
 {% set sent = session("form_sent") == data.form %}

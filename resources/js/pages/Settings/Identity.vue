@@ -163,7 +163,7 @@ function update(): void {
                         </div>
                     </div>
                     <Heading class="text-xl! text-blue-700 dark:text-blue-400">{{ title }}</Heading>
-                    <Text class="text-sm text-zinc-500 dark:text-zinc-400">{{ tagline }}</Text>
+                    <Text class="text-sm text-zinc-500 dark:text-zinc-300">{{ tagline }}</Text>
                 </div>
 
                 <Text class="mt-6 mb-3">And how it appears when shared on social media.</Text>
@@ -180,9 +180,9 @@ function update(): void {
                         </div>
                     </div>
                     <div class="border-t border-zinc-200 px-4 py-3 dark:border-zinc-700">
-                        <Text class="text-xs text-zinc-400 uppercase">{{ host }}</Text>
+                        <Text class="text-xs uppercase">{{ host }}</Text>
                         <Heading class="truncate text-sm!">{{ title }}</Heading>
-                        <Text class="truncate text-xs text-zinc-500 dark:text-zinc-400">{{ tagline }}</Text>
+                        <Text class="truncate text-xs text-zinc-500 dark:text-zinc-300">{{ tagline }}</Text>
                     </div>
                 </div>
             </div>

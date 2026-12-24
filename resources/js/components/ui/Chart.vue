@@ -139,7 +139,7 @@ const tooltipStyle = computed(() => {
                     stroke="currentColor"
                 />
             </g>
-            <g class="fill-zinc-400 text-[11px] dark:fill-zinc-500">
+            <g class="fill-zinc-500 text-[11px] dark:fill-zinc-300">
                 <text
                     v-for="tick in yTicks"
                     :key="`label-${tick.value}`"

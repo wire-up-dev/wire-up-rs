@@ -146,11 +146,11 @@ function clear() {
                     />
                     <span
                         v-if="display"
-                        class="flex-1 truncate text-start text-zinc-700 tabular-nums dark:text-zinc-300"
+                        class="flex-1 truncate text-start text-zinc-700 tabular-nums dark:text-white"
                         :class="disabled && 'text-zinc-500 dark:text-zinc-400'"
                         >{{ display }}</span
                     >
-                    <span v-else class="flex-1 truncate text-start text-zinc-500 dark:text-white/60">{{
+                    <span v-else class="flex-1 truncate text-start text-zinc-500 dark:text-white/68">{{
                         placeholder
                     }}</span>
                     <span

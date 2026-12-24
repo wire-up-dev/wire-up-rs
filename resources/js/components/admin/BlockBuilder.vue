@@ -257,7 +257,7 @@ function error(index: number): string | undefined {
                         @click="toggle(block)"
                     >
                         <Heading class="truncate">{{ title(block) }}</Heading>
-                        <Text v-if="title(block) !== label(block)" as="span" size="sm" class="shrink-0">{{
+                        <Text v-if="title(block) !== label(block)" as="span" size="sm" class="shrink-0 text-zinc-600">{{
                             label(block)
                         }}</Text>
                         <Icon
@@ -409,7 +409,7 @@ function error(index: number): string | undefined {
                         </template>
                         <Text
                             v-if="typeGroups.length === 0"
-                            class="col-span-full py-10 text-center text-zinc-500 dark:text-zinc-400"
+                            class="col-span-full py-10 text-center text-zinc-500 dark:text-zinc-300"
                             >No blocks match your search.</Text
                         >
                     </div>

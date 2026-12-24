@@ -257,7 +257,7 @@ onBeforeUnmount(() => {
                     href="https://www.pexels.com"
                     target="_blank"
                     rel="noopener noreferrer"
-                    class="mt-3 inline-flex items-center gap-1.5 self-start text-xs text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-200"
+                    class="mt-3 inline-flex items-center gap-1.5 self-start text-xs text-zinc-500 hover:text-zinc-700 dark:text-zinc-300 dark:hover:text-zinc-200"
                 >
                     Photos provided by <span class="font-semibold text-[#05A081]">Pexels</span>
                 </a>
@@ -300,37 +300,37 @@ onBeforeUnmount(() => {
                         <Heading>Information</Heading>
                         <dl class="mt-2 divide-y divide-zinc-200 text-xs dark:divide-zinc-700">
                             <div v-if="preview.width && preview.height" class="flex items-center justify-between py-2">
-                                <dt class="text-zinc-500 dark:text-zinc-400">Dimensions</dt>
+                                <dt class="text-zinc-500 dark:text-zinc-300">Dimensions</dt>
                                 <dd class="text-zinc-700 dark:text-zinc-300">
                                     {{ preview.width }} x {{ preview.height }}
                                 </dd>
                             </div>
                             <div v-if="preview.duration" class="flex items-center justify-between py-2">
-                                <dt class="text-zinc-500 dark:text-zinc-400">Duration</dt>
+                                <dt class="text-zinc-500 dark:text-zinc-300">Duration</dt>
                                 <dd class="text-zinc-700 dark:text-zinc-300">
                                     {{ readableDuration(preview.duration) }}
                                 </dd>
                             </div>
                             <div class="flex items-center justify-between gap-2 py-2">
-                                <dt class="shrink-0 text-zinc-500 dark:text-zinc-400">Credit</dt>
+                                <dt class="shrink-0 text-zinc-500 dark:text-zinc-300">Credit</dt>
                                 <dd class="truncate">
                                     <a
                                         :href="preview.photographer_url"
                                         target="_blank"
                                         rel="noopener noreferrer"
-                                        class="text-zinc-500 underline hover:no-underline dark:text-zinc-400"
+                                        class="text-zinc-500 underline hover:no-underline dark:text-zinc-300"
                                         >{{ credit(preview) }}</a
                                     >
                                 </dd>
                             </div>
                             <div class="flex items-center justify-between gap-2 py-2">
-                                <dt class="shrink-0 text-zinc-500 dark:text-zinc-400">Source</dt>
+                                <dt class="shrink-0 text-zinc-500 dark:text-zinc-300">Source</dt>
                                 <dd class="truncate">
                                     <a
                                         :href="preview.pexels_url"
                                         target="_blank"
                                         rel="noopener noreferrer"
-                                        class="text-zinc-500 underline hover:no-underline dark:text-zinc-400"
+                                        class="text-zinc-500 underline hover:no-underline dark:text-zinc-300"
                                         >View on Pexels</a
                                     >
                                 </dd>

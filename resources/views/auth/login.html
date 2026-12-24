@@ -32,7 +32,7 @@
             {{ t("Sign in with a passkey") }}
         </button>
     </form>
-    <p data-passkey-error data-failed="{{ t("That passkey didn't work. Please try again.") }}" role="alert" class="text-sm font-medium text-red-500 dark:text-red-400"{% if not error("credential") %} hidden{% endif %}>{{ error("credential") }}</p>
+    <p data-passkey-error data-failed="{{ t("That passkey didn't work. Please try again.") }}" role="alert" class="text-sm font-medium text-red-700 dark:text-red-300"{% if not error("credential") %} hidden{% endif %}>{{ error("credential") }}</p>
 </div>
 {% if page.allows_registration %}
 <div class="space-x-1 text-center text-sm text-zinc-600 dark:text-zinc-400 rtl:space-x-reverse">

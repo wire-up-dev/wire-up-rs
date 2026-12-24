@@ -83,12 +83,12 @@ const sizes = {
             />
             <span
                 v-if="prefix"
-                class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm text-zinc-500 dark:text-zinc-400"
+                class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm text-zinc-500 dark:text-zinc-300"
                 >{{ prefix }}</span
             >
             <span
                 v-if="suffix"
-                class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-zinc-500 dark:text-zinc-400"
+                class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-zinc-500 dark:text-zinc-300"
                 >{{ suffix }}</span
             >
             <input
@@ -105,7 +105,7 @@ const sizes = {
                 :aria-describedby="describedBy"
                 :class="
                     cn(
-                        'w-full rounded-lg border border-zinc-200 border-b-zinc-300/80 bg-white px-3 text-zinc-700 shadow-xs placeholder:text-zinc-500 dark:placeholder:text-white/60 dark:border-white/10 dark:bg-white/10 dark:text-zinc-300',
+                        'w-full rounded-lg border border-zinc-200 border-b-zinc-300/80 bg-white px-3 text-zinc-700 shadow-xs placeholder:text-zinc-500 dark:placeholder:text-white/68 dark:border-white/10 dark:bg-white/10 dark:text-white',
                         'disabled:opacity-75 disabled:shadow-none',
                         invalid && 'border-red-500 dark:border-red-500',
                         sizes[size],
@@ -168,12 +168,12 @@ const sizes = {
         />
         <span
             v-if="prefix"
-            class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm text-zinc-500 dark:text-zinc-400"
+            class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm text-zinc-500 dark:text-zinc-300"
             >{{ prefix }}</span
         >
         <span
             v-if="suffix"
-            class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-zinc-500 dark:text-zinc-400"
+            class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-zinc-500 dark:text-zinc-300"
             >{{ suffix }}</span
         >
         <input
@@ -190,7 +190,7 @@ const sizes = {
             :style="padding"
             :class="
                 cn(
-                    'w-full rounded-lg border border-zinc-200 border-b-zinc-300/80 bg-white px-3 text-zinc-700 shadow-xs placeholder:text-zinc-500 dark:placeholder:text-white/60 dark:border-white/10 dark:bg-white/10 dark:text-zinc-300',
+                    'w-full rounded-lg border border-zinc-200 border-b-zinc-300/80 bg-white px-3 text-zinc-700 shadow-xs placeholder:text-zinc-500 dark:placeholder:text-white/68 dark:border-white/10 dark:bg-white/10 dark:text-white',
                     'disabled:opacity-75 disabled:shadow-none',
                     'aria-invalid:border-red-500 dark:aria-invalid:border-red-500',
                     sizes[size],

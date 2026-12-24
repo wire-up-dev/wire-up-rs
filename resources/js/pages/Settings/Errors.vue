@@ -325,22 +325,22 @@ async function copyForAi(): Promise<void> {
                 </div>
 
                 <dl class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
-                    <dt class="text-zinc-500 dark:text-zinc-400">Where</dt>
+                    <dt class="text-zinc-500 dark:text-zinc-300">Where</dt>
                     <dd class="font-mono break-all">{{ viewing.where }}</dd>
-                    <dt class="text-zinc-500 dark:text-zinc-400">Last address</dt>
+                    <dt class="text-zinc-500 dark:text-zinc-300">Last address</dt>
                     <dd class="break-all">{{ viewing.address ?? 'Command line or queue' }}</dd>
-                    <dt class="text-zinc-500 dark:text-zinc-400">Signed in</dt>
+                    <dt class="text-zinc-500 dark:text-zinc-300">Signed in</dt>
                     <dd>{{ viewing.user ?? 'No' }}</dd>
-                    <dt class="text-zinc-500 dark:text-zinc-400">Occurrences</dt>
+                    <dt class="text-zinc-500 dark:text-zinc-300">Occurrences</dt>
                     <dd>{{ numbers.format(viewing.occurrences) }}</dd>
-                    <dt class="text-zinc-500 dark:text-zinc-400">First seen</dt>
+                    <dt class="text-zinc-500 dark:text-zinc-300">First seen</dt>
                     <dd>{{ viewing.first_seen }}</dd>
-                    <dt class="text-zinc-500 dark:text-zinc-400">Last seen</dt>
+                    <dt class="text-zinc-500 dark:text-zinc-300">Last seen</dt>
                     <dd>{{ viewing.last_seen }}</dd>
-                    <dt class="text-zinc-500 dark:text-zinc-400">Version</dt>
+                    <dt class="text-zinc-500 dark:text-zinc-300">Version</dt>
                     <dd>{{ viewing.version }}</dd>
                     <template v-if="viewing.resolved">
-                        <dt class="text-zinc-500 dark:text-zinc-400">Resolved</dt>
+                        <dt class="text-zinc-500 dark:text-zinc-300">Resolved</dt>
                         <dd>{{ viewing.resolved }}{{ viewing.resolver ? ` · ${viewing.resolver}` : '' }}</dd>
                     </template>
                 </dl>

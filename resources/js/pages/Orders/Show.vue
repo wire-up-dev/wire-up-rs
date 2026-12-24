@@ -223,7 +223,7 @@ onMounted(() => {
                         <Button
                             v-if="can.edit"
                             icon="x-circle"
-                            class="w-full text-red-600 dark:text-red-400"
+                            class="w-full text-red-600 dark:text-red-300"
                             @click="modal('cancel-order').show()"
                             >Cancel order</Button
                         >

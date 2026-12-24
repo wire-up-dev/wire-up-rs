@@ -40,7 +40,7 @@ const colors: Record<BadgeColor, string> = {
     zinc: 'text-zinc-700 bg-zinc-400/15 dark:text-zinc-300 dark:bg-white/10',
     red: 'text-red-700 bg-red-400/20 dark:text-red-200 dark:bg-red-400/40',
     orange: 'text-orange-700 bg-orange-400/20 dark:text-orange-200 dark:bg-orange-400/40',
-    amber: 'text-amber-700 bg-amber-400/25 dark:text-amber-200 dark:bg-amber-400/40',
+    amber: 'text-amber-800 bg-amber-400/25 dark:text-amber-200 dark:bg-amber-400/40',
     yellow: 'text-yellow-800 bg-yellow-400/25 dark:text-yellow-200 dark:bg-yellow-400/40',
     lime: 'text-lime-800 bg-lime-400/25 dark:text-lime-200 dark:bg-lime-400/40',
     green: 'text-green-800 bg-green-400/20 dark:text-green-200 dark:bg-green-400/40',

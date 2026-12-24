@@ -24,9 +24,9 @@
             autofocus
             required
             {% if error("code") %}aria-invalid="true" aria-describedby="code-error"{% endif %}
-            class="block h-12 w-48 rounded-lg border border-zinc-200 border-b-zinc-300/80 bg-white px-3 text-center font-mono text-2xl tracking-[0.5em] text-zinc-700 shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-800 aria-invalid:border-red-500 dark:border-white/10 dark:bg-white/10 dark:text-zinc-300 dark:focus-visible:outline-white"
+            class="block h-12 w-48 rounded-lg border border-zinc-200 border-b-zinc-300/80 bg-white px-3 text-center font-mono text-2xl tracking-[0.5em] text-zinc-700 shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-800 aria-invalid:border-red-500 dark:border-white/10 dark:bg-white/10 dark:text-white dark:focus-visible:outline-white"
         >
-        {% if error("code") %}<p id="code-error" role="alert" class="text-sm font-medium text-red-500">{{ error("code") }}</p>{% endif %}
+        {% if error("code") %}<p id="code-error" role="alert" class="text-sm font-medium text-red-700 dark:text-red-300">{{ error("code") }}</p>{% endif %}
     </div>
     {% endif %}
     {{ submit(t("Continue")) }}

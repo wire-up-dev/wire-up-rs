@@ -248,7 +248,7 @@ watch(range, (value) => {
                         <template #fallback>
                             <Skeleton class="aspect-[3/1] w-full rounded-lg" />
                         </template>
-                        <Text v-if="!timeseries || timeseries.length === 0" class="text-zinc-500 dark:text-zinc-400"
+                        <Text v-if="!timeseries || timeseries.length === 0" class="text-zinc-500 dark:text-zinc-300"
                             >No data for this period.</Text
                         >
                         <Chart
@@ -271,7 +271,7 @@ watch(range, (value) => {
                                     <Skeleton v-for="index in 5" :key="index" class="h-6 w-full" />
                                 </div>
                             </template>
-                            <Text v-if="!countries || countries.length === 0" class="text-zinc-500 dark:text-zinc-400"
+                            <Text v-if="!countries || countries.length === 0" class="text-zinc-500 dark:text-zinc-300"
                                 >No data for this period.</Text
                             >
                             <div v-else class="divide-y divide-zinc-100 dark:divide-white/10">
@@ -295,7 +295,7 @@ watch(range, (value) => {
                                     <Skeleton v-for="index in 5" :key="index" class="h-10 w-full" />
                                 </div>
                             </template>
-                            <Text v-if="!pages || pages.length === 0" class="text-zinc-500 dark:text-zinc-400"
+                            <Text v-if="!pages || pages.length === 0" class="text-zinc-500 dark:text-zinc-300"
                                 >No data for this period.</Text
                             >
                             <div v-else class="divide-y divide-zinc-100 dark:divide-white/10">
@@ -306,7 +306,7 @@ watch(range, (value) => {
                                 >
                                     <div class="min-w-0 flex-1">
                                         <Heading class="truncate">{{ row.title }}</Heading>
-                                        <Text size="sm" class="truncate text-zinc-500 dark:text-zinc-400">{{
+                                        <Text size="sm" class="truncate text-zinc-500 dark:text-zinc-300">{{
                                             row.path
                                         }}</Text>
                                     </div>
@@ -340,7 +340,7 @@ watch(range, (value) => {
                     <div class="grid gap-6 lg:grid-cols-2">
                         <Card v-if="!google" class="space-y-4" data-top-pages>
                             <Heading size="lg">Top pages</Heading>
-                            <Text v-if="visitors.pages.length === 0" class="text-zinc-500 dark:text-zinc-400"
+                            <Text v-if="visitors.pages.length === 0" class="text-zinc-500 dark:text-zinc-300"
                                 >No page views in this period.</Text
                             >
                             <div v-else class="divide-y divide-zinc-100 dark:divide-white/10">
@@ -357,7 +357,7 @@ watch(range, (value) => {
 
                         <Card class="space-y-4" data-clicks>
                             <Heading size="lg">Button clicks</Heading>
-                            <Text v-if="visitors.elements.length === 0" class="text-zinc-500 dark:text-zinc-400"
+                            <Text v-if="visitors.elements.length === 0" class="text-zinc-500 dark:text-zinc-300"
                                 >No button clicks in this period.</Text
                             >
                             <div v-else class="divide-y divide-zinc-100 dark:divide-white/10">
@@ -368,13 +368,13 @@ watch(range, (value) => {
                                 >
                                     <div class="min-w-0 flex-1">
                                         <Heading class="truncate">{{ label(row.name) }}</Heading>
-                                        <Text size="sm" class="truncate text-zinc-500 dark:text-zinc-400">{{
+                                        <Text size="sm" class="truncate text-zinc-500 dark:text-zinc-300">{{
                                             row.path
                                         }}</Text>
                                     </div>
                                     <div class="text-end">
                                         <Text class="font-medium tabular-nums">{{ number.format(row.clicks) }}</Text>
-                                        <Text size="sm" class="tabular-nums text-zinc-500 dark:text-zinc-400">{{
+                                        <Text size="sm" class="tabular-nums text-zinc-500 dark:text-zinc-300">{{
                                             clickRate(row.clicks, row.impressions)
                                         }}</Text>
                                     </div>
@@ -440,7 +440,7 @@ watch(range, (value) => {
                                 <Heading size="lg">Bookings by service</Heading>
                                 <Text
                                     v-if="activity.bookings.by_service.length === 0"
-                                    class="text-zinc-500 dark:text-zinc-400"
+                                    class="text-zinc-500 dark:text-zinc-300"
                                     >No bookings in this period.</Text
                                 >
                                 <div v-else class="divide-y divide-zinc-100 dark:divide-white/10">

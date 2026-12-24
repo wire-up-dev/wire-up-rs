@@ -99,7 +99,7 @@ function display(value: SelectValue): string {
                             v-for="value in model"
                             :key="String(value)"
                             :value="value"
-                            class="inline-flex h-6 items-center gap-1 rounded-md bg-zinc-800/10 pr-1 pl-2 text-xs font-medium text-zinc-700 data-[state=active]:ring-2 data-[state=active]:ring-accent dark:bg-white/15 dark:text-zinc-200"
+                            class="inline-flex h-6 items-center gap-1 rounded-md bg-zinc-800/10 pr-1 pl-2 text-xs font-medium text-zinc-700 data-[state=active]:ring-2 data-[state=active]:ring-accent dark:bg-white/15 dark:text-white"
                         >
                             <TagsInputItemText />
                             <TagsInputItemDelete
@@ -115,7 +115,7 @@ function display(value: SelectValue): string {
                                 :aria-describedby="describedBy"
                                 :id="id"
                                 :placeholder="model.length ? '' : placeholder"
-                                class="ms-1 h-6 min-w-12 flex-1 bg-transparent text-zinc-800 placeholder:text-zinc-500 dark:placeholder:text-white/60 focus:outline-hidden dark:text-white"
+                                class="ms-1 h-6 min-w-12 flex-1 bg-transparent text-zinc-800 placeholder:text-zinc-500 dark:placeholder:text-white/68 focus:outline-hidden dark:text-white"
                             />
                         </ComboboxInput>
                     </div>

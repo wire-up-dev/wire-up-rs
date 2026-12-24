@@ -124,26 +124,26 @@ onMounted(() => {
                     />
 
                     <dl class="mt-6 grid gap-x-6 gap-y-4 sm:grid-cols-[8rem_1fr]">
-                        <dt class="text-sm font-medium text-zinc-500 dark:text-zinc-400">Length</dt>
+                        <dt class="text-sm font-medium text-zinc-500 dark:text-zinc-300">Length</dt>
                         <dd>{{ booking.length }}</dd>
-                        <dt class="text-sm font-medium text-zinc-500 dark:text-zinc-400">Time zone</dt>
+                        <dt class="text-sm font-medium text-zinc-500 dark:text-zinc-300">Time zone</dt>
                         <dd>{{ booking.timezone }}</dd>
                         <template v-if="booking.their_time">
-                            <dt class="text-sm font-medium text-zinc-500 dark:text-zinc-400">Their time</dt>
+                            <dt class="text-sm font-medium text-zinc-500 dark:text-zinc-300">Their time</dt>
                             <dd>{{ booking.their_time }}</dd>
                         </template>
-                        <dt class="text-sm font-medium text-zinc-500 dark:text-zinc-400">Name</dt>
+                        <dt class="text-sm font-medium text-zinc-500 dark:text-zinc-300">Name</dt>
                         <dd class="break-words">{{ booking.name ?? 'Blocked time' }}</dd>
                         <template v-if="booking.email">
-                            <dt class="text-sm font-medium text-zinc-500 dark:text-zinc-400">Email</dt>
+                            <dt class="text-sm font-medium text-zinc-500 dark:text-zinc-300">Email</dt>
                             <dd class="break-words">{{ booking.email }}</dd>
                         </template>
                         <template v-if="booking.phone">
-                            <dt class="text-sm font-medium text-zinc-500 dark:text-zinc-400">Phone</dt>
+                            <dt class="text-sm font-medium text-zinc-500 dark:text-zinc-300">Phone</dt>
                             <dd>{{ booking.phone }}</dd>
                         </template>
                         <template v-if="booking.order">
-                            <dt class="text-sm font-medium text-zinc-500 dark:text-zinc-400">Order</dt>
+                            <dt class="text-sm font-medium text-zinc-500 dark:text-zinc-300">Order</dt>
                             <dd>
                                 <a v-if="booking.order.url" :href="booking.order.url" class="underline">{{
                                     booking.order.reference
@@ -190,10 +190,10 @@ onMounted(() => {
                     <div class="grid grid-cols-2 gap-4">
                         <Button href="/admin/bookings" variant="filled" icon="arrow-left">Back</Button>
                         <ModalTrigger v-if="canCancel && can.edit" name="cancel-booking">
-                            <Button icon="x-mark" class="w-full text-red-600 dark:text-red-400">Cancel booking</Button>
+                            <Button icon="x-mark" class="w-full text-red-600 dark:text-red-300">Cancel booking</Button>
                         </ModalTrigger>
                         <ModalTrigger v-else-if="!canCancel && booking.can_delete && can.delete" name="delete-booking">
-                            <Button icon="trash" class="w-full text-red-600 dark:text-red-400">Delete</Button>
+                            <Button icon="trash" class="w-full text-red-600 dark:text-red-300">Delete</Button>
                         </ModalTrigger>
                     </div>
                     <Text size="sm">{{

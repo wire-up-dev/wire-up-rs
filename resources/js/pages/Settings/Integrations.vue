@@ -132,9 +132,11 @@ function updateCode(): void {
                             code.body_scripts !== '' ? 'Edit body code' : 'Add body code'
                         }}</Button>
                     </div>
-                    <Text v-if="code.errors.head_scripts || code.errors.body_scripts" class="text-red-600">{{
-                        code.errors.head_scripts ?? code.errors.body_scripts
-                    }}</Text>
+                    <Text
+                        v-if="code.errors.head_scripts || code.errors.body_scripts"
+                        class="text-red-700 dark:text-red-300"
+                        >{{ code.errors.head_scripts ?? code.errors.body_scripts }}</Text
+                    >
                 </div>
 
                 <Modal name="site-head-scripts" heading="Custom head code" class="w-full md:max-w-2xl">

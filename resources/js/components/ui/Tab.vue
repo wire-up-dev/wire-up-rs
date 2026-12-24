@@ -21,10 +21,10 @@ inject(tabsRegisterKey, () => {})(props.name);
 
 const variants: Record<TabsVariant, string> = {
     default:
-        '-mb-px border-b-2 border-transparent px-1 text-zinc-500 hover:text-zinc-800 data-[state=active]:border-accent data-[state=active]:text-zinc-800 dark:text-zinc-400 dark:hover:text-white dark:data-[state=active]:text-white',
+        '-mb-px border-b-2 border-transparent px-1 text-zinc-500 hover:text-zinc-800 data-[state=active]:border-accent data-[state=active]:text-zinc-800 dark:text-zinc-300 dark:hover:text-white dark:data-[state=active]:text-white',
     segmented:
-        'rounded-md px-3 text-zinc-500 hover:text-zinc-800 data-[state=active]:bg-white data-[state=active]:text-zinc-800 data-[state=active]:shadow-xs dark:text-zinc-400 dark:hover:text-white dark:data-[state=active]:bg-white/15 dark:data-[state=active]:text-white',
-    pills: 'rounded-full px-3 text-zinc-500 hover:bg-zinc-800/5 hover:text-zinc-800 data-[state=active]:bg-zinc-800/5 data-[state=active]:text-zinc-800 dark:text-zinc-400 dark:hover:bg-white/10 dark:data-[state=active]:bg-white/10 dark:data-[state=active]:text-white',
+        'rounded-md px-3 text-zinc-600 hover:text-zinc-800 data-[state=active]:bg-white data-[state=active]:text-zinc-800 data-[state=active]:shadow-xs dark:text-zinc-300 dark:hover:text-white dark:data-[state=active]:bg-white/15 dark:data-[state=active]:text-white',
+    pills: 'rounded-full px-3 text-zinc-500 hover:bg-zinc-800/5 hover:text-zinc-800 data-[state=active]:bg-zinc-800/5 data-[state=active]:text-zinc-800 dark:text-zinc-300 dark:hover:bg-white/10 dark:data-[state=active]:bg-white/10 dark:data-[state=active]:text-white',
 };
 
 const sizes = {

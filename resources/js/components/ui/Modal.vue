@@ -101,7 +101,7 @@ const flyoutPositions = {
                         <DialogTitle v-if="heading" class="text-base font-medium text-zinc-800 dark:text-white">{{
                             heading
                         }}</DialogTitle>
-                        <DialogDescription v-if="description" class="text-sm text-zinc-500 dark:text-zinc-400">{{
+                        <DialogDescription v-if="description" class="text-sm text-zinc-500 dark:text-zinc-300">{{
                             description
                         }}</DialogDescription>
                     </div>

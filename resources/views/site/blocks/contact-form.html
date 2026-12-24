@@ -4,7 +4,7 @@
 {% set level = heading_level(block.content.headingLevel) %}
 {% set has_bg = flag(block.content.hasBackground) %}
 {% set panel_style = color_style([["background-color", block.content.panelBg], ["color", block.content.panelText]]) %}
-{% set field_class = "wire-field w-full px-4 py-3 text-base focus:outline-none bg-(--wire-input-bg) text-(--wire-input-text)" %}
+{% set field_class = "wire-field w-full px-4 py-3 text-base bg-(--wire-input-bg) text-(--wire-input-text)" %}
 {% set input_class = field_class ~ " rounded-(--wire-btn-radius)" %}
 {% set textarea_class = field_class ~ " rounded-[min(var(--wire-btn-radius),1.25rem)]" %}
 {% set sent = session("form_sent") == data.form %}

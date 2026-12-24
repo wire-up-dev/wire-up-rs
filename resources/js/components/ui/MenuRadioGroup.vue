@@ -7,7 +7,7 @@ const model = defineModel<string>();
 </script>
 
 <template>
-    <DropdownMenuLabel v-if="heading" class="px-2 py-1.5 text-xs font-medium text-zinc-500 dark:text-zinc-400">{{
+    <DropdownMenuLabel v-if="heading" class="px-2 py-1.5 text-xs font-medium text-zinc-500 dark:text-zinc-300">{{
         heading
     }}</DropdownMenuLabel>
     <DropdownMenuRadioGroup v-model="model">

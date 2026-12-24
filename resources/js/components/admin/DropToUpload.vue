@@ -96,7 +96,7 @@ onBeforeUnmount(() => {
                     <Icon name="arrow-up-tray" class="size-7" />
                 </div>
                 <div class="text-base font-medium text-zinc-800 dark:text-white">Drop to upload</div>
-                <div class="text-sm text-zinc-500 dark:text-zinc-400">Files go to the media library.</div>
+                <div class="text-sm text-zinc-500 dark:text-zinc-300">Files go to the media library.</div>
             </div>
         </div>
     </Transition>

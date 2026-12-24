@@ -53,6 +53,9 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
   - Select menus and the date, time and color pickers are announced with their label and value.
   - A form with an error moves to the first field that needs attention, in dialogs too, and the error is read out with its field.
   - The fields on the sign-in and account pages show which one is focused.
+- Text in the admin is easier to read, in light and dark mode. Error messages, example text in fields, chart numbers, menu headings, calendar dates and the red Delete buttons and menu items have more contrast. In dark mode, what you type is brighter than a field’s example text.
+- The number of errors in the **Error log** tab is readable when the tab is selected. It was dark text on a dark tab.
+- The form, newsletter, cart, quantity and booking fields on the site show which one is focused.
 - The unused “AI Assistant” permission is gone from user roles.
 
 ## v0.2.2 — 2026-12-23

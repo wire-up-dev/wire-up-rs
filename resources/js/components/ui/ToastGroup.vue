@@ -70,7 +70,7 @@ function runAction(item: ToastItem) {
                 <button
                     v-if="item.action"
                     type="button"
-                    class="-my-1 rounded-md px-1.5 py-1 text-sm font-medium text-brand hover:bg-brand/10"
+                    class="-my-1 rounded-md px-1.5 py-1 text-sm font-medium text-zinc-800 underline underline-offset-4 hover:bg-zinc-800/5 dark:text-white dark:hover:bg-white/10"
                     @click="runAction(item)"
                 >
                     {{ item.action.label }}

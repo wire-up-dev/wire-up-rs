@@ -17,7 +17,7 @@
         class="block h-10 w-full appearance-none rounded-(--wire-radius) border border-zinc-200 bg-white px-3 py-2 text-base text-zinc-700 shadow-xs read-only:opacity-75 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-800 aria-invalid:border-red-500 sm:text-sm dark:border-white/10 dark:bg-white/10 dark:text-zinc-300 dark:focus-visible:outline-white"
     >
     {% if description %}<p class="text-sm opacity-70">{{ description }}</p>{% endif %}
-    {% if message %}<p id="{{ dialog ~ name }}-error" role="alert" class="text-sm font-medium text-red-500">{{ message }}</p>{% endif %}
+    {% if message %}<p id="{{ dialog ~ name }}-error" role="alert" class="text-sm font-medium text-red-700 dark:text-red-300">{{ message }}</p>{% endif %}
 </div>
 {%- endmacro %}
 {% macro button(label, variant="primary", type="submit", attrs="") -%}
@@ -172,7 +172,7 @@
             {{ button(t("Add a passkey"), type="button", attrs='data-dialog-open="add-passkey"') }}
         </div>
         <p data-passkey-unsupported class="text-sm">{{ t("This browser can't create passkeys.") }}</p>
-        {% if error("credential") %}<p role="alert" class="text-sm font-medium text-red-500">{{ error("credential") }}</p>{% endif %}
+        {% if error("credential") %}<p role="alert" class="text-sm font-medium text-red-700 dark:text-red-300">{{ error("credential") }}</p>{% endif %}
 
         <dialog id="add-passkey" class="m-auto w-full max-w-md rounded-(--wire-radius) bg-(--wire-card-bg) p-6 text-(--wire-card-text) shadow-xl backdrop:bg-black/40">
             <form method="POST" action="/user/passkeys" data-passkey-add class="flex flex-col gap-6">
@@ -185,7 +185,7 @@
                 </div>
                 {{ input("name", t("Name"), required=false, dialog="add-passkey") }}
                 {{ input("password", t("Password"), type="password", autocomplete="current-password", dialog="add-passkey") }}
-                <p data-passkey-error data-failed="{{ t("That passkey didn't work. Please try again.") }}" data-duplicate="{{ t("This device already has a passkey for your account.") }}" role="alert" class="text-sm font-medium text-red-500" hidden></p>
+                <p data-passkey-error data-failed="{{ t("That passkey didn't work. Please try again.") }}" data-duplicate="{{ t("This device already has a passkey for your account.") }}" role="alert" class="text-sm font-medium text-red-700 dark:text-red-300" hidden></p>
                 <div class="flex justify-end gap-3">
                     {{ button(t("Cancel"), variant="ghost", type="button", attrs="data-dialog-close") }}
                     {{ button(t("Continue")) }}
@@ -231,7 +231,7 @@
             {{ button(t("Manage billing"), variant="secondary") }}
         </form>
         {% endif %}
-        {% if error("billing") %}<p role="alert" class="text-sm font-medium text-red-500">{{ error("billing") }}</p>{% endif %}
+        {% if error("billing") %}<p role="alert" class="text-sm font-medium text-red-700 dark:text-red-300">{{ error("billing") }}</p>{% endif %}
     </section>
 
     <hr class="border-zinc-800/10 dark:border-white/10">

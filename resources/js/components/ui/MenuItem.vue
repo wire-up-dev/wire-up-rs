@@ -30,7 +30,7 @@ const emit = defineEmits<{ select: [] }>();
             cn(
                 menuItemClasses,
                 variant === 'danger' &&
-                    'text-red-600 data-[highlighted]:bg-red-50 dark:text-red-400 dark:data-[highlighted]:bg-red-500/15',
+                    'text-red-600 data-[highlighted]:bg-red-50 data-[highlighted]:text-red-700 dark:text-red-300 dark:data-[highlighted]:bg-red-500/15 dark:data-[highlighted]:text-red-300',
                 props.class,
             )
         "
@@ -51,7 +51,7 @@ const emit = defineEmits<{ select: [] }>();
                 v-if="icon"
                 :name="icon"
                 :variant="iconVariant"
-                :class="variant === 'danger' ? 'text-red-500' : 'text-zinc-400'"
+                :class="variant === 'danger' ? 'text-red-500 dark:text-red-300' : 'text-zinc-400'"
             />
             <slot />
         </template>

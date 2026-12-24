@@ -17,7 +17,7 @@ const button =
 
 <template>
     <nav v-if="hasPages" :class="cn('flex items-center justify-between gap-4', props.class)" aria-label="Pagination">
-        <div class="text-sm text-zinc-500 dark:text-zinc-400">
+        <div class="text-sm text-zinc-500 dark:text-zinc-300">
             <template v-if="paginator.total !== undefined">
                 Showing {{ paginator.from ?? 0 }} to {{ paginator.to ?? 0 }} of {{ paginator.total }}
             </template>

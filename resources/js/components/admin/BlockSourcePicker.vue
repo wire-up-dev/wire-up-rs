@@ -119,7 +119,7 @@ defineExpose({ back });
             />
             <div class="grid grid-cols-1 gap-6">
                 <div v-for="group in groups" :key="group.heading" class="grid grid-cols-1 gap-2">
-                    <Heading class="text-zinc-500 dark:text-zinc-400">{{ group.heading }}</Heading>
+                    <Heading class="text-zinc-500 dark:text-zinc-300">{{ group.heading }}</Heading>
                     <button
                         v-for="item in group.items"
                         :key="`${item.type}-${item.id}`"
@@ -133,7 +133,7 @@ defineExpose({ back });
                         }}</Text>
                     </button>
                 </div>
-                <Text v-if="!loading && groups.length === 0" class="py-10 text-center text-zinc-500 dark:text-zinc-400"
+                <Text v-if="!loading && groups.length === 0" class="py-10 text-center text-zinc-500 dark:text-zinc-300"
                     >No pages or records match your search.</Text
                 >
             </div>

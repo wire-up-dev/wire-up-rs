@@ -200,7 +200,7 @@ const recapClass = 'mb-6 flex flex-wrap items-baseline justify-between gap-2 bor
 const linkClass = 'cursor-pointer text-(--wire-accent) underline';
 const panelClass = 'wire-card rounded-(--wire-radius) bg-(--wire-card-bg) p-6 text-(--wire-card-text)';
 const inputClass =
-    'wire-field w-full min-w-0 rounded-(--wire-btn-radius) bg-(--wire-input-bg) px-4 py-3 text-base text-(--wire-input-text) focus:outline-none';
+    'wire-field w-full min-w-0 rounded-(--wire-btn-radius) bg-(--wire-input-bg) px-4 py-3 text-base text-(--wire-input-text)';
 const stepTitleClass = 'mb-4 text-lg font-medium';
 </script>
 

@@ -116,7 +116,7 @@ onBeforeUnmount(() => stopListening?.());
                 </template>
                 <div
                     v-if="shown.length === 0"
-                    class="flex h-10 items-center justify-center text-sm font-medium text-zinc-500 dark:text-zinc-400"
+                    class="flex h-10 items-center justify-center text-sm font-medium text-zinc-500 dark:text-zinc-300"
                 >
                     No results found
                 </div>

@@ -675,7 +675,7 @@ onBeforeUnmount(() => {
                         <div class="text-sm font-medium text-zinc-800 dark:text-white">
                             Drop files or click to browse
                         </div>
-                        <div class="relative text-xs text-zinc-500 dark:text-white/60">
+                        <div class="relative text-xs text-zinc-500 dark:text-white/70">
                             <div v-if="uploading" class="absolute inset-x-0 top-0 flex items-center gap-3">
                                 <div class="h-1 flex-1 rounded-full bg-zinc-200 dark:bg-white/10">
                                     <div
@@ -839,42 +839,42 @@ onBeforeUnmount(() => {
                                 <Heading>Information</Heading>
                                 <dl class="mt-2 divide-y divide-zinc-200 text-xs dark:divide-zinc-700">
                                     <div class="flex items-center justify-between py-2">
-                                        <dt class="text-zinc-500 dark:text-zinc-400">Type</dt>
+                                        <dt class="text-zinc-500 dark:text-zinc-300">Type</dt>
                                         <dd class="text-zinc-700 dark:text-zinc-300">{{ kindLabels[first.type] }}</dd>
                                     </div>
                                     <div v-if="first.is_private" class="flex items-center justify-between py-2">
-                                        <dt class="text-zinc-500 dark:text-zinc-400">Access</dt>
+                                        <dt class="text-zinc-500 dark:text-zinc-300">Access</dt>
                                         <dd class="text-zinc-700 dark:text-zinc-300">Private</dd>
                                     </div>
                                     <div
                                         v-if="first.type === 'image' && first.width && first.height"
                                         class="flex items-center justify-between py-2"
                                     >
-                                        <dt class="text-zinc-500 dark:text-zinc-400">Dimensions</dt>
+                                        <dt class="text-zinc-500 dark:text-zinc-300">Dimensions</dt>
                                         <dd class="text-zinc-700 dark:text-zinc-300">
                                             {{ first.width }} x {{ first.height }}
                                         </dd>
                                     </div>
                                     <div v-if="first.duration" class="flex items-center justify-between py-2">
-                                        <dt class="text-zinc-500 dark:text-zinc-400">Duration</dt>
+                                        <dt class="text-zinc-500 dark:text-zinc-300">Duration</dt>
                                         <dd class="text-zinc-700 dark:text-zinc-300">
                                             {{ readableDuration(first.duration) }}
                                         </dd>
                                     </div>
                                     <div class="flex items-center justify-between py-2">
-                                        <dt class="text-zinc-500 dark:text-zinc-400">Uploaded at</dt>
+                                        <dt class="text-zinc-500 dark:text-zinc-300">Uploaded at</dt>
                                         <dd class="text-zinc-700 dark:text-zinc-300">
                                             {{ uploadedAt(first.created_at) }}
                                         </dd>
                                     </div>
                                     <div v-if="first.credit" class="flex items-center justify-between gap-2 py-2">
-                                        <dt class="shrink-0 text-zinc-500 dark:text-zinc-400">Credit</dt>
+                                        <dt class="shrink-0 text-zinc-500 dark:text-zinc-300">Credit</dt>
                                         <dd class="truncate">
                                             <a
                                                 :href="first.credit.url || 'https://www.pexels.com'"
                                                 target="_blank"
                                                 rel="noopener noreferrer"
-                                                class="text-zinc-500 underline hover:no-underline dark:text-zinc-400"
+                                                class="text-zinc-500 underline hover:no-underline dark:text-zinc-300"
                                                 >Photo by {{ first.credit.name }} on Pexels</a
                                             >
                                         </dd>
@@ -907,7 +907,7 @@ onBeforeUnmount(() => {
                                     >Click</kbd
                                 >
                             </dt>
-                            <dd class="text-zinc-500 dark:text-zinc-400">
+                            <dd class="text-zinc-500 dark:text-zinc-300">
                                 {{ mediaLibrary.max > 1 ? 'Add or remove a file' : 'Select a file' }}
                             </dd>
                             <template v-if="mediaLibrary.max > 1">
@@ -922,7 +922,7 @@ onBeforeUnmount(() => {
                                         >Click</kbd
                                     >
                                 </dt>
-                                <dd class="text-zinc-500 dark:text-zinc-400">Select a range</dd>
+                                <dd class="text-zinc-500 dark:text-zinc-300">Select a range</dd>
                             </template>
                         </dl>
                     </div>

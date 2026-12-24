@@ -125,7 +125,7 @@ function destroy(): void {
                         ]"
                     >
                         <template v-for="(detail, index) in details" :key="index">
-                            <dt class="text-zinc-500 dark:text-zinc-400">{{ detail.label }}</dt>
+                            <dt class="text-zinc-500 dark:text-zinc-300">{{ detail.label }}</dt>
                             <dd class="break-words text-zinc-700 dark:text-zinc-200">{{ detail.value }}</dd>
                         </template>
                     </dl>
@@ -158,7 +158,7 @@ function destroy(): void {
                     <div class="grid grid-cols-2 gap-4">
                         <Button href="/admin/inbox" variant="filled" icon="arrow-left">Back</Button>
                         <ModalTrigger v-if="can.delete" name="delete-submission">
-                            <Button icon="trash" class="w-full text-red-600 dark:text-red-400">Delete</Button>
+                            <Button icon="trash" class="w-full text-red-600 dark:text-red-300">Delete</Button>
                         </ModalTrigger>
                     </div>
                     <Text v-if="submission.read_at" size="sm">Read {{ relativeTime(submission.read_at) }}</Text>

@@ -173,11 +173,11 @@ function heading(value: DateValue): string {
                 />
                 <span
                     v-if="display"
-                    class="flex-1 truncate text-start text-zinc-700 dark:text-zinc-300"
+                    class="flex-1 truncate text-start text-zinc-700 dark:text-white"
                     :class="disabled && 'text-zinc-500 dark:text-zinc-400'"
                     >{{ display }}</span
                 >
-                <span v-else class="flex-1 truncate text-start text-zinc-500 dark:text-white/60">{{
+                <span v-else class="flex-1 truncate text-start text-zinc-500 dark:text-white/68">{{
                     placeholder
                 }}</span>
                 <span
@@ -302,7 +302,7 @@ function heading(value: DateValue): string {
                                                     :class="
                                                         cn(
                                                             pickerCellSize,
-                                                            'group/day flex items-center justify-center p-0 text-sm font-medium text-zinc-800 outline-offset-0 data-[disabled]:pointer-events-none data-[outside-view]:opacity-50 data-[unavailable]:line-through dark:text-white',
+                                                            'group/day flex items-center justify-center p-0 text-sm font-medium text-zinc-800 outline-offset-0 data-[disabled]:pointer-events-none data-[outside-view]:opacity-65 data-[unavailable]:line-through dark:text-white',
                                                             'data-[highlighted]:bg-zinc-100 data-[selected]:bg-zinc-100 data-[outside-view]:bg-transparent! dark:data-[highlighted]:bg-white/10 dark:data-[selected]:bg-white/10',
                                                             'data-[highlighted-end]:rounded-e-lg data-[highlighted-start]:rounded-s-lg data-[selection-end]:rounded-e-lg data-[selection-start]:rounded-s-lg',
                                                         )
@@ -333,7 +333,7 @@ function heading(value: DateValue): string {
 
                     <div v-if="presetList.length" class="block px-4 pb-4 sm:hidden">
                         <select
-                            class="block h-10 w-full appearance-none rounded-lg border border-zinc-200 border-b-zinc-300/80 bg-white ps-3 pe-10 text-sm text-zinc-700 shadow-2xs dark:border-white/10 dark:bg-white/10 dark:text-zinc-300"
+                            class="block h-10 w-full appearance-none rounded-lg border border-zinc-200 border-b-zinc-300/80 bg-white ps-3 pe-10 text-sm text-zinc-700 shadow-2xs dark:border-white/10 dark:bg-white/10 dark:text-white"
                             :value="activePreset ?? ''"
                             aria-label="Choose predefined range"
                             @change="choosePreset"
