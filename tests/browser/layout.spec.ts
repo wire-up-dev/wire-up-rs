@@ -1,0 +1,89 @@
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { createContentType, createPage, uniqueTitle } from './support';
+
+const tappableHeight = (target: Locator): Promise<number> =>
+    target.evaluate((element) => {
+        element.scrollIntoView({ block: 'center' });
+        const box = element.getBoundingClientRect();
+        const middle = box.y + box.height / 2;
+        const hits = (y: number) => element.contains(document.elementFromPoint(box.x + box.width / 2, y));
+        const reach = (step: number) => {
+            let distance = 0;
+
+            while (distance < 40 && hits(middle + step * (distance + 1))) {
+                distance += 1;
+            }
+
+            return distance;
+        };
+
+        return hits(middle) ? reach(-1) + reach(1) + 1 : 0;
+    });
+
+const sidewaysScroll = (page: Page): Promise<number> =>
+    page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+test.describe('on a tablet', () => {
+    test.use({ viewport: { width: 1024, height: 700 } });
+
+    test('the row menu stays in view when the list is wider than the screen', async ({ page }) => {
+        const title = uniqueTitle('Table');
+        const fields = ['Material', 'Dimensions', 'Manufacturer', 'Collection name', 'Warehouse location'].map(
+            (label) => ({
+                key: label.toLowerCase().replace(' ', '_'),
+                type: 'text',
+                label,
+                placement: 'main',
+                column: true,
+            }),
+        );
+        const list = `/admin/records/${await createContentType(page, 'Tables', fields)}`;
+        await page.goto(list);
+        await page.getByRole('button', { name: 'Add', exact: true }).click();
+        const add = page.getByRole('dialog', { name: /^Add a new/ });
+        await add.getByLabel('Title').fill(title);
+        await add.getByRole('button', { name: 'Create' }).click();
+        await expect(page).toHaveURL(/\/edit$/);
+        await page.goto(list);
+
+        const scroller = page.locator('main table').locator('..');
+        await expect
+            .poll(() => scroller.evaluate((element) => element.scrollWidth - element.clientWidth))
+            .toBeGreaterThan(0);
+
+        const menu = page.getByRole('button', { name: `Actions for ${title}` });
+        await expect(menu).toBeInViewport({ ratio: 0.95 });
+        await menu.click();
+        await expect(page.getByRole('menuitem', { name: 'Edit' })).toBeVisible();
+        expect(await scroller.evaluate((element) => element.scrollLeft)).toBe(0);
+    });
+});
+
+test.describe('on a very small phone', () => {
+    test.use({ viewport: { width: 320, height: 640 }, isMobile: true, hasTouch: true });
+
+    test('the dashboard fits the screen', async ({ page }) => {
+        await createPage(page, uniqueTitle('A page with a title much longer than a very small phone is wide'));
+        await page.goto('/admin');
+        await expect(page.locator('[data-recent-activity] a').first()).toBeVisible();
+        await expect(page.locator('[data-content-stat]').first()).toBeVisible();
+        expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0);
+    });
+
+    test('small controls have room for a finger', async ({ page }) => {
+        const title = uniqueTitle('Tap');
+        await createPage(page, title);
+        await page.goto('/admin/pages');
+
+        for (const target of [
+            page.getByRole('button', { name: `Actions for ${title}` }),
+            page.getByRole('checkbox', { name: `Select ${title}` }),
+            page.getByRole('link', { name: title }),
+            page.getByRole('button', { name: 'Title', exact: true }),
+            page.getByRole('button', { name: 'Filter' }),
+        ]) {
+            await expect(target).toBeVisible();
+            expect(await tappableHeight(target), String(target)).toBeGreaterThanOrEqual(39);
+        }
+    });
+});

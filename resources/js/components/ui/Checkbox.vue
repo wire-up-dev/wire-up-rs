@@ -62,7 +62,7 @@ function update(next: boolean | 'indeterminate') {
             :disabled="disabled"
             :class="
                 cn(
-                    'mt-px flex size-[1.125rem] shrink-0 items-center justify-center rounded-[.3rem] border border-zinc-300 bg-white shadow-xs outline-offset-2 [print-color-adjust:exact] dark:border-white/10 dark:bg-white/10',
+                    'relative mt-px flex size-[1.125rem] touch-target shrink-0 items-center justify-center rounded-[.3rem] border border-zinc-300 bg-white shadow-xs outline-offset-2 [print-color-adjust:exact] dark:border-white/10 dark:bg-white/10',
                     'data-[state=checked]:border-transparent data-[state=checked]:bg-accent data-[state=checked]:text-accent-foreground data-[state=checked]:shadow-none data-[state=indeterminate]:border-transparent data-[state=indeterminate]:bg-accent data-[state=indeterminate]:text-accent-foreground data-[state=indeterminate]:shadow-none',
                     'disabled:border-zinc-200 disabled:opacity-75 disabled:shadow-none data-[state=checked]:disabled:opacity-50 data-[state=indeterminate]:disabled:opacity-50 dark:disabled:border-white/5',
                 )

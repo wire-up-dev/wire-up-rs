@@ -246,13 +246,17 @@ function error(index: number): string | undefined {
         >
             <Card v-for="(block, index) in blocks" :key="key(block)" class="overflow-hidden p-0!">
                 <div class="flex items-center justify-between gap-3 bg-zinc-100 px-3 py-2 dark:bg-white/10">
-                    <div data-block-handle class="cursor-grab text-zinc-400" title="Drag to reorder">
+                    <div
+                        data-block-handle
+                        class="relative touch-target cursor-grab text-zinc-400"
+                        title="Drag to reorder"
+                    >
                         <Icon name="bars-3" variant="mini" />
                     </div>
 
                     <button
                         type="button"
-                        class="flex min-w-0 grow items-center gap-2 rounded-md text-left"
+                        class="relative flex min-w-0 grow touch-target-y items-center gap-2 rounded-md text-left"
                         :aria-expanded="open.has(key(block))"
                         @click="toggle(block)"
                     >

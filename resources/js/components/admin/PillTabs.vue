@@ -20,7 +20,7 @@ function selected(href: string): boolean {
             :aria-current="selected(tab.href) ? 'page' : undefined"
             :class="
                 cn(
-                    'inline-flex shrink-0 items-center rounded-full px-3 py-1.5 text-sm font-medium whitespace-nowrap',
+                    'inline-flex shrink-0 items-center rounded-full px-3 py-1.5 text-sm font-medium whitespace-nowrap pointer-coarse:py-2.5',
                     selected(tab.href)
                         ? 'bg-zinc-800 text-white dark:bg-white dark:text-zinc-800'
                         : 'text-zinc-500 hover:bg-zinc-800/5 hover:text-zinc-800 dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-white',

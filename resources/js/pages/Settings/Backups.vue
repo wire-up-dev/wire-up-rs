@@ -232,9 +232,9 @@ function destroy(): void {
 
                 <Deferred data="disk">
                     <template #fallback>
-                        <Skeleton class="h-5 w-72" />
+                        <div class="h-10 sm:h-5"><Skeleton class="h-5 w-72" /></div>
                     </template>
-                    <Text v-if="disk" data-disk>
+                    <Text v-if="disk" class="min-h-10 sm:min-h-5" data-disk>
                         Backups use {{ readableSize(disk.used)
                         }}<template v-if="disk.free !== null"
                             >, and {{ readableSize(disk.free) }} is free on this server</template
@@ -503,7 +503,7 @@ function destroy(): void {
                     </Table>
                 </Deferred>
 
-                <Text variant="subtle" data-restore-hint>
+                <Text v-if="backups" variant="subtle" data-restore-hint>
                     To restore a backup, run on the server:
                     <code class="text-xs">wireup wireup:backup:restore &lt;file&gt;</code>
                     <template v-if="offsite.connected">

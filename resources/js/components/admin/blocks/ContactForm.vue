@@ -197,7 +197,11 @@ function title(token: string): string {
             <VueDraggable v-model="order" handle="[data-field-handle]" :animation="150" class="flex flex-col gap-3">
                 <Card v-for="token in order" :key="token" size="sm" class="overflow-hidden p-0!">
                     <div class="flex items-center justify-between gap-3 bg-zinc-100 px-3 py-2 dark:bg-white/10">
-                        <div data-field-handle class="cursor-grab text-zinc-400" title="Drag to reorder">
+                        <div
+                            data-field-handle
+                            class="relative touch-target cursor-grab text-zinc-400"
+                            title="Drag to reorder"
+                        >
                             <Icon name="bars-3" variant="mini" />
                         </div>
 

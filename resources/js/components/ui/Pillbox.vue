@@ -103,7 +103,7 @@ function display(value: SelectValue): string {
                         >
                             <TagsInputItemText />
                             <TagsInputItemDelete
-                                class="rounded p-0.5 text-zinc-500 hover:bg-zinc-800/10 hover:text-zinc-800 dark:hover:bg-white/15 dark:hover:text-white"
+                                class="relative rounded p-0.5 touch-target text-zinc-500 hover:bg-zinc-800/10 hover:text-zinc-800 dark:hover:bg-white/15 dark:hover:text-white"
                             >
                                 <Icon name="x-mark" variant="micro" />
                             </TagsInputItemDelete>
@@ -121,7 +121,7 @@ function display(value: SelectValue): string {
                     </div>
                     <ComboboxTrigger
                         tabindex="-1"
-                        class="-my-1 -me-2 inline-flex size-8 shrink-0 items-center justify-center self-start rounded-md text-zinc-400/75 group-hover/pillbox:text-zinc-800 hover:bg-zinc-800/5 dark:text-white/60 dark:group-hover/pillbox:text-white dark:hover:bg-white/15"
+                        class="relative -my-1 -me-2 inline-flex size-8 touch-target shrink-0 items-center justify-center self-start rounded-md text-zinc-400/75 group-hover/pillbox:text-zinc-800 hover:bg-zinc-800/5 dark:text-white/60 dark:group-hover/pillbox:text-white dark:hover:bg-white/15"
                         aria-label="Show options"
                     >
                         <Icon name="chevron-up-down" variant="mini" />

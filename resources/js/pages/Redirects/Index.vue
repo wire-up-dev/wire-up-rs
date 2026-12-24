@@ -400,7 +400,7 @@ const summaryClean = computed(() => summary.value?.skipped.length === 0);
                             aria-describedby="redirects-csv-error"
                             type="file"
                             accept=".csv,text/csv"
-                            class="block w-full text-sm text-zinc-700 file:me-3 file:rounded-lg file:border-0 file:bg-zinc-800/5 file:px-3 file:py-2 file:text-sm file:font-medium file:text-zinc-800 hover:file:bg-zinc-800/10 dark:text-zinc-300 dark:file:bg-white/10 dark:file:text-white dark:hover:file:bg-white/20"
+                            class="block w-full text-sm text-zinc-700 file:me-3 file:rounded-lg file:border-0 file:bg-zinc-800/5 file:px-3 file:py-2 file:text-sm pointer-coarse:file:py-2.5 file:font-medium file:text-zinc-800 hover:file:bg-zinc-800/10 dark:text-zinc-300 dark:file:bg-white/10 dark:file:text-white dark:hover:file:bg-white/20"
                             @change="chooseFile"
                         />
                         <FieldError id="redirects-csv-error" :message="upload.errors.csv" />

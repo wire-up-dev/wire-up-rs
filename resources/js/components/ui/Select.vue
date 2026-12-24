@@ -85,7 +85,7 @@ function clear() {
     model.value = props.multiple ? [] : null;
 }
 
-const sizes = { base: 'h-10 text-base sm:text-sm', sm: 'h-8 text-base sm:text-sm' };
+const sizes = { base: 'h-10 text-base sm:text-sm', sm: 'h-8 text-base sm:text-sm pointer-coarse:h-10' };
 
 const control = computed(() =>
     cn(
@@ -177,7 +177,7 @@ const control = computed(() =>
             <button
                 v-if="clearable && selected.length && !disabled"
                 type="button"
-                class="absolute top-1/2 right-9 -translate-y-1/2 rounded-md p-0.5 text-zinc-400 hover:text-zinc-800 dark:hover:text-white"
+                class="absolute top-1/2 right-9 -translate-y-1/2 touch-target rounded-md p-0.5 text-zinc-400 hover:text-zinc-800 dark:hover:text-white"
                 aria-label="Clear"
                 @click.stop="clear"
             >

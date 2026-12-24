@@ -45,7 +45,7 @@ const variants: Record<ButtonVariant, string> = {
 
 const sizes: Record<ButtonSize, { base: string; square: string; inset: string }> = {
     base: { base: 'h-10 px-4 text-sm', square: 'w-10 px-0', inset: '-my-2 -mx-4' },
-    sm: { base: 'h-8 px-3 text-sm', square: 'w-8 px-0', inset: '-my-1 -mx-3' },
+    sm: { base: 'h-8 px-3 text-sm pointer-coarse:h-10', square: 'w-8 px-0 pointer-coarse:h-8', inset: '-my-1 -mx-3' },
     xs: { base: 'h-6 px-2 text-xs', square: 'w-6 px-0', inset: '-my-0.5 -mx-2' },
 };
 
@@ -63,7 +63,7 @@ const iconClass = computed(() =>
 
 const classes = computed(() =>
     cn(
-        'relative inline-flex items-center justify-center gap-2 rounded-lg font-medium whitespace-nowrap select-none',
+        'relative inline-flex touch-target items-center justify-center gap-2 rounded-lg font-medium whitespace-nowrap select-none',
         'disabled:pointer-events-none disabled:opacity-75',
         variants[props.variant],
         sizes[props.size].base,

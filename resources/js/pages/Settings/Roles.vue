@@ -170,7 +170,7 @@ function save(): void {
                             <div class="flex items-center gap-2 bg-zinc-50 py-1.5 pr-1.5 pl-3 dark:bg-white/5">
                                 <button
                                     type="button"
-                                    class="flex min-w-0 flex-1 items-center gap-2 text-left"
+                                    class="relative flex min-w-0 flex-1 touch-target-y items-center gap-2 text-left"
                                     :aria-expanded="role.open"
                                     @click="role.open = !role.open"
                                 >

@@ -70,14 +70,14 @@ function runAction(item: ToastItem) {
                 <button
                     v-if="item.action"
                     type="button"
-                    class="-my-1 rounded-md px-1.5 py-1 text-sm font-medium text-zinc-800 underline underline-offset-4 hover:bg-zinc-800/5 dark:text-white dark:hover:bg-white/10"
+                    class="relative -my-1 touch-target-y rounded-md px-1.5 py-1 text-sm font-medium text-zinc-800 underline underline-offset-4 hover:bg-zinc-800/5 dark:text-white dark:hover:bg-white/10"
                     @click="runAction(item)"
                 >
                     {{ item.action.label }}
                 </button>
                 <button
                     type="button"
-                    class="-m-1 rounded-md p-1 text-zinc-400 hover:text-zinc-800 dark:hover:text-white"
+                    class="relative -m-1 touch-target rounded-md p-1 text-zinc-400 hover:text-zinc-800 dark:hover:text-white"
                     aria-label="Dismiss"
                     @click="dismissToast(item.id)"
                 >

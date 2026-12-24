@@ -66,7 +66,7 @@ const padding = computed(() => ({
 
 const sizes = {
     base: 'h-10 py-2 text-base sm:text-sm',
-    sm: 'h-8 py-1.5 text-base sm:text-sm',
+    sm: 'h-8 py-1.5 text-base sm:text-sm pointer-coarse:h-10',
 };
 </script>
 
@@ -121,7 +121,7 @@ const sizes = {
                 <button
                     v-if="viewable"
                     type="button"
-                    class="rounded p-1 hover:text-zinc-800 dark:hover:text-white"
+                    class="relative rounded p-1 touch-target hover:text-zinc-800 dark:hover:text-white"
                     :aria-label="revealed ? 'Hide' : 'Show'"
                     @click="revealed = !revealed"
                 >
@@ -130,7 +130,7 @@ const sizes = {
                 <button
                     v-if="openable"
                     type="button"
-                    class="rounded p-1 hover:text-zinc-800 disabled:opacity-50 disabled:hover:text-zinc-400 dark:hover:text-white"
+                    class="relative rounded p-1 touch-target hover:text-zinc-800 disabled:opacity-50 disabled:hover:text-zinc-400 dark:hover:text-white"
                     aria-label="Open in a new tab"
                     :disabled="!/^https?:\/\//i.test(String(model ?? '').trim())"
                     @click="open"
@@ -140,7 +140,7 @@ const sizes = {
                 <button
                     v-if="copyable"
                     type="button"
-                    class="rounded p-1 hover:text-zinc-800 dark:hover:text-white"
+                    class="relative rounded p-1 touch-target hover:text-zinc-800 dark:hover:text-white"
                     aria-label="Copy"
                     @click="copy"
                 >
@@ -149,7 +149,7 @@ const sizes = {
                 <button
                     v-if="clearable && model"
                     type="button"
-                    class="rounded p-1 hover:text-zinc-800 dark:hover:text-white"
+                    class="relative rounded p-1 touch-target hover:text-zinc-800 dark:hover:text-white"
                     aria-label="Clear"
                     @click="model = ''"
                 >
@@ -203,7 +203,7 @@ const sizes = {
             <button
                 v-if="viewable"
                 type="button"
-                class="rounded p-1 hover:text-zinc-800 dark:hover:text-white"
+                class="relative rounded p-1 touch-target hover:text-zinc-800 dark:hover:text-white"
                 :aria-label="revealed ? 'Hide' : 'Show'"
                 @click="revealed = !revealed"
             >
@@ -212,7 +212,7 @@ const sizes = {
             <button
                 v-if="openable"
                 type="button"
-                class="rounded p-1 hover:text-zinc-800 disabled:opacity-50 disabled:hover:text-zinc-400 dark:hover:text-white"
+                class="relative rounded p-1 touch-target hover:text-zinc-800 disabled:opacity-50 disabled:hover:text-zinc-400 dark:hover:text-white"
                 aria-label="Open in a new tab"
                 :disabled="!/^https?:\/\//i.test(String(model ?? '').trim())"
                 @click="open"
@@ -222,7 +222,7 @@ const sizes = {
             <button
                 v-if="copyable"
                 type="button"
-                class="rounded p-1 hover:text-zinc-800 dark:hover:text-white"
+                class="relative rounded p-1 touch-target hover:text-zinc-800 dark:hover:text-white"
                 aria-label="Copy"
                 @click="copy"
             >
@@ -231,7 +231,7 @@ const sizes = {
             <button
                 v-if="clearable && model"
                 type="button"
-                class="rounded p-1 hover:text-zinc-800 dark:hover:text-white"
+                class="relative rounded p-1 touch-target hover:text-zinc-800 dark:hover:text-white"
                 aria-label="Clear"
                 @click="model = ''"
             >

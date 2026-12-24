@@ -207,7 +207,11 @@ function cancel(): void {
                 <TableRows>
                     <TableRow v-for="row in orders.data" :key="row.id" data-order-row>
                         <TableCell class="align-top whitespace-nowrap md:align-middle">
-                            <a :href="`${base}/${row.id}`" class="font-medium hover:underline">{{ row.reference }}</a>
+                            <a
+                                :href="`${base}/${row.id}`"
+                                class="relative inline-block touch-target-y font-medium hover:underline"
+                                >{{ row.reference }}</a
+                            >
                         </TableCell>
                         <TableCell class="max-w-0">
                             <div class="min-w-0">

@@ -32,7 +32,7 @@ onBeforeUnmount(() => registry?.unregister(props.value));
         :disabled="disabled"
         :class="
             cn(
-                'group relative flex cursor-default items-center gap-2 rounded-md py-1.5 pr-2 pl-8 text-sm text-zinc-800 select-none outline-hidden data-[highlighted]:bg-zinc-800/5 data-[disabled]:opacity-50 dark:text-white dark:data-[highlighted]:bg-white/10',
+                'group relative flex cursor-default items-center gap-2 rounded-md py-1.5 pointer-coarse:py-2.5 pr-2 pl-8 text-sm text-zinc-800 select-none outline-hidden data-[highlighted]:bg-zinc-800/5 data-[disabled]:opacity-50 dark:text-white dark:data-[highlighted]:bg-white/10',
             )
         "
     >

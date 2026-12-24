@@ -37,7 +37,7 @@ const id = useId();
             :disabled="disabled"
             :class="
                 cn(
-                    'group relative inline-flex h-5 w-8 min-w-8 shrink-0 items-center rounded-full bg-zinc-800/15 transition outline-offset-2 [print-color-adjust:exact] dark:border dark:border-white/20 dark:bg-transparent',
+                    'group relative inline-flex h-5 w-8 touch-target min-w-8 shrink-0 items-center rounded-full bg-zinc-800/15 transition outline-offset-2 [print-color-adjust:exact] dark:border dark:border-white/20 dark:bg-transparent',
                     'data-[state=checked]:border-0 data-[state=checked]:bg-accent',
                     'disabled:opacity-50 dark:disabled:border-white/10',
                 )

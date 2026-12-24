@@ -28,7 +28,7 @@ watch(
         <Heading :level="2">
             <button
                 type="button"
-                class="group flex w-full items-center justify-between gap-3 rounded-md text-left"
+                class="group relative flex w-full touch-target-y items-center justify-between gap-3 rounded-md text-left"
                 :aria-expanded="open"
                 :aria-controls="id"
                 @click="open = !open"

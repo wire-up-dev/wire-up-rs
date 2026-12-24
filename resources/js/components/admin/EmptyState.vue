@@ -63,7 +63,9 @@ const vias: [number, number][] = [
         </div>
         <Heading size="lg">{{ heading }}</Heading>
         <Text v-if="text" variant="subtle" class="mt-1 max-w-sm">{{ text }}</Text>
-        <Link v-if="help && !filtered" :href="`/admin/help?topic=${help}`" class="mt-3 text-sm">How it works</Link>
+        <Link v-if="help && !filtered" :href="`/admin/help?topic=${help}`" class="relative mt-3 touch-target-y text-sm"
+            >How it works</Link
+        >
         <Button v-if="filtered" class="mt-5" @click="$emit('clear')">Clear search and filters</Button>
         <div v-else-if="$slots.default" class="mt-5">
             <slot />

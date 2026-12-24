@@ -57,7 +57,7 @@ function open(): void {
             />
             <button
                 type="button"
-                class="absolute top-1/2 right-2 -translate-y-1/2 rounded p-1 text-zinc-400 hover:text-zinc-800 dark:hover:text-white"
+                class="absolute top-1/2 right-2 -translate-y-1/2 touch-target rounded p-1 text-zinc-400 hover:text-zinc-800 dark:hover:text-white"
                 aria-label="Open"
                 @click="open"
             >

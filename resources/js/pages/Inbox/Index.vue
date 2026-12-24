@@ -248,7 +248,7 @@ function destroy(): void {
                             </Tooltip>
                         </TableCell>
                         <TableCell class="max-w-0">
-                            <a :href="`${base}/${row.id}`" class="block min-w-0">
+                            <a :href="`${base}/${row.id}`" class="relative block min-w-0 touch-target-y">
                                 <Text
                                     :variant="row.read ? 'default' : 'strong'"
                                     :class="['truncate hover:underline', !row.read && 'font-medium']"

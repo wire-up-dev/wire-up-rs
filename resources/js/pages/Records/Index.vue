@@ -268,6 +268,9 @@ function deleteSelected(): void {
 function titleOf(row: RecordRow): string {
     return row.title !== '' ? row.title : 'Untitled';
 }
+
+const plainRow = 'bg-(--row) [--row:var(--color-white)] dark:[--row:var(--color-zinc-800)]';
+const selectedRow = 'bg-(--row) [--row:var(--color-zinc-50)] dark:[--row:var(--color-zinc-900)]';
 </script>
 
 <template>
@@ -401,13 +404,15 @@ function titleOf(row: RecordRow): string {
                         @sort="sortBy('updated_at')"
                         >Last updated</TableColumn
                     >
-                    <TableColumn class="w-12" />
+                    <TableColumn
+                        class="sticky -right-1 w-12 bg-white shadow-[inset_0_-1px_0_rgb(39_39_42/0.1)] dark:bg-zinc-800 dark:shadow-[inset_0_-1px_0_rgb(255_255_255/0.2)]"
+                    />
                 </TableColumns>
                 <TableRows>
                     <TableRow
                         v-for="row in records.data"
                         :key="row.id"
-                        :class="selected.includes(row.id) ? 'bg-zinc-50 dark:bg-zinc-900' : undefined"
+                        :class="selected.includes(row.id) ? selectedRow : plainRow"
                         @dblclick="toggleRow($event, row.id)"
                         @mousedown="$event.detail > 1 && $event.preventDefault()"
                     >
@@ -415,7 +420,10 @@ function titleOf(row: RecordRow): string {
                             <Checkbox v-model="selected" :value="row.id" :aria-label="`Select ${titleOf(row)}`" />
                         </TableCell>
                         <TableCell class="max-w-0">
-                            <a :href="`${base}/${row.id}/edit`" class="flex min-w-0 items-center gap-3">
+                            <a
+                                :href="`${base}/${row.id}/edit`"
+                                class="relative flex min-w-0 touch-target-y items-center gap-3"
+                            >
                                 <div
                                     v-if="record_type.has_image_field"
                                     class="size-9 shrink-0 overflow-hidden rounded-md border border-zinc-200 bg-zinc-100 dark:border-white/10 dark:bg-white/5"
@@ -464,7 +472,10 @@ function titleOf(row: RecordRow): string {
                             <PublishingDate :date="row.publishing_date" />
                         </TableCell>
                         <TableCell class="whitespace-nowrap max-md:hidden">{{ row.updated_at }}</TableCell>
-                        <TableCell align="end">
+                        <TableCell
+                            align="end"
+                            class="sticky -right-1 bg-(--row) before:pointer-events-none before:absolute before:inset-y-0 before:right-full before:w-6 before:bg-linear-to-l before:from-(--row) before:to-transparent"
+                        >
                             <Dropdown align="end">
                                 <template #trigger>
                                     <Button

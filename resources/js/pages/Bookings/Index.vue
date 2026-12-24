@@ -247,7 +247,11 @@ function destroy(): void {
                 <TableRows>
                     <TableRow v-for="row in bookings.data" :key="row.id" :data-booking="row.id">
                         <TableCell class="max-md:max-w-0 md:whitespace-nowrap">
-                            <a :href="`${base}/${row.id}`" class="font-medium hover:underline">{{ row.when }}</a>
+                            <a
+                                :href="`${base}/${row.id}`"
+                                class="relative inline-block touch-target-y font-medium hover:underline"
+                                >{{ row.when }}</a
+                            >
                             <RowDetails>
                                 <StatusBadge :color="row.status.color">{{ row.status.label }}</StatusBadge>
                                 <Badge v-if="row.clashed" size="sm" color="red" icon="exclamation-triangle"

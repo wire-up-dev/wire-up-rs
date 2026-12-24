@@ -399,7 +399,7 @@ const recordsInUse = (count: number): string =>
                                         type="button"
                                         data-type-handle
                                         aria-label="Drag to reorder"
-                                        class="shrink-0 cursor-grab text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
+                                        class="relative shrink-0 touch-target cursor-grab text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
                                     >
                                         <Icon name="bars-3" class="size-5" />
                                     </button>
@@ -410,7 +410,7 @@ const recordsInUse = (count: number): string =>
                                     <button
                                         type="button"
                                         :aria-expanded="opened.has(type._key)"
-                                        class="min-w-0 flex-1 text-left"
+                                        class="relative min-w-0 flex-1 touch-target-y text-left"
                                         @click="toggle(type._key)"
                                     >
                                         <Heading class="truncate text-sm!">{{ type.name || 'Untitled type' }}</Heading>
@@ -558,14 +558,14 @@ const recordsInUse = (count: number): string =>
                                                         type="button"
                                                         data-field-handle
                                                         aria-label="Drag to reorder"
-                                                        class="shrink-0 cursor-grab text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
+                                                        class="relative shrink-0 touch-target cursor-grab text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
                                                     >
                                                         <Icon name="bars-3" class="size-5" />
                                                     </button>
                                                     <button
                                                         type="button"
                                                         :aria-expanded="opened.has(field._key)"
-                                                        class="min-w-0 flex-1 text-left"
+                                                        class="relative min-w-0 flex-1 touch-target-y text-left"
                                                         @click="toggle(field._key)"
                                                     >
                                                         <Heading class="truncate text-sm!">{{

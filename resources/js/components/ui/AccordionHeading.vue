@@ -16,7 +16,7 @@ const item = inject(accordionItemKey, null);
         <AccordionTrigger
             :class="
                 cn(
-                    'group/accordion-heading flex w-full items-center text-start text-sm font-medium',
+                    'group/accordion-heading relative flex w-full touch-target-y items-center text-start text-sm font-medium',
                     group.variant === 'reverse' ? 'flex-row-reverse justify-end' : 'justify-between',
                     item?.disabled.value
                         ? 'cursor-default text-zinc-400'

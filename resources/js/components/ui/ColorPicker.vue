@@ -77,7 +77,7 @@ async function copy() {
 
 const sizes = {
     base: { field: 'h-10 rounded-lg pl-[7px] text-base sm:text-sm', chip: 'size-6 rounded' },
-    sm: { field: 'h-8 rounded-md pl-[5px] text-base sm:text-sm', chip: 'size-5 rounded' },
+    sm: { field: 'h-8 pointer-coarse:h-10 rounded-md pl-[5px] text-base sm:text-sm', chip: 'size-5 rounded' },
     xs: { field: 'h-6 rounded-md pl-[3px] text-xs', chip: 'size-[17px] rounded-[4px]' },
 };
 
@@ -133,7 +133,7 @@ const hasTrailing = computed(() => props.clearable || props.copyable);
                         <button
                             v-if="copyable"
                             type="button"
-                            class="rounded p-1 hover:text-zinc-800 dark:hover:text-white"
+                            class="relative rounded p-1 touch-target hover:text-zinc-800 dark:hover:text-white"
                             aria-label="Copy"
                             @click="copy"
                         >
@@ -142,7 +142,7 @@ const hasTrailing = computed(() => props.clearable || props.copyable);
                         <button
                             v-if="clearable && model"
                             type="button"
-                            class="rounded p-1 hover:text-zinc-800 dark:hover:text-white"
+                            class="relative rounded p-1 touch-target hover:text-zinc-800 dark:hover:text-white"
                             aria-label="Clear"
                             @click="clear"
                         >
@@ -182,7 +182,7 @@ const hasTrailing = computed(() => props.clearable || props.copyable);
                             />
                         </div>
                         <label
-                            class="flex h-8 cursor-pointer items-center gap-2 rounded-md border border-zinc-200 px-2 text-sm text-zinc-600 hover:bg-zinc-800/5 dark:border-white/10 dark:text-zinc-300 dark:hover:bg-white/10"
+                            class="flex h-8 cursor-pointer items-center pointer-coarse:h-10 gap-2 rounded-md border border-zinc-200 px-2 text-sm text-zinc-600 hover:bg-zinc-800/5 dark:border-white/10 dark:text-zinc-300 dark:hover:bg-white/10"
                         >
                             <span
                                 class="size-5 rounded border border-black/10 dark:border-white/10"

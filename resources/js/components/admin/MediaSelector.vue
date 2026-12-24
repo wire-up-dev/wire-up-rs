@@ -205,7 +205,7 @@ function remove(): void {
                                 type="button"
                                 data-media-handle
                                 aria-label="Drag to reorder"
-                                class="shrink-0 cursor-grab text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
+                                class="relative shrink-0 touch-target cursor-grab text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
                             >
                                 <Icon name="chevron-up-down" class="size-6" />
                             </button>

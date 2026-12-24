@@ -35,7 +35,7 @@ const aligns = { start: 'text-left', center: 'text-center', end: 'text-right' };
             type="button"
             :class="
                 cn(
-                    'group inline-flex items-center gap-1 hover:text-zinc-950 dark:hover:text-white',
+                    'group relative inline-flex touch-target-y items-center gap-1 hover:text-zinc-950 dark:hover:text-white',
                     align === 'end' && 'flex-row-reverse',
                 )
             "

@@ -110,7 +110,7 @@ const flyoutPositions = {
                     </VisuallyHidden>
                     <DialogClose
                         v-if="closable"
-                        class="absolute top-4 right-4 rounded-md p-1 text-zinc-400 hover:bg-zinc-800/5 hover:text-zinc-800 dark:hover:bg-white/10 dark:hover:text-white"
+                        class="absolute top-4 right-4 touch-target rounded-md p-1 text-zinc-400 hover:bg-zinc-800/5 hover:text-zinc-800 dark:hover:bg-white/10 dark:hover:text-white"
                         aria-label="Close"
                         data-modal-x
                     >

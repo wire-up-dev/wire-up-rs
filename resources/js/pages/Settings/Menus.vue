@@ -351,13 +351,13 @@ function update(): void {
                                         type="button"
                                         data-item-handle
                                         aria-label="Drag to reorder"
-                                        class="shrink-0 cursor-grab text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
+                                        class="relative shrink-0 touch-target cursor-grab text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
                                     >
                                         <Icon name="bars-3" class="size-5" />
                                     </button>
                                     <button
                                         type="button"
-                                        class="min-w-0 flex-1 text-left"
+                                        class="relative min-w-0 flex-1 touch-target-y text-left"
                                         @click="item.open = !item.open"
                                     >
                                         <Heading class="truncate text-sm!">{{ itemTitle(item) }}</Heading>

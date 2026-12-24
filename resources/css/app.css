@@ -15,8 +15,38 @@
     outline-offset: 2px;
 }
 
+@utility touch-target {
+    @media (pointer: coarse) {
+        &::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: max(100%, 2.5rem);
+            height: max(100%, 2.5rem);
+            transform: translate(-50%, -50%);
+        }
+    }
+}
+
+@utility touch-target-y {
+    @media (pointer: coarse) {
+        &::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 0;
+            width: 100%;
+            height: max(100%, 2.5rem);
+            transform: translateY(-50%);
+        }
+    }
+}
+
 @theme {
-    --font-sans: Inter, ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol';
+    --font-sans:
+        Inter, 'Inter Fallback', 'Inter Fallback Android', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji',
+        'Segoe UI Emoji', 'Segoe UI Symbol';
 
     --color-brand: #f25a1f;
 

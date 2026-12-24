@@ -252,7 +252,11 @@ async function copyForAi(): Promise<void> {
                             <Checkbox v-model="selected" :value="row.id" :aria-label="`Select ${row.type}`" />
                         </TableCell>
                         <TableCell class="max-w-0">
-                            <button type="button" class="block max-w-full text-start" @click="show(row.id)">
+                            <button
+                                type="button"
+                                class="relative block max-w-full touch-target-y text-start"
+                                @click="show(row.id)"
+                            >
                                 <Text variant="strong" class="truncate hover:underline"
                                     >{{ row.type }}: {{ row.message }}</Text
                                 >

@@ -29,8 +29,8 @@ const variants: Record<TabsVariant, string> = {
 
 const sizes = {
     default: { base: 'py-2.5 text-sm', sm: 'py-2 text-xs' },
-    segmented: { base: 'py-1.5 text-sm', sm: 'py-1 text-xs' },
-    pills: { base: 'py-1.5 text-sm', sm: 'py-1 text-xs' },
+    segmented: { base: 'py-1.5 text-sm pointer-coarse:py-2.5', sm: 'py-1 text-xs pointer-coarse:py-3' },
+    pills: { base: 'py-1.5 text-sm pointer-coarse:py-2.5', sm: 'py-1 text-xs pointer-coarse:py-3' },
 };
 </script>
 

@@ -25,7 +25,7 @@ const emit = defineEmits<{ click: [event: MouseEvent] }>();
         :aria-current="current ? 'page' : undefined"
         :class="
             cn(
-                'inline-flex h-8 shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-medium whitespace-nowrap text-zinc-500 hover:bg-zinc-800/5 hover:text-zinc-800 dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-white',
+                'inline-flex h-8 shrink-0 pointer-coarse:h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium whitespace-nowrap text-zinc-500 hover:bg-zinc-800/5 hover:text-zinc-800 dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-white',
                 current && 'bg-zinc-800/5 text-zinc-800 dark:bg-white/10 dark:text-white',
                 props.class,
             )

@@ -12,7 +12,7 @@ const pages = computed<PaginatorLink[]>(() => (props.paginator.links ?? []).slic
 const hasPages = computed(() => Boolean(props.paginator.prev_page_url || props.paginator.next_page_url));
 
 const button =
-    'inline-flex h-8 min-w-8 items-center justify-center rounded-md px-2 text-sm text-zinc-600 hover:bg-zinc-800/5 dark:text-zinc-300 dark:hover:bg-white/10';
+    'relative inline-flex h-8 min-w-8 touch-target items-center justify-center rounded-md px-2 text-sm text-zinc-600 hover:bg-zinc-800/5 dark:text-zinc-300 dark:hover:bg-white/10';
 </script>
 
 <template>

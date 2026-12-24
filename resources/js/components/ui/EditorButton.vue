@@ -24,7 +24,7 @@ const emit = defineEmits<{ click: [] }>();
             :disabled="disabled"
             :class="
                 cn(
-                    'inline-flex size-8 shrink-0 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-800/5 hover:text-zinc-800 disabled:opacity-40 disabled:hover:bg-transparent data-[active]:bg-zinc-800/10 data-[active]:text-zinc-800 dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-white dark:data-[active]:bg-white/15 dark:data-[active]:text-white',
+                    'relative inline-flex size-8 shrink-0 touch-target-y items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-800/5 hover:text-zinc-800 disabled:opacity-40 disabled:hover:bg-transparent data-[active]:bg-zinc-800/10 data-[active]:text-zinc-800 dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-white dark:data-[active]:bg-white/15 dark:data-[active]:text-white',
                     props.class,
                 )
             "

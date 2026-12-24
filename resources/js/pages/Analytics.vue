@@ -262,7 +262,7 @@ watch(range, (value) => {
                     </Deferred>
                 </Card>
 
-                <div class="grid gap-6 lg:grid-cols-2">
+                <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
                     <Card class="space-y-4">
                         <Heading size="lg">Top countries</Heading>
                         <Deferred data="countries">
@@ -337,7 +337,7 @@ watch(range, (value) => {
                         />
                     </Card>
 
-                    <div class="grid gap-6 lg:grid-cols-2">
+                    <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
                         <Card v-if="!google" class="space-y-4" data-top-pages>
                             <Heading size="lg">Top pages</Heading>
                             <Text v-if="visitors.pages.length === 0" class="text-zinc-500 dark:text-zinc-300"
@@ -435,7 +435,7 @@ watch(range, (value) => {
                             />
                         </Card>
 
-                        <div class="grid gap-6 lg:grid-cols-2">
+                        <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
                             <Card v-if="activity?.bookings" class="space-y-4" data-bookings-by-service>
                                 <Heading size="lg">Bookings by service</Heading>
                                 <Text

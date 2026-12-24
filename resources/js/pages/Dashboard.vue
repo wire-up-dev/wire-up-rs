@@ -149,13 +149,13 @@ function plural(count: number, one: string, many: string): string {
             </Breadcrumbs>
         </template>
 
-        <div class="grid gap-6 md:gap-8">
+        <div class="grid grid-cols-1 gap-6 md:gap-8">
             <div>
                 <Heading size="xl" :level="2">Welcome back, {{ name }}</Heading>
                 <Subheading>Here's what's happening across your site.</Subheading>
             </div>
 
-            <div :class="['grid gap-4 sm:grid-cols-2', statColumns]" data-stats>
+            <div :class="['grid grid-cols-1 gap-4 sm:grid-cols-2', statColumns]" data-stats>
                 <Deferred data="stats">
                     <template #fallback>
                         <Card v-for="index in shows.unread ? 4 : 3" :key="index" class="flex items-center gap-4">
@@ -260,7 +260,7 @@ function plural(count: number, one: string, many: string): string {
                 Ask your developer to look at it.
             </Callout>
 
-            <div v-if="health && hasWarnings" class="grid gap-4">
+            <div v-if="health && hasWarnings" class="grid grid-cols-1 gap-4">
                 <Callout
                     v-if="health.configuration_problems.length > 0"
                     variant="danger"
@@ -316,17 +316,17 @@ function plural(count: number, one: string, many: string): string {
                 </Callout>
             </div>
 
-            <div class="grid items-start gap-6 lg:grid-cols-3">
-                <div class="grid gap-6 lg:col-span-2">
-                    <Card class="grid gap-4">
+            <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
+                <div class="grid grid-cols-1 gap-6 lg:col-span-2">
+                    <Card class="grid grid-cols-1 gap-4">
                         <Heading size="lg">Content</Heading>
                         <Deferred data="content">
                             <template #fallback>
-                                <div class="grid gap-3 sm:grid-cols-2">
+                                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                     <Skeleton v-for="index in 2" :key="index" class="h-16 rounded-xl" />
                                 </div>
                             </template>
-                            <div class="grid gap-3 sm:grid-cols-2">
+                            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                 <InertiaLink
                                     v-for="stat in content"
                                     :key="stat.key"
@@ -349,7 +349,7 @@ function plural(count: number, one: string, many: string): string {
                         </Deferred>
                     </Card>
 
-                    <Card class="grid gap-4" data-recent-activity>
+                    <Card class="grid grid-cols-1 gap-4" data-recent-activity>
                         <div class="flex items-center justify-between">
                             <Heading size="lg">Recent activity</Heading>
                             <Button v-if="shows.activity_log" size="sm" variant="ghost" href="/admin/settings/activity"
@@ -358,8 +358,8 @@ function plural(count: number, one: string, many: string): string {
                         </div>
                         <Deferred data="activity">
                             <template #fallback>
-                                <div class="grid gap-4">
-                                    <div v-for="index in 5" :key="index" class="grid gap-2">
+                                <div class="grid grid-cols-1 gap-4">
+                                    <div v-for="index in 5" :key="index" class="grid grid-cols-1 gap-2">
                                         <Skeleton class="h-4 w-1/2" />
                                         <Skeleton class="h-3 w-1/3" />
                                     </div>
@@ -371,7 +371,7 @@ function plural(count: number, one: string, many: string): string {
                                     <div
                                         v-for="row in activityRows"
                                         :key="row.id"
-                                        class="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0"
+                                        class="relative flex items-center gap-3 py-2.5 first:pt-0 last:pb-0"
                                     >
                                         <Icon
                                             :name="row.icon ?? 'clock'"
@@ -384,7 +384,7 @@ function plural(count: number, one: string, many: string): string {
                                                     v-if="row.subject_url"
                                                     :href="row.subject_url"
                                                     prefetch
-                                                    class="hover:underline"
+                                                    class="after:absolute after:inset-0 hover:underline pointer-coarse:after:-inset-y-1"
                                                     >{{ row.subject }}</InertiaLink
                                                 >
                                                 <template v-else>{{ row.subject ?? row.label }}</template>
@@ -412,7 +412,7 @@ function plural(count: number, one: string, many: string): string {
                                         :key="item.url"
                                         :href="item.url"
                                         prefetch
-                                        class="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0"
+                                        class="relative flex touch-target-y items-center gap-3 py-2.5 first:pt-0 last:pb-0"
                                     >
                                         <div class="min-w-0 flex-1">
                                             <Heading class="truncate">{{ item.title }}</Heading>
@@ -429,18 +429,18 @@ function plural(count: number, one: string, many: string): string {
                     </Card>
                 </div>
 
-                <div class="grid gap-6">
+                <div class="grid grid-cols-1 gap-6">
                     <Deferred v-if="sideCards > 0" :data="['messages', 'bookings', 'orders', 'online_users']">
                         <template #fallback>
-                            <Card v-for="index in sideCards" :key="index" class="grid gap-4">
+                            <Card v-for="index in sideCards" :key="index" class="grid grid-cols-1 gap-4">
                                 <Skeleton class="h-5 w-32" />
-                                <div class="grid gap-3">
+                                <div class="grid grid-cols-1 gap-3">
                                     <Skeleton v-for="row in 3" :key="row" class="h-4" />
                                 </div>
                             </Card>
                         </template>
 
-                        <Card v-if="messages" class="grid gap-4" data-latest-messages>
+                        <Card v-if="messages" class="grid grid-cols-1 gap-4" data-latest-messages>
                             <div class="flex items-center justify-between">
                                 <Heading size="lg">Latest messages</Heading>
                                 <Button size="sm" variant="ghost" href="/admin/inbox">View all</Button>
@@ -452,7 +452,7 @@ function plural(count: number, one: string, many: string): string {
                                     :key="message.id"
                                     :href="message.url"
                                     prefetch
-                                    class="flex items-start gap-3 py-2.5 first:pt-0 last:pb-0"
+                                    class="relative flex touch-target-y items-start gap-3 py-2.5 first:pt-0 last:pb-0"
                                 >
                                     <div class="min-w-0 flex-1">
                                         <div class="flex items-center gap-1">
@@ -473,7 +473,7 @@ function plural(count: number, one: string, many: string): string {
                             </div>
                         </Card>
 
-                        <Card v-if="bookings" class="grid gap-4" data-upcoming-bookings>
+                        <Card v-if="bookings" class="grid grid-cols-1 gap-4" data-upcoming-bookings>
                             <div class="flex items-center justify-between">
                                 <Heading size="lg">Upcoming bookings</Heading>
                                 <Button size="sm" variant="ghost" href="/admin/bookings">View all</Button>
@@ -485,7 +485,7 @@ function plural(count: number, one: string, many: string): string {
                                     :key="booking.id"
                                     :href="booking.url"
                                     prefetch
-                                    class="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0"
+                                    class="relative flex touch-target-y items-center gap-3 py-2.5 first:pt-0 last:pb-0"
                                 >
                                     <div class="min-w-0 flex-1">
                                         <Heading class="truncate">{{ booking.label }}</Heading>
@@ -496,7 +496,7 @@ function plural(count: number, one: string, many: string): string {
                             </div>
                         </Card>
 
-                        <Card v-if="orders" class="grid gap-4" data-latest-orders>
+                        <Card v-if="orders" class="grid grid-cols-1 gap-4" data-latest-orders>
                             <div class="flex items-center justify-between">
                                 <div>
                                     <Heading size="lg">Latest orders</Heading>
@@ -511,7 +511,7 @@ function plural(count: number, one: string, many: string): string {
                                     :key="order.id"
                                     :href="order.url"
                                     prefetch
-                                    class="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0"
+                                    class="relative flex touch-target-y items-center gap-3 py-2.5 first:pt-0 last:pb-0"
                                 >
                                     <div class="min-w-0 flex-1">
                                         <Heading class="truncate">{{ order.customer }}</Heading>
@@ -524,7 +524,7 @@ function plural(count: number, one: string, many: string): string {
                             </div>
                         </Card>
 
-                        <Card v-if="online_users" class="grid gap-4" data-online-users>
+                        <Card v-if="online_users" class="grid grid-cols-1 gap-4" data-online-users>
                             <div class="flex items-center gap-2">
                                 <Heading size="lg">Users online</Heading>
                                 <span class="relative flex size-2" aria-hidden="true">

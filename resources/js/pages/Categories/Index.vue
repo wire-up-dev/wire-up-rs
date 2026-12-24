@@ -138,7 +138,7 @@ function destroy(): void {
                             <component
                                 :is="can.edit ? 'a' : 'div'"
                                 :href="can.edit ? `/admin/categories/${row.id}/edit` : undefined"
-                                class="flex min-w-0 items-center gap-2"
+                                class="relative flex min-w-0 touch-target-y items-center gap-2"
                             >
                                 <Text variant="strong" :class="can.edit ? 'truncate hover:underline' : 'truncate'">{{
                                     row.name !== '' ? row.name : 'Untitled'

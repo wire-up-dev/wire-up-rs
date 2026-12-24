@@ -284,7 +284,10 @@ function deleteSelected(): void {
                         </TableCell>
                         <TableCell class="max-w-0">
                             <div class="flex min-w-0 items-center justify-between gap-2">
-                                <a :href="`/admin/pages/${row.id}/edit`" class="flex min-w-0 items-center gap-2">
+                                <a
+                                    :href="`/admin/pages/${row.id}/edit`"
+                                    class="relative flex min-w-0 touch-target-y items-center gap-2"
+                                >
                                     <Text variant="strong" class="truncate hover:underline" :title="row.title">{{
                                         row.title
                                     }}</Text>

@@ -10,7 +10,7 @@ defineProps<{ value: string; icon?: IconName; description?: string; disabled?: b
     <ListboxItem
         :value="value"
         :disabled="disabled"
-        class="flex cursor-default items-center gap-3 rounded-lg px-2 py-2 text-sm text-zinc-800 outline-hidden select-none data-[highlighted]:bg-zinc-800/5 data-[disabled]:opacity-50 dark:text-white dark:data-[highlighted]:bg-white/10"
+        class="flex cursor-default items-center gap-3 rounded-lg px-2 py-2 text-sm pointer-coarse:py-2.5 text-zinc-800 outline-hidden select-none data-[highlighted]:bg-zinc-800/5 data-[disabled]:opacity-50 dark:text-white dark:data-[highlighted]:bg-white/10"
     >
         <Icon v-if="icon" :name="icon" variant="mini" class="shrink-0 text-zinc-400" />
         <span class="truncate"><slot /></span>
