@@ -2,15 +2,13 @@ import '../css/app.css';
 import { createInertiaApp, router } from '@inertiajs/vue3';
 import AdminShell from './layouts/AdminShell.vue';
 
-const standalone = new Set(['Error', 'Ui']);
-
 if (typeof document !== 'undefined') {
     document.cookie = `admin_timezone=${Intl.DateTimeFormat().resolvedOptions().timeZone}; path=/admin; max-age=31536000; samesite=lax`;
 }
 
 void createInertiaApp({
     serverHead: true,
-    layout: (name) => (standalone.has(name) ? null : AdminShell),
+    layout: (name, page) => (name === 'Ui' || (name === 'Error' && !page.props.admin) ? null : AdminShell),
     progress: {
         color: '#f25a1f',
     },

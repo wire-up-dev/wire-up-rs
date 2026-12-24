@@ -32,6 +32,9 @@ import {
     type MediaKind,
 } from '@/lib/media';
 import { toast } from '@/lib/toast';
+import { useClock } from '@/lib/clock';
+
+const clock = useClock();
 
 interface LibraryPage {
     items: MediaItem[];
@@ -505,17 +508,6 @@ async function destroy() {
     }
 }
 
-function uploadedAt(iso: string): string {
-    return new Date(iso).toLocaleString('en-US', {
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: true,
-    });
-}
-
 function trackShift(event: KeyboardEvent) {
     if (event.key === 'Shift') {
         shiftPressed.value = event.type === 'keydown';
@@ -864,7 +856,7 @@ onBeforeUnmount(() => {
                                     <div class="flex items-center justify-between py-2">
                                         <dt class="text-zinc-500 dark:text-zinc-300">Uploaded at</dt>
                                         <dd class="text-zinc-700 dark:text-zinc-300">
-                                            {{ uploadedAt(first.created_at) }}
+                                            {{ clock.dateTime(first.created_at) }}
                                         </dd>
                                     </div>
                                     <div v-if="first.credit" class="flex items-center justify-between gap-2 py-2">

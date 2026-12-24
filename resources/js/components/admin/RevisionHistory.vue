@@ -4,6 +4,9 @@ import { Badge, Button, Modal, Text } from '@/components/ui';
 import { getJson } from '@/lib/http';
 import { relativeTime } from '@/lib/time';
 import { toast } from '@/lib/toast';
+import { useClock } from '@/lib/clock';
+
+const clock = useClock();
 
 type Revision = { id: number; created_at: string | null; author: string; current: boolean };
 
@@ -29,7 +32,7 @@ watch(open, async (isOpen) => {
 });
 
 function fullDate(iso: string | null): string {
-    return iso ? new Date(iso).toLocaleString(undefined, { dateStyle: 'long', timeStyle: 'short' }) : '';
+    return iso ? clock.dateTime(iso) : '';
 }
 </script>
 

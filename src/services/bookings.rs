@@ -571,10 +571,14 @@ pub fn valid_timezone(name: &str) -> bool {
     !name.is_empty() && named_zone(name).is_some()
 }
 
+pub fn twelve_hour(locale: &str) -> bool {
+    locale == "en" || locale.starts_with("en-") || locale.starts_with("en_")
+}
+
 pub fn format_clock(instant: Timestamp, timezone: &str, locale: &str) -> String {
     let local = instant.to_zoned_datetime(zone(timezone));
 
-    if locale == "en" || locale.starts_with("en-") || locale.starts_with("en_") {
+    if twelve_hour(locale) {
         let hour = match local.hour() % 12 {
             0 => 12,
             hour => hour,

@@ -2,8 +2,9 @@ use laravel::inertia::{self, Props, props};
 use laravel::prelude::*;
 
 use crate::http::handlers::users::{photo_url, toast};
+use crate::localization;
 use crate::models::User;
-use crate::services::admin_shell;
+use crate::services::{admin_shell, bookings};
 
 pub struct HandleInertiaRequests;
 
@@ -38,6 +39,7 @@ impl inertia::Middleware for HandleInertiaRequests {
             status => request.session().ok().and_then(|session| session.get::<String>("status")),
             toast => request.session().ok().and_then(flash_toast),
             admin => admin(request).await?,
+            twelve_hour => bookings::twelve_hour(&localization::current_locale()),
         })
     }
 

@@ -4,7 +4,7 @@ use app::localization;
 use app::models::{ContentStatus, HasSlugs, HasTranslations, Locale, Page, Record, RecordType, Role, User};
 use app::services::previews::{page_preview_url, record_preview_url};
 use app::services::settings;
-use laravel::model::update;
+use laravel::model::{create, update};
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
@@ -395,4 +395,38 @@ async fn a_shared_draft_link_opens_a_members_only_page_for_guests(app: Applicati
         .await
         .assert_ok()
         .assert_see("This page is not published");
+}
+
+#[laravel::test]
+async fn a_wrong_admin_address_keeps_staff_in_the_admin(app: Application) {
+    let role = Role::preset("owner").await.unwrap();
+    let owner = create!(User::factory().role(&role) {}).await.unwrap();
+    let member = User::factory().create().await.unwrap();
+
+    for path in ["/admin/nowhere", "/admin/pages/999999/edit"] {
+        app.get(path)
+            .acting_as(&owner)
+            .await
+            .assert_not_found()
+            .assert_inertia()
+            .component("Error")
+            .equals("error.status", 404)
+            .equals("admin.user.email", owner.email.as_str());
+    }
+
+    app.get("/administration")
+        .acting_as(&owner)
+        .await
+        .assert_not_found()
+        .assert_see("Page not found")
+        .assert_see_html("<header");
+    app.get("/admin/nowhere")
+        .acting_as(&member)
+        .await
+        .assert_not_found()
+        .assert_see_html("<header");
+    app.get("/admin/nowhere")
+        .await
+        .assert_not_found()
+        .assert_see_html("<header");
 }

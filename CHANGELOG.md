@@ -79,6 +79,11 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - New content types call their second title field “Heading on the page”, and it uses the title when left empty. Existing types keep the name they have.
 - Clearer names: “Open Graph Image” is now “Share image”, an order nobody has paid for says “Not paid yet” instead of “Started”, and the button to add a user says “Add user” when no email provider is set up.
 - The admin search finds Integrations when you type “stripe”, and Availability when you type “timezone”.
+- Times look the same across the admin: “Dec 3, 2026, 11:19 PM” when the site’s main language is English, and 23:19 otherwise.
+- The users list shows “Invited” or “Not invited yet” for people who have not signed in, instead of “Active”.
+- A wrong address in the admin stays in the admin, with a link to the dashboard, instead of showing the site’s “Page not found” page.
+- Web addresses typed without https:// get it added, and a wrong social link shows its error under the field.
+- The tabs on **Redirects** match the ones in Settings, and the customer’s email on an order is the same size as the text around it.
 
 ## v0.2.2 — 2026-12-23
 

@@ -180,7 +180,7 @@ const summaryClean = computed(() => summary.value?.skipped.length === 0);
         </template>
 
         <TabGroup v-model="tab">
-            <Tabs>
+            <Tabs variant="pills" class="mb-4">
                 <Tab name="redirects">Redirects</Tab>
                 <Tab name="not-found">Not found</Tab>
             </Tabs>

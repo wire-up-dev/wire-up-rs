@@ -313,7 +313,7 @@ function destroy(): void {
 
         <template v-if="can_edit">
             <Modal name="webhook-form" :heading="editing ? 'Edit webhook' : 'Add a webhook'" class="w-full md:max-w-lg">
-                <form class="grid gap-6" @submit.prevent="save">
+                <form class="grid gap-6" novalidate @submit.prevent="save">
                     <Input v-model="form.name" label="Name" placeholder="Zapier" :error="form.errors.name" autofocus />
                     <Input
                         v-model="form.url"

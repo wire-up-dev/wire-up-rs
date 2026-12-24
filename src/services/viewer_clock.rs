@@ -4,6 +4,7 @@ use laravel::context;
 use laravel::time::tz::TimeZone;
 use laravel::time::{Timestamp, civil};
 
+use crate::localization;
 use crate::services::bookings;
 use crate::services::redirects::raw_decode;
 
@@ -47,7 +48,7 @@ fn local(at: Timestamp, format: &str) -> String {
 }
 
 pub fn shown(at: Timestamp) -> String {
-    local(at, "%b %d, %Y %H:%M")
+    format!("{}, {}", local(at, "%b %-d, %Y"), shown_time(at))
 }
 
 pub fn shown_utc(at: civil::DateTime) -> String {
@@ -59,7 +60,9 @@ pub fn shown_day(at: Timestamp) -> String {
 }
 
 pub fn shown_time(at: Timestamp) -> String {
-    local(at, "%H:%M")
+    let zone = zone_name().unwrap_or_else(|| "UTC".to_owned());
+
+    bookings::format_clock(at, &zone, &localization::current_locale())
 }
 
 pub fn exported(at: Timestamp) -> String {

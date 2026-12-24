@@ -652,3 +652,33 @@ async fn resending_an_invitation_emails_it_and_stamps_the_date(app: Application)
     assert!(User::find(editor.id).await.unwrap().unwrap().invited_at.is_some());
     assert_eq!(mail.queued::<InvitationEmail>().len(), 1);
 }
+
+#[laravel::test]
+async fn the_list_tells_who_was_invited_and_who_has_signed_in(app: Application) {
+    let owner = user_with("owner", "Olive").await;
+    let mut invited = user_with("editor", "Ines").await;
+    update!(invited {
+        invited_at: laravel::now()
+    })
+    .await
+    .unwrap();
+    let mut seen = user_with("editor", "Sam").await;
+    update!(seen {
+        last_seen_at: Some(laravel::now().datetime())
+    })
+    .await
+    .unwrap();
+    user_with("editor", "Una").await;
+
+    app.get("/admin/users")
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .satisfies::<Vec<serde_json::Value>>("users.data", |rows| {
+            let state = |name: &str| {
+                let row = rows.iter().find(|row| row["name"] == name).unwrap();
+                (row["invited"] == true, row["signed_in"] == true)
+            };
+            state("Ines") == (true, false) && state("Sam") == (false, true) && state("Una") == (false, false)
+        });
+}

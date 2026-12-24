@@ -157,6 +157,8 @@ pub async fn index(auth: Auth<User>, session: Session, Query(filters): Query<Use
             "photo_url": photo_url(user).await?,
             "role": roles.iter().find(|role| Some(role.id) == user.role_id).map(|role| role.name.clone()),
             "active": user.active,
+            "signed_in": user.last_seen_at.is_some(),
+            "invited": user.invited_at.is_some(),
             "last_seen": user.last_seen_at.map_or_else(|| never.clone(), viewer_clock::shown_utc),
             "can_manage": manageable,
             "can_impersonate": manageable && impersonation::can_start(&viewer, user, &session).await?,

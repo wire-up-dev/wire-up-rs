@@ -21,6 +21,7 @@ import type { IconName } from './icons';
 import Label from './Label.vue';
 import Menu from './Menu.vue';
 import MenuItem from './MenuItem.vue';
+import { withScheme } from '@/lib/url';
 
 const props = withDefaults(
     defineProps<{
@@ -318,6 +319,7 @@ const popoverCard = 'grid gap-3';
                             <input
                                 v-model="linkUrl"
                                 type="url"
+                                @change="linkUrl = ($event.target as HTMLInputElement).value = withScheme(linkUrl)"
                                 :placeholder="'https://'"
                                 class="h-8 w-full rounded-md border border-zinc-200 bg-white px-2 text-base sm:text-sm text-zinc-800 placeholder:text-zinc-500 dark:placeholder:text-white/68 dark:border-white/10 dark:bg-white/10 dark:text-white"
                             />

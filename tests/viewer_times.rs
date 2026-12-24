@@ -1,4 +1,6 @@
+use app::localization;
 use app::models::{Category, Order, Redirect, Submission, User};
+use app::services::viewer_clock;
 use laravel::model::{create, update};
 use laravel::testing::prelude::*;
 use laravel::time::{Timestamp, civil};
@@ -53,12 +55,12 @@ async fn admin_times_follow_the_viewers_time_zone(app: Application) {
     ] {
         assert_eq!(
             shown(&app, &owner, &url, prop, Some("America/New_York")).await,
-            "Dec 23, 2026 22:43",
+            "Dec 23, 2026, 10:43 PM",
             "{url}"
         );
         assert_eq!(
             shown(&app, &owner, &url, prop, None).await,
-            "Dec 24, 2026 03:43",
+            "Dec 24, 2026, 3:43 AM",
             "{url}"
         );
     }
@@ -71,7 +73,7 @@ async fn admin_times_follow_the_viewers_time_zone(app: Application) {
             Some("Nowhere/Land")
         )
         .await,
-        "Dec 24, 2026 03:43"
+        "Dec 24, 2026, 3:43 AM"
     );
 }
 
@@ -106,6 +108,20 @@ async fn a_last_visit_is_read_as_utc(app: Application) {
             Some("America/New_York")
         )
         .await,
-        "Dec 22, 2026 23:10"
+        "Dec 22, 2026, 11:10 PM"
     );
+}
+
+#[laravel::test]
+async fn the_clock_follows_the_main_language(_: Application) {
+    let late = LATE_IN_NEW_YORK.parse::<Timestamp>().unwrap();
+
+    for (locale, expected) in [
+        ("en", "Dec 24, 2026, 3:43 AM"),
+        ("en-CA", "Dec 24, 2026, 3:43 AM"),
+        ("fr", "Dec 24, 2026, 03:43"),
+    ] {
+        localization::set_current_locale(locale);
+        assert_eq!(viewer_clock::shown(late), expected, "{locale}");
+    }
 }

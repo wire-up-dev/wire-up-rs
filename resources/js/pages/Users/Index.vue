@@ -43,6 +43,8 @@ interface UserRow {
     photo_url: string | null;
     role: string | null;
     active: boolean;
+    signed_in: boolean;
+    invited: boolean;
     last_seen: string;
     can_manage: boolean;
     can_impersonate: boolean;
@@ -56,6 +58,17 @@ const props = defineProps<{
     mail_configured: boolean;
     can_create: boolean;
 }>();
+
+function accountStatus(row: { active: boolean; signed_in: boolean; invited: boolean }) {
+    if (!row.active) {
+        return { label: 'Disabled', color: 'zinc' };
+    }
+    if (row.signed_in) {
+        return { label: 'Active', color: 'green' };
+    }
+
+    return row.invited ? { label: 'Invited', color: 'sky' } : { label: 'Not invited yet', color: 'amber' };
+}
 
 const filtered = computed(() => props.filters.q !== '' || props.filters.status !== '');
 
@@ -191,8 +204,8 @@ function impersonate(user: UserRow): void {
                                     >
                                     <Text class="truncate">{{ row.email }}</Text>
                                     <RowDetails>
-                                        <StatusBadge :color="row.active ? 'green' : 'zinc'">{{
-                                            row.active ? 'Active' : 'Disabled'
+                                        <StatusBadge :color="accountStatus(row).color">{{
+                                            accountStatus(row).label
                                         }}</StatusBadge>
                                         <span>{{ row.role }}</span>
                                         <span>{{ row.last_seen }}</span>
@@ -202,9 +215,7 @@ function impersonate(user: UserRow): void {
                         </TableCell>
                         <TableCell class="whitespace-nowrap max-md:hidden">{{ row.role }}</TableCell>
                         <TableCell class="max-md:hidden">
-                            <StatusBadge :color="row.active ? 'green' : 'zinc'">{{
-                                row.active ? 'Active' : 'Disabled'
-                            }}</StatusBadge>
+                            <StatusBadge :color="accountStatus(row).color">{{ accountStatus(row).label }}</StatusBadge>
                         </TableCell>
                         <TableCell class="whitespace-nowrap max-md:hidden">{{ row.last_seen }}</TableCell>
                         <TableCell align="end">

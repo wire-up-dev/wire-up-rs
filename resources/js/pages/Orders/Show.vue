@@ -179,7 +179,9 @@ onMounted(() => {
                     <div class="grid gap-1">
                         <Heading>Customer</Heading>
                         <Text>{{ order.name ?? 'Guest' }}</Text>
-                        <Link v-if="order.email" :href="`mailto:${order.email}`" external>{{ order.email }}</Link>
+                        <Link v-if="order.email" class="text-sm break-words" :href="`mailto:${order.email}`" external>{{
+                            order.email
+                        }}</Link>
                         <Text v-if="order.member" size="sm" variant="subtle">Signed in as a member</Text>
                     </div>
 
@@ -193,7 +195,7 @@ onMounted(() => {
                         <Heading>Booking</Heading>
                         <Text>{{ order.booking.service }}</Text>
                         <Text>{{ order.booking.when }}</Text>
-                        <Link v-if="order.booking.url" :href="order.booking.url">View booking</Link>
+                        <Link v-if="order.booking.url" class="text-sm" :href="order.booking.url">View booking</Link>
                     </div>
 
                     <Button

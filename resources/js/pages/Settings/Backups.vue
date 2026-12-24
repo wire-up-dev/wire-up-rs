@@ -6,6 +6,7 @@ import EmptyState from '@/components/admin/EmptyState.vue';
 import SettingsTabs from '@/components/admin/SettingsTabs.vue';
 import StatusBadge from '@/components/admin/StatusBadge.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
+import { useClock } from '@/lib/clock';
 import { warnWhenDirty } from '@/lib/dirty';
 import { readableSize } from '@/lib/media';
 import { modal } from '@/lib/modals';
@@ -102,7 +103,7 @@ const kinds: Record<BackupRow['kind'], { label: string; color: string }> = {
     update: { label: 'Before update', color: 'zinc' },
 };
 
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+const clock = useClock();
 
 warnWhenDirty(() => (form.isDirty && !form.processing) || (offsiteForm.isDirty && !offsiteForm.processing));
 
@@ -451,9 +452,7 @@ function destroy(): void {
                             class="divide-y divide-zinc-800/10 dark:divide-white/10"
                         >
                             <TableRow v-for="row in rows" :key="row.file" :data-backup-row="row.file">
-                                <TableCell class="whitespace-nowrap">{{
-                                    dateFormat.format(new Date(row.created_at))
-                                }}</TableCell>
+                                <TableCell class="whitespace-nowrap">{{ clock.dateTime(row.created_at) }}</TableCell>
                                 <TableCell>
                                     <StatusBadge :color="kinds[row.kind].color">{{
                                         kinds[row.kind].label

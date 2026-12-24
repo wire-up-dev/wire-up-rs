@@ -41,9 +41,9 @@ function update(): void {
 
         <SettingsTabs />
 
-        <form class="grid items-start gap-10 md:grid-cols-5" @submit.prevent="update">
+        <form class="grid items-start gap-10 md:grid-cols-5" novalidate @submit.prevent="update">
             <div class="space-y-10 md:col-span-3">
-                <div class="grid gap-6 sm:grid-cols-2">
+                <div class="grid items-start gap-6 sm:grid-cols-2">
                     <Input
                         v-for="platform in platforms"
                         :key="platform.key"

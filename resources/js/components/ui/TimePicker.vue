@@ -18,6 +18,9 @@ import Field from './Field.vue';
 import FieldError from './FieldError.vue';
 import Icon from './Icon.vue';
 import Label from './Label.vue';
+import { useClock } from '@/lib/clock';
+
+const clock = useClock();
 
 defineOptions({ inheritAttrs: false });
 
@@ -32,7 +35,6 @@ const props = withDefaults(
         min?: string;
         max?: string;
         start?: string;
-        locale?: string;
         size?: 'base' | 'sm';
         clearable?: boolean;
         disabled?: boolean;
@@ -51,8 +53,6 @@ const list = useTemplateRef<InstanceType<typeof ListboxContent>>('list');
 
 const listbox = useTemplateRef<{ highlightItem: (value: string) => void }>('listbox');
 
-const locale = computed(() => props.locale ?? navigator.language);
-
 function minutes(value: string): number {
     const [hours, mins] = value.split(':').map(Number);
 
@@ -62,9 +62,7 @@ function minutes(value: string): number {
 function format(value: string): string {
     const [hours, mins] = value.split(':').map(Number);
 
-    return new Intl.DateTimeFormat(locale.value, { hour: 'numeric', minute: 'numeric' }).format(
-        new Date(2024, 0, 1, hours, mins),
-    );
+    return clock.time(new Date(2024, 0, 1, hours, mins));
 }
 
 const selected = computed(() => (model.value ? model.value.slice(0, 5) : null));

@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue';
 import { cn } from '@/lib/cn';
 import { useField } from '@/lib/field';
+import { withScheme } from '@/lib/url';
 import Description from './Description.vue';
 import Field from './Field.vue';
 import FieldError from './FieldError.vue';
@@ -45,6 +46,15 @@ const effectiveType = computed(() => (props.viewable && revealed.value ? 'text' 
 
 function open() {
     window.open(String(model.value ?? '').trim(), '_blank', 'noopener');
+}
+
+function completeAddress(event: Event) {
+    const input = event.target as HTMLInputElement;
+
+    if (props.type === 'url' && withScheme(input.value) !== input.value) {
+        input.value = withScheme(input.value);
+        model.value = input.value;
+    }
 }
 
 const hasTrailing = computed(() => props.openable || props.viewable || props.clearable || props.copyable);
@@ -96,6 +106,7 @@ const sizes = {
                 :id="id"
                 v-model="model"
                 :type="effectiveType"
+                @change="completeAddress"
                 :placeholder="placeholder ?? (openable ? 'https://example.com' : undefined)"
                 :disabled="disabled"
                 :readonly="readonly"
@@ -183,6 +194,7 @@ const sizes = {
             :id="id"
             v-model="model"
             :type="effectiveType"
+            @change="completeAddress"
             :placeholder="placeholder ?? (openable ? 'https://example.com' : undefined)"
             :disabled="disabled"
             :readonly="readonly"
