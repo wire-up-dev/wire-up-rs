@@ -31,7 +31,7 @@ See [CHANGELOG.md](CHANGELOG.md) for the latest release and what each one change
 - **Design settings:** colour presets and tokens, light and dark schemes with their own logos, fonts, layout options, page transitions and site-wide custom CSS. The Google fonts a site uses are copied to its own server (`wireup:fonts:fetch`; turn it off with `WIREUP_LOCAL_FONTS=false`).
 - **Multi-language:** publishing per language and owner-editable interface translations.
 - **Users, roles and members:** per-action abilities, two-factor authentication, passkeys, member accounts and members-only content.
-- **SEO and AI discoverability:** meta tags, JSON-LD, `sitemap.xml`, `robots.txt`, `llms.txt`, `llms-full.txt`, and Markdown versions of pages for agents that send `Accept: text/markdown`.
+- **SEO and AI discoverability:** meta tags, JSON-LD, `sitemap.xml`, `robots.txt`, `llms.txt`, `llms-full.txt`, RSS feeds, and Markdown versions of pages for agents that send `Accept: text/markdown`.
 - **Self-updating:** each update checks the release signature, dumps the database first and puts the old version back if anything fails.
 - **Backups:** daily or weekly backups of the database and media, optionally copied to S3-compatible storage.
 

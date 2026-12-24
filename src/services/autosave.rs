@@ -37,7 +37,7 @@ pub async fn keep<C: ManagedContent>(
             }
             saved
         }
-        None => content_drafts::live_content(&live, &content.published_locales()),
+        None => content_drafts::live_content(&live, content),
     };
     let changed = version != content_editor::version(content).await?;
 

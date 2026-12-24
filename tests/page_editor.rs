@@ -589,7 +589,7 @@ async fn scheduling_and_hiding_a_page_logs_each_status_change(app: Application) 
         .await
         .assert_inertia()
         .equals("form.status", "scheduled")
-        .equals("form.published_at", "2099-01-01");
+        .equals("form.published_at", "2099-01-01T00:00:00Z");
 
     save(json!({ "status": "private" })).await;
     app.get(format!("/admin/pages/{}/edit", page.id))

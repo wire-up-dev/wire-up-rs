@@ -1,6 +1,6 @@
 use serde_json::{Map, Value, json};
 
-use crate::models::{HasTranslations, Record, RecordType, is_numeric, is_translatable};
+use crate::models::{HasPublishing, HasTranslations, Record, RecordType, is_numeric, is_translatable};
 use crate::services::media_urls;
 use crate::services::record_view::parse_date;
 use crate::services::seo::atom;
@@ -117,6 +117,9 @@ impl RecordSchema<'_> {
                 if let Some(published) = record.published_at {
                     node.insert("datePosted".into(), atom(published).into());
                 }
+                if let Some(closes) = record.unpublish_at() {
+                    node.insert("validThrough".into(), atom(closes).into());
+                }
                 if let Some(employment) = text("employment_type") {
                     node.insert("employmentType".into(), employment.into());
                 }
@@ -142,7 +145,7 @@ impl RecordSchema<'_> {
         Ok(vec![Value::Object(node)])
     }
 
-    async fn images(&self, record: &Record) -> laravel::Result<Vec<String>> {
+    pub async fn images(&self, record: &Record) -> laravel::Result<Vec<String>> {
         let mut items = record.field_media("photo", false).await?;
         items.extend(record.field_media("gallery", false).await?);
 

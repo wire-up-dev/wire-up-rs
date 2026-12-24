@@ -10,9 +10,9 @@ use serde_json::{Value, json};
 use crate::http::handlers::users::{authorize, toast};
 use crate::localization;
 use crate::models::{FieldPlacement, FieldType, RecordType, User};
-use crate::services::deleted_records;
 use crate::services::record_type_presets::{self as presets, label_in};
 use crate::services::record_types::{self, Attributes, RESERVED_FIELD_KEYS, RESERVED_PREFIXES};
+use crate::services::{deleted_records, feeds};
 
 #[laravel::input]
 #[validate(anyone)]
@@ -100,6 +100,8 @@ async fn editor_type(record_type: &RecordType, locale: &str) -> laravel::Result<
         "bookable": record_type.bookable,
         "admin_only": record_type.admin_only,
         "fields": fields,
+        "feed_url": feeds::path(record_type)
+            .map(|path| format!("{}{path}", laravel::config().app.url.trim_end_matches('/'))),
         "record_count": record_types::record_count(record_type).await?,
         "linked_from": record_types::linked_from_other_types(record_type).await?,
     }))

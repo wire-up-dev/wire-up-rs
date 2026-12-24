@@ -485,7 +485,7 @@ async fn check(
     )
     .await?;
     let layout = content_editor::layout(record, form.layout.as_ref(), developer).await?;
-    let metadata = content_editor::metadata(record, form, layout);
+    let metadata = content_editor::metadata(record, form, &checked, layout);
 
     Ok((
         DraftInput {

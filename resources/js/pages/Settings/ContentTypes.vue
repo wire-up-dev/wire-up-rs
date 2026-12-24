@@ -65,6 +65,7 @@ interface TypeDraft {
     admin_only: boolean;
     fields: FieldDraft[];
     record_count: number;
+    feed_url: string | null;
     linked_from: string[];
     open: boolean;
 }
@@ -148,6 +149,7 @@ function blankType(): StoredType {
         admin_only: false,
         fields: [],
         record_count: 0,
+        feed_url: null,
         linked_from: [],
     };
 }
@@ -319,7 +321,15 @@ function revealErrors(failed: Record<string, string>): void {
 function update(): void {
     form.transform((data) => ({
         types: data.types.map(
-            ({ _key: _unusedKey, open: _open, record_count: _count, linked_from: _linked, fields, ...type }) => ({
+            ({
+                _key: _unusedKey,
+                open: _open,
+                record_count: _count,
+                feed_url: _feed,
+                linked_from: _linked,
+                fields,
+                ...type
+            }) => ({
                 ...type,
                 fields: fields.map(({ _key: _fieldKey, open: _fieldOpen, ...field }) => field),
             }),
@@ -443,6 +453,13 @@ const recordsInUse = (count: number): string =>
                                             label="URL prefix"
                                             placeholder="e.g. /products/my-item"
                                             :error="typeError(type, 'slug_prefix')"
+                                        />
+                                        <Input
+                                            v-if="type.feed_url && type.has_detail_page && !type.admin_only"
+                                            :model-value="type.feed_url"
+                                            label="RSS feed"
+                                            readonly
+                                            copyable
                                         />
                                     </div>
 

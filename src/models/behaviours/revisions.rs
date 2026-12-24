@@ -7,7 +7,9 @@ use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
 use crate::models::Revision;
-use crate::models::behaviours::{HasBlocks, HasCategories, HasMedia, HasSlugs, HasTranslations, userstamps};
+use crate::models::behaviours::{
+    HasBlocks, HasCategories, HasMedia, HasSlugs, HasTranslations, UNPUBLISH_AT, userstamps,
+};
 
 pub const REVISIONS_KEPT: u64 = 50;
 pub const DRAFT_SOURCE: &str = "draft";
@@ -198,6 +200,7 @@ pub trait HasRevisions: HasTranslations + HasSlugs + HasBlocks + HasMedia + HasC
             categories.sort_unstable();
             let mut metadata = self.metadata().and_then(Value::as_object).cloned().unwrap_or_default();
             metadata.remove("published_locales");
+            metadata.remove(UNPUBLISH_AT);
 
             let mut snapshot = Map::new();
             snapshot.insert("title".into(), json!(self.translations_for("title").await?));

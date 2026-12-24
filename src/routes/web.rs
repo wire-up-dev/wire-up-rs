@@ -17,6 +17,9 @@ pub fn routes(route: &mut Router) {
     route
         .get("/sitemap.xml", site::sitemap)
         .middleware(Throttle::per_minute(30));
+    route
+        .get("/{record_type}/feed.xml", site::feed)
+        .middleware(Throttle::per_minute(30));
     route.get("/llms.txt", site::llms).middleware(Throttle::per_minute(30));
     route
         .get("/llms-full.txt", site::llms_full)

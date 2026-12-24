@@ -14,6 +14,8 @@
 {% if seo.og_image %}<meta name="twitter:image" content="{{ seo.og_image }}">{% endif %}
 {% for alternate in seo.alternates %}<link rel="alternate" hreflang="{{ alternate.code }}" href="{{ alternate.href }}">
 {% endfor %}
+{% if seo.feed %}<link rel="alternate" type="application/rss+xml" title="{{ seo.feed.title }}" href="{{ seo.feed.href }}">
+{% endif %}
 {% if seo.theme_color and seo.dark_theme_color %}<meta name="theme-color" media="(prefers-color-scheme: light)" content="{{ seo.theme_color }}">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="{{ seo.dark_theme_color }}">
 {% elif seo.theme_color %}<meta name="theme-color" content="{{ seo.theme_color }}">

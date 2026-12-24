@@ -11,6 +11,7 @@ use crate::http::handlers::content_list::titles;
 use crate::http::handlers::users::{authorize, toast};
 use crate::localization::{self, t};
 use crate::models::behaviours::HasPublishing;
+use crate::models::behaviours::UNPUBLISH_AT;
 use crate::models::{Locale, Page, User};
 use crate::services::activity_log::{ActivityEvent, entry};
 use crate::services::site_settings::{CURRENCIES, SiteSettings, currency_for};
@@ -44,7 +45,10 @@ async fn is_email(value: &str) -> bool {
 
 async fn homepage_options(configured: Option<i64>) -> laravel::Result<Vec<Value>> {
     let ids: Vec<i64> = Page::query()
-        .filter(Page::published() | Page::id.eq(configured.unwrap_or_default()))
+        .filter(
+            (Page::published() & Page::metadata.path(UNPUBLISH_AT).is_null())
+                | Page::id.eq(configured.unwrap_or_default()),
+        )
         .get()
         .await?
         .into_iter()
@@ -176,6 +180,11 @@ pub async fn update(auth: Auth<User>, form: ValidRequest<GeneralSettings>) -> la
 
     if home_page.is_none() {
         errors.add("home_page_id", t("Select a homepage.").await);
+    } else if home_page.is_some_and(|page| page.unpublish_at().is_some()) {
+        errors.add(
+            "home_page_id",
+            t("This page has a take-down date. Remove it first.").await,
+        );
     }
 
     if !contact_email.is_empty() && (contact_email.len() > 255 || !is_email(&contact_email).await) {

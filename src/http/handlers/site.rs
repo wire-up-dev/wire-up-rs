@@ -1,8 +1,10 @@
 use std::collections::BTreeMap;
 
 use laravel::auth::Auth;
+use laravel::axum::http::StatusCode;
 use laravel::prelude::*;
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 
 use crate::blocks::{self, BlockOwner, PageContent, SiteRequest};
 use crate::localization;
@@ -11,6 +13,7 @@ use crate::models::{HasPublishing, HasSlugs, HasTranslations, Page, Record, Reco
 use crate::services::breadcrumbs::{self, Crumbable};
 use crate::services::content_markdown::{self, Subject};
 use crate::services::editor_media;
+use crate::services::feeds;
 use crate::services::impersonation;
 use crate::services::page_cache;
 use crate::services::previews::{self, PageDraft, RecordDraft};
@@ -458,10 +461,9 @@ async fn record_index(record_type: RecordType, auth: Auth<User>, request: Reques
     let current = current_request(&auth, &request).await?;
     let site = site_view::build(normalize_layout(&Value::Null), &BTreeMap::new(), &current).await?;
     let title = record_type.display_name().await?;
-    let head = Seo::new(&origin)
-        .await?
-        .head(None, &canonical(&current, &origin), &title, "", &[])
-        .await?;
+    let seo = Seo::new(&origin).await?;
+    let mut head = seo.head(None, &canonical(&current, &origin), &title, "", &[]).await?;
+    head.feed = seo.feed(&record_type).await?;
     let records = Record::query()
         .filter(Record::record_type_id.eq(record_type.id) & Record::published_in_locale(None).await?)
         .order_by(Record::published_at.desc())
@@ -676,6 +678,33 @@ pub async fn sitemap(request: Request) -> laravel::Result<Response> {
         .await?;
 
     Ok(text_response(body, "application/xml; charset=UTF-8"))
+}
+
+pub async fn feed(Params(prefix): Params<String>, request: Request) -> laravel::Result<Response> {
+    let record_type = RecordType::query()
+        .filter(RecordType::slug_prefix.eq(&prefix))
+        .first()
+        .await?
+        .ok_or_else(|| laravel::abort(404))?;
+    let seo = Seo::new(&request.origin()).await?;
+    if seo.feed(&record_type).await?.is_none() {
+        return Err(laravel::abort(404));
+    }
+    let key = format!("feed:{}:{}", record_type.id, localization::current_locale());
+    let body = page_cache::remember_for_content(&key, async || {
+        Ok(feeds::render(&seo, &record_type).await?.unwrap_or_default())
+    })
+    .await?;
+    let etag = hex::encode(Sha256::digest(&body));
+
+    if request
+        .header("if-none-match")
+        .is_some_and(|known| known.contains(&etag))
+    {
+        return Ok(StatusCode::NOT_MODIFIED.into_response());
+    }
+
+    Ok(text_response(body, "application/rss+xml; charset=UTF-8").with_header("etag", format!("\"{etag}\"")))
 }
 
 pub async fn llms(request: Request) -> laravel::Result<Response> {

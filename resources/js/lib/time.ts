@@ -23,3 +23,20 @@ export function relativeTime(iso: string): string {
 export function longDate(iso: string): string {
     return new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
 }
+
+export function localDay(iso: string | null): string | null {
+    if (!iso) {
+        return null;
+    }
+
+    const date = new Date(iso);
+    const pad = (value: number) => String(value).padStart(2, '0');
+
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+export function instantOf(day: string): string {
+    const [year, month, date] = day.split('-').map(Number);
+
+    return new Date(year, month - 1, date).toISOString();
+}

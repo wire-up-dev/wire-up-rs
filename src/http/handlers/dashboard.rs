@@ -42,6 +42,7 @@ fn day_start(day: civil::Date, zone: &TimeZone) -> Timestamp {
 fn live<C: HasPublishing>() -> Condition {
     C::status_column().eq(ContentStatus::Published)
         & (C::published_at_column().is_null() | C::published_at_column().le(laravel::now().timestamp()))
+        & C::not_ended()
 }
 
 pub async fn health() -> laravel::Result<Value> {

@@ -1,6 +1,7 @@
 use laravel::axum::body::{Body, to_bytes};
 use laravel::cache;
 use laravel::context;
+use laravel::db::Builder;
 use laravel::http::Method;
 use laravel::prelude::*;
 use laravel::time::{Timestamp, ToSpan};
@@ -9,6 +10,7 @@ use sha2::{Digest, Sha256};
 
 use crate::http::handlers::site::{parse_query, prefers_markdown};
 use crate::localization;
+use crate::models::behaviours::{HasPublishing, UNPUBLISH_AT, unpublish_text};
 use crate::models::{ContentStatus, Page, Record};
 use crate::services::site_forms;
 use crate::services::site_settings::SiteSettings;
@@ -68,7 +70,7 @@ where
     }
 
     let body = build().await?;
-    cache::put(&key, &body, TTL.seconds()).await.ok();
+    cache::put(&key, &body, ttl().await?.seconds()).await.ok();
 
     Ok(body)
 }
@@ -213,6 +215,17 @@ fn build() -> String {
     format!("{}|{modified}", env!("CARGO_PKG_VERSION"))
 }
 
+async fn next_end<C: HasPublishing>(query: Builder<C>, now: Timestamp) -> laravel::Result<Option<Timestamp>> {
+    let end = || C::metadata_column().path(UNPUBLISH_AT);
+    let next = query
+        .filter(C::status_column().eq(ContentStatus::Published) & end().gt(unpublish_text(now)))
+        .order_by(end())
+        .first()
+        .await?;
+
+    Ok(next.and_then(|content| content.unpublish_at()))
+}
+
 async fn ttl() -> laravel::Result<i64> {
     let now = laravel::now().timestamp();
     let next_page = Page::query()
@@ -228,10 +241,22 @@ async fn ttl() -> laravel::Result<i64> {
         .await?
         .and_then(|record| record.published_at);
 
-    Ok(match next_page.into_iter().chain(next_record).min() {
-        Some(next) => seconds_until(now, next).clamp(1, TTL),
-        None => TTL,
-    })
+    let next_ends = [
+        next_end(Page::query(), now).await?,
+        next_end(Record::query(), now).await?,
+    ];
+
+    Ok(
+        match next_page
+            .into_iter()
+            .chain(next_record)
+            .chain(next_ends.into_iter().flatten())
+            .min()
+        {
+            Some(next) => seconds_until(now, next).clamp(1, TTL),
+            None => TTL,
+        },
+    )
 }
 
 fn seconds_until(now: Timestamp, next: Timestamp) -> i64 {

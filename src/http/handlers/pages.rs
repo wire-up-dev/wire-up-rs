@@ -285,6 +285,15 @@ async fn check(page: &Page, form: &ContentForm, editor: &User, saving: Saving) -
     } else {
         editor_media::check_media(&mut errors, form.media.as_ref(), &roles).await
     };
+    if saving != Saving::Autosave
+        && form.unpublish_at.as_deref().is_some_and(|at| !at.is_empty())
+        && SiteSettings::current().await?.home_page_id().await? == Some(page.id)
+    {
+        errors.add(
+            "unpublish_at",
+            localization::t("The homepage can’t have a take-down date.").await,
+        );
+    }
     let checked = content_editor::check_with(
         page,
         form,
@@ -300,7 +309,7 @@ async fn check(page: &Page, form: &ContentForm, editor: &User, saving: Saving) -
     )
     .await?;
     let layout = content_editor::layout(page, form.layout.as_ref(), developer).await?;
-    let metadata = content_editor::metadata(page, form, layout);
+    let metadata = content_editor::metadata(page, form, &checked, layout);
 
     Ok(DraftInput {
         checked,

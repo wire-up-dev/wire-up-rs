@@ -1,6 +1,7 @@
 use laravel::db::Condition;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use crate::localization;
 use crate::models::ContentStatus;
@@ -14,6 +15,31 @@ pub enum PublishingStatus {
     Published,
     Scheduled,
     Private,
+    Ended,
+}
+
+pub const UNPUBLISH_AT: &str = "unpublish_at";
+
+pub fn unpublish_text(at: Timestamp) -> String {
+    at.strftime("%Y-%m-%dT%H:%M:%SZ").to_string()
+}
+
+pub fn with_unpublish_at(metadata: Option<&Value>, at: Option<Timestamp>) -> Option<Value> {
+    let mut metadata = metadata.cloned()?;
+    if let Some(metadata) = metadata.as_object_mut() {
+        match at {
+            Some(at) => metadata.insert(UNPUBLISH_AT.to_owned(), unpublish_text(at).into()),
+            None => metadata.remove(UNPUBLISH_AT),
+        };
+    }
+
+    Some(metadata)
+}
+
+impl PublishingStatus {
+    pub fn is_public(self) -> bool {
+        !matches!(self, Self::Draft | Self::Private)
+    }
 }
 
 pub trait HasPublishing: Content {
@@ -30,8 +56,17 @@ pub trait HasPublishing: Content {
             .unwrap_or_default()
     }
 
+    fn unpublish_at(&self) -> Option<Timestamp> {
+        self.metadata()?.get(UNPUBLISH_AT)?.as_str()?.parse().ok()
+    }
+
+    fn has_ended(&self) -> bool {
+        self.unpublish_at().is_some_and(|at| at <= laravel::now().timestamp())
+    }
+
     fn computed_status(&self) -> PublishingStatus {
         match (self.status(), self.published_at()) {
+            (ContentStatus::Published, _) if self.has_ended() => PublishingStatus::Ended,
             (ContentStatus::Published, Some(published_at)) if published_at > laravel::now().timestamp() => {
                 PublishingStatus::Scheduled
             }
@@ -65,7 +100,7 @@ pub trait HasPublishing: Content {
         let now = laravel::now().timestamp();
 
         match requested {
-            PublishingStatus::Published => {
+            PublishingStatus::Published | PublishingStatus::Ended => {
                 let keeps = self
                     .published_at()
                     .filter(|current| self.status() == ContentStatus::Published && *current <= now);
@@ -78,10 +113,23 @@ pub trait HasPublishing: Content {
         }
     }
 
+    fn ended() -> Condition {
+        Self::metadata_column()
+            .path(UNPUBLISH_AT)
+            .le(unpublish_text(laravel::now().timestamp()))
+    }
+
+    fn not_ended() -> Condition {
+        let ends = || Self::metadata_column().path(UNPUBLISH_AT);
+
+        ends().is_null() | ends().gt(unpublish_text(laravel::now().timestamp()))
+    }
+
     fn published() -> Condition {
         Self::status_column().eq(ContentStatus::Published)
             & Self::published_at_column().is_not_null()
             & Self::published_at_column().is_past()
+            & Self::not_ended()
     }
 
     fn published_in_locale(locale: Option<&str>) -> impl Future<Output = laravel::Result<Condition>> + Send {

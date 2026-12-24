@@ -126,6 +126,7 @@ pub async fn statuses() -> Vec<Value> {
 
 pub async fn list_statuses() -> Vec<Value> {
     let mut statuses = statuses().await;
+    statuses.push(status_json(PublishingStatus::Ended).await);
     statuses.push(json!({
         "value": "changes",
         "label": localization::t(UNPUBLISHED_CHANGES).await,
@@ -136,9 +137,12 @@ pub async fn list_statuses() -> Vec<Value> {
 
 pub fn status_filter<C: HasPublishing>(status: &str) -> Option<Condition> {
     match status {
-        "scheduled" => Some(C::status_column().eq(ContentStatus::Published) & C::published_at_column().is_future()),
+        "scheduled" => Some(
+            C::status_column().eq(ContentStatus::Published) & C::published_at_column().is_future() & C::not_ended(),
+        ),
         "draft" => Some(C::status_column().eq(ContentStatus::Draft)),
-        "published" => Some(C::status_column().eq(ContentStatus::Published)),
+        "published" => Some(C::status_column().eq(ContentStatus::Published) & C::not_ended()),
+        "ended" => Some(C::status_column().eq(ContentStatus::Published) & C::ended()),
         "changes" => Some(with_draft::<C>()),
         "private" => Some(C::status_column().eq(ContentStatus::Private)),
         _ => None,

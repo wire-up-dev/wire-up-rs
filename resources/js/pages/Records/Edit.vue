@@ -2,6 +2,7 @@
 import { router, useForm } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import AutosaveStatus from '@/components/admin/AutosaveStatus.vue';
+import DayPicker from '@/components/admin/DayPicker.vue';
 import BreadcrumbsMenu from '@/components/admin/BreadcrumbsMenu.vue';
 import ContentChanged from '@/components/admin/ContentChanged.vue';
 import BlockBuilder from '@/components/admin/BlockBuilder.vue';
@@ -27,7 +28,6 @@ import {
     Callout,
     Card,
     Checkbox,
-    DatePicker,
     Description,
     Heading,
     Input,
@@ -67,6 +67,7 @@ interface EditorForm {
     slugs: Translated;
     status: string;
     published_at: string | null;
+    unpublish_at: string | null;
     published_locales: string[];
     noindex: boolean;
     members_only: boolean;
@@ -127,7 +128,15 @@ const stale = ref(false);
 
 const multiLocale = computed(() => props.locales.length > 1);
 const codes = computed(() => props.locales.map((option) => option.code));
-const status = computed(() => props.statuses.find((option) => option.value === form.status));
+const ended = computed(
+    () => form.status === 'published' && form.unpublish_at !== null && Date.parse(form.unpublish_at) <= Date.now(),
+);
+const status = computed(() =>
+    ended.value
+        ? { value: 'ended', label: 'Ended', color: 'zinc' }
+        : props.statuses.find((option) => option.value === form.status),
+);
+const canEnd = computed(() => ['published', 'scheduled'].includes(form.status));
 const pathPrefix = computed(
     () =>
         `${props.app_url}/${locale.value === props.default_locale ? '' : `${locale.value}/`}${props.record_type.slug_prefix}/`,
@@ -565,12 +574,18 @@ function restoreRevision(id: number): void {
                                             >{{ option.label }}</SelectOption
                                         >
                                     </Select>
-                                    <DatePicker
+                                    <DayPicker
                                         v-if="form.status === 'scheduled'"
                                         v-model="form.published_at"
                                         label="Publish on"
-                                        selectable-header
                                         :error="form.errors.published_at"
+                                    />
+                                    <DayPicker
+                                        v-if="canEnd"
+                                        v-model="form.unpublish_at"
+                                        label="Take down on"
+                                        :error="form.errors.unpublish_at"
+                                        clearable
                                     />
                                 </AccordionContent>
                             </AccordionItem>

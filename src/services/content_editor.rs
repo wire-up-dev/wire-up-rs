@@ -8,7 +8,7 @@ use sha2::{Digest, Sha256};
 use crate::localization;
 use crate::models::behaviours::{
     BlockInput, Content, HasCategories, HasPublishing, HasRevisions, HasSlugs, PageLayout, PublishingStatus,
-    RESERVED_PAGE_SLUGS, TranslatedTexts, normalize_layout, truthy,
+    RESERVED_PAGE_SLUGS, TranslatedTexts, UNPUBLISH_AT, normalize_layout, truthy, unpublish_text,
 };
 use crate::models::{Category, Slug};
 use crate::services::admin_shell::Access;
@@ -36,6 +36,8 @@ pub struct ContentForm {
     pub status: Option<String>,
     #[serde(default)]
     pub published_at: Option<String>,
+    #[serde(default)]
+    pub unpublish_at: Option<String>,
     #[serde(default)]
     pub published_locales: Vec<String>,
     #[serde(default)]
@@ -65,6 +67,7 @@ pub struct CheckedContent {
     pub slugs: BTreeMap<String, String>,
     pub status: PublishingStatus,
     pub published_at: Option<Timestamp>,
+    pub unpublish_at: Option<Timestamp>,
     pub categories: Vec<i64>,
     pub new_categories: Vec<String>,
     pub locale: String,
@@ -123,7 +126,7 @@ pub async fn version<C: HasRevisions>(content: &C) -> laravel::Result<String> {
 pub fn status_value(status: PublishingStatus) -> &'static str {
     match status {
         PublishingStatus::Draft => "draft",
-        PublishingStatus::Published => "published",
+        PublishingStatus::Published | PublishingStatus::Ended => "published",
         PublishingStatus::Private => "private",
         PublishingStatus::Scheduled => "scheduled",
     }
@@ -145,10 +148,6 @@ pub fn schedule_date(text: &str) -> Option<Timestamp> {
             .ok()
             .and_then(|datetime| tz::Offset::UTC.to_timestamp(datetime).ok())
     })
-}
-
-fn schedule_day(at: Timestamp) -> String {
-    tz::Offset::UTC.to_datetime(at).date().to_string()
 }
 
 fn filled(values: &BTreeMap<String, Option<String>>, locale: &str) -> String {
@@ -275,6 +274,37 @@ async fn check_layout(errors: &mut InvalidInput, layout: Option<&Value>, develop
     }
 }
 
+async fn check_unpublish_at<C: HasPublishing>(
+    errors: &mut InvalidInput,
+    content: &C,
+    form: &ContentForm,
+    status: Option<PublishingStatus>,
+    published_at: Option<Timestamp>,
+) -> Option<Timestamp> {
+    if matches!(status, Some(PublishingStatus::Draft | PublishingStatus::Private)) {
+        return None;
+    }
+
+    let text = form.unpublish_at.as_deref().filter(|text| !text.is_empty())?;
+    let parsed = schedule_date(text);
+    let message = match parsed {
+        None => Some("Choose a valid date."),
+        Some(at) if Some(at) == content.unpublish_at() => None,
+        Some(at) if at <= laravel::now().timestamp() => Some("The take-down date must be in the future."),
+        Some(_) => None,
+    }
+    .or_else(|| {
+        (status == Some(PublishingStatus::Scheduled) && parsed <= published_at)
+            .then_some("The take-down date must be after the publish date.")
+    });
+
+    if let Some(message) = message {
+        errors.add("unpublish_at", localization::t(message).await);
+    }
+
+    parsed
+}
+
 pub async fn check_with<C: HasSlugs + HasPublishing>(
     content: &C,
     form: &ContentForm,
@@ -321,6 +351,8 @@ pub async fn check_with<C: HasSlugs + HasPublishing>(
             Some(_) => &mut errors,
         };
     }
+
+    let unpublish_at = check_unpublish_at(&mut errors, content, form, status, published_at).await;
 
     let mut texts = TranslatedTexts::new();
     let mut slugs = BTreeMap::new();
@@ -409,6 +441,7 @@ pub async fn check_with<C: HasSlugs + HasPublishing>(
         slugs,
         status: status.unwrap_or(PublishingStatus::Draft),
         published_at,
+        unpublish_at,
         categories,
         new_categories,
         locale,
@@ -475,7 +508,7 @@ pub async fn layout<C: Content>(content: &C, input: Option<&Value>, developer: b
     Ok(layout)
 }
 
-pub fn metadata<C: Content>(content: &C, form: &ContentForm, layout: Value) -> Value {
+pub fn metadata<C: Content>(content: &C, form: &ContentForm, checked: &CheckedContent, layout: Value) -> Value {
     let mut metadata = content
         .metadata()
         .and_then(Value::as_object)
@@ -492,6 +525,10 @@ pub fn metadata<C: Content>(content: &C, form: &ContentForm, layout: Value) -> V
     metadata.insert("noindex".into(), json!(form.noindex));
     metadata.insert("members_only".into(), json!(form.members_only));
     metadata.insert("layout".into(), layout);
+    metadata.remove(UNPUBLISH_AT);
+    if let Some(at) = checked.unpublish_at {
+        metadata.insert(UNPUBLISH_AT.into(), json!(unpublish_text(at)));
+    }
 
     Value::Object(metadata)
 }
@@ -536,7 +573,7 @@ pub async fn form_json<C: HasRevisions + HasPublishing>(content: &C, menu_keys: 
     };
     let status = content.computed_status();
     let published_at = (status == PublishingStatus::Scheduled)
-        .then(|| content.published_at().map(schedule_day))
+        .then(|| content.published_at().map(|at| at.to_string()))
         .flatten();
 
     let mut form = json!({
@@ -546,6 +583,7 @@ pub async fn form_json<C: HasRevisions + HasPublishing>(content: &C, menu_keys: 
         "slugs": per_locale(content.slugs_array().await?),
         "status": status_value(status),
         "published_at": published_at,
+        "unpublish_at": content.unpublish_at().map(unpublish_text),
         "published_locales": content
             .published_locales()
             .into_iter()

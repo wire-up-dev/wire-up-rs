@@ -4,7 +4,7 @@ use laravel::time::Timestamp;
 
 use crate::localization;
 use crate::models::behaviours::{
-    HasPublishing, HasRevisions, HasSlugs, HasTranslations, PublishingStatus, TranslatedTexts,
+    HasPublishing, HasRevisions, HasSlugs, HasTranslations, PublishingStatus, TranslatedTexts, with_unpublish_at,
 };
 use crate::models::{Block, ContentStatus, Mediable, Page, Record, RecordType, field_key};
 use crate::services::activity_log::{ActivityEvent, entry};
@@ -33,6 +33,7 @@ pub trait ManagedContent: HasRevisions + HasPublishing {
         &mut self,
         status: ContentStatus,
         published_at: Option<Timestamp>,
+        unpublish_at: Option<Timestamp>,
     ) -> impl Future<Output = laravel::Result<()>> + Send;
 
     fn remove(self) -> impl Future<Output = laravel::Result<()>> + Send;
@@ -59,11 +60,14 @@ impl ManagedContent for Page {
         &mut self,
         status: ContentStatus,
         published_at: Option<Timestamp>,
+        unpublish_at: Option<Timestamp>,
     ) -> laravel::Result<()> {
         let page = self;
+        let metadata = with_unpublish_at(page.metadata.as_ref(), unpublish_at);
         update!(page {
             status,
             published_at,
+            metadata,
             updated_at: laravel::now(),
         })
         .await?;
@@ -97,11 +101,14 @@ impl ManagedContent for Record {
         &mut self,
         status: ContentStatus,
         published_at: Option<Timestamp>,
+        unpublish_at: Option<Timestamp>,
     ) -> laravel::Result<()> {
         let record = self;
+        let metadata = with_unpublish_at(record.metadata.as_ref(), unpublish_at);
         update!(record {
             status,
             published_at,
+            metadata,
             updated_at: laravel::now(),
         })
         .await?;
@@ -196,7 +203,7 @@ pub async fn content_saved<C: ManagedContent>(
         Some(match after {
             PublishingStatus::Published => Change::Published,
             PublishingStatus::Scheduled => Change::Scheduled,
-            _ if matches!(before, PublishingStatus::Published | PublishingStatus::Scheduled) => Change::Unpublished,
+            PublishingStatus::Draft | PublishingStatus::Private if before.is_public() => Change::Unpublished,
             _ => Change::Updated,
         })
     };
@@ -213,7 +220,10 @@ pub async fn set_status<C: ManagedContent>(content: &mut C, requested: Publishin
         content.record_baseline_revision().await?;
         let before = content.computed_status();
         let (status, published_at) = content.publication_attributes(requested, content.published_at());
-        content.save_publication(status, published_at).await?;
+        let unpublish_at = content
+            .unpublish_at()
+            .filter(|at| status == ContentStatus::Published && *at > laravel::now().timestamp());
+        content.save_publication(status, published_at, unpublish_at).await?;
         let revised = content.record_revision().await?;
 
         content_saved(content, before, revised).await
@@ -231,7 +241,7 @@ pub async fn add_to_category<C: ManagedContent>(content: &mut C, category_id: i6
         let before = content.computed_status();
         content.attach_categories(&[category_id]).await?;
         content
-            .save_publication(content.status(), content.published_at())
+            .save_publication(content.status(), content.published_at(), content.unpublish_at())
             .await?;
         let revised = content.record_revision().await?;
 
@@ -314,7 +324,7 @@ pub async fn duplicate_page(source: &Page, title: &str) -> laravel::Result<Page>
     db::transaction(async |_| {
         let copy = create!(Page {
             status: ContentStatus::Draft,
-            metadata: source.metadata.clone(),
+            metadata: with_unpublish_at(source.metadata.as_ref(), None),
         })
         .await?;
         copy.store_translations(&copy_titles(source, title).await?).await?;
@@ -357,7 +367,7 @@ pub async fn duplicate_record(source: &Record, title: &str) -> laravel::Result<R
             record_type_id: source.record_type_id,
             status: ContentStatus::Draft,
             data: source.data.clone(),
-            metadata: source.metadata.clone(),
+            metadata: with_unpublish_at(source.metadata.as_ref(), None),
         })
         .await?;
         copy.store_translations(&copy_titles(source, title).await?).await?;
@@ -376,6 +386,7 @@ pub async fn status_json(status: PublishingStatus) -> serde_json::Value {
         PublishingStatus::Published => ("published", "Published", "green"),
         PublishingStatus::Private => ("private", "Private", "red"),
         PublishingStatus::Scheduled => ("scheduled", "Scheduled", "orange"),
+        PublishingStatus::Ended => ("ended", "Ended", "zinc"),
     };
 
     json!({ "value": value, "label": localization::t(label).await, "color": color })

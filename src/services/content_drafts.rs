@@ -4,7 +4,8 @@ use serde_json::{Map, Value, json};
 
 use crate::localization;
 use crate::models::behaviours::{
-    Content, DRAFT_SOURCE, HasPublishing, PublishingStatus, normalize_snapshot, snapshot_hash,
+    Content, DRAFT_SOURCE, HasPublishing, PublishingStatus, UNPUBLISH_AT, normalize_snapshot, snapshot_hash,
+    unpublish_text,
 };
 use crate::models::{Revision, User};
 use crate::services::block_html_sanitizer;
@@ -34,9 +35,12 @@ fn array(value: &Value) -> Vec<Value> {
     value.as_array().cloned().unwrap_or_default()
 }
 
-pub fn live_content(live: &Value, published_locales: &[String]) -> Value {
+pub fn live_content<C: HasPublishing>(live: &Value, owner: &C) -> Value {
     let mut content = live.clone();
-    content["published_locales"] = json!(published_locales);
+    content["published_locales"] = json!(owner.published_locales());
+    if let Some(at) = owner.unpublish_at() {
+        content[UNPUBLISH_AT] = json!(unpublish_text(at));
+    }
     content["new_categories"] = json!([]);
 
     normalize_snapshot(content)
@@ -53,6 +57,9 @@ pub fn edited_content(live: &Value, input: DraftInput) -> Value {
         .as_object_mut()
         .and_then(|metadata| metadata.remove("published_locales"))
         .unwrap_or_else(|| json!([]));
+    let unpublish_at = metadata
+        .as_object_mut()
+        .and_then(|metadata| metadata.remove(UNPUBLISH_AT));
     let mut snapshot = live.clone();
 
     for (key, texts) in [
@@ -81,6 +88,9 @@ pub fn edited_content(live: &Value, input: DraftInput) -> Value {
     snapshot["categories"] = json!(checked.categories);
     snapshot["metadata"] = metadata;
     snapshot["published_locales"] = published_locales;
+    if let Some(at) = unpublish_at {
+        snapshot[UNPUBLISH_AT] = at;
+    }
     snapshot["new_categories"] = json!(checked.new_categories);
     if let Some(data) = data {
         snapshot["data"] = Value::Object(data);
@@ -94,7 +104,7 @@ pub async fn save<C: ManagedContent>(content: &C, input: DraftInput) -> laravel:
         let live = content.revision_snapshot().await?;
         let mut draft = edited_content(&live, input);
 
-        if draft == live_content(&live, &content.published_locales()) {
+        if draft == live_content(&live, content) {
             content.discard_draft().await?;
 
             return Ok(false);
@@ -139,6 +149,7 @@ pub async fn load_form(
         .into_iter()
         .filter(|locale| active.iter().any(|code| locale == code))
         .collect();
+    form[UNPUBLISH_AT] = content.get(UNPUBLISH_AT).cloned().unwrap_or(Value::Null);
     let mut categories = array(&form["categories"]);
     categories.extend(array(&content["new_categories"]));
     form["categories"] = Value::Array(categories);

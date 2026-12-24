@@ -100,7 +100,7 @@ async fn the_pages_list_filters_searches_and_sorts(app: Application) {
     let page = page.assert_ok().assert_inertia();
     page.component("Pages/Index")
         .has_count("pages.data", 3)
-        .has_count("statuses", 5)
+        .has_count("statuses", 6)
         .equals("pages.data.0.title", "Launch")
         .equals("pages.data.0.status.value", "scheduled")
         .equals("pages.data.2.deletable", false)

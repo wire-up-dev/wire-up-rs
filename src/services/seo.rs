@@ -10,6 +10,7 @@ use crate::localization;
 use crate::models::behaviours::{Content, HasMedia, HasSeo};
 use crate::models::{HasPublishing, HasSlugs, HasTranslations, Page, Record, RecordType};
 use crate::services::breadcrumbs::{self, Crumbable};
+use crate::services::feeds;
 use crate::services::record_schema::RecordSchema;
 use crate::services::share_images;
 use crate::services::site_settings::SiteSettings;
@@ -35,6 +36,12 @@ pub struct Alternate {
 }
 
 #[derive(Clone, Debug, Serialize)]
+pub struct Feed {
+    pub title: String,
+    pub href: String,
+}
+
+#[derive(Clone, Debug, Serialize)]
 pub struct SeoHead {
     pub robots: &'static str,
     pub canonical: String,
@@ -43,6 +50,7 @@ pub struct SeoHead {
     pub og_locale: String,
     pub og_image: Option<String>,
     pub alternates: Vec<Alternate>,
+    pub feed: Option<Feed>,
     pub theme_color: Option<String>,
     pub dark_theme_color: Option<String>,
     pub json_ld: String,
@@ -71,6 +79,40 @@ impl Seo {
 
     pub fn site_name(&self) -> String {
         self.settings.brand_name()
+    }
+
+    pub fn origin(&self) -> &str {
+        &self.origin
+    }
+
+    pub async fn home_url(&self) -> String {
+        localization::localized_url(&self.home(), &localization::current_locale()).await
+    }
+
+    pub async fn feed(&self, record_type: &RecordType) -> laravel::Result<Option<Feed>> {
+        let Some(path) = feeds::path(record_type).filter(|_| !self.settings.noindex()) else {
+            return Ok(None);
+        };
+
+        Ok(Some(Feed {
+            title: format!("{} – {}", record_type.display_name().await?, self.site_name()),
+            href: self.absolute(localization::url(&path).await),
+        }))
+    }
+
+    async fn feed_for(&self, content: Option<Crumbable<'_>>) -> laravel::Result<Option<Feed>> {
+        let matching = match content {
+            Some(Crumbable::Record(record)) => RecordType::id.eq(record.record_type_id),
+            Some(Crumbable::Page(page)) => {
+                RecordType::slug_prefix.eq(page.slug_in(&localization::current_locale()).await?)
+            }
+            None => return Ok(None),
+        };
+
+        match RecordType::query().filter(matching).first().await? {
+            Some(record_type) => self.feed(&record_type).await,
+            None => Ok(None),
+        }
     }
 
     fn home(&self) -> String {
@@ -122,18 +164,24 @@ impl Seo {
         })
     }
 
+    pub async fn own_image_url(&self, content: Crumbable<'_>) -> laravel::Result<Option<String>> {
+        let params = json!({ "w": 1200, "h": 630 }).as_object().cloned().unwrap_or_default();
+        let image = with_content!(content, item => item.image("og_image", "desktop", &params).await?);
+
+        if let Some(image) = image {
+            return Ok(Some(self.absolute(image.url())));
+        }
+
+        Ok(share_images::url(content, &localization::current_locale())
+            .await?
+            .map(|generated| self.absolute(generated)))
+    }
+
     pub async fn og_image_url(&self, content: Option<Crumbable<'_>>) -> laravel::Result<Option<String>> {
-        if let Some(content) = content {
-            let params = json!({ "w": 1200, "h": 630 }).as_object().cloned().unwrap_or_default();
-            let image = with_content!(content, item => item.image("og_image", "desktop", &params).await?);
-
-            if let Some(image) = image {
-                return Ok(Some(self.absolute(image.url())));
-            }
-
-            if let Some(generated) = share_images::url(content, &localization::current_locale()).await? {
-                return Ok(Some(self.absolute(generated)));
-            }
+        if let Some(content) = content
+            && let Some(image) = self.own_image_url(content).await?
+        {
+            return Ok(Some(image));
         }
 
         Ok(self
@@ -355,6 +403,7 @@ impl Seo {
                 .into_iter()
                 .map(|(code, href)| Alternate { code, href })
                 .collect(),
+            feed: self.feed_for(content).await?,
             theme_color: self.settings.color("background"),
             dark_theme_color,
             json_ld,
@@ -405,7 +454,7 @@ impl Seo {
             .collect())
     }
 
-    async fn primary_url(&self, content: Crumbable<'_>) -> laravel::Result<String> {
+    pub async fn primary_url(&self, content: Crumbable<'_>) -> laravel::Result<String> {
         if self.is_home(content) {
             return Ok(self.home());
         }
@@ -577,8 +626,12 @@ fn wrap_urlset(body: &str) -> String {
     )
 }
 
-fn xml(value: &str) -> String {
+pub fn xml(value: &str) -> String {
     value
+        .replace(
+            |character: char| character.is_control() && !matches!(character, '\n' | '\t'),
+            "",
+        )
         .replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")
