@@ -12,7 +12,7 @@ const props = defineProps<{
     back: string;
 }>();
 
-defineEmits<{ preview: []; publish: [] }>();
+const emit = defineEmits<{ preview: []; publish: [] }>();
 
 const labels: Record<SaveMode, string> = {
     changes: 'Publish changes',
@@ -22,6 +22,13 @@ const labels: Record<SaveMode, string> = {
 };
 
 const twoWays = computed(() => props.mode === 'changes' || (props.mode === 'publish' && props.draft));
+
+function publish(event: MouseEvent): void {
+    if (twoWays.value) {
+        event.preventDefault();
+        emit('publish');
+    }
+}
 </script>
 
 <template>
@@ -46,7 +53,7 @@ const twoWays = computed(() => props.mode === 'changes' || (props.mode === 'publ
             :loading="saving"
             :data-save="twoWays ? undefined : ''"
             :class="['max-md:order-last max-md:flex-1 max-md:px-3', twoWays && 'md:col-span-2']"
-            @click="twoWays && $emit('publish')"
+            @click="publish"
             >{{ labels[mode] }}</Button
         >
         <Button
@@ -54,7 +61,7 @@ const twoWays = computed(() => props.mode === 'changes' || (props.mode === 'publ
             type="submit"
             variant="filled"
             icon="document-text"
-            :disabled="saving"
+            :held="saving"
             data-save
             class="max-md:flex-1 max-md:px-3"
             >Save draft</Button

@@ -11,10 +11,10 @@ use crate::jobs::{CopyBackupOffsite, RunBackup};
 use crate::localization::t;
 use crate::models::User;
 use crate::services::activity_log::{ActivityEvent, entry};
-use crate::services::backups;
 use crate::services::offsite_backups::{self, Connection};
 use crate::services::settings;
 use crate::services::site_settings::SiteSettings;
+use crate::services::{backups, system_health};
 
 #[laravel::input]
 #[validate(anyone)]
@@ -42,6 +42,8 @@ pub async fn show(auth: Auth<User>) -> laravel::Result<Page> {
                 "include_files": backups::includes_files(&settings),
             }),
             state => serde_json::to_value(backups::state().await)?,
+            scheduler_running => system_health::scheduler_is_running().await?,
+            developer => viewer.is_developer().await?,
             backups => inertia::defer(listing).group("files"),
             disk => inertia::defer(disk).group("files"),
             offsite => offsite_props(&settings),

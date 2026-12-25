@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { listUrl } from '@/lib/lists';
 import { router, useForm } from '@inertiajs/vue3';
 import { onMounted } from 'vue';
 import BreadcrumbsMenu from '@/components/admin/BreadcrumbsMenu.vue';
@@ -108,7 +109,7 @@ onMounted(() => {
     <AdminLayout :title="`Order ${order.reference}`">
         <template #header>
             <Breadcrumbs>
-                <BreadcrumbsItem href="/admin/orders">Orders</BreadcrumbsItem>
+                <BreadcrumbsItem :href="listUrl('/admin/orders')">Orders</BreadcrumbsItem>
                 <BreadcrumbsItem>{{ order.reference }}</BreadcrumbsItem>
             </Breadcrumbs>
             <BreadcrumbsMenu :title="order.reference" :parent="{ label: 'Orders', href: '/admin/orders' }" />
@@ -236,7 +237,7 @@ onMounted(() => {
                     >
 
                     <div class="grid grid-cols-2 gap-4">
-                        <Button href="/admin/orders" variant="filled" icon="arrow-left">Back</Button>
+                        <Button :href="listUrl('/admin/orders')" variant="filled" icon="arrow-left">Back</Button>
                         <Button
                             v-if="order.stripe_url"
                             :href="order.stripe_url"

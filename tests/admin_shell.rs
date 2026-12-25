@@ -321,3 +321,46 @@ async fn the_settings_menu_hides_sections_and_tabs_a_role_cannot_use(app: Applic
                 && integrations == ["App Integrations", "Webhooks"]
         });
 }
+
+#[laravel::test]
+async fn search_finds_help_answers_and_links_to_them(app: Application) {
+    let editor = user_with("editor").await;
+
+    for (query, question) in [
+        ("refund", "How do I refund an order?"),
+        ("change logo", "Can I use my own logo and favicon?"),
+        ("how do I refund an order?", "How do I refund an order?"),
+    ] {
+        let found = app
+            .get(format!(
+                "/admin/search?q={}",
+                query.replace(' ', "+").replace('?', "%3F")
+            ))
+            .acting_as(&editor)
+            .await
+            .json();
+        let answers = group(&found, "Help").unwrap();
+        assert_eq!(answers[0]["label"], question, "{query}");
+        assert!(answers.len() <= 3, "{query}");
+
+        let url = answers[0]["url"].as_str().unwrap().to_owned();
+        let key = url.split_once("?answer=").unwrap().1.to_owned();
+        app.get(url)
+            .acting_as(&editor)
+            .await
+            .assert_ok()
+            .assert_inertia()
+            .equals("open", key.as_str())
+            .satisfies::<Vec<Value>>("faqs", move |faqs| {
+                faqs.iter()
+                    .any(|faq| faq["key"] == key.as_str() && faq["question"] == question)
+            });
+    }
+
+    let none = app.get("/admin/search?q=zebra").acting_as(&editor).await.json();
+    assert!(group(&none, "Help").is_none());
+    let empty = app.get("/admin/search").acting_as(&editor).await.json();
+    assert!(group(&empty, "Help").is_none());
+    let linked = app.get("/admin/search?q=answer%3D").acting_as(&editor).await.json();
+    assert!(group(&linked, "Help").is_none());
+}

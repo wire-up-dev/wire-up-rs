@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { listUrl } from '@/lib/lists';
 import BreadcrumbsMenu from '@/components/admin/BreadcrumbsMenu.vue';
 import { router } from '@inertiajs/vue3';
 import { computed } from 'vue';
@@ -84,7 +85,7 @@ function destroy(): void {
     <AdminLayout :title="submission.name ?? 'Message'">
         <template #header>
             <Breadcrumbs>
-                <BreadcrumbsItem href="/admin/inbox">Inbox</BreadcrumbsItem>
+                <BreadcrumbsItem :href="listUrl('/admin/inbox')">Inbox</BreadcrumbsItem>
                 <BreadcrumbsItem>{{ submission.name ?? 'Message' }}</BreadcrumbsItem>
             </Breadcrumbs>
             <BreadcrumbsMenu :title="submission.name ?? 'Message'" :parent="{ label: 'Inbox', href: '/admin/inbox' }" />
@@ -156,7 +157,7 @@ function destroy(): void {
                         >Reply</Button
                     >
                     <div class="grid grid-cols-2 gap-4">
-                        <Button href="/admin/inbox" variant="filled" icon="arrow-left">Back</Button>
+                        <Button :href="listUrl('/admin/inbox')" variant="filled" icon="arrow-left">Back</Button>
                         <ModalTrigger v-if="can.delete" name="delete-submission">
                             <Button icon="trash" class="w-full text-red-600 dark:text-red-300">Delete</Button>
                         </ModalTrigger>

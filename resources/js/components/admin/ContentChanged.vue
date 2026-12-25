@@ -2,12 +2,14 @@
 import { computed } from 'vue';
 import { Button, Callout, Modal, ModalClose, Spacer, Text } from '@/components/ui';
 
-const props = defineProps<{ changed: boolean; kept: boolean; before: () => Promise<void> }>();
+const props = defineProps<{ changed: boolean; autosaves: boolean; before: () => Promise<void> }>();
 
 const open = defineModel<boolean>('open', { default: false });
 
 const unsaved = computed(() =>
-    props.kept ? 'Your own changes are autosaved.' : 'Anything you haven’t saved will be lost.',
+    props.autosaves
+        ? 'Your own changes are kept, and you can bring them back afterwards.'
+        : 'Your latest changes aren’t autosaved, so copy them first.',
 );
 
 async function reload(): Promise<void> {

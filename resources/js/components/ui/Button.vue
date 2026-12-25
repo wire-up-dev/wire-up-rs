@@ -23,6 +23,7 @@ const props = withDefaults(
         square?: boolean;
         inset?: boolean;
         loading?: boolean;
+        held?: boolean;
         disabled?: boolean;
         href?: string;
         external?: boolean;
@@ -51,6 +52,15 @@ const sizes: Record<ButtonSize, { base: string; square: string; inset: string }>
 
 const slots = useSlots();
 
+const waiting = computed(() => props.loading || props.held);
+
+function refuse(event: Event) {
+    if (waiting.value) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+    }
+}
+
 const isSquare = computed(() => props.square ?? (!slots.default && !(props.icon && props.iconTrailing)));
 
 const iconSize = computed<IconVariant>(
@@ -64,7 +74,7 @@ const iconClass = computed(() =>
 const classes = computed(() =>
     cn(
         'relative inline-flex touch-target items-center justify-center gap-2 rounded-lg font-medium whitespace-nowrap select-none',
-        'disabled:pointer-events-none disabled:opacity-75',
+        'disabled:pointer-events-none disabled:opacity-75 aria-disabled:pointer-events-none aria-disabled:opacity-75',
         variants[props.variant],
         sizes[props.size].base,
         isSquare.value && sizes[props.size].square,
@@ -82,7 +92,9 @@ const tag = computed(() => (props.href ? (props.external ? 'a' : Link) : 'button
             :is="tag"
             :href="href"
             :type="href ? undefined : type"
-            :disabled="disabled || loading"
+            :disabled="disabled"
+            :aria-disabled="waiting || undefined"
+            @click.capture="refuse"
             :class="classes"
             :aria-label="isSquare && tooltip ? tooltip : undefined"
             :data-loading="loading || undefined"
@@ -99,7 +111,9 @@ const tag = computed(() => (props.href ? (props.external ? 'a' : Link) : 'button
         :is="tag"
         :href="href"
         :type="href ? undefined : type"
-        :disabled="disabled || loading"
+        :disabled="disabled"
+        :aria-disabled="waiting || undefined"
+        @click.capture="refuse"
         :class="classes"
         :data-loading="loading || undefined"
         v-bind="$attrs"

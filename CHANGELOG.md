@@ -84,6 +84,13 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - A wrong address in the admin stays in the admin, with a link to the dashboard, instead of showing the site’s “Page not found” page.
 - Web addresses typed without https:// get it added, and a wrong social link shows its error under the field.
 - The tabs on **Redirects** match the ones in Settings, and the customer’s email on an order is the same size as the text around it.
+- A price below zero is refused instead of being published.
+- **Back** and the link above the title return to the list as you left it, with its filters, search and page.
+- The admin search finds Help answers and opens the one you pick.
+- Buttons keep the keyboard focus while they save.
+- **Settings → System → Backups** says when a backup can’t start because the scheduler isn’t running.
+- Cancelling or moving a booking says when the customer won’t get an email.
+- The notices about autosaved changes and about someone else’s changes say correctly what happens to your own.
 
 ## v0.2.2 — 2026-12-23
 

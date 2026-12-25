@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { listUrl } from '@/lib/lists';
 import { useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import BreadcrumbsMenu from '@/components/admin/BreadcrumbsMenu.vue';
@@ -44,7 +45,7 @@ const lastEdited = computed(() => relativeTime(props.category.updated_at));
     <AdminLayout :title="`Edit ${title}`">
         <template #header>
             <Breadcrumbs>
-                <BreadcrumbsItem href="/admin/categories">Categories</BreadcrumbsItem>
+                <BreadcrumbsItem :href="listUrl('/admin/categories')">Categories</BreadcrumbsItem>
                 <BreadcrumbsItem>{{ title }}</BreadcrumbsItem>
             </Breadcrumbs>
             <BreadcrumbsMenu :title="title" :parent="{ label: 'Categories', href: '/admin/categories' }" />
@@ -76,7 +77,7 @@ const lastEdited = computed(() => relativeTime(props.category.updated_at));
                         <Button type="submit" variant="primary" icon="check" :loading="form.processing" data-save
                             >Save</Button
                         >
-                        <Button href="/admin/categories" variant="filled" icon="arrow-left">Back</Button>
+                        <Button :href="listUrl('/admin/categories')" variant="filled" icon="arrow-left">Back</Button>
                     </div>
 
                     <Text size="sm">Last edited {{ lastEdited }}</Text>

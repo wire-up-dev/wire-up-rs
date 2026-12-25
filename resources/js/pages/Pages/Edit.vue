@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { listUrl } from '@/lib/lists';
 import { router, useForm } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import AutosaveStatus from '@/components/admin/AutosaveStatus.vue';
@@ -206,6 +207,9 @@ const autosave = useAutosave({
     onChanged: () => (stale.value = true),
 });
 const { status: autosaveStatus } = autosave;
+const autosaves = computed(
+    () => (props.kept === null || props.kept.shown) && !['failed', 'signed-out'].includes(autosaveStatus.value),
+);
 
 warnWhenDirty(
     () => dirty() && !form.processing,
@@ -335,7 +339,7 @@ function restoreRevision(id: number): void {
     <AdminLayout :title="`Edit ${page.title}`">
         <template #header>
             <Breadcrumbs>
-                <BreadcrumbsItem href="/admin/pages">Pages</BreadcrumbsItem>
+                <BreadcrumbsItem :href="listUrl('/admin/pages')">Pages</BreadcrumbsItem>
                 <BreadcrumbsItem>{{ page.title }}</BreadcrumbsItem>
             </Breadcrumbs>
             <BreadcrumbsMenu :title="page.title" :parent="{ label: 'Pages', href: '/admin/pages' }" />
@@ -346,7 +350,7 @@ function restoreRevision(id: number): void {
                 <ContentChanged
                     v-model:open="changedElsewhere"
                     :changed="stale"
-                    :kept="autosaveStatus === 'kept'"
+                    :autosaves="autosaves"
                     :before="autosave.flush"
                 />
                 <Callout
@@ -364,7 +368,6 @@ function restoreRevision(id: number): void {
                     <KeptNotice
                         v-if="kept"
                         :kept="kept"
-                        :publishing="publishing"
                         :show-url="editUrl({ kept: 1 })"
                         :url="`${basePath}/autosave`"
                         :before="autosave.settle"
@@ -586,7 +589,7 @@ function restoreRevision(id: number): void {
                         :previewing="previewing"
                         :preview="true"
                         :draft="form.status === 'draft'"
-                        :back="'/admin/pages'"
+                        :back="listUrl('/admin/pages')"
                         @preview="preview"
                         @publish="publish"
                     />

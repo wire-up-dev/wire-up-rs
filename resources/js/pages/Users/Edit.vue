@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { listUrl } from '@/lib/lists';
 import BreadcrumbsMenu from '@/components/admin/BreadcrumbsMenu.vue';
 import { router, useForm } from '@inertiajs/vue3';
 import { computed } from 'vue';
@@ -91,7 +92,7 @@ function impersonate(): void {
     <AdminLayout :title="`Edit ${user.name}`">
         <template #header>
             <Breadcrumbs>
-                <BreadcrumbsItem href="/admin/users">Users</BreadcrumbsItem>
+                <BreadcrumbsItem :href="listUrl('/admin/users')">Users</BreadcrumbsItem>
                 <BreadcrumbsItem>{{ user.name }}</BreadcrumbsItem>
             </Breadcrumbs>
             <BreadcrumbsMenu :title="user.name" :parent="{ label: 'Users', href: '/admin/users' }" />
@@ -229,7 +230,7 @@ function impersonate(): void {
                         <Button type="submit" variant="primary" icon="check" :loading="form.processing" data-save
                             >Save</Button
                         >
-                        <Button href="/admin/users" variant="filled" icon="arrow-left">Back</Button>
+                        <Button :href="listUrl('/admin/users')" variant="filled" icon="arrow-left">Back</Button>
                     </div>
 
                     <Button

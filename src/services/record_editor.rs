@@ -291,6 +291,7 @@ async fn type_error(kind: FieldType, field: &Field, value: &Value, label: &str) 
     let text = value.as_str();
     let line = match kind {
         FieldType::Number | FieldType::Money if numeric(value).is_none() => "The :attribute field must be a number.",
+        FieldType::Money if numeric(value).is_some_and(|amount| amount < 0.0) => "The :attribute can’t be negative.",
         FieldType::Url if !text.is_some_and(is_url) => "The :attribute field must be a valid URL.",
         FieldType::Email if !text.is_some_and(is_email) => "The :attribute field must be a valid email address.",
         FieldType::Color if !text.is_some_and(is_color) => "The :attribute field format is invalid.",

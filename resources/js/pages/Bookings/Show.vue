@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { listUrl } from '@/lib/lists';
 import { router, useForm } from '@inertiajs/vue3';
 import { computed, onMounted } from 'vue';
 import BreadcrumbsMenu from '@/components/admin/BreadcrumbsMenu.vue';
@@ -96,7 +97,7 @@ onMounted(() => {
     <AdminLayout :title="`Booking ${booking.reference}`">
         <template #header>
             <Breadcrumbs>
-                <BreadcrumbsItem href="/admin/bookings">Bookings</BreadcrumbsItem>
+                <BreadcrumbsItem :href="listUrl('/admin/bookings')">Bookings</BreadcrumbsItem>
                 <BreadcrumbsItem>{{ booking.name ?? booking.reference }}</BreadcrumbsItem>
             </Breadcrumbs>
             <BreadcrumbsMenu
@@ -188,7 +189,7 @@ onMounted(() => {
                         >Email</Button
                     >
                     <div class="grid grid-cols-2 gap-4">
-                        <Button href="/admin/bookings" variant="filled" icon="arrow-left">Back</Button>
+                        <Button :href="listUrl('/admin/bookings')" variant="filled" icon="arrow-left">Back</Button>
                         <ModalTrigger v-if="canCancel && can.edit" name="cancel-booking">
                             <Button icon="x-mark" class="w-full text-red-600 dark:text-red-300">Cancel booking</Button>
                         </ModalTrigger>
@@ -223,7 +224,9 @@ onMounted(() => {
 
         <CancelBooking
             v-if="canCancel && can.edit"
-            :emailed="emails_customers && !!booking.email"
+            :name="booking.name"
+            :email="booking.email"
+            :emails="emails_customers"
             :refundable="booking.order?.refundable ?? false"
             @confirm="cancel"
         />
@@ -236,6 +239,9 @@ onMounted(() => {
                 </div>
                 <Text>Times are in {{ booking.timezone }}.</Text>
                 <Text v-if="emails_customers && booking.email">The customer gets an email with the new time.</Text>
+                <Text v-else-if="booking.name"
+                    >{{ booking.name }} won’t get an email about the new time. Let them know yourself.</Text
+                >
                 <div class="flex gap-2">
                     <Spacer />
                     <ModalClose>

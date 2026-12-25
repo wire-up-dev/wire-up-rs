@@ -101,7 +101,9 @@ test('changes from before another save wait until they are opened', async ({ pag
     await savePage(colleague);
 
     await body(page).fill('My later words');
-    await expect(page.locator('[data-content-changed]')).toContainText('Your own changes are autosaved.');
+    await expect(page.locator('[data-content-changed]')).toContainText(
+        'Your own changes are kept, and you can bring them back afterwards.',
+    );
     page.once('dialog', (dialog) => void dialog.accept());
     await page.locator('[data-content-changed]').getByRole('button', { name: 'Reload' }).click();
 

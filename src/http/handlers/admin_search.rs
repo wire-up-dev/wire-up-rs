@@ -3,7 +3,7 @@ use laravel::prelude::*;
 use laravel::str::Str;
 use serde_json::{Value, json};
 
-use crate::http::handlers::{bookings_admin, inbox, orders_admin, users};
+use crate::http::handlers::{bookings_admin, help, inbox, orders_admin, users};
 use crate::localization::{self, t, t_with};
 use crate::models::{Booking, HasPublishing, HasTranslations, Order, Page, Record, RecordType, Submission, User};
 use crate::services::admin_shell::{self, Access, settings_sections};
@@ -15,6 +15,7 @@ use crate::services::site_settings::SiteSettings;
 
 const PER_GROUP: u64 = 5;
 const SUMMARY_LENGTH: usize = 80;
+const HELP_ANSWERS: usize = 3;
 
 #[laravel::query]
 pub struct SearchQuery {
@@ -536,6 +537,15 @@ pub async fn search(auth: Auth<User>, Query(query): Query<SearchQuery>) -> larav
         matching(actions(&access, &record_types).await?),
     ));
     groups.extend(group(t("Go to").await, matching(places(&access, &record_types).await?)));
+
+    if !term.is_empty() {
+        let answers = help::matching(&term, HELP_ANSWERS)
+            .await
+            .into_iter()
+            .map(|(question, url)| result(question, String::new(), "question-mark-circle", url))
+            .collect();
+        groups.extend(group(t("Help").await, answers));
+    }
 
     Ok(Json(json!({ "groups": groups })))
 }

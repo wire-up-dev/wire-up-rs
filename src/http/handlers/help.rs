@@ -5,6 +5,8 @@ use serde_json::{Value, json};
 
 use crate::localization::t;
 use crate::models::User;
+use crate::services::search_words::contained_in;
+use crate::services::text_slug::slug;
 
 const CATEGORIES: [(&str, &str, &str); 7] = [
     ("getting-started", "Getting Started", "rocket-launch"),
@@ -148,6 +150,48 @@ const FAQS: [(&str, &str, &str); 25] = [
 pub struct HelpFilters {
     #[serde(default)]
     topic: String,
+    #[serde(default)]
+    answer: String,
+}
+
+const FILLER: [&str; 24] = [
+    "how", "do", "does", "i", "a", "an", "the", "my", "can", "to", "is", "in", "on", "of", "for", "what", "where",
+    "why", "change", "add", "set", "edit", "find", "make",
+];
+
+fn plain(answer: &str) -> String {
+    answer
+        .split('[')
+        .map(|part| match part.split_once("](") {
+            Some((label, rest)) => format!("{label}{}", rest.split_once(')').map_or("", |(_, after)| after)),
+            None => part.to_owned(),
+        })
+        .collect()
+}
+
+pub async fn matching(term: &str, limit: usize) -> Vec<(String, String)> {
+    let words: Vec<&str> = term.split_whitespace().collect();
+    let telling: Vec<&str> = words
+        .iter()
+        .copied()
+        .filter(|word| !FILLER.contains(&word.to_lowercase().trim_matches('?')))
+        .collect();
+    let wanted = if telling.is_empty() { words } else { telling }.join(" ");
+    let wanted = wanted.trim_end_matches('?');
+    let mut in_question = Vec::new();
+    let mut in_answer = Vec::new();
+
+    for (_, question, answer) in FAQS {
+        let shown = t(question).await;
+        let address = format!("/admin/help?answer={}", slug(question));
+        if contained_in(&shown, wanted) {
+            in_question.push((shown, address));
+        } else if contained_in(&format!("{shown} {}", plain(&t(answer).await)), wanted) {
+            in_answer.push((shown, address));
+        }
+    }
+
+    in_question.into_iter().chain(in_answer).take(limit).collect()
 }
 
 pub async fn show(auth: Auth<User>, Query(filters): Query<HelpFilters>) -> laravel::Result<Page> {
@@ -160,7 +204,7 @@ pub async fn show(auth: Auth<User>, Query(filters): Query<HelpFilters>) -> larav
 
     let mut faqs: Vec<Value> = Vec::with_capacity(FAQS.len());
     for (category, question, answer) in FAQS {
-        faqs.push(json!({ "category": category, "question": t(question).await, "answer": t(answer).await }));
+        faqs.push(json!({ "key": slug(question), "category": category, "question": t(question).await, "answer": t(answer).await }));
     }
 
     let topic = CATEGORIES
@@ -171,6 +215,6 @@ pub async fn show(auth: Auth<User>, Query(filters): Query<HelpFilters>) -> larav
 
     Ok(inertia::render(
         "Help",
-        props! { categories => categories, faqs => faqs, topic => topic },
+        props! { categories => categories, faqs => faqs, topic => topic, open => filters.answer },
     ))
 }

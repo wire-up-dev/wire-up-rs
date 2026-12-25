@@ -45,6 +45,7 @@ test('a save after signing out keeps the changes and leads to the sign-in page',
     const field = translatedField(page, 'Title').getByRole('textbox');
     await field.fill(title);
 
+    await page.waitForLoadState('networkidle');
     const cookies = await context.cookies();
     await context.clearCookies();
     await page.getByRole('button', { name: 'Publish', exact: true }).click();

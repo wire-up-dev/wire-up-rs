@@ -1543,3 +1543,22 @@ async fn a_restore_changes_nothing_when_the_current_database_cannot_be_saved_fir
     assert_eq!(brand_name().await, "Kept");
     assert!(!folder.join(".restore.sqlite").exists());
 }
+
+#[laravel::test]
+async fn the_screen_says_when_the_scheduler_cannot_start_a_backup(app: Application) {
+    let owner = owner().await;
+
+    app.get("/admin/settings/backups")
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .equals("scheduler_running", false)
+        .equals("developer", false);
+
+    app::services::system_health::record_heartbeat().await.unwrap();
+    app.get("/admin/settings/backups")
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .equals("scheduler_running", true);
+}

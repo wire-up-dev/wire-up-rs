@@ -69,6 +69,8 @@ const props = defineProps<{
     can_edit: boolean;
     settings: { enabled: boolean; frequency: 'daily' | 'weekly'; keep: number; include_files: boolean };
     state: BackupState;
+    scheduler_running: boolean;
+    developer: boolean;
     backups?: BackupRow[];
     disk?: { used: number; free: number | null };
     offsite: OffsiteSettings;
@@ -87,6 +89,7 @@ const offsiteForm = useForm({
 });
 const copying = computed(() => props.offsite_state?.status === 'copying');
 const busy = computed(() => props.state.status === 'pending' || props.state.status === 'running' || copying.value);
+const working = computed(() => props.state.status === 'running' || copying.value);
 const rows = computed(() => {
     const remote = new Map((props.offsite_files ?? []).map((row) => [row.file, row]));
     const merged = (props.backups ?? []).map((row) => ({ ...row, local: true, offsite: remote.delete(row.file) }));
@@ -109,7 +112,7 @@ warnWhenDirty(() => (form.isDirty && !form.processing) || (offsiteForm.isDirty &
 
 const poll = usePoll(
     3000,
-    { only: ['state', 'backups', 'disk', 'offsite_state', 'offsite_files'] },
+    { only: ['state', 'scheduler_running', 'backups', 'disk', 'offsite_state', 'offsite_files'] },
     { autoStart: false },
 );
 
@@ -156,7 +159,7 @@ function downloadUrl(row: { file: string; local: boolean }): string {
 }
 
 function backUpNow(): void {
-    router.post(`${base}/run`, {}, { preserveScroll: true, only: ['state', 'flash'] });
+    router.post(`${base}/run`, {}, { preserveScroll: true, only: ['state', 'scheduler_running', 'flash'] });
 }
 
 function dismiss(): void {
@@ -346,12 +349,39 @@ function destroy(): void {
             <section class="space-y-6">
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <Heading size="lg">Backups</Heading>
-                    <Button v-if="can_edit" icon="arrow-path" :disabled="busy" data-back-up-now @click="backUpNow"
+                    <Button
+                        v-if="can_edit"
+                        icon="arrow-path"
+                        :held="busy"
+                        :disabled="!scheduler_running"
+                        data-back-up-now
+                        @click="backUpNow"
                         >Back up now</Button
                     >
                 </div>
 
-                <Callout v-if="busy" icon="arrow-path" variant="secondary" heading="Backing up…" data-backup-running>
+                <Callout
+                    v-if="!scheduler_running && !working"
+                    variant="warning"
+                    icon="clock"
+                    heading="Backups can’t start"
+                    data-backup-scheduler
+                >
+                    The scheduler isn’t running on the server.
+                    {{
+                        developer
+                            ? 'It needs a cron entry that runs wireup schedule:run every minute.'
+                            : 'Ask your developer to start it.'
+                    }}
+                </Callout>
+
+                <Callout
+                    v-else-if="busy"
+                    icon="arrow-path"
+                    variant="secondary"
+                    heading="Backing up…"
+                    data-backup-running
+                >
                     {{
                         state.status === 'pending'
                             ? 'Waiting for the scheduler to start the backup. This takes up to a minute.'

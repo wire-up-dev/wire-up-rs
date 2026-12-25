@@ -344,7 +344,9 @@ function destroy(): void {
 
         <CancelBooking
             v-if="can.edit"
-            :emailed="emails_customers && !!chosen?.email"
+            :name="chosen?.name"
+            :email="chosen?.email"
+            :emails="emails_customers"
             :refundable="chosen?.refundable ?? false"
             @confirm="cancel"
         />

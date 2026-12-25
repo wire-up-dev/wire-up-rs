@@ -31,7 +31,7 @@ function typing(target: EventTarget | null): boolean {
 }
 
 function save(): void {
-    const button = document.querySelector<HTMLButtonElement>('main [data-save]:not(:disabled)');
+    const button = document.querySelector<HTMLButtonElement>('main [data-save]:not(:disabled, [aria-disabled])');
     const active = document.activeElement;
 
     if (active instanceof HTMLInputElement) {

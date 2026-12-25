@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { ACCOUNT_TABS, useAdmin } from '@/lib/admin';
 import { containsWords } from '@/lib/words';
@@ -22,9 +22,15 @@ import {
 import type { IconName } from '@/components/ui/icons';
 
 type Category = { key: string; label: string; icon: IconName };
-type Faq = { category: string; question: string; answer: string };
+type Faq = { key: string; category: string; question: string; answer: string };
 
-const props = defineProps<{ categories: Category[]; faqs: Faq[]; topic: string }>();
+const props = defineProps<{ categories: Category[]; faqs: Faq[]; topic: string; open: string }>();
+
+onMounted(() => {
+    if (props.open) {
+        setTimeout(() => document.getElementById(props.open)?.scrollIntoView({ block: 'center' }), 100);
+    }
+});
 
 const tones: Record<string, string> = {
     'getting-started': 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
@@ -130,7 +136,7 @@ const results = computed(() => {
             </Card>
 
             <Accordion v-else transition>
-                <AccordionItem v-for="faq in results" :key="faq.question">
+                <AccordionItem v-for="faq in results" :id="faq.key" :key="faq.key" :expanded="faq.key === open">
                     <AccordionHeading>
                         <span class="flex items-center gap-3">
                             <span

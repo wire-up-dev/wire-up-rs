@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { listUrl } from '@/lib/lists';
 import { router, useForm } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import AutosaveStatus from '@/components/admin/AutosaveStatus.vue';
@@ -245,6 +246,9 @@ const autosave = useAutosave({
     onChanged: () => (stale.value = true),
 });
 const { status: autosaveStatus } = autosave;
+const autosaves = computed(
+    () => (props.kept === null || props.kept.shown) && !['failed', 'signed-out'].includes(autosaveStatus.value),
+);
 
 warnWhenDirty(
     () => dirty() && !form.processing,
@@ -386,7 +390,7 @@ function restoreRevision(id: number): void {
     <AdminLayout :title="`Edit ${record.title || record_type.name}`">
         <template #header>
             <Breadcrumbs>
-                <BreadcrumbsItem :href="base">{{ record_type.name }}</BreadcrumbsItem>
+                <BreadcrumbsItem :href="listUrl(base)">{{ record_type.name }}</BreadcrumbsItem>
                 <BreadcrumbsItem>{{ heading }}</BreadcrumbsItem>
             </Breadcrumbs>
             <BreadcrumbsMenu :title="heading" :parent="{ label: record_type.name, href: base }" />
@@ -397,7 +401,7 @@ function restoreRevision(id: number): void {
                 <ContentChanged
                     v-model:open="changedElsewhere"
                     :changed="stale"
-                    :kept="autosaveStatus === 'kept'"
+                    :autosaves="autosaves"
                     :before="autosave.flush"
                 />
                 <Callout
@@ -415,7 +419,6 @@ function restoreRevision(id: number): void {
                     <KeptNotice
                         v-if="kept"
                         :kept="kept"
-                        :publishing="publishing"
                         :show-url="editUrl({ kept: 1 })"
                         :url="`${basePath}/autosave`"
                         :before="autosave.settle"
@@ -702,7 +705,7 @@ function restoreRevision(id: number): void {
                         :previewing="previewing"
                         :preview="!record_type.admin_only"
                         :draft="form.status === 'draft'"
-                        :back="base"
+                        :back="listUrl(base)"
                         @preview="preview"
                         @publish="publish"
                     />

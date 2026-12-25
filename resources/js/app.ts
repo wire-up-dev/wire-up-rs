@@ -1,9 +1,11 @@
 import '../css/app.css';
 import { createInertiaApp, router } from '@inertiajs/vue3';
 import AdminShell from './layouts/AdminShell.vue';
+import { rememberLists } from './lib/lists';
 
 if (typeof document !== 'undefined') {
     document.cookie = `admin_timezone=${Intl.DateTimeFormat().resolvedOptions().timeZone}; path=/admin; max-age=31536000; samesite=lax`;
+    rememberLists();
 }
 
 void createInertiaApp({

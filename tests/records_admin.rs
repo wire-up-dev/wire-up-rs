@@ -1790,3 +1790,25 @@ async fn renaming_a_live_record_redirects_only_when_the_type_has_record_pages(ap
         [("/guides/first-steps".to_owned(), "/guides/getting-started".to_owned())]
     );
 }
+
+#[laravel::test]
+async fn a_price_below_zero_is_refused(app: Application) {
+    let shop = shop_type().await;
+    let editor = user_with("editor").await;
+    let chair = record(&shop, "Chair", json!({})).await;
+
+    for (price, refused) in [(json!("-5"), true), (json!(-0.01), true), (json!("0"), false)] {
+        let form = editor_form(&chair, json!({ "subtitle": { "en": "Oak" }, "price": price })).await;
+        let response = app
+            .put(format!("/admin/records/shop/{}", chair.id))
+            .json(form)
+            .acting_as(&editor)
+            .await;
+
+        if refused {
+            response.assert_invalid_messages(&[("data.price", "The Price can’t be negative.")]);
+        } else {
+            response.assert_valid(&["data.price"]);
+        }
+    }
+}

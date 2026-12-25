@@ -6,7 +6,6 @@ import { relativeTime } from '@/lib/time';
 
 defineProps<{
     kept: KeptChanges;
-    publishing: boolean;
     showUrl: string;
     url: string;
     before: () => Promise<void>;
@@ -21,8 +20,7 @@ defineProps<{
         data-kept-notice
     >
         <template v-if="kept.shown">
-            Autosaved {{ relativeTime(kept.saved_at) }}. Only you see them until you
-            {{ publishing ? 'save a draft or publish' : 'click Update' }}.
+            Autosaved {{ relativeTime(kept.saved_at) }}. Only you see them until you save.
         </template>
         <template v-else>
             Autosaved {{ relativeTime(kept.saved_at) }}, before this was last saved. Autosave is off until you show or
