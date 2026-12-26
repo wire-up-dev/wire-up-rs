@@ -92,6 +92,7 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - Cancelling or moving a booking says when the customer won’t get an email.
 - The notices about autosaved changes and about someone else’s changes say correctly what happens to your own.
 - The sidebar is grouped, with **Pages** and the rest of the content first, then the inbox, orders and bookings, then users, redirects and settings.
+- On a site with a shop, the dashboard shows how many orders are waiting to ship, in place of the storage used. It opens the orders list with the new **To ship** filter, which leaves out paid bookings.
 
 ## v0.2.2 — 2026-12-23
 

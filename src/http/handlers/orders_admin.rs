@@ -18,6 +18,7 @@ use crate::services::site_settings::{SiteSettings, currency_for};
 use crate::services::{csv_export, orders, shop, stripe, viewer_clock};
 
 pub const INDEX: &str = "/admin/orders";
+const TO_SHIP: &str = "to_ship";
 
 #[laravel::query]
 pub struct OrderFilters {
@@ -50,6 +51,14 @@ fn status_filter(value: &str) -> Option<OrderStatus> {
     OrderStatus::ALL.into_iter().find(|status| status.value() == value)
 }
 
+fn chosen_status(value: &str) -> &'static str {
+    if value == TO_SHIP {
+        return TO_SHIP;
+    }
+
+    status_filter(value).map_or("", OrderStatus::value)
+}
+
 pub fn matching(search: &str) -> Condition {
     every_word(search, |word| {
         let pattern = format!("%{word}%");
@@ -66,11 +75,13 @@ fn sort_column(sort: &str) -> &'static str {
     }
 }
 
-fn orders_query(filters: &OrderFilters) -> Builder<Order> {
+async fn orders_query(filters: &OrderFilters) -> laravel::Result<Builder<Order>> {
     let mut query = Order::query();
 
     if let Some(status) = status_filter(&filters.status) {
         query = query.filter(Order::status.eq(status));
+    } else if filters.status == TO_SHIP {
+        query = query.filter(Order::awaiting_fulfilment().await?);
     }
     let search = filters.q.trim();
     if !search.is_empty() {
@@ -78,14 +89,14 @@ fn orders_query(filters: &OrderFilters) -> Builder<Order> {
     }
 
     let ascending = sort_direction(&filters.direction) == "asc";
-    match (sort_column(&filters.sort), ascending) {
+    Ok(match (sort_column(&filters.sort), ascending) {
         ("reference", true) => query.order_by(Order::reference.asc()),
         ("reference", false) => query.order_by(Order::reference.desc()),
         ("total_amount", true) => query.order_by(Order::total_amount.asc()),
         ("total_amount", false) => query.order_by(Order::total_amount.desc()),
         (_, true) => query.order_by(Order::created_at.asc()),
         _ => query.order_by(Order::created_at.desc()),
-    }
+    })
 }
 
 async fn status(order: &Order) -> Value {
@@ -162,7 +173,11 @@ fn remaining(order: &Order) -> String {
 pub async fn index(auth: Auth<User>, Query(filters): Query<OrderFilters>) -> laravel::Result<InertiaPage> {
     let viewer = authorize(&auth, "orders.view").await?;
     let booked = Order::booked_order_ids().await?;
-    let paginator = orders_query(&filters).paginate(PER_PAGE).await?.with_query_string();
+    let paginator = orders_query(&filters)
+        .await?
+        .paginate(PER_PAGE)
+        .await?
+        .with_query_string();
 
     let mut rows = Vec::new();
     for order in paginator.items() {
@@ -184,7 +199,7 @@ pub async fn index(auth: Auth<User>, Query(filters): Query<OrderFilters>) -> lar
     let mut list = serde_json::to_value(paginator.map(|order| order.id))?;
     list["data"] = Value::Array(rows);
 
-    let mut statuses = Vec::new();
+    let mut statuses = vec![json!({ "value": TO_SHIP, "label": t("To ship").await })];
     for option in OrderStatus::ALL {
         statuses.push(json!({ "value": option.value(), "label": t(option.label()).await }));
     }
@@ -195,7 +210,7 @@ pub async fn index(auth: Auth<User>, Query(filters): Query<OrderFilters>) -> lar
             orders => list,
             filters => json!({
                 "q": filters.q,
-                "status": status_filter(&filters.status).map_or("", OrderStatus::value),
+                "status": chosen_status(&filters.status),
                 "sort": sort_column(&filters.sort),
                 "direction": sort_direction(&filters.direction),
             }),
@@ -230,7 +245,7 @@ pub async fn export(auth: Auth<User>, Query(filters): Query<OrderFilters>) -> la
     }
 
     let mut rows = Vec::new();
-    for order in orders_query(&filters).get().await? {
+    for order in orders_query(&filters).await?.get().await? {
         let items = order
             .line_items()
             .await?

@@ -1,3 +1,4 @@
+use laravel::db::Condition;
 use laravel::model::{Faker, HasMany, IntoCreate, create, factory, model};
 use laravel::prelude::*;
 use laravel::time::{Timestamp, ToSpan};
@@ -151,14 +152,19 @@ impl Order {
             .collect())
     }
 
-    pub async fn awaiting_fulfilment_count() -> laravel::Result<u64> {
+    pub async fn awaiting_fulfilment() -> laravel::Result<Condition> {
         let booked = Self::booked_order_ids().await?;
-        let mut query = Self::query().filter(Self::status.eq(OrderStatus::Paid));
-        if !booked.is_empty() {
-            query = query.filter(Self::id.is_not_in(booked));
-        }
+        let paid = Self::status.eq(OrderStatus::Paid);
 
-        query.count().await
+        Ok(if booked.is_empty() {
+            paid
+        } else {
+            paid & Self::id.is_not_in(booked)
+        })
+    }
+
+    pub async fn awaiting_fulfilment_count() -> laravel::Result<u64> {
+        Self::query().filter(Self::awaiting_fulfilment().await?).count().await
     }
 
     pub async fn booking(&self) -> laravel::Result<Option<Booking>> {

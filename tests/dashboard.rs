@@ -4,7 +4,7 @@ use app::models::{
 };
 use app::services::{settings, system_health, visitor_counter};
 use laravel::db::{self, Json, values};
-use laravel::model::create;
+use laravel::model::{create, update};
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel::time::{Timestamp, ToSpan};
@@ -267,6 +267,72 @@ async fn no_visitors_are_online_when_sessions_are_not_stored_in_the_database(_ap
     session("a", None, browser, laravel::now().timestamp() - 2.minutes()).await;
 
     assert_eq!(visitor_counter::online_now(15).await.unwrap(), 0);
+}
+
+async fn paid_order(reference: &str) -> Order {
+    let mut order = Order::factory().paid().create().await.unwrap();
+    update!(order {
+        reference: reference.to_owned(),
+        paid_at: Some(laravel::now().timestamp()),
+    })
+    .await
+    .unwrap();
+
+    order
+}
+
+#[laravel::test]
+async fn a_shop_sees_orders_to_ship_where_other_sites_see_storage(app: Application) {
+    let owner = user_with("owner").await;
+    Media::factory().create().await.unwrap();
+    let without_shop = visit(&app, &owner).await["stats"].clone();
+    assert_eq!(without_shop["to_ship"], Value::Null);
+    assert_eq!(without_shop["media"]["count"], 1);
+
+    settings::set([
+        ("stripe_publishable_key".to_owned(), json!("pk_test_shop")),
+        ("stripe_secret_key".to_owned(), json!("sk_test_shop")),
+        ("stripe_webhook_secret".to_owned(), json!("whsec_shop")),
+        ("currency".to_owned(), json!("USD")),
+    ])
+    .await
+    .unwrap();
+    let booked = paid_order("BOOKPAID").await.id;
+    Booking::factory()
+        .starting(laravel::now().timestamp() + 48.hours(), 60)
+        .state(move |booking, _| booking.order_id(Some(booked)))
+        .create()
+        .await
+        .unwrap();
+    let bookings_only = visit(&app, &owner).await["stats"].clone();
+    assert_eq!(bookings_only["to_ship"], Value::Null);
+    assert_eq!(bookings_only["media"]["count"], 1);
+
+    RecordType::factory()
+        .state(|record_type, _| record_type.sellable(true))
+        .create()
+        .await
+        .unwrap();
+    assert_eq!(visit(&app, &owner).await["stats"]["to_ship"], 0);
+
+    paid_order("SHIP0001").await;
+    let shop = visit(&app, &owner).await["stats"].clone();
+    assert_eq!(shop["to_ship"], 1);
+    assert_eq!(shop["media"], Value::Null);
+    assert_eq!(shop["trends"]["media"], Value::Null);
+    assert_eq!(shop["trends"]["orders"][6]["value"], 1);
+
+    let editor = visit(&app, &user_with("editor").await).await["stats"].clone();
+    assert_eq!(editor["to_ship"], Value::Null);
+    assert_eq!(editor["trends"]["orders"], Value::Null);
+    assert_eq!(editor["media"]["count"], 1);
+}
+
+#[laravel::test]
+async fn orders_left_to_ship_stay_on_the_dashboard_after_the_shop_closes(app: Application) {
+    paid_order("SHIP0001").await;
+
+    assert_eq!(visit(&app, &user_with("owner").await).await["stats"]["to_ship"], 1);
 }
 
 #[laravel::test]

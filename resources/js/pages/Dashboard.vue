@@ -74,10 +74,11 @@ const props = defineProps<{
     stats?: {
         published: number;
         unread: number | null;
-        media_count: number;
-        media_size: string;
+        to_ship: number | null;
+        media: { count: number; size: string } | null;
         online: number;
-        trends: Record<'published' | 'media' | 'online', TrendPoint[]> & { unread: TrendPoint[] | null };
+        trends: Record<'published' | 'online', TrendPoint[]> &
+            Record<'unread' | 'orders' | 'media', TrendPoint[] | null>;
     };
     content?: { key: string; name: string; icon: IconName; total: number; published: number | null; url: string }[];
     activity?: ActivityRow[] | Edit[];
@@ -187,12 +188,23 @@ function plural(count: number, one: string, many: string): string {
                             href="/admin/inbox"
                         />
                         <StatCard
+                            v-if="stats.to_ship !== null"
+                            icon="shopping-bag"
+                            tone="violet"
+                            :value="stats.to_ship"
+                            :label="plural(stats.to_ship, 'Order to ship', 'Orders to ship')"
+                            trend="Paid orders"
+                            :points="stats.trends.orders ?? []"
+                            href="/admin/orders?status=to_ship"
+                        />
+                        <StatCard
+                            v-else-if="stats.media"
                             icon="photo"
                             tone="violet"
-                            :value="stats.media_size"
-                            :label="plural(stats.media_count, ':count file', ':count files')"
+                            :value="stats.media.size"
+                            :label="plural(stats.media.count, ':count file', ':count files')"
                             trend="Uploads"
-                            :points="stats.trends.media"
+                            :points="stats.trends.media ?? []"
                             clickable
                             @click="openMediaGallery()"
                         />

@@ -285,6 +285,37 @@ async fn staff_list_filter_search_and_sort_orders(app: Application) {
 }
 
 #[laravel::test]
+async fn the_to_ship_filter_lists_paid_orders_that_are_not_bookings(app: Application) {
+    let owner = owner().await;
+    paid("SHIP0001").await;
+    let booked = paid("BOOKPAID").await;
+    upcoming_booking(&booked).await;
+    create!(Order::factory() { reference: "WAIT0001" }).await.unwrap();
+    create!(Order::factory() { reference: "SENT0001", status: OrderStatus::Fulfilled })
+        .await
+        .unwrap();
+
+    let list = app.get("/admin/orders?status=to_ship").acting_as(&owner).await;
+    list.assert_inertia()
+        .equals("filters.status", "to_ship")
+        .equals("statuses.0", json!({ "value": "to_ship", "label": "To ship" }));
+    assert_eq!(references(&list), ["SHIP0001"]);
+
+    let csv = app
+        .get("/admin/orders/export?status=to_ship")
+        .acting_as(&owner)
+        .await
+        .text();
+    assert!(csv.contains("SHIP0001") && !csv.contains("BOOKPAID") && !csv.contains("SENT0001"));
+
+    app.get("/admin/orders?status=nonsense")
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .equals("filters.status", "");
+}
+
+#[laravel::test]
 async fn orders_stay_away_from_staff_without_the_ability_and_from_members(app: Application) {
     let order = paid("HIDE0001").await;
 

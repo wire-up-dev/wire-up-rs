@@ -299,7 +299,7 @@ async fn online_users(viewer: &User) -> laravel::Result<Vec<User>> {
 
 const TREND_DAYS: i64 = 7;
 
-async fn trends(can_inbox: bool, zone: TimeZone) -> laravel::Result<Value> {
+async fn trends(can_inbox: bool, shows_to_ship: bool, zone: TimeZone) -> laravel::Result<Value> {
     let end = viewer_clock::today(&zone);
     let start = end - (TREND_DAYS - 1).days();
     let window = Window::new(start, end, zone);
@@ -332,33 +332,65 @@ async fn trends(can_inbox: bool, zone: TimeZone) -> laravel::Result<Value> {
     } else {
         None
     };
-    let uploads = Media::query()
-        .filter(Media::created_at.ge(from) & Media::created_at.lt(until))
-        .get()
-        .await?;
+    let (orders, uploads) = if shows_to_ship {
+        let booked = Order::booked_order_ids().await?;
+        let rows = Order::query()
+            .filter(Order::status.is_in(PAID.to_vec()) & Order::paid_at.ge(from) & Order::paid_at.lt(until))
+            .get()
+            .await?;
+        let paid = rows
+            .iter()
+            .filter(|order| !booked.contains(&order.id))
+            .filter_map(|order| order.paid_at)
+            .map(|at| (at, 1_u64));
+        (Some(window.series(paid)), None)
+    } else {
+        let rows = Media::query()
+            .filter(Media::created_at.ge(from) & Media::created_at.lt(until))
+            .get()
+            .await?;
+        (
+            None,
+            Some(window.series(rows.iter().map(|media| (media.created_at, 1_u64)))),
+        )
+    };
     let views = visitor_stats::report(start, end).await?;
 
     Ok(json!({
         "published": window.series(published),
         "unread": messages,
-        "media": window.series(uploads.iter().map(|media| (media.created_at, 1_u64))),
+        "orders": orders,
+        "media": uploads,
         "online": views["series"],
     }))
 }
 
-async fn stats(viewer: User, can_inbox: bool, zone: TimeZone) -> laravel::Result<Value> {
+async fn stats(viewer: User, can_inbox: bool, shows_to_ship: bool, zone: TimeZone) -> laravel::Result<Value> {
     let published =
         Record::query().filter(live::<Record>()).count().await? + Page::query().filter(live::<Page>()).count().await?;
-    let media_bytes: i64 = Media::query().sum(Media::size).await?.unwrap_or_default();
+    let (to_ship, media) = if shows_to_ship {
+        (Some(Order::awaiting_fulfilment_count().await?), None)
+    } else {
+        (None, Some(storage().await?))
+    };
     let online = online_users(&viewer).await?.len() + visitor_counter::online_now(ONLINE_MINUTES).await?;
 
     Ok(json!({
         "published": published,
         "unread": if can_inbox { Some(Submission::unread_count().await?) } else { None },
-        "media_count": Media::query().count().await?,
-        "media_size": readable_size(u64::try_from(media_bytes).unwrap_or_default()),
+        "to_ship": to_ship,
+        "media": media,
         "online": online,
-        "trends": trends(can_inbox, zone).await?,
+        "trends": trends(can_inbox, shows_to_ship, zone).await?,
+    }))
+}
+
+async fn storage() -> laravel::Result<Value> {
+    let bytes: i64 = Media::query().sum(Media::size).await?.unwrap_or_default();
+
+    Ok(json!({
+        "count": Media::query().count().await?,
+        "size": readable_size(u64::try_from(bytes).unwrap_or_default()),
     }))
 }
 
@@ -396,6 +428,8 @@ pub async fn show(auth: Auth<User>, headers: HeaderMap) -> laravel::Result<Inert
     let shows_bookings =
         viewer.may("bookings.view").await? && (bookings::is_open().await? || Booking::has_any().await?);
     let shows_orders = viewer.may("orders.view").await? && (stripe::configured(&settings) || Order::has_any().await?);
+    let shows_to_ship =
+        shows_orders && (shop::is_open(&settings).await? || Order::awaiting_fulfilment_count().await? > 0);
     let can_edit_settings = viewer.may("settings.edit").await?;
     let mail_missing = can_edit_settings && !settings.mail_configured();
     let update_available = if can_edit_settings {
@@ -427,7 +461,7 @@ pub async fn show(auth: Auth<User>, headers: HeaderMap) -> laravel::Result<Inert
             health => when_allowed(is_developer, health()).await?,
             tasks_stopped => if can_edit_settings && !is_developer { stopped_tasks().await? } else { None },
             can_pages => viewer.may("pages.view").await?,
-            stats => inertia::defer(move || stats(stats_viewer, can_inbox, stats_zone)).group("summary"),
+            stats => inertia::defer(move || stats(stats_viewer, can_inbox, shows_to_ship, stats_zone)).group("summary"),
             content => inertia::defer(move || async move { content_stats(&content_viewer).await }).group("summary"),
             activity => inertia::defer(move || async move {
                 if can_activity {
