@@ -27,7 +27,7 @@ import {
     Spacer,
     Text,
 } from '@/components/ui';
-import { isCurrent, useAdmin, type AdminNavItem } from '@/lib/admin';
+import { isCurrent, useAdmin, type AdminNavGroup, type AdminNavItem } from '@/lib/admin';
 import { openMediaGallery } from '@/lib/media';
 import { sidebar } from '@/lib/sidebar';
 
@@ -36,6 +36,18 @@ const props = defineProps<{ title?: string }>();
 const { admin, currentSection, url } = useAdmin();
 
 const user = computed(() => admin.value?.user ?? { name: '', email: '', photo_url: null });
+
+const groupNames: Record<AdminNavGroup, string> = {
+    content: 'Content',
+    customers: 'Customers',
+    manage: 'Manage',
+};
+
+const groups = computed(() =>
+    ([null, 'content', 'customers', 'manage'] as const)
+        .map((key) => ({ key, items: (admin.value?.items ?? []).filter((item) => item.group === key) }))
+        .filter((group) => group.items.length > 0),
+);
 
 function select(item: AdminNavItem) {
     if (item.action === 'media') {
@@ -65,45 +77,53 @@ function logout() {
                 <SidebarCollapse />
             </SidebarHeader>
             <SidebarNav v-if="admin">
-                <SidebarItem
-                    v-for="item in admin.items"
-                    :key="item.href ?? item.label"
-                    :icon="item.icon"
-                    :href="item.href ?? undefined"
-                    :current="item.href !== null && isCurrent(url, item.href)"
-                    :badge="item.badge"
-                    :label="item.label"
-                    @click="select(item)"
+                <div
+                    v-for="group in groups"
+                    :key="group.key ?? 'top'"
+                    :role="group.key ? 'group' : undefined"
+                    :aria-label="group.key ? groupNames[group.key] : undefined"
+                    class="flex flex-col not-first:mt-4"
                 >
-                    {{ item.label }}
-                </SidebarItem>
-                <SidebarGroup
-                    v-if="admin.settings.length"
-                    heading="Settings"
-                    expandable
-                    :expanded="currentSection !== null"
-                    storage="wireup.sidebar.settings"
-                >
-                    <template #icon>
-                        <span class="relative inline-flex shrink-0">
-                            <Icon name="cog-6-tooth" variant="outline" class="size-4" />
-                            <span
-                                v-if="admin.update_available"
-                                class="absolute -end-0.5 -top-0.5 size-2 animate-pulse rounded-full motion-reduce:animate-none bg-red-500"
-                            />
-                        </span>
-                    </template>
                     <SidebarItem
-                        v-for="section in admin.settings"
-                        :key="section.key"
-                        :href="section.href"
-                        :current="currentSection?.key === section.key"
-                        :badge="section.badge"
-                        :label="section.label"
+                        v-for="item in group.items"
+                        :key="item.href ?? item.label"
+                        :icon="item.icon"
+                        :href="item.href ?? undefined"
+                        :current="item.href !== null && isCurrent(url, item.href)"
+                        :badge="item.badge"
+                        :label="item.label"
+                        @click="select(item)"
                     >
-                        {{ section.label }}
+                        {{ item.label }}
                     </SidebarItem>
-                </SidebarGroup>
+                    <SidebarGroup
+                        v-if="group.key === 'manage' && admin.settings.length"
+                        heading="Settings"
+                        expandable
+                        :expanded="currentSection !== null"
+                        storage="wireup.sidebar.settings"
+                    >
+                        <template #icon>
+                            <span class="relative inline-flex shrink-0">
+                                <Icon name="cog-6-tooth" variant="outline" class="size-4" />
+                                <span
+                                    v-if="admin.update_available"
+                                    class="absolute -end-0.5 -top-0.5 size-2 animate-pulse rounded-full motion-reduce:animate-none bg-red-500"
+                                />
+                            </span>
+                        </template>
+                        <SidebarItem
+                            v-for="section in admin.settings"
+                            :key="section.key"
+                            :href="section.href"
+                            :current="currentSection?.key === section.key"
+                            :badge="section.badge"
+                            :label="section.label"
+                        >
+                            {{ section.label }}
+                        </SidebarItem>
+                    </SidebarGroup>
+                </div>
             </SidebarNav>
             <Spacer />
             <SidebarItem

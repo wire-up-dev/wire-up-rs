@@ -91,6 +91,7 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - **Settings → System → Backups** says when a backup can’t start because the scheduler isn’t running.
 - Cancelling or moving a booking says when the customer won’t get an email.
 - The notices about autosaved changes and about someone else’s changes say correctly what happens to your own.
+- The sidebar is grouped, with **Pages** and the rest of the content first, then the inbox, orders and bookings, then users, redirects and settings.
 
 ## v0.2.2 — 2026-12-23
 

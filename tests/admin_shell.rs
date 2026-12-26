@@ -364,3 +364,56 @@ async fn search_finds_help_answers_and_links_to_them(app: Application) {
     let linked = app.get("/admin/search?q=answer%3D").acting_as(&editor).await.json();
     assert!(group(&linked, "Help").is_none());
 }
+
+#[laravel::test]
+async fn the_sidebar_puts_content_first_then_customers_then_management(app: Application) {
+    let owner = user_with("owner").await;
+    let author = user_with("editor").await;
+    create!(app::models::RecordType::factory() { key: "recipes".to_owned() })
+        .await
+        .unwrap();
+    Submission::factory().create().await.unwrap();
+    Order::factory().create().await.unwrap();
+
+    let menu = |response: laravel::testing::TestResponse| {
+        let items: Vec<Value> =
+            serde_json::from_value(response.assert_inertia().prop("admin.items").unwrap().clone()).unwrap();
+        items
+            .iter()
+            .map(|item| {
+                (
+                    item["group"].as_str().unwrap_or("top").to_owned(),
+                    item["href"].as_str().unwrap_or("media").to_owned(),
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    let expected = |rows: &[(&str, &str)]| -> Vec<(String, String)> {
+        rows.iter()
+            .map(|(group, href)| ((*group).to_owned(), (*href).to_owned()))
+            .collect()
+    };
+    let shared = [
+        ("top", "/admin"),
+        ("top", "/admin/analytics"),
+        ("content", "/admin/pages"),
+        ("content", "/admin/records/recipes"),
+        ("content", "/admin/categories"),
+        ("content", "media"),
+        ("customers", "/admin/inbox"),
+        ("customers", "/admin/orders"),
+    ];
+
+    assert_eq!(
+        menu(app.get("/admin").acting_as(&owner).await),
+        expected(
+            &[
+                &shared[..],
+                &[("manage", "/admin/users"), ("manage", "/admin/redirects")]
+            ]
+            .concat()
+        )
+    );
+    let for_author = menu(app.get("/admin").acting_as(&author).await);
+    assert!(for_author.iter().all(|(group, _)| group != "manage"), "{for_author:?}");
+}

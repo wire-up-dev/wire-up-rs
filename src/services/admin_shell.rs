@@ -140,43 +140,23 @@ pub async fn settings_sections(access: &Access) -> laravel::Result<Vec<Section>>
         .collect())
 }
 
-async fn item(label: &str, icon: &str, href: &str) -> Value {
-    json!({ "label": t(label).await, "icon": icon, "href": href, "badge": null })
+async fn item(group: Option<&str>, label: &str, icon: &str, href: &str) -> Value {
+    json!({ "group": group, "label": t(label).await, "icon": icon, "href": href, "badge": null })
 }
 
 pub async fn navigation(user: &User, photo_url: Option<String>) -> laravel::Result<Value> {
     let access = Access::of(user).await?;
-    let mut items = vec![item("Dashboard", "squares-2x2", "/admin").await];
+    let mut items = vec![item(None, "Dashboard", "squares-2x2", "/admin").await];
 
-    items.push(item("Analytics", "chart-bar", "/admin/analytics").await);
+    items.push(item(None, "Analytics", "chart-bar", "/admin/analytics").await);
 
-    if access.can("inbox.view") && Submission::inbox_in_use().await? {
-        let unread = Submission::unread_count().await?;
-        let mut inbox_item = item("Inbox", "inbox", "/admin/inbox").await;
-        inbox_item["badge"] = if unread > 0 { json!(unread) } else { Value::Null };
-        items.push(inbox_item);
-    }
-
-    if access.can("orders.view") && orders_in_use().await? {
-        let awaiting = Order::awaiting_fulfilment_count().await?;
-        let mut orders_item = item("Orders", "shopping-bag", "/admin/orders").await;
-        orders_item["badge"] = if awaiting > 0 { json!(awaiting) } else { Value::Null };
-        items.push(orders_item);
-    }
-
-    if access.can("bookings.view") && bookings_in_use().await? {
-        items.push(item("Bookings", "calendar-days", "/admin/bookings").await);
-    }
-
-    if access.can("users.view") {
-        items.push(item("Users", "users", "/admin/users").await);
-    }
     if access.can("pages.view") {
-        items.push(item("Pages", "cursor-arrow-ripple", "/admin/pages").await);
+        items.push(item(Some("content"), "Pages", "cursor-arrow-ripple", "/admin/pages").await);
     }
     for record_type in RecordType::query().order_by(RecordType::position).get().await? {
         if access.can(&format!("records.{}.view", record_type.key)) {
             items.push(json!({
+                "group": "content",
                 "label": record_type.display_name().await?,
                 "icon": record_type.shown_icon(),
                 "href": format!("/admin/records/{}", record_type.key),
@@ -185,14 +165,36 @@ pub async fn navigation(user: &User, photo_url: Option<String>) -> laravel::Resu
         }
     }
     if access.can("categories.view") {
-        items.push(item("Categories", "tag", "/admin/categories").await);
+        items.push(item(Some("content"), "Categories", "tag", "/admin/categories").await);
     }
-    items.push(json!({ "label": t("Media").await, "icon": "photo", "href": null, "action": "media", "badge": null }));
+    items.push(json!({ "group": "content", "label": t("Media").await, "icon": "photo", "href": null, "action": "media", "badge": null }));
+
+    if access.can("inbox.view") && Submission::inbox_in_use().await? {
+        let unread = Submission::unread_count().await?;
+        let mut inbox_item = item(Some("customers"), "Inbox", "inbox", "/admin/inbox").await;
+        inbox_item["badge"] = if unread > 0 { json!(unread) } else { Value::Null };
+        items.push(inbox_item);
+    }
+
+    if access.can("orders.view") && orders_in_use().await? {
+        let awaiting = Order::awaiting_fulfilment_count().await?;
+        let mut orders_item = item(Some("customers"), "Orders", "shopping-bag", "/admin/orders").await;
+        orders_item["badge"] = if awaiting > 0 { json!(awaiting) } else { Value::Null };
+        items.push(orders_item);
+    }
+
+    if access.can("bookings.view") && bookings_in_use().await? {
+        items.push(item(Some("customers"), "Bookings", "calendar-days", "/admin/bookings").await);
+    }
+
+    if access.can("users.view") {
+        items.push(item(Some("manage"), "Users", "users", "/admin/users").await);
+    }
 
     let mut settings = Vec::new();
     let mut update_available = false;
     if access.can("settings.view") {
-        items.push(item("Redirects", "arrow-uturn-right", "/admin/redirects").await);
+        items.push(item(Some("manage"), "Redirects", "arrow-uturn-right", "/admin/redirects").await);
 
         let update = if access.can("settings.edit") {
             crate::services::updates::available().await

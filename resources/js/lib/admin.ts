@@ -3,7 +3,10 @@ import { computed } from 'vue';
 import type { IconName } from '@/components/ui';
 import type { Appearance } from '@/lib/appearance';
 
+export type AdminNavGroup = 'content' | 'customers' | 'manage';
+
 export interface AdminNavItem {
+    group: AdminNavGroup | null;
     label: string;
     icon: IconName;
     href: string | null;
