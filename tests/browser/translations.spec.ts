@@ -1,0 +1,76 @@
+import { expect, test, type Page } from '@playwright/test';
+import { addFrench, removeFrench } from './support';
+
+const saved = (page: Page) =>
+    page.waitForResponse(
+        (response) => response.request().method() === 'PUT' && response.url().endsWith('/admin/settings/translations'),
+    );
+
+test('phrases are found by the original or by your own wording', async ({ page }) => {
+    await page.goto('/admin/settings/translations');
+    const phrases = page.locator('main textarea');
+    const all = await phrases.count();
+    const search = page.getByLabel('Search phrases');
+    const onlyChanged = page.getByRole('switch', { name: 'Only show changed' });
+    const original = (await page
+        .locator('main label')
+        .filter({ hasText: /^\w+ \w+$/ })
+        .first()
+        .textContent())!.trim();
+    const phrase = page.getByLabel(original, { exact: true });
+
+    await onlyChanged.click();
+    await expect(page.getByText('Nothing changed yet')).toBeVisible();
+    await onlyChanged.click();
+
+    await search.fill(original.toUpperCase());
+    await expect(phrase).toBeVisible();
+    expect(await phrases.count()).toBeLessThan(all);
+    let response = saved(page);
+    await phrase.fill('Zébra crossing');
+    await phrase.blur();
+    expect((await response).status()).toBeLessThan(400);
+
+    await page.reload();
+    await search.fill('zebra');
+    await expect(phrases).toHaveCount(1);
+    await expect(phrase).toHaveValue('Zébra crossing');
+    await search.fill('');
+    await onlyChanged.click();
+    await expect(phrases).toHaveCount(1);
+
+    response = saved(page);
+    await phrase.fill('');
+    await expect(phrase).toBeVisible();
+    await phrase.blur();
+    expect((await response).status()).toBeLessThan(400);
+    await page.getByRole('button', { name: 'Clear search and filters' }).click();
+    await expect(phrases).toHaveCount(all);
+
+    await search.fill('no such phrase');
+    await expect(page.getByText('No phrases found')).toBeVisible();
+});
+
+test('a phrase stays in place while its translation is typed', async ({ page }) => {
+    await addFrench(page);
+    try {
+        await page.goto('/admin/settings/translations');
+        const language = page.getByRole('button', { name: /^Language/ });
+        await language.click();
+        await page.getByRole('option', { name: /French/ }).click();
+        await page.getByRole('switch', { name: 'Hide translated' }).click();
+
+        const first = page.locator('main textarea').first();
+        const id = await first.getAttribute('id');
+        const typed = page.locator(`[id="${id}"]`);
+        const response = saved(page);
+        await first.click();
+        await page.keyboard.type('Bonjour');
+        await expect(typed).toHaveValue('Bonjour');
+        await page.keyboard.press('Tab');
+        expect((await response).request().postDataJSON()).toMatchObject({ value: 'Bonjour' });
+        await expect(typed).toHaveCount(0);
+    } finally {
+        await removeFrench(page);
+    }
+});

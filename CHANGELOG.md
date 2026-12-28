@@ -102,6 +102,7 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - The Tab key no longer stops on two empty spots on pages with searchable lists or tag fields, such as the page editor and **Settings → General**.
 - Screen readers can read the options in searchable lists and tag fields. The list was hidden from them while it was open.
 - Screen readers hear which item a button belongs to in lists of content types, fields, menu items, roles, opening hours, shipping rates, images and linked records, such as “Remove Products” instead of “Remove”.
+- Search **Settings → Translations** by the original phrase or your own wording, and use **Only show changed** to list the phrases you have reworded. With **Hide translated** on, a phrase no longer disappears while you type its translation.
 - Connecting email in **Settings → Integrations** says what each provider needs, with a link to the page where you create it. Gmail asks for an app password, and one pasted with spaces works.
 - Closed days in **Settings → Availability** and date fields on records use the same calendar as the rest of the admin, instead of the browser’s own date box. Closed days are picked as one range.
 - Weekly hours in **Settings → Availability** use the time picker from bookings, so you choose a time in 15-minute steps instead of typing it, and see it on the same 12 or 24-hour clock.

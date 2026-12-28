@@ -1,14 +1,17 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3';
 import { computed, reactive, ref } from 'vue';
+import EmptyState from '@/components/admin/EmptyState.vue';
 import SettingsTabs from '@/components/admin/SettingsTabs.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
+import { containsWords } from '@/lib/words';
 import {
     Breadcrumbs,
     BreadcrumbsItem,
     Callout,
     Card,
     Heading,
+    Input,
     Select,
     SelectOption,
     Separator,
@@ -26,6 +29,9 @@ const props = defineProps<{
 
 const locale = ref(props.locales[0]?.code ?? '');
 const hideTranslated = ref(false);
+const onlyChanged = ref(false);
+const search = ref('');
+const editing = ref<string | null>(null);
 const drafts = reactive<Record<string, Record<string, string>>>(
     Object.fromEntries(props.locales.map(({ code }) => [code, { ...props.translations[code] }])),
 );
@@ -39,18 +45,32 @@ const rewording = computed(() => /^en\b/.test(locale.value));
 const allStrings = computed(() => props.catalog.flatMap((group) => group.strings));
 const untranslated = computed(() => allStrings.value.filter(isUntranslated).length);
 
+function isListed(string: string): boolean {
+    if (
+        rewording.value ? onlyChanged.value && isUntranslated(string) : hideTranslated.value && !isUntranslated(string)
+    ) {
+        return false;
+    }
+
+    return containsWords(`${string} ${current.value[string] ?? ''}`, search.value.trim());
+}
+
 const rows = computed(() =>
     props.catalog
         .map((group) => ({
             group: group.group,
-            strings: group.strings.filter(
-                (string) => rewording.value || !hideTranslated.value || isUntranslated(string),
-            ),
+            strings: group.strings.filter((string) => string === editing.value || isListed(string)),
         }))
         .filter((group) => group.strings.length > 0),
 );
 
 const original = ref('');
+
+function clear(): void {
+    search.value = '';
+    onlyChanged.value = false;
+    hideTranslated.value = false;
+}
 
 function grow(event: Event): void {
     const element = event.target as HTMLTextAreaElement;
@@ -58,12 +78,14 @@ function grow(event: Event): void {
     element.style.height = `${element.scrollHeight}px`;
 }
 
-function remember(event: Event): void {
+function remember(event: Event, string: string): void {
+    editing.value = string;
     original.value = (event.target as HTMLTextAreaElement).value;
     grow(event);
 }
 
 function save(string: string): void {
+    editing.value = null;
     const value = (current.value[string] ?? '').trim();
 
     if (!props.can_edit || value === original.value.trim()) {
@@ -121,14 +143,22 @@ const vGrow = {
                             "
                             style="overflow: hidden"
                             @input="grow"
-                            @focus="remember"
+                            @focus="remember($event, string)"
                             @blur="save(string)"
                         />
                     </div>
                 </div>
 
+                <EmptyState
+                    v-if="rows.length === 0 && (search.trim() !== '' || rewording)"
+                    icon="magnifying-glass"
+                    :heading="search.trim() === '' ? 'Nothing changed yet' : 'No phrases found'"
+                    :level="2"
+                    filtered
+                    @clear="clear"
+                />
                 <Callout
-                    v-if="rows.length === 0"
+                    v-else-if="rows.length === 0"
                     icon="check-circle"
                     variant="success"
                     heading="All done"
@@ -151,7 +181,17 @@ const vGrow = {
                         >These are the words your site shows around your content. Fill one in to replace it, or leave it
                         empty to keep it.</Text
                     >
-                    <template v-else>
+
+                    <Input
+                        v-model="search"
+                        aria-label="Search phrases"
+                        icon="magnifying-glass"
+                        placeholder="Search phrases…"
+                        clearable
+                    />
+
+                    <Switch v-if="rewording" v-model="onlyChanged" label="Only show changed" align="left" />
+                    <template v-if="!rewording">
                         <Switch v-model="hideTranslated" label="Hide translated" align="left" />
 
                         <Separator />
