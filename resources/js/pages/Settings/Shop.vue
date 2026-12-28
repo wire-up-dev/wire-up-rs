@@ -120,7 +120,7 @@ function update(): void {
                             <Button
                                 variant="subtle"
                                 icon="x-mark"
-                                aria-label="Remove rate"
+                                :aria-label="rate.name ? `Remove ${rate.name}` : 'Remove rate'"
                                 @click="removeRate(index)"
                             />
                         </div>

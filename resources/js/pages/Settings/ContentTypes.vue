@@ -424,6 +424,7 @@ const recordsInUse = (count: number): string =>
                                         :aria-expanded="opened.has(type._key)"
                                         icon-variant="micro"
                                         tooltip="Toggle"
+                                        :aria-label="`Settings for ${type.name || 'Untitled type'}`"
                                         @click="toggle(type._key)"
                                     />
                                     <Button
@@ -433,6 +434,7 @@ const recordsInUse = (count: number): string =>
                                         square
                                         icon="x-mark"
                                         tooltip="Remove"
+                                        :aria-label="`Remove ${type.name || 'Untitled type'}`"
                                         @click="confirmRemove(type)"
                                     />
                                 </div>
@@ -576,7 +578,7 @@ const recordsInUse = (count: number): string =>
                                                         <Select
                                                             v-model="field.placement"
                                                             size="sm"
-                                                            aria-label="On the record page"
+                                                            :aria-label="`Place of ${field.label || 'New field'} on the record page`"
                                                         >
                                                             <SelectOption
                                                                 v-for="placement in placements"
@@ -595,6 +597,7 @@ const recordsInUse = (count: number): string =>
                                                         :aria-expanded="opened.has(field._key)"
                                                         icon-variant="micro"
                                                         tooltip="Toggle"
+                                                        :aria-label="`Settings for ${field.label || 'New field'}`"
                                                         @click="toggle(field._key)"
                                                     />
                                                     <Button
@@ -604,6 +607,7 @@ const recordsInUse = (count: number): string =>
                                                         square
                                                         icon="x-mark"
                                                         tooltip="Remove field"
+                                                        :aria-label="`Remove ${field.label || 'New field'}`"
                                                         @click="removeField(type, field)"
                                                     />
                                                 </div>

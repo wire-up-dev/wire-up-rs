@@ -46,7 +46,7 @@ test('removing a menu item happens at once and Undo brings it back', async ({ pa
     await expect(itemTitle(item)).toHaveText('Temporary link');
     const count = await itemCards(header).count();
 
-    await item.getByRole('button', { name: 'Remove' }).click();
+    await item.getByRole('button', { name: 'Remove Temporary link' }).click();
     await expect(itemCards(header)).toHaveCount(count - 1);
     await expect(page.getByText('Temporary link removed.')).toBeVisible();
 
@@ -84,7 +84,7 @@ test('switching the edit language alone leaves the menus unchanged, and a hidden
         await menus.getByRole('button', { name: 'EN', exact: true }).click();
         await menus.getByRole('button', { name: 'Add item' }).click();
         const french = itemCards(menus).last();
-        await french.getByRole('button', { name: 'Toggle' }).click();
+        await french.getByRole('button', { name: /^Settings for/ }).click();
         await expect(french.getByLabel('Label', { exact: true })).toBeHidden();
         await menus.getByRole('button', { name: 'FR', exact: true }).click();
         await expect(menus.getByRole('button', { name: 'EN', exact: true })).toBeVisible();

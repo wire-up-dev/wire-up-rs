@@ -299,6 +299,7 @@ function update(): void {
                                     icon="cog-6-tooth"
                                     tooltip="Design options"
                                     :class="menu.design ? 'text-(--color-accent)' : ''"
+                                    :aria-label="`Design options for ${menu.name || 'New menu'}`"
                                     @click="menu.design = !menu.design"
                                 />
                                 <Button
@@ -307,6 +308,7 @@ function update(): void {
                                     variant="subtle"
                                     icon="trash"
                                     tooltip="Delete menu"
+                                    :aria-label="`Delete ${menu.name || 'New menu'}`"
                                     @click="removeMenu(menu)"
                                 />
                             </template>
@@ -371,6 +373,7 @@ function update(): void {
                                         :aria-expanded="item.open"
                                         icon-variant="micro"
                                         tooltip="Toggle"
+                                        :aria-label="`Settings for ${itemTitle(item)}`"
                                         @click="item.open = !item.open"
                                     />
                                     <Button
@@ -380,6 +383,7 @@ function update(): void {
                                         square
                                         icon="x-mark"
                                         tooltip="Remove"
+                                        :aria-label="`Remove ${itemTitle(item)}`"
                                         @click="removeItem(menu, item)"
                                     />
                                 </div>

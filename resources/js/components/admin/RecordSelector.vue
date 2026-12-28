@@ -139,6 +139,7 @@ function remove(id: string): void {
                             square
                             icon="x-mark"
                             tooltip="Remove"
+                            :aria-label="`Remove ${record.title}`"
                             @click="remove(record.id)"
                         />
                     </div>

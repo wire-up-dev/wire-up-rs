@@ -68,6 +68,16 @@ function removeRange(weekday: string, index: number): void {
     form.hours[weekday]?.splice(index, 1);
 }
 
+function removeHours(day: string, range: Range): string {
+    return `Remove hours on ${day}, ${range.start || 'no start'} to ${range.end || 'no end'}`;
+}
+
+function removeClosed(range: ClosedRange): string {
+    return range.from === range.to
+        ? `Remove closed day ${range.from}`
+        : `Remove closed days ${range.from || 'no start'} to ${range.to || 'no end'}`;
+}
+
 function today(): string {
     const now = new Date();
 
@@ -155,7 +165,7 @@ function newFeedLink(): void {
                                     size="sm"
                                     variant="ghost"
                                     icon="x-mark"
-                                    aria-label="Remove"
+                                    :aria-label="removeHours(weekday.label, range)"
                                     @click="removeRange(weekday.value, index)"
                                 />
                             </div>
@@ -252,7 +262,7 @@ function newFeedLink(): void {
                         size="sm"
                         variant="ghost"
                         icon="x-mark"
-                        aria-label="Remove"
+                        :aria-label="removeClosed(range)"
                         @click="form.closed.splice(index, 1)"
                     />
                     <FieldError

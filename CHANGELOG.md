@@ -101,6 +101,7 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - In the dark theme, the outline around the field or button you’re on is a lighter orange, so it’s easy to see inside blocks.
 - The Tab key no longer stops on two empty spots on pages with searchable lists or tag fields, such as the page editor and **Settings → General**.
 - Screen readers can read the options in searchable lists and tag fields. The list was hidden from them while it was open.
+- Screen readers hear which item a button belongs to in lists of content types, fields, menu items, roles, opening hours, shipping rates, images and linked records, such as “Remove Products” instead of “Remove”.
 - The dashboard no longer jumps when its number tiles load, and **Help** in the sidebar keeps its size when the menu is taller than the window.
 - **Preview** in the page and record editors no longer counts as a visit in Google Analytics.
 

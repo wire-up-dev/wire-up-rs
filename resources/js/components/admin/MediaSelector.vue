@@ -280,6 +280,7 @@ function remove(): void {
                                 icon="arrows-right-left"
                                 square
                                 tooltip="Change"
+                                :aria-label="`Change ${item.filename ?? 'media'}`"
                                 @click="open(index)"
                             />
                             <Button
@@ -288,9 +289,17 @@ function remove(): void {
                                 icon="scissors"
                                 square
                                 tooltip="Crop"
+                                :aria-label="`Crop ${item.filename ?? 'media'}`"
                                 @click="cropping = { index, item }"
                             />
-                            <Button variant="filled" icon="x-mark" square tooltip="Remove" @click="removing = index" />
+                            <Button
+                                variant="filled"
+                                icon="x-mark"
+                                square
+                                tooltip="Remove"
+                                :aria-label="`Remove ${item.filename ?? 'media'}`"
+                                @click="removing = index"
+                            />
                         </div>
                     </div>
                 </VueDraggable>

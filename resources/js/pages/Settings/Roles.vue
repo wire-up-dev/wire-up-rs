@@ -189,6 +189,7 @@ function save(): void {
                                     :aria-expanded="role.open"
                                     icon-variant="micro"
                                     tooltip="Toggle"
+                                    :aria-label="`Settings for ${role.name || 'Untitled role'}`"
                                     @click="role.open = !role.open"
                                 />
                                 <Button
@@ -198,6 +199,7 @@ function save(): void {
                                     square
                                     icon="x-mark"
                                     tooltip="Remove"
+                                    :aria-label="`Remove ${role.name || 'Untitled role'}`"
                                     @click="confirmRemove(role)"
                                 />
                             </div>
