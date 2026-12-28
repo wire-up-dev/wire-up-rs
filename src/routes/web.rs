@@ -201,6 +201,8 @@ pub fn routes(route: &mut Router) {
             route.put("/admin/settings/cookie-consent", cookie_consent::update);
             route.get("/admin/settings/design", design::edit);
             route.put("/admin/settings/design", design::update);
+            route.post("/admin/settings/design/preview", design::preview);
+            route.get("/admin/settings/design/preview/{shown}", design::show_preview);
             route.get("/admin/settings/menus", menus::edit);
             route.put("/admin/settings/menus", menus::update);
             route.get("/admin/bookings", bookings_admin::index);

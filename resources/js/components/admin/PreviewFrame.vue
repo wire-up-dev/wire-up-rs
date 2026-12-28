@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import { Button, Text } from '@/components/ui';
+import { holdStill } from '@/lib/still-page';
 
 const props = defineProps<{
     src: string;
     title: string;
     shareLink?: string | null;
     shareDays?: number;
+    still?: boolean;
 }>();
 
 const emit = defineEmits<{ close: []; share: [] }>();
@@ -99,6 +101,7 @@ onBeforeUnmount(() => {
                     <iframe
                         :src="src"
                         :title="title"
+                        @load="still && holdStill($event.target as HTMLIFrameElement)"
                         class="h-full w-full rounded-lg border border-zinc-200 bg-white scheme-light shadow-sm dark:border-white/10 dark:bg-zinc-900 dark:scheme-dark"
                     ></iframe>
                 </div>

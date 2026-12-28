@@ -73,10 +73,12 @@ test.describe('on a phone', () => {
     test('Design shows its preview from the save bar', async ({ page }) => {
         await page.route('https://fonts.googleapis.com/**', (route) => route.abort());
         await page.goto('/admin/settings/design');
-        const preview = page.getByText('Build something great');
-        await expect(preview).toBeHidden();
+        const preview = page.locator('iframe[title="Design preview"]');
+        await expect(preview).toHaveCount(0);
+        await expect(page.locator('[data-design-preview]')).toBeHidden();
         await page.getByRole('button', { name: 'Preview', exact: true }).tap();
-        await expect(preview.filter({ visible: true })).toBeInViewport();
+        await expect(preview).toBeInViewport();
+        await expect(preview.contentFrame().getByRole('banner')).toBeVisible();
     });
 
     test('no tooltip stays behind after a menu closes', async ({ page }) => {

@@ -37,12 +37,13 @@ pub struct BlockView {
 pub enum BlockOwner<'a> {
     Page(&'a Page),
     Record(&'a Record),
+    Sample,
 }
 
 impl BlockOwner<'_> {
     pub const fn kind(&self) -> &'static str {
         match self {
-            Self::Page(_) => "page",
+            Self::Page(_) | Self::Sample => "page",
             Self::Record(_) => "record",
         }
     }
@@ -51,6 +52,7 @@ impl BlockOwner<'_> {
         let rows = match self {
             Self::Page(page) => page.block_rows().await?,
             Self::Record(record) => record.block_rows().await?,
+            Self::Sample => Vec::new(),
         };
 
         Ok(rows.into_iter().map(BlockRow::from).collect())

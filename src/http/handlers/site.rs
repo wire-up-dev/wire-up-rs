@@ -221,7 +221,20 @@ pub async fn error_page(code: u16, current: &CurrentRequest) -> laravel::Result<
     .with_status(code))
 }
 
-async fn render_page(
+pub async fn render_sample(auth: Auth<User>, request: Request) -> laravel::Result<Response> {
+    let current = current_request(&auth, &request).await?;
+    let content = blocks::page_content_from(
+        BlockOwner::Sample,
+        previews::sample_blocks(),
+        &site_request(&request, &current),
+    )
+    .await?;
+    let site = site_view::build(normalize_layout(&Value::Null), &BTreeMap::new(), &current).await?;
+
+    Ok(view("site.page", data! { site => site, content => content }).into_response())
+}
+
+pub async fn render_page(
     page: Page,
     notice: Option<&'static str>,
     auth: Auth<User>,

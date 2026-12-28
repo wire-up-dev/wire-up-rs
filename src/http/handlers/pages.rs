@@ -478,6 +478,7 @@ pub async fn show_preview(
     let draft = previews::page_draft(id, editor.id, &token)
         .await?
         .ok_or_else(|| laravel::abort(404))?;
+    previews::without_analytics();
     localization::use_locale(&draft.locale).await;
 
     site::render_draft(page, draft, auth, request).await

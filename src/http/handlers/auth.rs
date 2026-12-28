@@ -189,6 +189,12 @@ pub async fn show_login(auth: Auth<User>, request: Request) -> laravel::Result<R
     auth_page(&auth, &request, "auth.login", "Log In", BTreeMap::new()).await
 }
 
+pub async fn preview_login(auth: Auth<User>, request: Request) -> laravel::Result<Response> {
+    let data = BTreeMap::from([("preview", true.into())]);
+
+    auth_page(&auth, &request, "auth.login", "Log In", data).await
+}
+
 pub async fn login(auth: Auth<User>, login: ValidRequest<Login>) -> laravel::Result<Redirect> {
     let key = throttle_key("login", &login.email, login.request());
 

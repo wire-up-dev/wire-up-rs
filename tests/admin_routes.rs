@@ -193,6 +193,8 @@ const ROUTES: &[AdminRoute] = &[
     write("PUT", "/admin/settings/cookie-consent", SETTINGS_EDIT),
     get("/admin/settings/design", SETTINGS),
     write("PUT", "/admin/settings/design", SETTINGS_EDIT),
+    write("POST", "/admin/settings/design/preview", SETTINGS),
+    get("/admin/settings/design/preview/{shown}", SETTINGS),
     get("/admin/settings/menus", SETTINGS),
     write("PUT", "/admin/settings/menus", SETTINGS_EDIT),
     get("/admin/settings/content-types", SETTINGS),
@@ -487,6 +489,7 @@ async fn staff_with_the_ability_open_each_page(app: Application) {
             "/admin/settings" => 302,
             "/admin/pages/{page}/preview/{token}"
             | "/admin/records/{record_type}/{record}/preview/{token}"
+            | "/admin/settings/design/preview/{shown}"
             | "/admin/media/{media}/file"
             | "/admin/img/{options}/{*path}"
             | "/admin/media/download"

@@ -1,14 +1,16 @@
 use laravel::auth::Auth;
+use laravel::axum::http::StatusCode;
 use laravel::inertia::{self, Page as InertiaPage, props};
 use laravel::prelude::*;
 use laravel::validation::{InvalidInput, ValidRequest};
 use serde_json::{Map, Value, json};
 
 use crate::http::handlers::users::{authorize, toast};
+use crate::http::handlers::{auth, site};
 use crate::localization::{t, t_with};
 use crate::models::{Media, User};
 use crate::services::site_settings::SiteSettings;
-use crate::services::{editor_media, settings, site_fonts};
+use crate::services::{editor_media, previews, settings, site_fonts};
 use crate::theme::{self, Choice, Palette};
 
 const IMAGES: [(&str, &str); 5] = [
@@ -269,17 +271,12 @@ pub async fn edit(auth: Auth<User>) -> laravel::Result<InertiaPage> {
         "auth_layouts": layouts(&theme::AUTH_LAYOUTS),
         "limits": NUMBERS.iter().map(|(field, min, max, _)| (field.to_string(), json!({ "min": min, "max": max }))).collect::<Map<_, _>>(),
     });
-    let brand = Some(settings.title())
-        .filter(|title| !title.is_empty())
-        .unwrap_or_else(|| laravel::config().app.name.clone());
-
     Ok(inertia::render(
         "Settings/Design",
         props! {
             form => Value::Object(form),
             options => options,
-            brand => brand,
-            year => laravel::now().year(),
+            has_homepage => settings.home_page(false).await?.is_some(),
             can_edit => viewer.may("settings.edit").await?,
         },
     ))
@@ -353,7 +350,7 @@ async fn check_palette(errors: &mut InvalidInput, input: &Map<String, Value>, fi
     palette
 }
 
-async fn check_font(errors: &mut InvalidInput, input: &Map<String, Value>, slot: &str) -> String {
+async fn check_font(errors: &mut InvalidInput, input: &Map<String, Value>, slot: &str, ask_google: bool) -> String {
     let field = format!("{slot}_font_custom");
     let name = text(input, &field);
 
@@ -371,7 +368,7 @@ async fn check_font(errors: &mut InvalidInput, input: &Map<String, Value>, slot:
         );
     } else if name.chars().count() > 60 {
         errors.add(field, t("Keep the font name under 60 characters.").await);
-    } else if text(input, &format!("{slot}_font")) == "custom" && site_fonts::is_unknown(&name).await {
+    } else if ask_google && text(input, &format!("{slot}_font")) == "custom" && site_fonts::is_unknown(&name).await {
         errors.add(
             field,
             t("Google Fonts has no font with this name. Check the spelling and capital letters.").await,
@@ -407,10 +404,7 @@ pub struct DesignSettings {
     design: Map<String, Value>,
 }
 
-pub async fn update(auth: Auth<User>, form: ValidRequest<DesignSettings>) -> laravel::Result<Redirect> {
-    authorize(&auth, "settings.edit").await?;
-
-    let input = &form.design;
+async fn checked(input: &Map<String, Value>, ask_google: bool) -> laravel::Result<Vec<(String, Value)>> {
     let mut errors = InvalidInput::new();
     let mut values: Vec<(String, Value)> = Vec::new();
 
@@ -425,7 +419,7 @@ pub async fn update(auth: Auth<User>, form: ValidRequest<DesignSettings>) -> lar
     }
 
     for slot in ["heading", "body"] {
-        let name = check_font(&mut errors, input, slot).await;
+        let name = check_font(&mut errors, input, slot, ask_google).await;
         values.push((format!("{slot}_font_custom"), Value::from(name)));
     }
 
@@ -502,7 +496,49 @@ pub async fn update(auth: Auth<User>, form: ValidRequest<DesignSettings>) -> lar
         return Err(errors.into());
     }
 
-    settings::update(values).await?;
+    Ok(values)
+}
+
+pub async fn preview(auth: Auth<User>, form: ValidRequest<DesignSettings>) -> laravel::Result<StatusCode> {
+    let viewer = authorize(&auth, "settings.view").await?;
+    let design = checked(&form.design, false).await?.into_iter().collect();
+    previews::store_design(&design, viewer.id).await?;
+
+    Ok(StatusCode::NO_CONTENT)
+}
+
+pub async fn show_preview(
+    auth: Auth<User>,
+    Params(shown): Params<String>,
+    request: Request,
+) -> laravel::Result<Response> {
+    let viewer = authorize(&auth, "settings.view").await?;
+    let design = previews::design(viewer.id).await?.ok_or_else(|| laravel::abort(404))?;
+    previews::show_design(design);
+
+    let response = match shown.as_str() {
+        "homepage" => {
+            let home = SiteSettings::current()
+                .await?
+                .home_page(false)
+                .await?
+                .ok_or_else(|| laravel::abort(404))?;
+
+            site::render_page(home, None, auth, request).await?
+        }
+        "sample" => site::render_sample(auth, request).await?,
+        "sign-in" => auth::preview_login(auth, request).await?,
+        _ => return Err(laravel::abort(404)),
+    };
+
+    Ok(response
+        .with_header("x-robots-tag", "noindex")
+        .with_header("cache-control", "private, no-store"))
+}
+
+pub async fn update(auth: Auth<User>, form: ValidRequest<DesignSettings>) -> laravel::Result<Redirect> {
+    authorize(&auth, "settings.edit").await?;
+    settings::update(checked(&form.design, true).await?).await?;
     site_fonts::queue_copy().await?;
 
     Ok(Redirect::back().with("toast", toast(t("Design has been updated.").await, "success", None)))

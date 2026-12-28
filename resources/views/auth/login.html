@@ -5,7 +5,7 @@
 {{ status() }}
 <form method="POST" action="/login" class="flex flex-col gap-6">
     {{ csrf_field() }}
-    {{ field("email", t("Email address"), type="email", value=old("email"), placeholder="email@example.com", autocomplete="email webauthn", autofocus=true) }}
+    {{ field("email", t("Email address"), type="email", value=old("email"), placeholder="email@example.com", autocomplete="email webauthn", autofocus=not page.preview) }}
     <div class="relative">
         {{ field("password", t("Password"), type="password", placeholder=t("Password"), autocomplete="current-password") }}
         {{ link("/forgot-password", t("Forgot your password?"), "absolute end-0 top-0 text-sm") }}
@@ -17,7 +17,7 @@
     {{ human(page.turnstile) }}
     {{ submit(t("Log in")) }}
 </form>
-<div data-passkey-sign-in hidden class="flex flex-col gap-3">
+<div{% if not page.preview %} data-passkey-sign-in hidden{% endif %} class="flex flex-col gap-3">
     <div class="flex items-center gap-3" role="none">
         <div class="h-px grow bg-zinc-800/15 dark:bg-white/20"></div>
         <span class="shrink-0 text-sm font-medium text-zinc-500 dark:text-zinc-300">{{ t("or") }}</span>

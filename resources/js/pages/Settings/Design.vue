@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
-import { computed, onBeforeUnmount, ref, watchEffect } from 'vue';
+import { computed, onBeforeUnmount, onMounted, useTemplateRef } from 'vue';
 import DesignPreview from '@/components/admin/DesignPreview.vue';
 import MediaSelector from '@/components/admin/MediaSelector.vue';
 import SaveBar from '@/components/admin/SaveBar.vue';
@@ -10,7 +10,6 @@ import type { DesignForm, DesignOptions, Entry, ImageField, LayoutSection } from
 import { warnWhenDirty } from '@/lib/dirty';
 import { layoutThumbnails } from '@/lib/layout-thumbnails';
 import { attachmentPayload, type CropVariant, type MediaValue } from '@/lib/media';
-import { modal } from '@/lib/modals';
 import {
     Breadcrumbs,
     BreadcrumbsItem,
@@ -38,13 +37,12 @@ import {
 const props = defineProps<{
     form: DesignForm;
     options: DesignOptions;
-    brand: string;
-    year: number;
+    has_homepage: boolean;
     can_edit: boolean;
 }>();
 
 const form = useForm<DesignForm>(JSON.parse(JSON.stringify(props.form)));
-const previewDark = ref(false);
+const preview = useTemplateRef<InstanceType<typeof DesignPreview>>('preview');
 
 warnWhenDirty(() => form.isDirty && !form.processing);
 
@@ -108,58 +106,33 @@ const layoutField = (section: LayoutSection) => layoutSections.find((entry) => e
 
 const googleFamilies = [...new Set(props.options.fonts.map((font) => font.google).filter(Boolean))];
 
-function fontLink(id: string, families: string[]): void {
-    let link = document.getElementById(id) as HTMLLinkElement | null;
-
-    if (!families.length) {
-        link?.remove();
-
-        return;
-    }
-
-    const href = `https://fonts.googleapis.com/css2?${families.map((family) => `family=${family.replace(/ +/g, '+')}`).join('&')}&display=swap`;
-
-    if (!link) {
-        link = document.createElement('link');
-        link.id = id;
-        link.rel = 'stylesheet';
-        document.head.appendChild(link);
-    }
-
-    if (link.getAttribute('href') !== href) {
-        link.setAttribute('href', href);
-    }
-}
-
-watchEffect(() => {
-    fontLink('design-preview-fonts', googleFamilies);
-    fontLink(
-        'design-preview-custom-fonts',
-        [
-            form.heading_font === 'custom' ? form.heading_font_custom.trim() : '',
-            form.body_font === 'custom' ? form.body_font_custom.trim() : '',
-        ].filter(Boolean),
-    );
+onMounted(() => {
+    const link = document.createElement('link');
+    link.id = 'design-font-names';
+    link.rel = 'stylesheet';
+    link.href = `https://fonts.googleapis.com/css2?${googleFamilies.map((family) => `family=${family.replace(/ +/g, '+')}`).join('&')}&display=swap`;
+    document.head.appendChild(link);
 });
 
-onBeforeUnmount(() => {
-    document.getElementById('design-preview-fonts')?.remove();
-    document.getElementById('design-preview-custom-fonts')?.remove();
-});
+onBeforeUnmount(() => document.getElementById('design-font-names')?.remove());
 
 const errorFor = (key: string): string | undefined => (form.errors as Record<string, string | undefined>)[key];
 
+function payload(data: DesignForm): Record<string, unknown> {
+    const picked = (image: MediaValue | null) => (image ? attachmentPayload(image) : null);
+
+    return {
+        ...data,
+        logo_header: picked(data.logo_header),
+        logo_header_dark: picked(data.logo_header_dark),
+        logo_footer: picked(data.logo_footer),
+        logo_footer_dark: picked(data.logo_footer_dark),
+        auth_image: picked(data.auth_image),
+    };
+}
+
 function update(): void {
-    form.transform((data) => ({
-        design: {
-            ...data,
-            logo_header: data.logo_header ? attachmentPayload(data.logo_header) : null,
-            logo_header_dark: data.logo_header_dark ? attachmentPayload(data.logo_header_dark) : null,
-            logo_footer: data.logo_footer ? attachmentPayload(data.logo_footer) : null,
-            logo_footer_dark: data.logo_footer_dark ? attachmentPayload(data.logo_footer_dark) : null,
-            auth_image: data.auth_image ? attachmentPayload(data.auth_image) : null,
-        },
-    })).put('/admin/settings/design', {
+    form.transform((data) => ({ design: payload(data) })).put('/admin/settings/design', {
         preserveScroll: true,
         onSuccess: () => form.defaults(),
     });
@@ -180,7 +153,13 @@ function update(): void {
         <form class="grid items-start gap-10 md:grid-cols-5" @submit.prevent="update">
             <div :class="['order-2 md:sticky md:top-4 md:col-span-2', can_edit && 'max-md:hidden']">
                 <Text class="mb-6">Design the look of your public site — colors, fonts, and shape.</Text>
-                <DesignPreview v-model:dark="previewDark" :form="form" :options="options" :brand="brand" :year="year" />
+                <DesignPreview
+                    ref="preview"
+                    :design="payload(form.data())"
+                    :has-dark="form.theme_dark"
+                    :has-homepage="has_homepage"
+                    :saving="form.processing"
+                />
             </div>
 
             <div class="order-1 space-y-8 md:col-span-3">
@@ -660,20 +639,8 @@ function update(): void {
                     </div>
                 </Modal>
 
-                <Modal name="design-preview" heading="Preview" class="w-full md:hidden">
-                    <DesignPreview
-                        v-model:dark="previewDark"
-                        :form="form"
-                        :options="options"
-                        :brand="brand"
-                        :year="year"
-                    />
-                </Modal>
-
                 <SaveBar v-if="can_edit" sticky :loading="form.processing">
-                    <Button type="button" icon="eye" class="md:hidden" @click="modal('design-preview').show()"
-                        >Preview</Button
-                    >
+                    <Button type="button" icon="eye" class="md:hidden" @click="preview?.openFullSize()">Preview</Button>
                 </SaveBar>
             </div>
         </form>

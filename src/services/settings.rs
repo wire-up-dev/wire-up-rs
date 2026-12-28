@@ -15,6 +15,8 @@ pub const CACHE_KEY: &str = "site-config";
 
 const VERSION_KEY: &str = "settings.version";
 
+const PREVIEW_KEY: &str = "settings.preview";
+
 const UNREADABLE_KEY: &str = "settings.unreadable";
 
 pub type SettingsMap = BTreeMap<String, Value>;
@@ -40,7 +42,22 @@ async fn loaded(_version: u64) -> laravel::Result<Arc<SettingsMap>> {
         },
     };
 
-    Ok(Arc::new(decrypted(stored)))
+    let mut settings = decrypted(stored);
+    settings.extend(context::get_hidden::<SettingsMap>(PREVIEW_KEY).unwrap_or_default());
+
+    Ok(Arc::new(settings))
+}
+
+pub fn preview(values: SettingsMap) {
+    context::add_hidden(PREVIEW_KEY, values);
+    renew();
+}
+
+fn renew() {
+    context::add_hidden(
+        VERSION_KEY,
+        context::get_hidden::<u64>(VERSION_KEY).unwrap_or_default() + 1,
+    );
 }
 
 async fn unreadable(error: &laravel::Error) -> SettingsMap {
@@ -144,10 +161,7 @@ pub async fn update(values: impl IntoIterator<Item = (String, Value)>) -> larave
 pub async fn flush() -> laravel::Result<()> {
     cache::forget(CACHE_KEY).await?;
     context::forget_hidden(UNREADABLE_KEY);
-    context::add_hidden(
-        VERSION_KEY,
-        context::get_hidden::<u64>(VERSION_KEY).unwrap_or_default() + 1,
-    );
+    renew();
     page_cache::flush().await
 }
 

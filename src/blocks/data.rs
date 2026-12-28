@@ -72,7 +72,7 @@ async fn collection(
 ) -> laravel::Result<Value> {
     let current = match owner {
         BlockOwner::Record(record) => Some(record),
-        BlockOwner::Page(_) => None,
+        BlockOwner::Page(_) | BlockOwner::Sample => None,
     };
     let layout = content
         .get("layout")
@@ -212,6 +212,7 @@ async fn breadcrumb(content: &Value, owner: BlockOwner<'_>) -> laravel::Result<V
     let crumbable = match owner {
         BlockOwner::Page(page) => Crumbable::Page(page),
         BlockOwner::Record(record) => Crumbable::Record(record),
+        BlockOwner::Sample => return Ok(json!({ "trail": [] })),
     };
     let trail = breadcrumbs::trail(
         crumbable,

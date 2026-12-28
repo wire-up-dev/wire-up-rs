@@ -1,5 +1,7 @@
+use std::collections::BTreeMap;
+
 use app::localization;
-use app::models::{Activity, Locale, Media, Page, Role, User};
+use app::models::{Activity, HasTranslations, Locale, Media, Page, Role, User};
 use app::services::{page_cache, settings};
 use app::theme;
 use laravel::db::Json;
@@ -471,6 +473,124 @@ async fn identity_cookie_consent_and_menus_open_in_the_requested_language(app: A
             .assert_inertia()
             .equals("locale", "en");
     }
+}
+
+async fn preview_design(app: &Application, user: &User, overrides: Value) -> u16 {
+    app.post("/admin/settings/design/preview")
+        .acting_as(user)
+        .json(design(overrides))
+        .await
+        .status()
+        .into()
+}
+
+#[laravel::test]
+async fn an_unsaved_design_shows_on_the_homepage_for_its_editor_only(app: Application) {
+    let editor = editor().await;
+    let home = Page::factory().published().create().await.unwrap();
+    home.store_translations(&BTreeMap::from([(
+        "title".to_owned(),
+        BTreeMap::from([("en".to_owned(), "Lamps and chairs".to_owned())]),
+    )]))
+    .await
+    .unwrap();
+    settings::set([
+        ("home_page_id".to_owned(), json!(home.id)),
+        ("google_analytics_id".to_owned(), json!("G-TEST123")),
+        ("head_scripts".to_owned(), json!("<script>headCode()</script>")),
+        ("body_scripts".to_owned(), json!("<script>bodyCode()</script>")),
+        ("cookie_consent_enabled".to_owned(), json!(true)),
+        ("container_width".to_owned(), json!(900)),
+    ])
+    .await
+    .unwrap();
+    let before = settings::cached().await.unwrap();
+
+    app.get("/admin/settings/design/preview/homepage")
+        .acting_as(&editor)
+        .await
+        .assert_not_found();
+    let unsaved = json!({ "container": "custom", "container_width": 1111, "custom_css": ".unsaved { color: red }" });
+    assert_eq!(preview_design(&app, &editor, unsaved).await, 204);
+
+    app.get("/admin/settings/design/preview/homepage?_scheme=light&v=1")
+        .acting_as(&editor)
+        .await
+        .assert_ok()
+        .assert_header("cache-control", "private, no-store")
+        .assert_header("x-robots-tag", "noindex")
+        .assert_see("Lamps and chairs")
+        .assert_see_html("--wire-container:1111px")
+        .assert_see_html(".unsaved { color: red }")
+        .assert_dont_see("G-TEST123")
+        .assert_dont_see("headCode")
+        .assert_dont_see("bodyCode")
+        .assert_dont_see_html("data-consent-choice");
+
+    app.get("/")
+        .await
+        .assert_ok()
+        .assert_dont_see_html("1111px")
+        .assert_dont_see(".unsaved")
+        .assert_see("G-TEST123");
+    settings::flush().await.unwrap();
+    assert_eq!(settings::cached().await.unwrap(), before);
+
+    let viewer = user_with_abilities(&["settings.view"]).await;
+    app.get("/admin/settings/design/preview/homepage")
+        .acting_as(&viewer)
+        .await
+        .assert_not_found();
+}
+
+#[laravel::test]
+async fn an_unfinished_design_keeps_the_last_preview(app: Application) {
+    let editor = editor().await;
+    let preview = |width: i64| json!({ "container": "custom", "container_width": width });
+
+    assert_eq!(preview_design(&app, &editor, preview(1111)).await, 204);
+    assert_eq!(preview_design(&app, &editor, preview(5)).await, 422);
+    app.get("/admin/settings/design/preview/sample")
+        .acting_as(&editor)
+        .await
+        .assert_see_html("--wire-container:1111px");
+}
+
+#[laravel::test]
+async fn the_design_preview_has_a_sample_page_and_the_sign_in_page(app: Application) {
+    let editor = editor().await;
+    assert_eq!(
+        preview_design(&app, &editor, json!({ "auth_layout": "split-card" })).await,
+        204
+    );
+
+    app.get("/admin/settings/design")
+        .acting_as(&editor)
+        .await
+        .assert_inertia()
+        .equals("has_homepage", false);
+    app.get("/admin/settings/design/preview/homepage")
+        .acting_as(&editor)
+        .await
+        .assert_not_found();
+    app.get("/admin/settings/design/preview/sample")
+        .acting_as(&editor)
+        .await
+        .assert_ok()
+        .assert_see_in_order(&[
+            "A large heading",
+            "Main button",
+            "First card",
+            "First list item",
+            "Form",
+        ]);
+    app.get("/admin/settings/design/preview/sign-in")
+        .acting_as(&editor)
+        .await
+        .assert_ok()
+        .assert_see_html("data-auth-layout=\"split-card\"")
+        .assert_dont_see_html("autofocus")
+        .assert_dont_see_html("data-passkey-sign-in");
 }
 
 #[laravel::test]

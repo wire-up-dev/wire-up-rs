@@ -3,7 +3,7 @@ use laravel::prelude::*;
 use laravel::time::Timestamp;
 use laravel::url::temporary_signed_route;
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 use crate::blocks::{BlockRow, BlockType};
 use crate::http::handlers::site;
@@ -11,6 +11,7 @@ use crate::localization;
 use crate::models::behaviours::HasSlugs;
 use crate::models::{Page, Record, RecordType, Revision};
 use crate::services::block_media;
+use crate::services::settings::{self, SettingsMap};
 use crate::services::site_settings::SiteSettings;
 
 pub const PREVIEW_DAYS: i64 = 7;
@@ -82,6 +83,76 @@ async fn store_draft<T: Serialize + Sync>(kind: &str, id: i64, draft: &T, user_i
     cache::put(&draft_key(kind, id, user_id, &token), draft, DRAFT_MINUTES.minutes()).await?;
 
     Ok(token)
+}
+
+fn design_key(user_id: i64) -> String {
+    format!("design-preview:{user_id}")
+}
+
+pub async fn store_design(design: &SettingsMap, user_id: i64) -> laravel::Result<()> {
+    cache::put(&design_key(user_id), design, DRAFT_MINUTES.minutes()).await
+}
+
+pub async fn design(user_id: i64) -> laravel::Result<Option<SettingsMap>> {
+    cache::get(&design_key(user_id)).await
+}
+
+pub fn show_design(mut design: SettingsMap) {
+    for key in [
+        "google_analytics_id",
+        "head_scripts",
+        "body_scripts",
+        "turnstile_site_key",
+    ] {
+        design.insert(key.to_owned(), Value::from(""));
+    }
+    design.insert("cookie_consent_enabled".to_owned(), Value::from(false));
+
+    settings::preview(design);
+}
+
+pub fn without_analytics() {
+    settings::preview(SettingsMap::from([("google_analytics_id".to_owned(), Value::from(""))]));
+}
+
+fn sample_text(text: &str) -> Value {
+    json!({ localization::current_locale(): text })
+}
+
+fn sample_button(text: &str) -> Value {
+    json!({ "enabled": true, "text": sample_text(text), "link": { "type": "url", "value": "/" } })
+}
+
+pub fn sample_blocks() -> Vec<BlockRow> {
+    let card = |icon: &str, title: &str| {
+        json!({
+            "media": "icon",
+            "icon": icon,
+            "title": sample_text(title),
+            "body": sample_text("<p>A short line of text under the card title.</p>"),
+        })
+    };
+
+    block_rows(&[
+        json!({ "type": "hero", "content": {
+            "heading": sample_text("A large heading"),
+            "subheading": sample_text("<p>A sentence under the heading, with two buttons.</p>"),
+            "ctaPrimary": sample_button("Main button"),
+            "ctaSecondary": sample_button("Second button"),
+            "flush": false,
+        } }),
+        json!({ "type": "feature-cards", "content": {
+            "heading": sample_text("Cards"),
+            "items": [card("star", "First card"), card("heart", "Second card"), card("home", "Third card")],
+        } }),
+        json!({ "type": "rich-text", "content": {
+            "heading": sample_text("Text"),
+            "body": sample_text(
+                "<p>A paragraph of body text with <a href=\"/\">a link</a>. It runs over more than one line, so you can judge the text size and the space between lines.</p><ul><li>First list item</li><li>Second list item</li></ul>",
+            ),
+        } }),
+        json!({ "type": "newsletter", "content": { "heading": sample_text("Form"), "hasBackground": true } }),
+    ])
 }
 
 fn block_rows(blocks: &[Value]) -> Vec<BlockRow> {
