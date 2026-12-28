@@ -127,6 +127,12 @@ const scheduler = computed(() => {
 });
 
 const statColumns = computed(() => (props.shows.unread ? 'xl:grid-cols-4' : 'xl:grid-cols-3'));
+const statLabels = computed(() => [
+    'Published items',
+    ...(props.shows.unread ? ['Unread messages'] : []),
+    props.shows.orders ? 'Orders to ship' : 'Media files',
+    'People on the site now',
+]);
 const sideCards = computed(
     () =>
         [props.shows.messages, props.shows.bookings, props.shows.orders, props.shows.online_users].filter(Boolean)
@@ -159,11 +165,11 @@ function plural(count: number, one: string, many: string): string {
             <div :class="['grid grid-cols-1 gap-4 sm:grid-cols-2', statColumns]" data-stats>
                 <Deferred data="stats">
                     <template #fallback>
-                        <Card v-for="index in shows.unread ? 4 : 3" :key="index" class="flex items-center gap-4">
+                        <Card v-for="label in statLabels" :key="label" class="flex items-center gap-4 pb-10 sm:pb-11">
                             <Skeleton class="size-12 shrink-0 rounded-xl" />
-                            <div class="grid flex-1 gap-2">
-                                <Skeleton class="h-6 w-16" />
-                                <Skeleton class="h-4 w-28" />
+                            <div class="min-w-0">
+                                <Skeleton class="mb-1 h-7 w-16" />
+                                <Skeleton class="text-sm text-transparent select-none">{{ label }}</Skeleton>
                             </div>
                         </Card>
                     </template>

@@ -31,7 +31,7 @@ const layout = defineModel<string>({ required: true });
                     class="peer sr-only scroll-mb-32"
                 />
                 <div
-                    class="overflow-hidden rounded-lg border-2 border-zinc-200 outline-offset-2 outline-brand transition-colors peer-checked:border-zinc-900 peer-focus-visible:outline-2 hover:border-zinc-400 dark:border-zinc-700 dark:peer-checked:border-zinc-100 dark:hover:border-zinc-500"
+                    class="overflow-hidden rounded-lg border-2 border-zinc-200 outline-offset-2 outline-focus transition-colors peer-checked:border-zinc-900 peer-focus-visible:outline-2 hover:border-zinc-400 dark:border-zinc-700 dark:peer-checked:border-zinc-100 dark:hover:border-zinc-500"
                     v-html="thumbnails[choice.key]"
                 />
                 <div

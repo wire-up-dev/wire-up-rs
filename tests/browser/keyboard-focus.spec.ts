@@ -1,0 +1,68 @@
+import { expect, test, type Page } from '@playwright/test';
+import { addBlock, createPage, uniqueTitle } from './support';
+
+const guards = (page: Page) =>
+    page.locator('[data-reka-focus-guard]').evaluateAll((all) => all.filter((guard) => guard.checkVisibility()).length);
+const focused = (page: Page) => page.evaluate(() => document.activeElement!.textContent!.trim());
+
+test('Tab starts at Skip to content on a page with searchable lists', async ({ page }) => {
+    await page.goto('/admin/settings/general');
+    const list = page.getByRole('button', { name: /^Currency/ });
+    const open = page.locator('[role="listbox"][data-state="open"]');
+    await expect(list).toBeVisible();
+
+    expect(await guards(page)).toBe(0);
+    await page.keyboard.press('Tab');
+    expect(await focused(page)).toBe('Skip to content');
+
+    await list.click();
+    await expect(open).toBeVisible();
+    expect(await guards(page)).toBe(2);
+    await page.keyboard.press('Escape');
+    await expect(open).toHaveCount(0);
+    await expect(list).toBeFocused();
+});
+
+for (const colorScheme of ['light', 'dark'] as const) {
+    test.describe(`in ${colorScheme} mode`, () => {
+        test.use({ colorScheme });
+
+        test('the focus outline stands out everywhere in the page editor', async ({ page }) => {
+            await createPage(page, uniqueTitle('Outline'));
+            await addBlock(page, 'Contact Form');
+            await page.getByRole('heading', { level: 3 }).getByRole('button').first().focus();
+
+            const contrasts = await page.evaluate(() => {
+                const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+                const luminance = (colors: string[]): number => {
+                    for (const color of ['#fff', ...colors]) {
+                        context.fillStyle = color;
+                        context.fillRect(0, 0, 1, 1);
+                    }
+                    const [red, green, blue] = [...context.getImageData(0, 0, 1, 1).data].map((channel) => {
+                        const value = channel / 255;
+
+                        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+                    });
+
+                    return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+                };
+                const backgrounds = (element: Element | null): string[] =>
+                    element ? [...backgrounds(element.parentElement), getComputedStyle(element).backgroundColor] : [];
+
+                const ring = luminance([getComputedStyle(document.documentElement).getPropertyValue('--color-focus')]);
+
+                return [...document.querySelectorAll('main :is(a, button, input, select, textarea)')]
+                    .filter((element) => element.checkVisibility())
+                    .map((element) => {
+                        const behind = luminance(backgrounds(element.parentElement));
+
+                        return (Math.max(ring, behind) + 0.05) / (Math.min(ring, behind) + 0.05);
+                    });
+            });
+
+            expect(contrasts.length).toBeGreaterThan(20);
+            expect(Math.min(...contrasts)).toBeGreaterThanOrEqual(3);
+        });
+    });
+}

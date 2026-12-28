@@ -14,5 +14,7 @@ defineProps<{ class?: string }>();
             )
         "
         aria-hidden="true"
-    />
+    >
+        <slot />
+    </div>
 </template>

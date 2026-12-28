@@ -58,7 +58,7 @@ const hasBadge = () => props.badge !== null && props.badge !== undefined && prop
             :data-current="current ? '' : undefined"
             :class="
                 cn(
-                    'relative my-px flex h-8 w-full items-center gap-3 rounded-lg border border-transparent px-3 py-0 text-start text-zinc-500 max-lg:h-10 dark:text-white/80',
+                    'relative my-px flex h-8 w-full shrink-0 items-center gap-3 rounded-lg border border-transparent px-3 py-0 text-start text-zinc-500 max-lg:h-10 dark:text-white/80',
                     'hover:bg-zinc-800/5 hover:text-zinc-800 dark:hover:bg-white/[7%] dark:hover:text-white',
                     current &&
                         'border-zinc-200 bg-white text-(--color-accent-content) hover:bg-white hover:text-(--color-accent-content) dark:border-transparent dark:bg-white/[7%] dark:hover:bg-white/[7%]',

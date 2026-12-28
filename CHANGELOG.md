@@ -98,6 +98,9 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - The layout pictures in **Settings → Design** work with the arrow keys and show which one has the keyboard focus.
 - Moving through a form with the Tab key no longer leaves the field you’re on hidden behind the **Save** bar in the settings, or behind the buttons at the bottom of the page and record editors on a phone.
 - Section titles in the admin are real headings, so screen reader users can jump between them. This covers the dashboard, analytics, help, settings, account and order pages, the folding sections, and the blocks in the page and record editors.
+- In the dark theme, the outline around the field or button you’re on is a lighter orange, so it’s easy to see inside blocks.
+- The Tab key no longer stops on two empty spots on pages with searchable lists or tag fields, such as the page editor and **Settings → General**.
+- The dashboard no longer jumps when its number tiles load, and **Help** in the sidebar keeps its size when the menu is taller than the window.
 - **Preview** in the page and record editors no longer counts as a visit in Google Analytics.
 
 ## v0.2.2 — 2026-12-23

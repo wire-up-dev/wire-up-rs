@@ -11,7 +11,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @utility outline-default {
-    outline: 2px solid var(--color-brand);
+    outline: 2px solid var(--color-focus);
     outline-offset: 2px;
 }
 
@@ -49,6 +49,7 @@
         'Segoe UI Emoji', 'Segoe UI Symbol';
 
     --color-brand: #f25a1f;
+    --color-focus: var(--color-brand);
 
     --color-accent: var(--color-neutral-800);
     --color-accent-content: var(--color-neutral-800);
@@ -129,6 +130,7 @@
     }
 
     html.dark {
+        --color-focus: var(--color-orange-300);
         background-color: var(--color-zinc-800);
         color-scheme: dark;
     }
@@ -143,8 +145,12 @@
         }
     }
 
+    body:not(:has([data-dismissable-layer][data-state='open'])) > [data-reka-focus-guard] {
+        display: none;
+    }
+
     :focus-visible {
-        outline: 2px solid var(--color-brand);
+        outline: 2px solid var(--color-focus);
         outline-offset: 2px;
     }
 
