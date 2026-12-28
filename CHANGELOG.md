@@ -2,6 +2,10 @@
 
 Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the release workflow publishes it as the release's notes, and **Settings → Updates** shows the notes of every release newer than the installed one.
 
+## Unreleased
+
+- Built on Laravel for Rust 0.7.0. The limit of five password sign-ins a minute counts each IPv6 /64 network as one visitor, so changing addresses within it no longer gives more tries.
+
 ## v0.3.0 — 2026-12-28
 
 ### Publishing

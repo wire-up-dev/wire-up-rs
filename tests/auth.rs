@@ -242,6 +242,32 @@ async fn five_failed_logins_lock_the_email_for_a_while(app: Application) {
 }
 
 #[laravel::test]
+async fn addresses_in_one_ipv6_network_share_the_login_limit(app: Application) {
+    let member = member().await;
+
+    for host in 1..=5 {
+        app.post("/login")
+            .header("x-forwarded-for", format!("2001:db8:1:2::{host}"))
+            .form(credentials(&member, "wrong-password"))
+            .await
+            .assert_invalid_messages(&[("email", FAILED)]);
+    }
+
+    app.post("/login")
+        .header("x-forwarded-for", "2001:db8:1:2::6")
+        .form(credentials(&member, "password"))
+        .await
+        .assert_invalid_messages(&[("email", "Too many login attempts. Please try again in ")])
+        .assert_guest();
+
+    app.post("/login")
+        .header("x-forwarded-for", "2001:db8:1:3::1")
+        .form(credentials(&member, "password"))
+        .await
+        .assert_authenticated_as(&member);
+}
+
+#[laravel::test]
 async fn staff_log_out_to_the_login_page_and_members_to_the_home_page(app: Application) {
     let editor = user_with("editor").await;
     let member = member().await;
