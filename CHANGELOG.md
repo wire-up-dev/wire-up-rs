@@ -102,6 +102,7 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - The Tab key no longer stops on two empty spots on pages with searchable lists or tag fields, such as the page editor and **Settings → General**.
 - Screen readers can read the options in searchable lists and tag fields. The list was hidden from them while it was open.
 - Screen readers hear which item a button belongs to in lists of content types, fields, menu items, roles, opening hours, shipping rates, images and linked records, such as “Remove Products” instead of “Remove”.
+- Weekly hours in **Settings → Availability** use the time picker from bookings, so you choose a time in 15-minute steps instead of typing it, and see it on the same 12 or 24-hour clock.
 - Reorder menu items, content types, fields, images, linked records, contact form fields and the items inside a block with the keyboard: go to the handle with Tab and press the up or down arrow key. Screen readers hear the new position.
 - The dashboard no longer jumps when its number tiles load, and **Help** in the sidebar keeps its size when the menu is taller than the window.
 - **Preview** in the page and record editors no longer counts as a visit in Google Analytics.

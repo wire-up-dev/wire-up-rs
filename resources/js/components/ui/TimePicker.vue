@@ -9,7 +9,7 @@ import {
     PopoverRoot,
     PopoverTrigger,
 } from 'reka-ui';
-import { computed, ref, useTemplateRef } from 'vue';
+import { computed, ref, useAttrs, useTemplateRef } from 'vue';
 import { cn } from '@/lib/cn';
 import { useField } from '@/lib/field';
 import { pickerTrigger } from './calendar';
@@ -45,7 +45,13 @@ const props = withDefaults(
 
 const model = defineModel<string | null>({ default: null });
 
-const { id, errorId, invalid, describedBy } = useField(() => props.error);
+const attrs = useAttrs();
+
+const { id, errorId, invalid: hasError, describedBy } = useField(() => props.error);
+
+const name = computed(() => props.label ?? (attrs['aria-label'] as string | undefined));
+
+const invalid = computed(() => hasError.value || attrs['aria-invalid'] === 'true');
 
 const open = ref(false);
 
@@ -57,12 +63,6 @@ function minutes(value: string): number {
     const [hours, mins] = value.split(':').map(Number);
 
     return hours * 60 + mins;
-}
-
-function format(value: string): string {
-    const [hours, mins] = value.split(':').map(Number);
-
-    return clock.time(new Date(2024, 0, 1, hours, mins));
 }
 
 const selected = computed(() => (model.value ? model.value.slice(0, 5) : null));
@@ -77,10 +77,15 @@ const options = computed(() => {
         values.push(`${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`);
     }
 
-    return values.map((value) => ({ value, label: format(value) }));
+    if (selected.value && !values.includes(selected.value)) {
+        values.push(selected.value);
+        values.sort();
+    }
+
+    return values.map((value) => ({ value, label: clock.timeOfDay(value) }));
 });
 
-const display = computed(() => (selected.value ? format(selected.value) : null));
+const display = computed(() => (selected.value ? clock.timeOfDay(selected.value) : null));
 
 function firstShown(): string | undefined {
     const now = new Date();
@@ -132,9 +137,9 @@ function clear() {
                     type="button"
                     :class="pickerTrigger(size, invalid)"
                     :disabled="disabled"
-                    :aria-label="[label, display ?? placeholder].filter(Boolean).join(', ')"
+                    :aria-label="[name, display ?? placeholder].filter(Boolean).join(', ')"
                     :aria-invalid="invalid ? 'true' : undefined"
-                    :aria-describedby="describedBy"
+                    :aria-describedby="describedBy ?? ($attrs['aria-describedby'] as string | undefined)"
                 >
                     <Icon
                         name="clock"

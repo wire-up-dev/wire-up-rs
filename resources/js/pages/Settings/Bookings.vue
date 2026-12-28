@@ -14,7 +14,9 @@ import {
     Select,
     SelectOption,
     Text,
+    TimePicker,
 } from '@/components/ui';
+import { useClock } from '@/lib/clock';
 
 interface Range {
     start: string;
@@ -50,6 +52,8 @@ const props = defineProps<{
 
 const form = useForm<AvailabilityForm>(JSON.parse(JSON.stringify(props.form)));
 
+const clock = useClock();
+
 warnWhenDirty(() => form.isDirty && !form.processing);
 
 function error(key: string): string | undefined {
@@ -68,8 +72,15 @@ function removeRange(weekday: string, index: number): void {
     form.hours[weekday]?.splice(index, 1);
 }
 
+function nextQuarter(time: string): string {
+    const [hours, mins] = time.split(':').map(Number);
+    const next = Math.min((Math.floor((hours * 60 + mins) / 15) + 1) * 15, 24 * 60);
+
+    return `${String(Math.floor(next / 60)).padStart(2, '0')}:${String(next % 60).padStart(2, '0')}`;
+}
+
 function removeHours(day: string, range: Range): string {
-    return `Remove hours on ${day}, ${range.start || 'no start'} to ${range.end || 'no end'}`;
+    return `Remove hours on ${day}, ${clock.timeOfDay(range.start)} to ${clock.timeOfDay(range.end)}`;
 }
 
 function removeClosed(range: ClosedRange): string {
@@ -141,25 +152,27 @@ function newFeedLink(): void {
                             class="space-y-2"
                             data-field
                         >
-                            <div class="flex items-start gap-2">
-                                <Input
+                            <div class="flex items-start gap-1 sm:gap-2">
+                                <TimePicker
                                     v-model="range.start"
                                     size="sm"
+                                    :interval="15"
                                     :aria-label="`${weekday.label}, start`"
                                     :aria-invalid="error(`hours.${weekday.value}.${index}.start`) ? 'true' : undefined"
                                     :aria-describedby="`hours-${weekday.value}-${index}-start`"
-                                    placeholder="09:00"
-                                    class="max-w-24"
+                                    class="w-36 min-w-0"
                                 />
                                 <span class="pt-1.5">–</span>
-                                <Input
+                                <TimePicker
                                     v-model="range.end"
                                     size="sm"
+                                    :interval="15"
+                                    :min="nextQuarter(range.start)"
+                                    max="24:00"
                                     :aria-label="`${weekday.label}, end`"
                                     :aria-invalid="error(`hours.${weekday.value}.${index}.end`) ? 'true' : undefined"
                                     :aria-describedby="`hours-${weekday.value}-${index}-end`"
-                                    placeholder="17:00"
-                                    class="max-w-24"
+                                    class="w-36 min-w-0"
                                 />
                                 <Button
                                     size="sm"

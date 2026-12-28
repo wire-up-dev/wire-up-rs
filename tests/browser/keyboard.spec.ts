@@ -106,8 +106,12 @@ test('an empty title and wrong opening hours are tied to their errors', async ({
     page.on('dialog', (dialog) => void dialog.accept());
     await page.goto('/admin/settings/bookings');
     await page.getByRole('button', { name: 'Add hours on Monday' }).click();
-    const end = page.getByRole('textbox', { name: 'Monday, end' }).last();
-    await end.fill('late');
+    await page
+        .getByRole('button', { name: /^Monday, start/ })
+        .last()
+        .click();
+    await page.getByRole('option', { name: '6:00 PM' }).click();
+    const end = page.getByRole('button', { name: /^Monday, end/ }).last();
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(end).toHaveAttribute('aria-invalid', 'true');
     await expect(end).toHaveAccessibleDescription(/\S/);
