@@ -15,6 +15,7 @@ use laravel::mail;
 use laravel::model::create;
 use laravel::queue;
 use laravel::testing::prelude::*;
+use laravel::time::Timestamp;
 use serde_json::{Map, Value, json};
 
 use crate::support::{self, ipv6_neighbour};
@@ -1430,4 +1431,23 @@ async fn a_submission_keeps_its_form_only_while_the_block_exists(_: Application)
 
     assert_eq!(orphan.block_id, None);
     assert_eq!(Submission::query().count().await.unwrap(), 2);
+}
+
+#[laravel::test]
+async fn the_message_email_shows_the_time_where_the_site_is(app: Application) {
+    app.travel_to("2026-12-28T20:00:00Z".parse::<Timestamp>().unwrap());
+    let submission = Submission::factory().create().await.unwrap();
+
+    for (zone, expected) in [
+        (json!("America/New_York"), "Received Dec 28, 2026, 3:00 PM<"),
+        (Value::Null, "Received Dec 28, 2026, 8:00 PM UTC<"),
+    ] {
+        save(json!({ "booking_timezone": zone })).await;
+        let settings = SiteSettings::current().await.unwrap();
+        let mail = mail::fake();
+        mail::send(SubmissionReceived::new(&submission, &["owner@acme.test".to_owned()], &settings).await)
+            .await
+            .unwrap();
+        mail.assert_sent_where::<SubmissionReceived>(|email| email.html().is_some_and(|html| html.contains(expected)));
+    }
 }

@@ -299,7 +299,7 @@ fn saved_report(error: &ErrorLog) -> Report {
         user_id: error.user_id,
         occurrences: error.occurrences,
         version: error.version_line(),
-        time: error.last_seen_at.strftime("%Y-%m-%d %H:%M:%S").to_string(),
+        time: error.last_seen_at.strftime("%Y-%m-%d %H:%M:%S UTC").to_string(),
         trace: error.trace.0.clone(),
         link: Some(error_log_url(error.id)),
     }
@@ -319,7 +319,7 @@ fn unsaved_report(captured: CapturedError) -> Report {
             env!("CARGO_PKG_VERSION"),
             laravel::config().app.env
         ),
-        time: laravel::now().strftime("%Y-%m-%d %H:%M:%S").to_string(),
+        time: laravel::now().strftime("%Y-%m-%d %H:%M:%S UTC").to_string(),
         trace: captured.trace,
         link: None,
     }

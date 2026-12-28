@@ -11,9 +11,11 @@ use crate::jobs::PostSubmissionToSlack;
 use crate::localization;
 use crate::models::behaviours::truthy;
 use crate::models::{Block, Submission};
+use crate::services::bookings::BookingSettings;
 use crate::services::mail_frame::{self, MailFrame};
 use crate::services::site_forms::localized;
 use crate::services::site_settings::SiteSettings;
+use crate::services::viewer_clock;
 use crate::services::webhooks::{self, WebhookEvent};
 
 pub const AUTO_REPLIES_PER_HOUR: u32 = 3;
@@ -261,7 +263,10 @@ impl SubmissionReceived {
                 },
                 "received": localization::t_with(
                     "Received :date",
-                    &[("date", &submission.created_at.strftime("%-d %b %Y, %H:%M").to_string())],
+                    &[(
+                        "date",
+                        &viewer_clock::emailed(submission.created_at, &BookingSettings(settings).timezone()),
+                    )],
                 )
                 .await,
                 "regards": localization::t("Regards,").await,

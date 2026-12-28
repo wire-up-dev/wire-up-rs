@@ -111,6 +111,7 @@ async fn recurring_errors_are_counted_reopened_and_mailed_at_most_hourly(_: Appl
                     && html.contains("GET https://example.test/about")
                     && html.contains(&format!("/admin/settings/errors?error={}", first.id))
                     && html.contains("Caused by: disk full")
+                    && html.contains(&first.last_seen_at.strftime("Time: %Y-%m-%d %H:%M:%S UTC").to_string())
             })
     });
 

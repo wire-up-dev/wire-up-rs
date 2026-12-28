@@ -73,17 +73,26 @@ pub fn shown_time(at: Timestamp) -> String {
     bookings::format_clock(at, &zone, &localization::current_locale())
 }
 
-pub fn booked(at: Timestamp, timezone: &str) -> String {
-    let zone = bookings::named_zone(timezone).unwrap_or(TimeZone::UTC);
-    let day = at
-        .to_zoned_datetime(zone)
-        .strftime(&format!("%a, {}", date_format()))
-        .to_string();
-
+fn in_zone(at: Timestamp, timezone: &str, day: &str) -> String {
     format!(
-        "{day}, {}",
+        "{}, {}",
+        at.to_zoned_datetime(bookings::zone(timezone)).strftime(day),
         bookings::format_clock(at, timezone, &localization::current_locale())
     )
+}
+
+pub fn booked(at: Timestamp, timezone: &str) -> String {
+    in_zone(at, timezone, &format!("%a, {}", date_format()))
+}
+
+pub fn emailed(at: Timestamp, timezone: &str) -> String {
+    let shown = in_zone(at, timezone, date_format());
+
+    if timezone == "UTC" {
+        format!("{shown} UTC")
+    } else {
+        shown
+    }
 }
 
 pub fn exported(at: Timestamp) -> String {
