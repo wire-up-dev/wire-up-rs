@@ -125,6 +125,7 @@ const headerSelect =
                 :aria-label="[label, display ?? placeholder].filter(Boolean).join(', ')"
                 :aria-invalid="invalid ? 'true' : undefined"
                 :aria-describedby="describedBy"
+                @keydown.delete.prevent="clearable && clear()"
             >
                 <Icon
                     name="calendar"

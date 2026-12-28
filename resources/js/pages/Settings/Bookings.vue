@@ -8,6 +8,7 @@ import {
     Breadcrumbs,
     BreadcrumbsItem,
     Button,
+    DatePicker,
     FieldError,
     Heading,
     Input,
@@ -16,6 +17,7 @@ import {
     Text,
     TimePicker,
 } from '@/components/ui';
+import { formatDays, toDateValue, type DateRangeStrings } from '@/components/ui/date';
 import { useClock } from '@/lib/clock';
 
 interface Range {
@@ -83,10 +85,18 @@ function removeHours(day: string, range: Range): string {
     return `Remove hours on ${day}, ${clock.timeOfDay(range.start)} to ${clock.timeOfDay(range.end)}`;
 }
 
-function removeClosed(range: ClosedRange): string {
-    return range.from === range.to
-        ? `Remove closed day ${range.from}`
-        : `Remove closed days ${range.from || 'no start'} to ${range.to || 'no end'}`;
+function closedDays(range: ClosedRange): string {
+    const from = toDateValue(range.from);
+    const to = toDateValue(range.to);
+
+    return from && to ? formatDays(from, to, navigator.language) : 'no dates';
+}
+
+function setClosed(range: ClosedRange, days: string | DateRangeStrings | null): void {
+    if (days && typeof days === 'object') {
+        range.from = days.start;
+        range.to = days.end;
+    }
 }
 
 function today(): string {
@@ -254,34 +264,22 @@ function newFeedLink(): void {
                     class="flex flex-wrap items-start gap-2"
                     data-field
                 >
-                    <Input
-                        v-model="range.from"
-                        type="date"
+                    <DatePicker
+                        :model-value="{ start: range.from, end: range.to }"
+                        mode="range"
+                        :months="1"
                         size="sm"
-                        aria-label="From"
-                        :aria-invalid="error(`closed.${index}.from`) ? 'true' : undefined"
-                        :aria-describedby="`closed-${index}`"
-                    />
-                    <span class="pt-1.5">–</span>
-                    <Input
-                        v-model="range.to"
-                        type="date"
-                        size="sm"
-                        aria-label="To"
-                        :aria-invalid="error(`closed.${index}.to`) ? 'true' : undefined"
-                        :aria-describedby="`closed-${index}`"
+                        aria-label="Closed days"
+                        :error="error(`closed.${index}.from`) ?? error(`closed.${index}.to`)"
+                        class="w-72 max-w-[calc(100%-2.5rem)]"
+                        @update:model-value="(days) => setClosed(range, days)"
                     />
                     <Button
                         size="sm"
                         variant="ghost"
                         icon="x-mark"
-                        :aria-label="removeClosed(range)"
+                        :aria-label="`Remove closed days, ${closedDays(range)}`"
                         @click="form.closed.splice(index, 1)"
-                    />
-                    <FieldError
-                        :id="`closed-${index}`"
-                        class="w-full"
-                        :message="error(`closed.${index}.from`) ?? error(`closed.${index}.to`)"
                     />
                 </div>
                 <Button size="sm" icon="plus" @click="addClosed">Add closed days</Button>

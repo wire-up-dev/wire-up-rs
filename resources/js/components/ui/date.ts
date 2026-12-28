@@ -33,6 +33,12 @@ export function toDateString(value: DateValue | null | undefined): DateString | 
     return value ? value.toString().slice(0, 10) : null;
 }
 
+export function formatDays(from: DateValue, to: DateValue, locale: string): string {
+    return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+        .formatRange(from.toDate('UTC'), to.toDate('UTC'))
+        .replaceAll(' ', ' ');
+}
+
 export function todayValue(): CalendarDate {
     return today(getLocalTimeZone());
 }

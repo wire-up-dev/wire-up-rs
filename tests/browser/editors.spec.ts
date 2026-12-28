@@ -1,5 +1,13 @@
 import { expect, test } from '@playwright/test';
-import { addBlock, blockCards, createContentType, createPage, labelledField, uniqueTitle } from './support';
+import {
+    addBlock,
+    blockCards,
+    createContentType,
+    createPage,
+    labelledField,
+    saveSettings,
+    uniqueTitle,
+} from './support';
 
 test('a new Hero block keeps its sizing and spacing under More options', async ({ page }) => {
     await createPage(page, uniqueTitle('Hero'));
@@ -44,6 +52,45 @@ test('a required field of a content type is marked before publishing', async ({ 
 
     await expect(page.locator('main label').filter({ hasText: 'Length' })).toContainText('Required');
     await expect(page.locator('main label').filter({ hasText: 'Place' })).not.toContainText('Required');
+});
+
+test('a record date is picked from the calendar and cleared from the keyboard', async ({ page }) => {
+    const key = await createContentType(page, 'Exhibitions', [
+        { key: 'opens', type: 'date', label: 'Opens', placement: 'main' },
+        { key: 'closes', type: 'date', label: 'Closes', placement: 'main', required: true },
+    ]);
+    await page.goto(`/admin/records/${key}`);
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Title').fill('Paper boats');
+    await dialog.getByRole('button', { name: 'Create' }).click();
+    await expect(page).toHaveURL(/\/edit$/);
+
+    const record = new URL(page.url()).pathname.replace(/\/edit$/, '');
+    const submit = page.locator('[data-editor-actions] [type="submit"]');
+    const opens = page.getByRole('button', { name: /^Opens, / });
+    const closes = page.getByRole('button', { name: /^Closes, / });
+    for (const [field, day] of [
+        [opens, '3'],
+        [closes, '9'],
+    ] as const) {
+        await field.click();
+        await page.getByLabel('Month', { exact: true }).selectOption('5');
+        await page.getByLabel('Year', { exact: true }).selectOption('2027');
+        await page.getByRole('button', { name: new RegExp(` May ${day}, 2027$`) }).click();
+    }
+    await saveSettings(page, record, submit);
+    await page.reload();
+    await expect(opens).toHaveAccessibleName('Opens, May 3, 2027');
+
+    await opens.press('Delete');
+    await closes.press('Delete');
+    await expect(opens).toHaveAccessibleName('Opens, Select a date');
+    await expect(closes).toHaveAccessibleName('Closes, May 9, 2027');
+    await saveSettings(page, record, submit);
+    await page.reload();
+    await expect(opens).toHaveAccessibleName('Opens, Select a date');
+    await expect(closes).toHaveAccessibleName('Closes, May 9, 2027');
 });
 
 test('the keyboard adds a booking, starting at the first opening hour', async ({ page }) => {

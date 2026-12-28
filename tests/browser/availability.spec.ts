@@ -22,3 +22,21 @@ test('weekly hours are picked from a list and can end at midnight', async ({ pag
     await sunday.getByRole('button', { name: 'Remove hours on Sunday, 1:15 PM to Midnight' }).click();
     await saveSettings(page, '/admin/settings/bookings');
 });
+
+test('closed days are picked as one range, in either order', async ({ page }) => {
+    await page.goto('/admin/settings/bookings');
+    await page.getByRole('button', { name: 'Add closed days' }).click();
+    const days = page.getByRole('button', { name: /^Closed days/ });
+
+    await days.click();
+    await page.getByRole('button', { name: 'Next month' }).click();
+    await page.getByRole('button', { name: / 14, / }).click();
+    await page.getByRole('button', { name: / 11, / }).click();
+    await expect(days).toHaveAccessibleName(/^Closed days, \w+ 11 – 14, \d{4}$/);
+    await saveSettings(page, '/admin/settings/bookings');
+
+    await page.reload();
+    await expect(days).toHaveAccessibleName(/^Closed days, \w+ 11 – 14, \d{4}$/);
+    await page.getByRole('button', { name: /^Remove closed days, \w+ 11 – 14, \d{4}$/ }).click();
+    await saveSettings(page, '/admin/settings/bookings');
+});

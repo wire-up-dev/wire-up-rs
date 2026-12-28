@@ -4,6 +4,7 @@ import RecordSelector from '@/components/admin/RecordSelector.vue';
 import TranslatedField from '@/components/admin/TranslatedField.vue';
 import {
     ColorPicker,
+    DatePicker,
     Description,
     Editor,
     FieldError,
@@ -171,7 +172,14 @@ const selected = computed({
 
         <ColorPicker v-else-if="field.type === 'color'" v-model="color" clearable />
 
-        <Input v-else-if="field.type === 'date'" :key="path" v-model="text" type="date" :required="field.required" />
+        <DatePicker
+            v-else-if="field.type === 'date'"
+            :key="path"
+            v-model="selected"
+            :aria-label="field.label"
+            :clearable="!field.required"
+            selectable-header
+        />
 
         <Input
             v-else-if="field.type === 'datetime'"

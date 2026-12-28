@@ -27,7 +27,7 @@ import {
     pickerTrigger,
     pickerWeekday,
 } from './calendar';
-import { type DateRangeStrings, presets as buildPresets, toDateValue, todayValue } from './date';
+import { type DateRangeStrings, presets as buildPresets, toDateValue, todayValue, formatDays } from './date';
 import Icon from './Icon.vue';
 
 const props = withDefaults(
@@ -99,9 +99,7 @@ const display = computed(() => {
         return presetList.value.find((preset) => preset.name === 'allTime')?.label ?? null;
     }
 
-    return new Intl.DateTimeFormat(locale.value, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
-        .formatRange(start.toDate('UTC'), end.toDate('UTC'))
-        .replaceAll(' ', ' ');
+    return formatDays(start, end, locale.value);
 });
 
 function onOpen(value: boolean) {
