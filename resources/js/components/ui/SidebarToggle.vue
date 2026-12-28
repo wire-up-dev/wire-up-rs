@@ -8,7 +8,7 @@ import Button from './Button.vue';
         variant="subtle"
         icon="bars-2"
         square
-        class="lg:hidden"
+        class="shrink-0 lg:hidden"
         aria-label="Open navigation"
         aria-controls="admin-navigation"
         :aria-expanded="sidebar.mobileOpen"

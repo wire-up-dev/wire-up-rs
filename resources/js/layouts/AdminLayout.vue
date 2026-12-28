@@ -140,19 +140,19 @@ function logout() {
         </Sidebar>
 
         <div class="flex min-w-0 flex-1 flex-col" :inert="sidebar.mobileOpen">
-            <Header class="border-b border-zinc-200 bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900">
+            <Header class="border-b max-md:px-4 border-zinc-200 bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900">
                 <SidebarToggle />
                 <div
                     class="flex min-w-0 items-center max-md:[&:has([data-breadcrumbs-menu])_nav[aria-label=Breadcrumb]]:hidden max-md:[&_nav[aria-label=Breadcrumb]_li:not(:last-child)]:hidden max-md:[&_nav[aria-label=Breadcrumb]_li>span]:hidden"
                 >
                     <slot name="header" />
                 </div>
-                <Spacer />
-                <EditingPresence class="me-3" />
+                <Spacer class="max-md:-ms-2" />
+                <EditingPresence class="me-3 shrink-0 empty:hidden" />
                 <ModalTrigger name="admin-search" shortcut="cmd.k">
                     <button
                         type="button"
-                        class="relative flex h-10 w-10 items-center rounded-lg bg-zinc-800/5 text-sm hover:bg-zinc-800/10 lg:w-48 lg:ps-10 lg:pe-16 dark:bg-white/10 dark:hover:bg-white/15"
+                        class="relative flex h-10 w-10 shrink-0 items-center rounded-lg bg-zinc-800/5 text-sm hover:bg-zinc-800/10 lg:w-48 lg:ps-10 lg:pe-16 dark:bg-white/10 dark:hover:bg-white/15"
                         aria-label="Search"
                     >
                         <span
@@ -171,7 +171,7 @@ function logout() {
                 </ModalTrigger>
                 <Dropdown position="bottom" align="end">
                     <template #trigger>
-                        <Profile size="sm" :name="user.name" :avatar="user.photo_url" />
+                        <Profile size="sm" class="shrink-0" :name="user.name" :avatar="user.photo_url" />
                     </template>
                     <Menu class="max-w-56">
                         <div class="px-2 py-1.5">

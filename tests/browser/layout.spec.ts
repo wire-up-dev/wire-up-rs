@@ -70,6 +70,20 @@ test.describe('on a very small phone', () => {
         expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0);
     });
 
+    test('a long title in the header stays clear of the search button', async ({ page }) => {
+        const title = uniqueTitle('A page with a title much longer than a very small phone is wide');
+        await createPage(page, title);
+
+        const header = page.getByRole('banner');
+        const box = async (name: string) => (await header.getByRole('button', { name, exact: true }).boundingBox())!;
+        const [menu, heading, search] = [await box('Open navigation'), await box(title), await box('Search')];
+
+        expect(menu.width).toBe(40);
+        expect(search.width).toBe(40);
+        expect(menu.x + menu.width).toBeLessThanOrEqual(heading.x);
+        expect(heading.x + heading.width).toBeLessThanOrEqual(search.x);
+    });
+
     test('small controls have room for a finger', async ({ page }) => {
         const title = uniqueTitle('Tap');
         await createPage(page, title);
