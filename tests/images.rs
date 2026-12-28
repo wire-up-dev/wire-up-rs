@@ -328,6 +328,7 @@ async fn images_carry_a_noindex_header_when_search_engines_are_discouraged(app: 
 
 #[laravel::test]
 async fn transforms_are_rate_limited_per_address_but_cached_images_are_not(app: Application) {
+    app.freeze_time();
     let source = photo().await;
     let ip: IpAddr = "203.0.113.42".parse().unwrap();
     let cached = image_service::url("w=40", &source);

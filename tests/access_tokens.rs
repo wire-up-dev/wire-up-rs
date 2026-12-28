@@ -173,6 +173,7 @@ async fn expired_member_and_disabled_tokens_are_refused(app: Application) {
 
 #[laravel::test]
 async fn twenty_bad_tokens_a_minute_are_throttled(app: Application) {
+    app.freeze_time();
     remote_mcp(true).await;
 
     for _ in 0..20 {
@@ -232,6 +233,7 @@ async fn a_token_needs_a_name(app: Application) {
 
 #[laravel::test]
 async fn each_token_gets_a_hundred_and_twenty_requests_a_minute(app: Application) {
+    app.freeze_time();
     remote_mcp(true).await;
     let admin = user_with("admin").await;
     let plain_text = token_for(&admin).await;
