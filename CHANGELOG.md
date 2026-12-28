@@ -95,6 +95,7 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - On a site with a shop, the dashboard shows how many orders are waiting to ship, in place of the storage used. It opens the orders list with the new **To ship** filter, which leaves out paid bookings.
 - The preview in **Settings → Design** shows your real homepage with the design you haven’t saved yet, on a desktop or phone, light or dark, and at full size. You can also preview the sign-in page, and a sample page with buttons, cards and a form. Visitors see nothing until you save.
 - **Settings → Design** is split into folding sections: Colors, Type and spacing, Header, Footer, Sign-in page and Custom CSS. The logos are now under Header and Footer.
+- The layout pictures in **Settings → Design** work with the arrow keys and show which one has the keyboard focus.
 - **Preview** in the page and record editors no longer counts as a visit in Google Analytics.
 
 ## v0.2.2 — 2026-12-23

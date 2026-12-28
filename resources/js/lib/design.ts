@@ -3,7 +3,6 @@ import type { MediaValue } from './media';
 export type Palette = Record<string, string | null>;
 export type ImageField = 'logo_header' | 'logo_header_dark' | 'logo_footer' | 'logo_footer_dark' | 'auth_image';
 export type NumberField = 'container_width' | 'gutter' | 'header_height' | 'header_logo_height';
-export type LayoutSection = 'header' | 'footer' | 'auth';
 
 export interface DesignForm {
     theme: string;

@@ -160,3 +160,24 @@ test('the preview follows the sign-in page section', async ({ page }) => {
     await section(page, 'Footer').click();
     await expect(heading).toBeVisible();
 });
+
+test('the layout pictures work with the arrow keys and show which one has focus', async ({ page }) => {
+    await openDesign(page);
+    await section(page, 'Header').click();
+    const layouts = page.getByRole('radiogroup', { name: 'Header layout' });
+    const outline = (name: string) =>
+        layouts
+            .getByRole('radio', { name })
+            .evaluate((radio) => getComputedStyle(radio.nextElementSibling!).outlineStyle);
+
+    await layouts.getByRole('radio', { name: 'Simple' }).focus();
+    await page.keyboard.press('ArrowRight');
+
+    await expect(layouts.getByRole('radio', { name: 'Centered' })).toBeChecked();
+    await expect(layouts.getByRole('radio', { name: 'Centered' })).toBeFocused();
+    expect(await outline('Centered')).toBe('solid');
+    expect(await outline('Simple')).toBe('none');
+
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('switch', { name: 'Transparent background' })).toBeFocused();
+});

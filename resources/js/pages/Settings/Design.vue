@@ -2,11 +2,12 @@
 import { useForm } from '@inertiajs/vue3';
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
 import DesignPreview from '@/components/admin/DesignPreview.vue';
+import LayoutPicker from '@/components/admin/LayoutPicker.vue';
 import MediaSelector from '@/components/admin/MediaSelector.vue';
 import SaveBar from '@/components/admin/SaveBar.vue';
 import SettingsTabs from '@/components/admin/SettingsTabs.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
-import type { DesignForm, DesignOptions, Entry, ImageField, LayoutSection } from '@/lib/design';
+import type { DesignForm, DesignOptions, Entry, ImageField } from '@/lib/design';
 import { warnWhenDirty } from '@/lib/dirty';
 import { layoutThumbnails } from '@/lib/layout-thumbnails';
 import { attachmentPayload, type CropVariant, type MediaValue } from '@/lib/media';
@@ -20,13 +21,10 @@ import {
     Button,
     Callout,
     ColorPicker,
-    Description,
-    Field,
     FieldError,
     Heading,
     Icon,
     Input,
-    Label,
     Modal,
     ModalClose,
     ModalTrigger,
@@ -116,15 +114,6 @@ const images = Object.fromEntries(
         (field) => [field, image(field)],
     ),
 ) as Record<ImageField, ReturnType<typeof image>>;
-
-const layoutSections: { section: LayoutSection; field: 'header_layout' | 'footer_layout' | 'auth_layout' }[] = [
-    { section: 'header', field: 'header_layout' },
-    { section: 'footer', field: 'footer_layout' },
-    { section: 'auth', field: 'auth_layout' },
-];
-
-const layoutChoices = (section: LayoutSection) => props.options[`${section}_layouts`];
-const layoutField = (section: LayoutSection) => layoutSections.find((entry) => entry.section === section)!.field;
 
 const googleFamilies = [...new Set(props.options.fonts.map((font) => font.google).filter(Boolean))];
 
@@ -411,33 +400,14 @@ watch(open, (now, last) => {
                     <AccordionItem value="header">
                         <AccordionHeading class="text-base">Header</AccordionHeading>
                         <AccordionContent class="mt-5 mb-3 space-y-6 pt-0">
-                            <Field>
-                                <Label>Header layout</Label>
-                                <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                                    <label
-                                        v-for="layout in layoutChoices('header')"
-                                        :key="layout.key"
-                                        class="group cursor-pointer"
-                                    >
-                                        <input
-                                            v-model="form.header_layout"
-                                            type="radio"
-                                            :value="layout.key"
-                                            class="peer sr-only"
-                                        />
-                                        <div
-                                            class="overflow-hidden rounded-lg border-2 border-zinc-200 transition peer-checked:border-zinc-900 hover:border-zinc-400 dark:border-zinc-700 dark:peer-checked:border-zinc-100 dark:hover:border-zinc-500"
-                                            v-html="layoutThumbnails.header[layout.key]"
-                                        />
-                                        <div
-                                            class="mt-1.5 text-center text-xs text-zinc-600 peer-checked:font-semibold peer-checked:text-zinc-900 dark:text-zinc-400 dark:peer-checked:text-zinc-100"
-                                        >
-                                            {{ layout.label }}
-                                        </div>
-                                    </label>
-                                </div>
-                                <FieldError :message="errorFor(layoutField('header'))" />
-                            </Field>
+                            <LayoutPicker
+                                v-model="form.header_layout"
+                                name="header_layout"
+                                label="Header layout"
+                                :layouts="options.header_layouts"
+                                :thumbnails="layoutThumbnails.header"
+                                :error="form.errors.header_layout"
+                            />
 
                             <div class="grid gap-4 sm:grid-cols-2">
                                 <Switch
@@ -535,33 +505,14 @@ watch(open, (now, last) => {
                     <AccordionItem value="footer">
                         <AccordionHeading class="text-base">Footer</AccordionHeading>
                         <AccordionContent class="mt-5 mb-3 space-y-6 pt-0">
-                            <Field>
-                                <Label>Footer layout</Label>
-                                <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                                    <label
-                                        v-for="layout in layoutChoices('footer')"
-                                        :key="layout.key"
-                                        class="group cursor-pointer"
-                                    >
-                                        <input
-                                            v-model="form.footer_layout"
-                                            type="radio"
-                                            :value="layout.key"
-                                            class="peer sr-only"
-                                        />
-                                        <div
-                                            class="overflow-hidden rounded-lg border-2 border-zinc-200 transition peer-checked:border-zinc-900 hover:border-zinc-400 dark:border-zinc-700 dark:peer-checked:border-zinc-100 dark:hover:border-zinc-500"
-                                            v-html="layoutThumbnails.footer[layout.key]"
-                                        />
-                                        <div
-                                            class="mt-1.5 text-center text-xs text-zinc-600 peer-checked:font-semibold peer-checked:text-zinc-900 dark:text-zinc-400 dark:peer-checked:text-zinc-100"
-                                        >
-                                            {{ layout.label }}
-                                        </div>
-                                    </label>
-                                </div>
-                                <FieldError :message="errorFor(layoutField('footer'))" />
-                            </Field>
+                            <LayoutPicker
+                                v-model="form.footer_layout"
+                                name="footer_layout"
+                                label="Footer layout"
+                                :layouts="options.footer_layouts"
+                                :thumbnails="layoutThumbnails.footer"
+                                :error="form.errors.footer_layout"
+                            />
 
                             <Switch
                                 v-model="form.footer_transparent"
@@ -604,34 +555,15 @@ watch(open, (now, last) => {
                     <AccordionItem value="sign-in">
                         <AccordionHeading class="text-base">Sign-in page</AccordionHeading>
                         <AccordionContent class="mt-5 mb-3 space-y-6 pt-0">
-                            <Field>
-                                <Label>Auth page layout</Label>
-                                <Description>Applies to the sign-in, register and password pages.</Description>
-                                <div class="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                                    <label
-                                        v-for="layout in layoutChoices('auth')"
-                                        :key="layout.key"
-                                        class="group cursor-pointer"
-                                    >
-                                        <input
-                                            v-model="form.auth_layout"
-                                            type="radio"
-                                            :value="layout.key"
-                                            class="peer sr-only"
-                                        />
-                                        <div
-                                            class="overflow-hidden rounded-lg border-2 border-zinc-200 transition peer-checked:border-zinc-900 hover:border-zinc-400 dark:border-zinc-700 dark:peer-checked:border-zinc-100 dark:hover:border-zinc-500"
-                                            v-html="layoutThumbnails.auth[layout.key]"
-                                        />
-                                        <div
-                                            class="mt-1.5 text-center text-xs text-zinc-600 peer-checked:font-semibold peer-checked:text-zinc-900 dark:text-zinc-400 dark:peer-checked:text-zinc-100"
-                                        >
-                                            {{ layout.label }}
-                                        </div>
-                                    </label>
-                                </div>
-                                <FieldError :message="errorFor(layoutField('auth'))" />
-                            </Field>
+                            <LayoutPicker
+                                v-model="form.auth_layout"
+                                name="auth_layout"
+                                label="Auth page layout"
+                                description="Applies to the sign-in, register and password pages."
+                                :layouts="options.auth_layouts"
+                                :thumbnails="layoutThumbnails.auth"
+                                :error="form.errors.auth_layout"
+                            />
 
                             <template v-if="['split', 'split-card'].includes(form.auth_layout)">
                                 <MediaSelector
