@@ -23,6 +23,8 @@ const offline = [/fonts\.(googleapis|gstatic)\.com|ERR_FAILED/];
 const background = (frame: FrameLocator) =>
     frame.locator('body').evaluate((body) => getComputedStyle(body).backgroundColor);
 
+const section = (page: Page, name: string) => page.locator('main').getByRole('button', { name, exact: true });
+
 async function choose(page: Page, field: string, option: string): Promise<void> {
     await page
         .getByRole('button', { name: new RegExp(`^${field}`) })
@@ -49,6 +51,7 @@ test('an unsaved change shows in the preview, keeps its scroll position and leav
     await frame.locator('html').evaluate(() => window.scrollTo({ top: 200, behavior: 'instant' }));
     expect(await scrolled()).toBe(200);
 
+    await section(page, 'Type and spacing').click();
     await choose(page, 'Heading size', 'Xl');
 
     await expect.poll(size).toBeGreaterThan(before);
@@ -116,4 +119,44 @@ test('the preview changes page and width, and opens at full size', async ({ page
     await expect(full.getByRole('button', { name: 'Log in' })).toBeVisible();
     await page.getByRole('button', { name: 'Close', exact: true }).click();
     await expect(page.locator('iframe[title="Design preview"]')).toHaveCount(0);
+});
+
+test('the settings are in folding sections, and an error opens the section it is in', async ({ page }) => {
+    await openDesign(page);
+    const names = ['Colors', 'Type and spacing', 'Header', 'Footer', 'Sign-in page', 'Custom CSS'];
+    for (const name of names) {
+        await expect(section(page, name)).toHaveAttribute('aria-expanded', String(name === 'Colors'));
+    }
+
+    await section(page, 'Header').click();
+    await expect(page.getByText('Header logo', { exact: true })).toBeVisible();
+    const height = page.getByRole('spinbutton', { name: 'Header height in pixels' });
+    await height.fill('5');
+    await section(page, 'Header').click();
+    await expect(height).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+
+    await expect(section(page, 'Header')).toHaveAttribute('aria-expanded', 'true');
+    await expect(height).toHaveValue('5');
+    await expect(height).toHaveAttribute('aria-invalid', 'true');
+    await expect(height).toBeFocused();
+    await expect(section(page, 'Footer')).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('the preview follows the sign-in page section', async ({ page }) => {
+    const frame = await openDesign(page);
+    const heading = frame.getByRole('heading', { name: 'A large heading' });
+    const signIn = frame.getByRole('button', { name: 'Log in' });
+    await expect(heading).toBeVisible();
+
+    await section(page, 'Sign-in page').click();
+    await expect(signIn).toBeVisible();
+    await section(page, 'Sign-in page').click();
+    await expect(heading).toBeVisible();
+
+    await section(page, 'Sign-in page').click();
+    await expect(signIn).toBeVisible();
+    await section(page, 'Footer').click();
+    await expect(heading).toBeVisible();
 });

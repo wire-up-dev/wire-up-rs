@@ -6,9 +6,16 @@ import { accordionItemKey, accordionKey } from './accordion';
 import AccordionContent from './AccordionContent.vue';
 import AccordionHeading from './AccordionHeading.vue';
 
-const props = defineProps<{ expanded?: boolean; disabled?: boolean; heading?: string; class?: string }>();
+const props = defineProps<{
+    expanded?: boolean;
+    disabled?: boolean;
+    heading?: string;
+    value?: string;
+    class?: string;
+}>();
 
-const value = useId();
+const id = useId();
+const value = props.value ?? id;
 
 const group = inject(accordionKey, null);
 

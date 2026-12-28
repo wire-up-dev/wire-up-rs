@@ -133,7 +133,7 @@ async function openFullSize(): Promise<void> {
     }
 }
 
-defineExpose({ openFullSize });
+defineExpose({ openFullSize, shown });
 
 watch(
     () => JSON.stringify(props.design),

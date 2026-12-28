@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { AccordionRoot } from 'reka-ui';
-import { computed, provide, ref } from 'vue';
+import { computed, provide } from 'vue';
 import { cn } from '@/lib/cn';
 import { accordionKey, type AccordionVariant } from './accordion';
 
@@ -9,7 +9,7 @@ const props = withDefaults(
     { variant: 'default' },
 );
 
-const open = ref<string[]>([]);
+const open = defineModel<string[]>({ default: () => [] });
 
 provide(accordionKey, {
     transition: props.transition ?? false,
