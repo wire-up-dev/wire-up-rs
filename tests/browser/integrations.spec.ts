@@ -35,3 +35,27 @@ test('closing an integration window without saving leaves nothing unsaved, but u
     page.on('dialog', (dialog) => dialog.accept());
     expect(errors).toEqual([]);
 });
+
+test('the email form says what each provider needs', async ({ page }) => {
+    await page.goto('/admin/settings/integrations');
+    const heading = page.getByRole('heading', { name: 'Email', exact: true });
+    await heading.locator('xpath=ancestor::div[.//button][1]').getByRole('button').click();
+    const form = page.getByRole('dialog');
+    const provider = form.getByLabel('Provider');
+    const hint = form.locator('[data-provider-hint]');
+
+    await provider.selectOption('gmail');
+    await expect(form.getByLabel('App password')).toBeVisible();
+    await expect(hint.getByRole('link', { name: 'create an app password' })).toHaveAttribute(
+        'href',
+        'https://myaccount.google.com/apppasswords',
+    );
+
+    await provider.selectOption('resend');
+    await expect(form.getByLabel('API key')).toBeVisible();
+    await expect(form.getByLabel('Username')).toHaveValue('resend');
+
+    await provider.selectOption('custom');
+    await expect(hint).toBeHidden();
+    await expect(form.getByLabel('Password or API key')).toBeVisible();
+});

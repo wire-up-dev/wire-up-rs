@@ -294,6 +294,17 @@ async fn editors_save_mail_settings_with_friendly_errors(app: Application) {
         .await
         .assert_invalid_messages(&[("password", "Enter the password or API key.")]);
 
+    for (provider, saved) in [("gmail", "abcdefghijklmnop"), ("custom", "abcd efgh ijkl mnop")] {
+        app.put("/admin/settings/integrations/mail")
+            .acting_as(&editor)
+            .json(form(
+                json!({ "provider": provider, "host": "smtp.acme.test", "port": 2525, "password": "abcd efgh ijkl mnop" }),
+            ))
+            .await
+            .assert_redirect();
+        assert_eq!(stored("mail_password").await, json!(saved), "{provider}");
+    }
+
     let disconnected = app.delete("/admin/settings/integrations/mail").acting_as(&editor).await;
     assert_eq!(disconnected.session("toast").unwrap()["text"], "Disconnected.");
     for key in [

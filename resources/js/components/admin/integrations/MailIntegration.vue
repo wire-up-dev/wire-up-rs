@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { router, useForm } from '@inertiajs/vue3';
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import IntegrationCard from '@/components/admin/IntegrationCard.vue';
-import { Button, Heading, Icon, Input, Modal, Select, Text } from '@/components/ui';
+import { Button, Heading, Icon, Input, Link, Modal, Select, Text } from '@/components/ui';
 
 interface MailForm {
     provider: string;
@@ -24,6 +24,54 @@ interface MailProvider {
     username: string;
 }
 
+interface Hint {
+    password: string;
+    username?: string;
+    before?: string;
+    link: string;
+    href: string;
+    after: string;
+}
+
+const hints: Record<string, Hint> = {
+    gmail: {
+        password: 'App password',
+        username: 'Your full Gmail address',
+        before: 'Your normal Gmail password won’t work here. Turn on 2-Step Verification in your Google account, then',
+        link: 'create an app password',
+        href: 'https://myaccount.google.com/apppasswords',
+        after: '.',
+    },
+    sendgrid: {
+        password: 'API key',
+        link: 'Create an API key',
+        href: 'https://app.sendgrid.com/settings/api_keys',
+        after: ' that can send mail. The username is always “apikey”.',
+    },
+    mailgun: {
+        password: 'SMTP password',
+        username: 'postmaster@mg.yoursite.com',
+        before: 'Use the SMTP login of your sending domain, not an API key. Find it in',
+        link: 'Mailgun',
+        href: 'https://app.mailgun.com/',
+        after: ' under Sending, Domain settings, SMTP credentials. If the domain is in the EU, choose Custom SMTP with the host smtp.eu.mailgun.org.',
+    },
+    mandrill: {
+        password: 'API key',
+        username: 'Your account email',
+        before: 'Mandrill is now called Mailchimp Transactional. Use',
+        link: 'an API key from its settings',
+        href: 'https://mandrillapp.com/settings/index',
+        after: ', not your login password.',
+    },
+    resend: {
+        password: 'API key',
+        link: 'Create an API key',
+        href: 'https://resend.com/api-keys',
+        after: '. The From address must be on a domain you verified in Resend. The username is always “resend”.',
+    },
+};
+
 const props = defineProps<{
     mail: {
         connected: boolean;
@@ -38,6 +86,9 @@ const props = defineProps<{
 const open = ref(false);
 const testing = ref(false);
 const form = useForm<MailForm>({ ...props.mail.form });
+const hint = computed<Hint | undefined>(() => hints[form.provider]);
+const passwordLabel = computed(() => hint.value?.password ?? 'Password or API key');
+const keepsPassword = computed(() => props.mail.connected && form.host.trim() === props.mail.form.host);
 
 watch(
     () => form.provider,
@@ -115,6 +166,10 @@ function disconnect(): void {
                 </option>
             </Select>
 
+            <Text v-if="hint" data-provider-hint
+                >{{ hint.before }} <Link :href="hint.href" external>{{ hint.link }}</Link>{{ hint.after }}</Text
+            >
+
             <div v-if="form.provider === 'custom'" class="space-y-6">
                 <Input v-model="form.host" label="SMTP host" placeholder="smtp.example.com" :error="form.errors.host" />
                 <div class="grid grid-cols-2 gap-4">
@@ -129,16 +184,16 @@ function disconnect(): void {
             <Input
                 v-model="form.username"
                 label="Username"
-                placeholder="Usually your email address or API user"
+                :placeholder="hint?.username ?? 'Usually your email address or API user'"
                 :error="form.errors.username"
             />
             <Input
                 v-model="form.password"
                 type="password"
                 viewable
-                label="Password or API key"
-                :placeholder="mail.connected ? mail.password_hint : 'Paste your SMTP password or API key…'"
-                :description="mail.connected ? 'Leave blank to keep the saved password.' : undefined"
+                :label="passwordLabel"
+                :placeholder="keepsPassword ? mail.password_hint : undefined"
+                :description="keepsPassword ? 'Leave blank to keep the saved password.' : undefined"
                 :error="form.errors.password"
             />
 

@@ -158,6 +158,7 @@ async fn validate(form: &MailSettings, settings: &SiteSettings) -> laravel::Resu
     let saved_password = settings.string("mail_password");
     let password = match text(&form.password).as_str() {
         "" if !saved_password.is_empty() && host == settings.string("mail_host") => saved_password,
+        typed if provider == "gmail" => typed.split_whitespace().collect(),
         typed => typed.to_owned(),
     };
 
