@@ -13,6 +13,7 @@ export APP_ENV=testing
 export APP_URL="http://localhost:$port"
 export SERVER_PORT="$port"
 export DATABASE_URL="sqlite://$PWD/$folder/database.sqlite?mode=rwc"
+export SESSION_DRIVER=database
 export MAIL_MAILER=log
 export LOG_CHANNEL=stderr
 export WIREUP_LOCAL_FONTS=false
