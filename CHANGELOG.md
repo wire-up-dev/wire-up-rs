@@ -9,6 +9,7 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - On a phone, the bar at the bottom of the page and record editors shows the status and whether your changes are autosaved. Its buttons also fit narrow phones.
 - On a phone, a long title in the header is shortened to fit and no longer runs under the search button.
 - Dates look the same on every admin screen, for example “Dec 23, 2026”, and follow the site’s main language: sites in other languages, or in British English, show the day first. Bookings, passkeys, access tokens and date pickers used formats of their own.
+- The text of the Cancel booking button stays inside the button on tablets and small windows.
 - The editors say when autosave is off because older unsaved changes are waiting for you to show or discard them.
 
 ## v0.3.0 — 2026-12-28

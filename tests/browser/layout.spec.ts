@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { createContentType, createPage, uniqueTitle } from './support';
+import { createContentType, createPage, labelledField, uniqueTitle } from './support';
 
 const tappableHeight = (target: Locator): Promise<number> =>
     target.evaluate((element) => {
@@ -57,6 +57,31 @@ test.describe('on a tablet', () => {
         await expect(page.getByRole('menuitem', { name: 'Edit' })).toBeVisible();
         expect(await scroller.evaluate((element) => element.scrollLeft)).toBe(0);
     });
+});
+
+test('the Cancel booking button holds its text at every width', async ({ page }) => {
+    await page.goto('/admin/bookings');
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Add booking' });
+    await labelledField(dialog, 'Day').getByRole('button').first().click();
+    await page.getByRole('button', { name: 'Next month' }).click();
+    await page.getByRole('button', { name: / 15, \d{4}$/ }).click();
+    await labelledField(dialog, 'Time').getByRole('button').click();
+    await page.getByRole('option', { name: '9:00 AM', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Block time' }).click();
+    await expect(dialog).toBeHidden();
+    await page
+        .getByRole('link', { name: / 15, \d{4}, 9:00 AM$/ })
+        .first()
+        .click();
+
+    const cancel = page.getByRole('button', { name: 'Cancel booking' });
+    await expect(cancel).toBeVisible();
+
+    for (const width of [320, 768, 1024, 1280]) {
+        await page.setViewportSize({ width, height: 800 });
+        expect(await cancel.evaluate((button) => button.scrollWidth <= button.clientWidth), `${width}`).toBe(true);
+    }
 });
 
 test.describe('on a very small phone', () => {

@@ -188,13 +188,15 @@ onMounted(() => {
                         class="w-full"
                         >Email</Button
                     >
-                    <div class="grid grid-cols-2 gap-4">
-                        <Button :href="listUrl('/admin/bookings')" variant="filled" icon="arrow-left">Back</Button>
+                    <div class="flex flex-wrap gap-4">
+                        <Button :href="listUrl('/admin/bookings')" variant="filled" icon="arrow-left" class="flex-1"
+                            >Back</Button
+                        >
                         <ModalTrigger v-if="canCancel && can.edit" name="cancel-booking">
-                            <Button icon="x-mark" class="w-full text-red-600 dark:text-red-300">Cancel booking</Button>
+                            <Button icon="x-mark" class="flex-1 text-red-600 dark:text-red-300">Cancel booking</Button>
                         </ModalTrigger>
                         <ModalTrigger v-else-if="!canCancel && booking.can_delete && can.delete" name="delete-booking">
-                            <Button icon="trash" class="w-full text-red-600 dark:text-red-300">Delete</Button>
+                            <Button icon="trash" class="flex-1 text-red-600 dark:text-red-300">Delete</Button>
                         </ModalTrigger>
                     </div>
                     <Text size="sm">{{
