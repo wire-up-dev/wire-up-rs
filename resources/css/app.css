@@ -133,6 +133,16 @@
         color-scheme: dark;
     }
 
+    html:has([data-save-bar].sticky) {
+        scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+    }
+
+    @media (width < 48rem) {
+        html:has([data-editor-actions]) {
+            scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+        }
+    }
+
     :focus-visible {
         outline: 2px solid var(--color-brand);
         outline-offset: 2px;

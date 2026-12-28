@@ -23,7 +23,13 @@ const layout = defineModel<string>({ required: true });
             :class="['grid grid-cols-2 gap-3 sm:grid-cols-4', description && 'mt-2']"
         >
             <label v-for="choice in layouts" :key="choice.key" class="cursor-pointer">
-                <input v-model="layout" type="radio" :name="name" :value="choice.key" class="peer sr-only" />
+                <input
+                    v-model="layout"
+                    type="radio"
+                    :name="name"
+                    :value="choice.key"
+                    class="peer sr-only scroll-mb-32"
+                />
                 <div
                     class="overflow-hidden rounded-lg border-2 border-zinc-200 outline-offset-2 outline-brand transition-colors peer-checked:border-zinc-900 peer-focus-visible:outline-2 hover:border-zinc-400 dark:border-zinc-700 dark:peer-checked:border-zinc-100 dark:hover:border-zinc-500"
                     v-html="thumbnails[choice.key]"
