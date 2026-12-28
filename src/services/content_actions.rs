@@ -29,6 +29,10 @@ pub trait ManagedContent: HasRevisions + HasPublishing {
 
     fn event(change: Change) -> ActivityEvent;
 
+    fn log_properties(&self) -> impl Future<Output = laravel::Result<Value>> + Send {
+        async { Ok(json!({})) }
+    }
+
     fn save_publication(
         &mut self,
         status: ContentStatus,
@@ -95,6 +99,12 @@ impl ManagedContent for Record {
             Change::DraftSaved => ActivityEvent::RecordDraftSaved,
             Change::DraftDiscarded => ActivityEvent::RecordDraftDiscarded,
         }
+    }
+
+    async fn log_properties(&self) -> laravel::Result<Value> {
+        let record_type = RecordType::query().find_or_fail(self.record_type_id).await?;
+
+        Ok(json!({ "type": record_type.key }))
     }
 
     async fn save_publication(
@@ -185,6 +195,7 @@ pub async fn log<C: ManagedContent>(content: &C, change: Change) -> laravel::Res
     let title = content.translation("title").await?;
     entry(C::event(change))
         .subject(C::SUBJECT, content.key(), &title)
+        .properties(content.log_properties().await?)
         .record()
         .await;
 

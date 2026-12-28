@@ -120,7 +120,7 @@ async fn the_records_list_has_columns_filters_search_and_sorting_from_field_flag
         .equals("columns.0.sortable", true)
         .equals("columns.1.sortable", false)
         .has_count("field_filters", 3)
-        .equals("record_type.singular", "Product")
+        .equals("record_type.item_name", "product")
         .equals("records.data.0.url", "/products/tee");
 
     let list = |query: &'static str| {

@@ -1,4 +1,5 @@
 use laravel::model::{Faker, HasMany, IntoCreate, MorphMany, create, factory, model};
+use laravel::str::Str;
 use laravel::time::Timestamp;
 
 use serde_json::Value;
@@ -236,6 +237,17 @@ impl RecordType {
         }
 
         Ok(links)
+    }
+
+    pub async fn item_name(&self) -> laravel::Result<String> {
+        let name = self.display_name().await?.to_lowercase();
+        let singular = name.singular();
+
+        Ok(if singular == name {
+            format!("{name} entry")
+        } else {
+            singular
+        })
     }
 
     pub async fn display_name(&self) -> laravel::Result<String> {

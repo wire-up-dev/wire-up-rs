@@ -85,7 +85,14 @@ interface EditorForm {
 
 const props = defineProps<{
     record: { id: number; title: string; updated_at: string };
-    record_type: { key: string; name: string; admin_only: boolean; sellable: boolean; slug_prefix: string };
+    record_type: {
+        key: string;
+        name: string;
+        item_name: string;
+        admin_only: boolean;
+        sellable: boolean;
+        slug_prefix: string;
+    };
     fields: EditorField[];
     form: EditorForm;
     blocks: EditorBlock[];
@@ -490,7 +497,10 @@ function restoreRevision(id: number): void {
                 <template v-if="!record_type.admin_only">
                     <fieldset class="grid min-w-0 grid-cols-1 gap-2 pb-6">
                         <Heading :level="2">Content</Heading>
-                        <Description>Build and customize this record using flexible content blocks.</Description>
+                        <Description
+                            >Build and customize this {{ record_type.item_name }} using flexible content
+                            blocks.</Description
+                        >
 
                         <div class="mt-4">
                             <BlockBuilder
@@ -514,7 +524,7 @@ function restoreRevision(id: number): void {
                 <template v-if="!record_type.admin_only">
                     <EditorSection
                         heading="SEO Settings"
-                        description="Manage how this record appears in search results."
+                        :description="`Manage how this ${record_type.item_name} appears in search results.`"
                         :fields="['slugs', 'description', 'media.og_image', 'noindex']"
                         :errors="form.errors"
                     >
@@ -556,8 +566,8 @@ function restoreRevision(id: number): void {
 
                         <Switch
                             v-model="form.noindex"
-                            label="Discourage search engines from indexing this record"
-                            description="Adds a noindex tag to this record only and leaves it out of the sitemap."
+                            :label="`Discourage search engines from indexing this ${record_type.item_name}`"
+                            :description="`Adds a noindex tag to this ${record_type.item_name} only and leaves it out of the sitemap.`"
                             align="left"
                         />
                     </EditorSection>
@@ -570,8 +580,8 @@ function restoreRevision(id: number): void {
                         :menus="menus"
                         :developer="can.developer"
                         :errors="form.errors"
-                        description="Optional design overrides for this record’s page."
-                        css-description="Add custom CSS rules that apply only to this record’s page."
+                        :description="`Optional design overrides for this ${record_type.item_name}’s page.`"
+                        :css-description="`Add custom CSS rules that apply only to this ${record_type.item_name}’s page.`"
                     />
                 </template>
             </div>
@@ -628,7 +638,7 @@ function restoreRevision(id: number): void {
                                 <AccordionContent class="mt-3">
                                     <Switch
                                         v-model="form.members_only"
-                                        label="Require visitors to sign in to view this record."
+                                        :label="`Require visitors to sign in to view this ${record_type.item_name}.`"
                                         align="left"
                                     />
                                 </AccordionContent>

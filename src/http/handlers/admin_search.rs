@@ -1,6 +1,5 @@
 use laravel::auth::Auth;
 use laravel::prelude::*;
-use laravel::str::Str;
 use serde_json::{Value, json};
 
 use crate::http::handlers::{bookings_admin, help, inbox, orders_admin, users};
@@ -447,9 +446,9 @@ async fn actions(access: &Access, record_types: &[RecordType]) -> laravel::Resul
         access.can("pages.create"),
     )];
     for record_type in record_types {
-        let singular = record_type.display_name().await?.singular();
+        let item_name = record_type.item_name().await?;
         actions.push(action(
-            t_with("New :name", &[("name", &singular.to_lowercase())]).await,
+            t_with("New :name", &[("name", &item_name)]).await,
             "plus",
             "add create record",
             format!("/admin/records/{}#add-new", record_type.key),

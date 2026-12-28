@@ -82,7 +82,7 @@ interface Filters {
 }
 
 const props = defineProps<{
-    record_type: { key: string; name: string; singular: string; admin_only: boolean; has_image_field: boolean };
+    record_type: { key: string; name: string; item_name: string; admin_only: boolean; has_image_field: boolean };
     records: Paginator<RecordRow>;
     columns: Column[];
     field_filters: FieldFilter[];
@@ -516,12 +516,12 @@ const selectedRow = 'bg-(--row) [--row:var(--color-zinc-50)] dark:[--row:var(--c
                 @clear="clearAll"
             >
                 <Button v-if="can.create" variant="primary" icon="plus" @click="modal('add-new').show()">
-                    Add {{ record_type.singular.toLowerCase() }}
+                    Add {{ record_type.item_name }}
                 </Button>
             </EmptyState>
         </div>
 
-        <Modal name="add-new" :heading="`Add a new ${record_type.singular}`" class="md:w-96">
+        <Modal name="add-new" :heading="`Add a new ${record_type.item_name}`" class="md:w-96">
             <form class="grid gap-6" @submit.prevent="create">
                 <Input
                     v-model="creating.title"
@@ -537,7 +537,7 @@ const selectedRow = 'bg-(--row) [--row:var(--color-zinc-50)] dark:[--row:var(--c
             </form>
         </Modal>
 
-        <Modal name="duplicate" :heading="`Duplicate ${record_type.singular}`" class="md:w-96">
+        <Modal name="duplicate" :heading="`Duplicate ${record_type.item_name}`" class="md:w-96">
             <form class="grid gap-6" @submit.prevent="confirmDuplicate">
                 <Input v-model="duplicating.title" label="Title" :error="duplicating.errors.title" autofocus />
                 <div class="flex gap-3">
@@ -586,14 +586,14 @@ const selectedRow = 'bg-(--row) [--row:var(--color-zinc-50)] dark:[--row:var(--c
             </div>
         </Modal>
 
-        <Modal name="confirm-delete" :heading="`Delete ${record_type.singular.toLowerCase()}`" class="min-w-88">
+        <Modal name="confirm-delete" :heading="`Delete ${record_type.item_name}`" class="min-w-88">
             <Text>Delete “{{ deleting ? titleOf(deleting) : '' }}”? You can restore it for 30 days.</Text>
             <div class="mt-6 flex gap-3">
                 <Spacer />
                 <ModalClose>
                     <Button variant="ghost">Cancel</Button>
                 </ModalClose>
-                <Button variant="danger" @click="destroy">Delete {{ record_type.singular.toLowerCase() }}</Button>
+                <Button variant="danger" @click="destroy">Delete {{ record_type.item_name }}</Button>
             </div>
         </Modal>
     </AdminLayout>

@@ -12,6 +12,7 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - The text of the Cancel booking button stays inside the button on tablets and small windows.
 - Emails about new messages show the time in the time zone set under Availability, in the same format as the admin. Without a time zone they say the time is in UTC, and so do error reports.
 - Mark a message as replied from its page, its row menu or for several at once. The inbox marks replied messages with an arrow, and its filter can show only the ones without a reply. A button beside Reply copies the email address, for when no email app opens.
+- The editor and the activity log use a content type's own name, such as "Edited product", instead of "record". A type whose name isn't a plural, such as Journal, says "journal entry". Entries already in the log for deleted items still say "record".
 - The editors say when autosave is off because older unsaved changes are waiting for you to show or discard them.
 
 ## v0.3.0 — 2026-12-28

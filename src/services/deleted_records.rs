@@ -219,6 +219,7 @@ pub async fn restore(record_type: &RecordType, id: i64) -> laravel::Result<Optio
         Revision::query().filter(deleted() & of_record(id)).delete().await?;
         entry(ActivityEvent::RecordRestored)
             .subject("record", id, &title(&revision))
+            .properties(json!({ "type": record_type.key }))
             .record()
             .await;
 
@@ -343,6 +344,7 @@ pub async fn purge(record_type: &RecordType, id: i64) -> laravel::Result<bool> {
     Revision::query().filter(of_record(id)).delete().await?;
     entry(ActivityEvent::RecordPurged)
         .subject("record", id, &title(&revision))
+        .properties(json!({ "type": record_type.key }))
         .record()
         .await;
 

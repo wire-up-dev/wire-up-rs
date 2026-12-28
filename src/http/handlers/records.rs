@@ -7,7 +7,6 @@ use laravel::http::Download;
 use laravel::inertia::{self, Page as InertiaPage, props};
 use laravel::model::update;
 use laravel::prelude::*;
-use laravel::str::Str;
 use laravel::validation::{InvalidInput, ValidRequest, invalid};
 use serde_json::{Value, json};
 
@@ -167,7 +166,7 @@ async fn type_json(record_type: &RecordType) -> laravel::Result<Value> {
     Ok(json!({
         "key": record_type.key,
         "name": name,
-        "singular": name.singular(),
+        "item_name": record_type.item_name().await?,
         "admin_only": record_type.admin_only,
         "has_image_field": record_type.has_image_field(),
     }))
@@ -401,6 +400,7 @@ pub async fn edit(
             record_type => json!({
                 "key": record_type.key,
                 "name": record_type.display_name().await?,
+                "item_name": record_type.item_name().await?,
                 "admin_only": record_type.admin_only,
                 "sellable": record_type.sellable,
                 "slug_prefix": record_type.slug_prefix,
@@ -484,7 +484,7 @@ async fn check(
         &EditorRules {
             access: &Access::of(editor).await?,
             base_path: &record_type.slug_prefix,
-            schedule_message: "Choose a date to schedule this record.",
+            schedule_message: &format!("Choose a date to schedule this {}.", record_type.item_name().await?),
             can_create_categories: editor.may("categories.create").await?,
             developer,
             saving,

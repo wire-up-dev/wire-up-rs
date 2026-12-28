@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use app::models::{Activity, Page, Record, RecordType, Role, Submission, User};
 use app::services::activity_log::{self, ActivityArea, ActivityEvent, entry};
-use app::services::{access_tokens, categories, redirects, settings, two_factor};
+use app::services::{access_tokens, categories, deleted_records, redirects, settings, two_factor};
 use laravel::model::{create, update};
 use laravel::prelude::ToSpan;
 use laravel::testing::prelude::*;
@@ -339,6 +339,49 @@ async fn pages_records_content_types_and_messages_link_to_their_screens(app: App
             serde_json::Value::Null,
             json!(format!("/admin/pages/{}/edit", page.id)),
         ]
+    );
+}
+
+#[laravel::test]
+async fn record_entries_use_the_name_of_their_content_type(app: Application) {
+    let admin = user_with("owner", "Ada").await;
+    let record_type = RecordType::factory()
+        .state(|record_type, _| record_type.key("products".to_owned()))
+        .create()
+        .await
+        .unwrap();
+    create!(record_type.translations() { key: "name", body: "Products", locale: "en" })
+        .await
+        .unwrap();
+    let type_id = record_type.id;
+    let record = Record::factory()
+        .state(move |record, _| record.record_type_id(type_id))
+        .create()
+        .await
+        .unwrap();
+    entry(ActivityEvent::RecordUpdated)
+        .subject("record", record.id, "Oak shelf")
+        .record()
+        .await;
+    let labels = async || {
+        activity_log::rows(&admin, &events().await)
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|row| row.label)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(labels().await, ["Edited product"]);
+
+    app.delete(format!("/admin/records/products/{}", record.id))
+        .acting_as(&admin)
+        .await
+        .assert_redirect();
+    deleted_records::purge(&record_type, record.id).await.unwrap();
+
+    assert_eq!(
+        labels().await,
+        ["Edited record", "Deleted product", "Deleted product for good"]
     );
 }
 

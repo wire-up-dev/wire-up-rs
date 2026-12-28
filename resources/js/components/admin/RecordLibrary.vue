@@ -234,7 +234,7 @@ onBeforeUnmount(() => {
                 </button>
 
                 <div v-if="loaded && records.length === 0" class="py-12 text-center">
-                    <Text variant="subtle">No records found.</Text>
+                    <Text variant="subtle">No {{ name || 'records' }} found.</Text>
                 </div>
 
                 <div v-if="hasMore" ref="sentinel" class="h-1" />

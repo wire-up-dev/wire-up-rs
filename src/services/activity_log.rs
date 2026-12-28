@@ -521,7 +521,13 @@ pub async fn rows(viewer: &User, activities: &[Activity]) -> laravel::Result<Vec
             id: activity.id,
             event: activity.event.clone(),
             label: match event {
-                Some(event) => localization::t(event.label()).await,
+                Some(event) => {
+                    let label = localization::t(event.label()).await;
+                    match content.item_name(activity) {
+                        Some(name) => label.replace("record", name),
+                        None => label,
+                    }
+                }
                 None => activity.event.clone(),
             },
             area: event.map(|event| event.area().value()),
@@ -556,8 +562,24 @@ pub async fn rows(viewer: &User, activities: &[Activity]) -> laravel::Result<Vec
 struct LiveContent {
     pages: Vec<i64>,
     records: HashMap<i64, String>,
+    item_names: HashMap<String, String>,
     record_types: Vec<i64>,
     submissions: Vec<i64>,
+}
+
+impl LiveContent {
+    fn item_name(&self, activity: &Activity) -> Option<&String> {
+        if activity.subject_type.as_deref() != Some("record") {
+            return None;
+        }
+
+        let key = activity
+            .subject_id
+            .and_then(|id| self.records.get(&id).map(String::as_str))
+            .or_else(|| activity.properties.as_ref()?.get("type")?.as_str())?;
+
+        self.item_names.get(key)
+    }
 }
 
 async fn live_content(activities: &[Activity]) -> laravel::Result<LiveContent> {
@@ -584,14 +606,12 @@ async fn live_content(activities: &[Activity]) -> laravel::Result<LiveContent> {
     let records = ids_of("record");
     if !records.is_empty() {
         let found = Record::query().filter(Record::id.is_in(records)).get().await?;
-        let type_ids: Vec<i64> = found.iter().map(|record| record.record_type_id).collect();
-        let keys: HashMap<i64, String> = RecordType::query()
-            .filter(RecordType::id.is_in(type_ids))
-            .get()
-            .await?
-            .into_iter()
-            .map(|record_type| (record_type.id, record_type.key))
-            .collect();
+        let mut keys: HashMap<i64, String> = HashMap::new();
+        for record_type in RecordType::query().get().await? {
+            live.item_names
+                .insert(record_type.key.clone(), record_type.item_name().await?);
+            keys.insert(record_type.id, record_type.key);
+        }
         live.records = found
             .into_iter()
             .filter_map(|record| keys.get(&record.record_type_id).map(|key| (record.id, key.clone())))

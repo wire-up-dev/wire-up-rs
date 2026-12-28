@@ -50,8 +50,8 @@ test('a required field of a content type is marked before publishing', async ({ 
     await dialog.getByRole('button', { name: 'Create' }).click();
     await expect(page).toHaveURL(/\/edit$/);
 
-    await expect(page.locator('main label').filter({ hasText: 'Length' })).toContainText('Required');
-    await expect(page.locator('main label').filter({ hasText: 'Place' })).not.toContainText('Required');
+    await expect(page.locator('main label').filter({ hasText: /^\s*Length/ })).toContainText('Required');
+    await expect(page.locator('main label').filter({ hasText: /^\s*Place/ })).not.toContainText('Required');
 });
 
 test('a record date is picked from the calendar and cleared from the keyboard', async ({ page }) => {

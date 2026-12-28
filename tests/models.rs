@@ -206,6 +206,7 @@ async fn record_type_names_and_record_excerpts_prefer_the_current_language(_: Ap
         .await
         .unwrap();
     assert_eq!(record_type.display_name().await.unwrap(), "Projects");
+    assert_eq!(record_type.item_name().await.unwrap(), "project");
 
     create!(record_type.translations() { key: "name", body: "Projets", locale: "en" })
         .await
@@ -219,6 +220,13 @@ async fn record_type_names_and_record_excerpts_prefer_the_current_language(_: Ap
         .await
         .unwrap();
     assert_eq!(record.display_excerpt(50).await.unwrap(), "An overview");
+
+    let journal = RecordType::factory()
+        .state(|record_type, _| record_type.name("Journal"))
+        .create()
+        .await
+        .unwrap();
+    assert_eq!(journal.item_name().await.unwrap(), "journal entry");
 
     let entities = Record::factory()
         .for_(Record::record_type, &record_type)
