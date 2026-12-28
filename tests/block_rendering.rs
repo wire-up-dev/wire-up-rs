@@ -422,6 +422,22 @@ async fn schema_nodes_include_maps_photos_prices_and_videos(_: Application) {
 }
 
 #[laravel::test]
+async fn breadcrumbs_are_empty_on_the_sample_page(_: Application) {
+    let breadcrumb = BlockRow {
+        id: 1,
+        r#type: "breadcrumb".to_owned(),
+        content: None,
+        created_at: laravel::now().timestamp(),
+    };
+
+    let content = page_content_from(BlockOwner::Sample, vec![breadcrumb], &SiteRequest::default())
+        .await
+        .unwrap();
+
+    assert_eq!(content.blocks[0].data, json!({ "trail": [] }));
+}
+
+#[laravel::test]
 async fn page_content_resolves_page_and_sign_in_links_and_small_spacing(_: Application) {
     settings::update([("block_spacing".to_owned(), json!("small"))])
         .await

@@ -591,6 +591,10 @@ async fn the_design_preview_has_a_sample_page_and_the_sign_in_page(app: Applicat
         .assert_see_html("data-auth-layout=\"split-card\"")
         .assert_dont_see_html("autofocus")
         .assert_dont_see_html("data-passkey-sign-in");
+    app.get("/admin/settings/design/preview/other")
+        .acting_as(&editor)
+        .await
+        .assert_not_found();
 }
 
 #[laravel::test]

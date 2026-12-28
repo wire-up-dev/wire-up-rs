@@ -8,9 +8,9 @@ use super::BlockType;
 use crate::localization;
 use crate::models::behaviours::{HasBlocks, HasPublishing};
 use crate::models::{Block, HasSlugs, Media, Page, Record};
-use crate::services::linked_blocks;
 use crate::services::media_urls::ImageSize;
 use crate::services::site_settings::{AUTH_LINK_PREFIX, SiteSettings};
+use crate::services::{linked_blocks, previews};
 
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct BlockView {
@@ -52,7 +52,7 @@ impl BlockOwner<'_> {
         let rows = match self {
             Self::Page(page) => page.block_rows().await?,
             Self::Record(record) => record.block_rows().await?,
-            Self::Sample => Vec::new(),
+            Self::Sample => return Ok(previews::sample_blocks()),
         };
 
         Ok(rows.into_iter().map(BlockRow::from).collect())
