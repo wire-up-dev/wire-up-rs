@@ -59,6 +59,9 @@ const labelledBy = computed(() => {
     return `${name} ${id}-value`.trim();
 });
 
+const listLabel = computed(() => attrs['aria-label'] as string | undefined);
+const listLabelledBy = computed(() => (!listLabel.value && (props.label || outerLabel) ? labelId : undefined));
+
 const labels = reactive(new Map<SelectValue, string>());
 
 provide(selectRegistryKey, {
@@ -187,6 +190,9 @@ const control = computed(() =>
             <ComboboxPortal>
                 <ComboboxContent
                     position="popper"
+                    aria-live="off"
+                    :aria-labelledby="listLabelledBy"
+                    :aria-label="listLabel"
                     :side-offset="6"
                     class="z-50 min-w-[var(--reka-popper-anchor-width)] rounded-lg border border-zinc-200 bg-white shadow-lg dark:border-white/10 dark:bg-zinc-700"
                 >

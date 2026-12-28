@@ -100,6 +100,7 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - Section titles in the admin are real headings, so screen reader users can jump between them. This covers the dashboard, analytics, help, settings, account and order pages, the folding sections, and the blocks in the page and record editors.
 - In the dark theme, the outline around the field or button you’re on is a lighter orange, so it’s easy to see inside blocks.
 - The Tab key no longer stops on two empty spots on pages with searchable lists or tag fields, such as the page editor and **Settings → General**.
+- Screen readers can read the options in searchable lists and tag fields. The list was hidden from them while it was open.
 - The dashboard no longer jumps when its number tiles load, and **Help** in the sidebar keeps its size when the menu is taller than the window.
 - **Preview** in the page and record editors no longer counts as a visit in Google Analytics.
 

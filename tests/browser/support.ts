@@ -139,8 +139,8 @@ export async function addFrench(page: Page): Promise<void> {
         await expect(homepage).toContainText(title);
     }
 
-    await page.getByLabel('Languages').click();
-    await page.getByLabel('Languages').fill('French');
+    await page.getByRole('combobox', { name: 'Languages' }).click();
+    await page.getByRole('combobox', { name: 'Languages' }).fill('French');
     await page.locator('[role="option"]:visible').filter({ hasText: 'French (Français)' }).click();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('button', { name: 'French (Français)' })).toBeVisible();

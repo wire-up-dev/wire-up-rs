@@ -66,3 +66,20 @@ for (const colorScheme of ['light', 'dark'] as const) {
         });
     });
 }
+
+test('the options of an open list are there for a screen reader', async ({ page }) => {
+    await page.goto('/admin/settings/general');
+
+    await page.getByRole('button', { name: /^Currency/ }).click();
+    await page.getByRole('listbox', { name: 'Currency' }).getByRole('option', { name: /^EUR/ }).click();
+    await expect(page.getByRole('button', { name: /^Currency EUR/ })).toBeVisible();
+
+    await page.getByRole('combobox', { name: 'Languages' }).click();
+    await expect(
+        page
+            .getByRole('listbox', { name: 'Languages' })
+            .getByRole('option', { name: /French/ })
+            .first(),
+    ).toBeVisible();
+    await expect(page.getByRole('listbox')).toHaveCount(1);
+});

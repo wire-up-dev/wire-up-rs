@@ -14,7 +14,7 @@ import {
     TagsInputItemText,
     TagsInputRoot,
 } from 'reka-ui';
-import { provide, reactive, ref } from 'vue';
+import { computed, provide, reactive, ref, useAttrs } from 'vue';
 import { cn } from '@/lib/cn';
 import { useField } from '@/lib/field';
 import Description from './Description.vue';
@@ -44,7 +44,10 @@ const props = withDefaults(
 
 const model = defineModel<SelectValue[]>({ default: () => [] });
 
-const { id, errorId, invalid, describedBy } = useField(() => props.error);
+const attrs = useAttrs();
+const { id, labelId, errorId, invalid, describedBy, outerLabel } = useField(() => props.error);
+const listLabel = computed(() => attrs['aria-label'] as string | undefined);
+const listLabelledBy = computed(() => (!listLabel.value && (props.label || outerLabel) ? labelId : undefined));
 
 const search = ref('');
 
@@ -65,7 +68,7 @@ function display(value: SelectValue): string {
 
 <template>
     <Field :class="props.class">
-        <Label v-if="label" :for="id" :badge="badge">{{ label }}</Label>
+        <Label v-if="label" :id="labelId" :for="id" :badge="badge">{{ label }}</Label>
         <Description v-if="description">{{ description }}</Description>
         <ComboboxRoot
             v-model="model as never"
@@ -131,6 +134,9 @@ function display(value: SelectValue): string {
             <ComboboxPortal>
                 <ComboboxContent
                     position="popper"
+                    aria-live="off"
+                    :aria-labelledby="listLabelledBy"
+                    :aria-label="listLabel"
                     :side-offset="6"
                     class="z-50 min-w-[var(--reka-popper-anchor-width)] rounded-lg border border-zinc-200 bg-white shadow-xs dark:border-zinc-600 dark:bg-zinc-700"
                 >
