@@ -5,14 +5,14 @@ import { cn } from '@/lib/cn';
 import { accordionItemKey, accordionKey } from './accordion';
 import Icon from './Icon.vue';
 
-const props = defineProps<{ class?: string }>();
+const props = withDefaults(defineProps<{ level?: 2 | 3 | 4; class?: string }>(), { level: 2 });
 
 const group = inject(accordionKey, { transition: false, variant: 'default', register: () => {} });
 const item = inject(accordionItemKey, null);
 </script>
 
 <template>
-    <AccordionHeader as="div">
+    <AccordionHeader :as="`h${level}`">
         <AccordionTrigger
             :class="
                 cn(

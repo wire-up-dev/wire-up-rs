@@ -348,7 +348,7 @@ function destroy(): void {
 
             <section class="space-y-6">
                 <div class="flex flex-wrap items-center justify-between gap-3">
-                    <Heading size="lg">Backups</Heading>
+                    <Heading size="lg" :level="2">Backups</Heading>
                     <Button
                         v-if="can_edit"
                         icon="arrow-path"

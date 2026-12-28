@@ -10,7 +10,7 @@ import {
     uniqueTitle,
 } from './support';
 
-const header = (block: Locator) => block.locator('xpath=./div[./div[@data-block-handle]]/button/div[1]');
+const header = (block: Locator) => block.locator('xpath=./div[./div[@data-block-handle]]/h3/button/div[1]');
 const itemHeader = (item: Locator) => item.locator('xpath=./div[./div[@data-item-handle]]/button');
 
 async function writeSource(field: Locator, html: string): Promise<void> {

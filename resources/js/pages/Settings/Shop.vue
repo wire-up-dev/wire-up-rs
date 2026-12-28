@@ -77,7 +77,7 @@ function update(): void {
 
         <form class="max-w-2xl space-y-10" data-shop-settings @submit.prevent="update">
             <div class="space-y-6">
-                <Heading size="lg">Shipping</Heading>
+                <Heading size="lg" :level="2">Shipping</Heading>
 
                 <Pillbox
                     v-model="form.countries"
@@ -138,7 +138,7 @@ function update(): void {
             <Separator variant="subtle" />
 
             <div class="space-y-6">
-                <Heading size="lg">Tax</Heading>
+                <Heading size="lg" :level="2">Tax</Heading>
 
                 <Switch
                     v-model="form.automatic_tax"

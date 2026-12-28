@@ -243,7 +243,7 @@ watch(range, (value) => {
                 </div>
 
                 <Card class="space-y-4">
-                    <Heading size="lg">Users over time</Heading>
+                    <Heading size="lg" :level="3">Users over time</Heading>
                     <Deferred data="timeseries">
                         <template #fallback>
                             <Skeleton class="aspect-[3/1] w-full rounded-lg" />
@@ -264,7 +264,7 @@ watch(range, (value) => {
 
                 <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
                     <Card class="space-y-4">
-                        <Heading size="lg">Top countries</Heading>
+                        <Heading size="lg" :level="3">Top countries</Heading>
                         <Deferred data="countries">
                             <template #fallback>
                                 <div class="grid gap-3">
@@ -288,7 +288,7 @@ watch(range, (value) => {
                     </Card>
 
                     <Card class="space-y-4">
-                        <Heading size="lg">Top pages</Heading>
+                        <Heading size="lg" :level="3">Top pages</Heading>
                         <Deferred data="pages">
                             <template #fallback>
                                 <div class="grid gap-3">
@@ -325,7 +325,7 @@ watch(range, (value) => {
                 <div v-if="visitors" :class="['space-y-6 transition-opacity', loading && 'opacity-50']" data-visitors>
                     <Card v-if="!google" class="space-y-4" data-page-views>
                         <div class="flex items-baseline justify-between gap-3">
-                            <Heading size="lg">Page views</Heading>
+                            <Heading size="lg" :level="3">Page views</Heading>
                             <Heading size="xl"><CountUp :value="visitors.views" /></Heading>
                         </div>
                         <Chart
@@ -339,7 +339,7 @@ watch(range, (value) => {
 
                     <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
                         <Card v-if="!google" class="space-y-4" data-top-pages>
-                            <Heading size="lg">Top pages</Heading>
+                            <Heading size="lg" :level="3">Top pages</Heading>
                             <Text v-if="visitors.pages.length === 0" class="text-zinc-500 dark:text-zinc-300"
                                 >No page views in this period.</Text
                             >
@@ -356,7 +356,7 @@ watch(range, (value) => {
                         </Card>
 
                         <Card class="space-y-4" data-clicks>
-                            <Heading size="lg">Button clicks</Heading>
+                            <Heading size="lg" :level="3">Button clicks</Heading>
                             <Text v-if="visitors.elements.length === 0" class="text-zinc-500 dark:text-zinc-300"
                                 >No button clicks in this period.</Text
                             >
@@ -425,7 +425,7 @@ watch(range, (value) => {
                         </div>
 
                         <Card v-if="metric" class="space-y-4" data-activity-chart>
-                            <Heading size="lg">{{ metric.label }} over time</Heading>
+                            <Heading size="lg" :level="3">{{ metric.label }} over time</Heading>
                             <Chart
                                 :value="metric.series"
                                 x="date"
@@ -437,7 +437,7 @@ watch(range, (value) => {
 
                         <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
                             <Card v-if="activity?.bookings" class="space-y-4" data-bookings-by-service>
-                                <Heading size="lg">Bookings by service</Heading>
+                                <Heading size="lg" :level="3">Bookings by service</Heading>
                                 <Text
                                     v-if="activity.bookings.by_service.length === 0"
                                     class="text-zinc-500 dark:text-zinc-300"

@@ -61,7 +61,7 @@ function sendTest(): void {
         <div class="max-w-xl space-y-12">
             <section class="space-y-4" data-health>
                 <div>
-                    <Heading size="lg">Background work</Heading>
+                    <Heading size="lg" :level="2">Background work</Heading>
                     <Text class="mt-2">The scheduler and queue that send email, run backups and finish imports.</Text>
                 </div>
 
@@ -118,7 +118,7 @@ function sendTest(): void {
 
             <form class="space-y-6" data-sentry @submit.prevent="update">
                 <div>
-                    <Heading size="lg">Sentry</Heading>
+                    <Heading size="lg" :level="2">Sentry</Heading>
                     <Text class="mt-2">Send this site’s errors to Sentry.</Text>
                 </div>
 

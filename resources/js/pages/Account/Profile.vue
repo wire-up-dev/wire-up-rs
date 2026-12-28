@@ -147,7 +147,7 @@ function destroy(): void {
 
         <section class="mt-12 space-y-6 md:mt-20">
             <div>
-                <Heading>Delete account</Heading>
+                <Heading :level="2">Delete account</Heading>
                 <Subheading>Delete your account and all of its resources</Subheading>
             </div>
 

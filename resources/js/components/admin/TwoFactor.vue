@@ -55,7 +55,7 @@ function regenerate(): void {
 <template>
     <div class="space-y-6">
         <div>
-            <Heading size="lg">Two-factor authentication</Heading>
+            <Heading size="lg" :level="2">Two-factor authentication</Heading>
             <Text class="mt-1">Require a code from your authenticator app when you sign in.</Text>
         </div>
 

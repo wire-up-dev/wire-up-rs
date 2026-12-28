@@ -331,7 +331,7 @@ function plural(count: number, one: string, many: string): string {
             <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
                 <div class="grid grid-cols-1 gap-6 lg:col-span-2">
                     <Card class="grid grid-cols-1 gap-4">
-                        <Heading size="lg">Content</Heading>
+                        <Heading size="lg" :level="2">Content</Heading>
                         <Deferred data="content">
                             <template #fallback>
                                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -363,7 +363,7 @@ function plural(count: number, one: string, many: string): string {
 
                     <Card class="grid grid-cols-1 gap-4" data-recent-activity>
                         <div class="flex items-center justify-between">
-                            <Heading size="lg">Recent activity</Heading>
+                            <Heading size="lg" :level="2">Recent activity</Heading>
                             <Button v-if="shows.activity_log" size="sm" variant="ghost" href="/admin/settings/activity"
                                 >View all</Button
                             >
@@ -454,7 +454,7 @@ function plural(count: number, one: string, many: string): string {
 
                         <Card v-if="messages" class="grid grid-cols-1 gap-4" data-latest-messages>
                             <div class="flex items-center justify-between">
-                                <Heading size="lg">Latest messages</Heading>
+                                <Heading size="lg" :level="2">Latest messages</Heading>
                                 <Button size="sm" variant="ghost" href="/admin/inbox">View all</Button>
                             </div>
                             <Text v-if="messages.length === 0" variant="subtle">No messages yet.</Text>
@@ -487,7 +487,7 @@ function plural(count: number, one: string, many: string): string {
 
                         <Card v-if="bookings" class="grid grid-cols-1 gap-4" data-upcoming-bookings>
                             <div class="flex items-center justify-between">
-                                <Heading size="lg">Upcoming bookings</Heading>
+                                <Heading size="lg" :level="2">Upcoming bookings</Heading>
                                 <Button size="sm" variant="ghost" href="/admin/bookings">View all</Button>
                             </div>
                             <Text v-if="bookings.length === 0" variant="subtle">No upcoming bookings.</Text>
@@ -511,7 +511,7 @@ function plural(count: number, one: string, many: string): string {
                         <Card v-if="orders" class="grid grid-cols-1 gap-4" data-latest-orders>
                             <div class="flex items-center justify-between">
                                 <div>
-                                    <Heading size="lg">Latest orders</Heading>
+                                    <Heading size="lg" :level="2">Latest orders</Heading>
                                     <Text size="sm">{{ orders.revenue }} this month</Text>
                                 </div>
                                 <Button size="sm" variant="ghost" href="/admin/orders">View all</Button>
@@ -538,7 +538,7 @@ function plural(count: number, one: string, many: string): string {
 
                         <Card v-if="online_users" class="grid grid-cols-1 gap-4" data-online-users>
                             <div class="flex items-center gap-2">
-                                <Heading size="lg">Users online</Heading>
+                                <Heading size="lg" :level="2">Users online</Heading>
                                 <span class="relative flex size-2" aria-hidden="true">
                                     <span
                                         class="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75 motion-reduce:hidden"

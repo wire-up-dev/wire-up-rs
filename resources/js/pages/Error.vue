@@ -28,7 +28,7 @@ const shown = computed(() => {
 
 <template>
     <AdminLayout v-if="admin" :title="shown.heading">
-        <EmptyState icon="exclamation-triangle" :heading="shown.heading" :text="shown.text">
+        <EmptyState icon="exclamation-triangle" :heading="shown.heading" :level="1" :text="shown.text">
             <Button href="/admin">Go to the dashboard</Button>
         </EmptyState>
     </AdminLayout>

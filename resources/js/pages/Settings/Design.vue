@@ -248,7 +248,7 @@ watch(open, (now, last) => {
 
                             <div v-if="form.theme === 'custom'" class="space-y-6">
                                 <div v-for="[group, slots] in slotGroups" :key="group" class="space-y-3">
-                                    <Heading>{{ group }}</Heading>
+                                    <Heading :level="3">{{ group }}</Heading>
                                     <div class="grid gap-4 sm:grid-cols-2">
                                         <ColorPicker
                                             v-for="slot in slots"
@@ -272,7 +272,7 @@ watch(open, (now, last) => {
 
                             <div v-if="form.theme === 'custom' && form.theme_dark" class="space-y-6">
                                 <div v-for="[group, slots] in slotGroups" :key="group" class="space-y-3">
-                                    <Heading>{{ group }} — Dark mode</Heading>
+                                    <Heading :level="3">{{ group }} — Dark mode</Heading>
                                     <div class="grid gap-4 sm:grid-cols-2">
                                         <ColorPicker
                                             v-for="slot in slots"

@@ -291,28 +291,34 @@ function error(index: number): string | undefined {
                         <Icon name="bars-3" variant="mini" />
                     </div>
 
-                    <button
-                        type="button"
-                        class="group relative flex min-w-0 grow touch-target-y items-center gap-2 rounded-md text-left"
-                        :aria-expanded="open.has(key(block))"
-                        @click="toggle(block)"
-                    >
-                        <Heading class="truncate">{{ title(block) }}</Heading>
-                        <Text v-if="title(block) !== label(block)" as="span" size="sm" class="shrink-0 text-zinc-600">{{
-                            label(block)
-                        }}</Text>
-                        <Icon
-                            v-if="block.type === 'linked'"
-                            name="link"
-                            variant="micro"
-                            class="shrink-0 text-zinc-400"
-                        />
-                        <Icon
-                            :name="open.has(key(block)) ? 'chevron-up' : 'chevron-down'"
-                            variant="mini"
-                            class="ml-auto shrink-0 text-zinc-400 group-hover:text-zinc-800 dark:group-hover:text-white"
-                        />
-                    </button>
+                    <h3 class="flex min-w-0 grow">
+                        <button
+                            type="button"
+                            class="group relative flex min-w-0 grow touch-target-y items-center gap-2 rounded-md text-left"
+                            :aria-expanded="open.has(key(block))"
+                            @click="toggle(block)"
+                        >
+                            <Heading class="truncate">{{ title(block) }}</Heading>
+                            <Text
+                                v-if="title(block) !== label(block)"
+                                as="span"
+                                size="sm"
+                                class="shrink-0 text-zinc-600"
+                                >{{ label(block) }}</Text
+                            >
+                            <Icon
+                                v-if="block.type === 'linked'"
+                                name="link"
+                                variant="micro"
+                                class="shrink-0 text-zinc-400"
+                            />
+                            <Icon
+                                :name="open.has(key(block)) ? 'chevron-up' : 'chevron-down'"
+                                variant="mini"
+                                class="ml-auto shrink-0 text-zinc-400 group-hover:text-zinc-800 dark:group-hover:text-white"
+                            />
+                        </button>
+                    </h3>
 
                     <div class="flex shrink-0 items-center gap-1">
                         <Dropdown align="end">

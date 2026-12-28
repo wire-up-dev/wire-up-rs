@@ -178,7 +178,7 @@ onMounted(() => {
             <div class="md:col-span-2">
                 <Card class="flex flex-col gap-6 md:sticky md:top-24">
                     <div class="grid gap-1">
-                        <Heading>Customer</Heading>
+                        <Heading :level="2">Customer</Heading>
                         <Text>{{ order.name ?? 'Guest' }}</Text>
                         <Link v-if="order.email" class="text-sm break-words" :href="`mailto:${order.email}`" external>{{
                             order.email
@@ -187,13 +187,13 @@ onMounted(() => {
                     </div>
 
                     <div v-if="order.ship_to" class="grid gap-1" data-order-address>
-                        <Heading>Ship to</Heading>
+                        <Heading :level="2">Ship to</Heading>
                         <Text v-if="order.ship_to.name">{{ order.ship_to.name }}</Text>
                         <Text v-for="line in order.ship_to.lines" :key="line">{{ line }}</Text>
                     </div>
 
                     <div v-if="order.booking" class="grid gap-1" data-order-booking>
-                        <Heading>Booking</Heading>
+                        <Heading :level="2">Booking</Heading>
                         <Text>{{ order.booking.service }}</Text>
                         <Text>{{ order.booking.when }}</Text>
                         <Link v-if="order.booking.url" class="text-sm" :href="order.booking.url">View booking</Link>

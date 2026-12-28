@@ -2,7 +2,7 @@
 import { Button, Heading, Icon, Link, Text } from '@/components/ui';
 import type { IconName } from '@/components/ui/icons';
 
-defineProps<{ icon: IconName; heading: string; text?: string; filtered?: boolean; help?: string }>();
+defineProps<{ icon: IconName; heading: string; text?: string; filtered?: boolean; help?: string; level?: 1 | 2 }>();
 
 defineEmits<{ clear: [] }>();
 
@@ -61,7 +61,7 @@ const vias: [number, number][] = [
         <div class="-mt-[4.75rem] mb-10 flex size-9 items-center justify-center text-brand">
             <Icon :name="icon" class="size-6" />
         </div>
-        <Heading size="lg">{{ heading }}</Heading>
+        <Heading size="lg" :level="level">{{ heading }}</Heading>
         <Text v-if="text" variant="subtle" class="mt-1 max-w-sm">{{ text }}</Text>
         <Link v-if="help && !filtered" :href="`/admin/help?topic=${help}`" class="relative mt-3 touch-target-y text-sm"
             >How it works</Link

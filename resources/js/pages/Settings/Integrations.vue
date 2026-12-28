@@ -119,7 +119,7 @@ function updateCode(): void {
 
             <form class="max-w-3xl space-y-6" @submit.prevent="updateCode">
                 <div class="space-y-3">
-                    <Heading>Custom code</Heading>
+                    <Heading :level="2">Custom code</Heading>
                     <Text
                         >Paste tracking pixels, analytics or other third-party snippets. Code is added as-is to every
                         page on your public site, so only add code from sources you trust.</Text

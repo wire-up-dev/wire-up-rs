@@ -84,7 +84,7 @@ function revoke(): void {
 <template>
     <div class="space-y-6">
         <div>
-            <Heading size="lg">MCP tokens</Heading>
+            <Heading size="lg" :level="2">MCP tokens</Heading>
             <Text class="mt-1">Let AI tools such as Claude Code and Cursor work on this site as you.</Text>
         </div>
 

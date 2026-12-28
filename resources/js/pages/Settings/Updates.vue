@@ -161,7 +161,7 @@ function reload(): void {
         <div class="max-w-2xl space-y-10">
             <div class="space-y-6">
                 <div>
-                    <Heading size="lg" data-current-version>Current version {{ current }}</Heading>
+                    <Heading size="lg" data-current-version :level="2">Current version {{ current }}</Heading>
                     <Subheading>Releases are checked once a day at midnight.</Subheading>
                 </div>
 
@@ -245,7 +245,7 @@ function reload(): void {
 
             <div v-if="available && !busy" class="space-y-6" data-update-available>
                 <div>
-                    <Heading size="lg">Update available</Heading>
+                    <Heading size="lg" :level="2">Update available</Heading>
                     <Subheading>{{ available }} is ready to install.</Subheading>
                 </div>
 
@@ -257,7 +257,7 @@ function reload(): void {
                         :class="{ 'max-h-40': !expanded, 'mask-b-from-40%': overflowing && !expanded }"
                     >
                         <div v-for="section in notes" :key="section.version">
-                            <Heading>{{ section.version }}</Heading>
+                            <Heading :level="3">{{ section.version }}</Heading>
                             <ul class="mt-1 list-disc space-y-1 ps-5 text-sm text-zinc-600 dark:text-zinc-300">
                                 <li v-for="(note, index) in section.notes" :key="index">{{ note }}</li>
                             </ul>

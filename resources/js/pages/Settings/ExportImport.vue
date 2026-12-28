@@ -122,7 +122,7 @@ function dismiss(): void {
         <div class="max-w-xl space-y-10">
             <section class="space-y-6" data-export>
                 <div>
-                    <Heading size="lg">Export this site</Heading>
+                    <Heading size="lg" :level="2">Export this site</Heading>
                     <Subheading
                         >Pages, records, media, menus and design in one file you can move to another
                         install.</Subheading
@@ -146,7 +146,7 @@ function dismiss(): void {
 
             <section class="space-y-6" data-import>
                 <div>
-                    <Heading size="lg">Import a site</Heading>
+                    <Heading size="lg" :level="2">Import a site</Heading>
                     <Subheading
                         >Replaces everything on this site. Accounts and the inbox are replaced only when the bundle
                         carries them.</Subheading
@@ -267,7 +267,7 @@ function dismiss(): void {
                     >
                         <div class="flex items-start gap-3">
                             <div class="min-w-0 flex-1">
-                                <Heading>Bundle contents</Heading>
+                                <Heading :level="3">Bundle contents</Heading>
                                 <Text v-if="inspection.exported_at" size="sm" variant="subtle"
                                     >Exported {{ relativeTime(inspection.exported_at)
                                     }}<template v-if="inspection.version">

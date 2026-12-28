@@ -63,7 +63,7 @@ function sendTest(): void {
 
         <form class="max-w-xl space-y-6" @submit.prevent="update">
             <div>
-                <Heading size="lg">Error reports</Heading>
+                <Heading size="lg" :level="2">Error reports</Heading>
                 <Text class="mt-2"
                     >Get an email or a Slack message when something goes wrong on this site. Each error is sent at most
                     once an hour.</Text

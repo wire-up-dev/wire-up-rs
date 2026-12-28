@@ -95,7 +95,7 @@ const results = computed(() => {
 
         <div class="mx-auto max-w-4xl space-y-8">
             <div>
-                <Heading size="xl">Help & Support</Heading>
+                <Heading size="xl" :level="2">Help & Support</Heading>
                 <Subheading>Find answers to common questions about running your site.</Subheading>
             </div>
 
@@ -137,7 +137,7 @@ const results = computed(() => {
 
             <Accordion v-else transition>
                 <AccordionItem v-for="faq in results" :id="faq.key" :key="faq.key" :expanded="faq.key === open">
-                    <AccordionHeading>
+                    <AccordionHeading :level="3">
                         <span class="flex items-center gap-3">
                             <span
                                 :class="[

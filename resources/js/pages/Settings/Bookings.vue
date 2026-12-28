@@ -116,7 +116,7 @@ function newFeedLink(): void {
             </Select>
 
             <div class="space-y-4">
-                <Heading>Weekly hours</Heading>
+                <Heading :level="2">Weekly hours</Heading>
                 <div
                     v-for="weekday in weekdays"
                     :key="weekday.value"
@@ -224,7 +224,7 @@ function newFeedLink(): void {
             </div>
 
             <div class="space-y-3">
-                <Heading>Closed days</Heading>
+                <Heading :level="2">Closed days</Heading>
                 <div
                     v-for="(range, index) in form.closed"
                     :key="index"
@@ -268,7 +268,7 @@ function newFeedLink(): void {
         </form>
 
         <div class="mt-12 max-w-2xl space-y-3" data-calendar-feed>
-            <Heading>Calendar feed</Heading>
+            <Heading :level="2">Calendar feed</Heading>
             <Text
                 >Subscribe to this private link in Google Calendar, Apple Calendar or Outlook to see your bookings
                 there. Anyone with the link can see them.</Text

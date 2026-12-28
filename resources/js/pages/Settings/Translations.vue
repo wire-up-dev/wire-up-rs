@@ -105,7 +105,7 @@ const vGrow = {
         <div class="grid grid-cols-1 gap-10 md:grid-cols-5">
             <div class="grid min-w-0 content-start gap-10 md:col-span-3">
                 <div v-for="group in rows" :key="`${locale}-${group.group}`">
-                    <Heading size="lg" class="mb-4">{{ group.group }}</Heading>
+                    <Heading size="lg" class="mb-4" :level="2">{{ group.group }}</Heading>
                     <div class="grid gap-6">
                         <Textarea
                             v-for="string in group.strings"

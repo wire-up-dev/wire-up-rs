@@ -81,7 +81,7 @@ function remove(): void {
 <template>
     <div class="space-y-6">
         <div>
-            <Heading size="lg">Passkeys</Heading>
+            <Heading size="lg" :level="2">Passkeys</Heading>
             <Text class="mt-1">Sign in with your fingerprint, face or device PIN instead of a password.</Text>
         </div>
 

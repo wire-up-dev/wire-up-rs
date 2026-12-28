@@ -24,7 +24,7 @@ defineEmits<{ open: [] }>();
 
         <div class="space-y-1">
             <div class="flex items-center gap-2">
-                <Heading size="lg">{{ name }}</Heading>
+                <Heading size="lg" :level="2">{{ name }}</Heading>
                 <slot name="badge" />
             </div>
             <Text>{{ description }}</Text>
