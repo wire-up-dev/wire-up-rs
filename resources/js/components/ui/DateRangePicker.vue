@@ -53,7 +53,8 @@ const model = defineModel<DateRangeStrings | null>({ default: null });
 
 const open = ref(false);
 
-const locale = computed(() => props.locale ?? navigator.language);
+const locale = computed(() => props.locale ?? 'en');
+const region = computed(() => props.locale ?? navigator.language);
 
 const wide = ref(true);
 let media: MediaQueryList | null = null;
@@ -69,13 +70,13 @@ onBeforeUnmount(() => media?.removeEventListener('change', syncWide));
 
 const visibleMonths = computed(() => (wide.value ? props.months : 1));
 
-const weekStartsOn = computed(() => startOfWeek(todayValue(), locale.value).toDate('UTC').getUTCDay() as 0);
+const weekStartsOn = computed(() => startOfWeek(todayValue(), region.value).toDate('UTC').getUTCDay() as 0);
 
 const draft = shallowRef<DateRange>({ start: undefined, end: undefined });
 
 const placeholderDate = shallowRef<DateValue>(todayValue());
 
-const presetList = computed(() => (props.presets ? buildPresets(props.presets, locale.value) : []));
+const presetList = computed(() => (props.presets ? buildPresets(props.presets, region.value) : []));
 
 const activePreset = computed(() => {
     const current = model.value;
@@ -99,7 +100,7 @@ const display = computed(() => {
         return presetList.value.find((preset) => preset.name === 'allTime')?.label ?? null;
     }
 
-    return formatDays(start, end, locale.value);
+    return formatDays(start, end);
 });
 
 function onOpen(value: boolean) {

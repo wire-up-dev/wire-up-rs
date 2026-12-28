@@ -1,3 +1,5 @@
+import { showDay } from '@/lib/time';
+
 export type ChartPoint = { x: number; y: number };
 
 export function niceMax(max: number): number {
@@ -69,9 +71,9 @@ export function tickIndexes(count: number, wanted: number): number[] {
     return Array.from({ length: wanted }, (_, index) => Math.round(index * step));
 }
 
-export function formatDateLike(value: unknown, locale: string, options: Intl.DateTimeFormatOptions): string {
+export function formatDateLike(value: unknown, options: Intl.DateTimeFormatOptions): string {
     if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value)) {
-        return new Date(`${value.slice(0, 10)}T00:00:00`).toLocaleDateString(locale, options);
+        return showDay(new Date(`${value.slice(0, 10)}T00:00:00`), options);
     }
 
     return String(value);

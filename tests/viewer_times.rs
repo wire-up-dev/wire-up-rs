@@ -97,7 +97,7 @@ async fn a_last_visit_is_read_as_utc(app: Application) {
     );
     assert_eq!(
         shown(&app, &owner, &url, "user.invited_on", Some("America/New_York")).await,
-        "December 1, 2026"
+        "Dec 1, 2026"
     );
     assert_eq!(
         shown(
@@ -113,15 +113,21 @@ async fn a_last_visit_is_read_as_utc(app: Application) {
 }
 
 #[laravel::test]
-async fn the_clock_follows_the_main_language(_: Application) {
+async fn dates_and_the_clock_follow_the_main_language(_: Application) {
     let late = LATE_IN_NEW_YORK.parse::<Timestamp>().unwrap();
 
     for (locale, expected) in [
         ("en", "Dec 24, 2026, 3:43 AM"),
         ("en-CA", "Dec 24, 2026, 3:43 AM"),
-        ("fr", "Dec 24, 2026, 03:43"),
+        ("en-GB", "24 Dec 2026, 3:43 AM"),
+        ("fr", "24 Dec 2026, 03:43"),
     ] {
         localization::set_current_locale(locale);
         assert_eq!(viewer_clock::shown(late), expected, "{locale}");
+        assert_eq!(
+            viewer_clock::booked(late, "UTC"),
+            format!("Thu, {expected}"),
+            "{locale}"
+        );
     }
 }

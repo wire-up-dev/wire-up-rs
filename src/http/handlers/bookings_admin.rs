@@ -15,6 +15,7 @@ use crate::services::bookings::{self, BookingSettings};
 use crate::services::search_words::every_word;
 use crate::services::site_forms;
 use crate::services::site_settings::SiteSettings;
+use crate::services::viewer_clock;
 
 pub const INDEX: &str = "/admin/bookings";
 const BLOCKED: &str = "blocked";
@@ -189,7 +190,6 @@ pub async fn index(auth: Auth<User>, Query(filters): Query<BookingFilters>) -> l
     let settings = SiteSettings::current().await?;
     let rules = BookingSettings(&settings);
     let zone = rules.timezone();
-    let locale = localization::current_locale();
     let paginator = bookings_query(&filters).paginate(PER_PAGE).await?.with_query_string();
 
     let order_ids: Vec<i64> = paginator
@@ -214,7 +214,7 @@ pub async fn index(auth: Auth<User>, Query(filters): Query<BookingFilters>) -> l
     for booking in paginator.items() {
         rows.push(json!({
             "id": booking.id,
-            "when": bookings::format_listing(booking.starts_at, &zone, &locale).await,
+            "when": viewer_clock::booked(booking.starts_at, &zone),
             "name": booking.name.clone().filter(|name| !name.is_empty()),
             "email": booking.email.clone().filter(|email| !email.is_empty()),
             "service": booking.service_name,
@@ -380,7 +380,6 @@ pub async fn show(
     let booking = find(id).await?;
     let settings = SiteSettings::current().await?;
     let zone = BookingSettings(&settings).timezone();
-    let locale = localization::current_locale();
     let can_edit = viewer.may("bookings.edit").await?;
     let confirmed = booking.status == BookingStatus::Confirmed;
     let local = booking.starts_at.to_zoned_datetime(bookings::zone(&zone));
@@ -395,7 +394,7 @@ pub async fn show(
     } else {
         Some(format!(
             "{} ({})",
-            bookings::format_time(booking.starts_at, &booking.timezone, &locale).await,
+            viewer_clock::booked(booking.starts_at, &booking.timezone),
             booking.timezone.replace('_', " ")
         ))
     };
@@ -426,7 +425,7 @@ pub async fn show(
                 "service": booking.service_name,
                 "status": status(&booking).await,
                 "clashed": booking.clashed,
-                "when": bookings::format_time(booking.starts_at, &zone, &locale).await,
+                "when": viewer_clock::booked(booking.starts_at, &zone),
                 "length": length,
                 "timezone": zone.replace('_', " "),
                 "their_time": their_time,

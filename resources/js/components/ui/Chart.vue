@@ -19,8 +19,8 @@ const props = withDefaults(
     {
         curve: 'smooth',
         area: true,
-        format: () => ({ dateStyle: 'medium' }),
-        tickFormat: () => ({ month: 'short', day: 'numeric' }),
+        format: () => ({}),
+        tickFormat: () => ({ year: undefined }),
         locale: 'en',
     },
 );
@@ -72,7 +72,7 @@ const yTicks = computed(() =>
 const xTicks = computed(() =>
     tickIndexes(points.value.length, Math.max(2, Math.min(7, Math.floor(plotWidth.value / 90)))).map((index) => ({
         x: points.value[index]!.x,
-        label: formatDateLike(props.value[index]?.[props.x], props.locale, props.tickFormat),
+        label: formatDateLike(props.value[index]?.[props.x], props.tickFormat),
     })),
 );
 
@@ -179,7 +179,7 @@ const tooltipStyle = computed(() => {
             class="pointer-events-none absolute z-10 rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs shadow-sm dark:border-white/10 dark:bg-zinc-700"
             :style="tooltipStyle"
         >
-            <div class="font-medium text-zinc-800 dark:text-white">{{ formatDateLike(active[x], locale, format) }}</div>
+            <div class="font-medium text-zinc-800 dark:text-white">{{ formatDateLike(active[x], format) }}</div>
             <div class="mt-0.5 flex items-center gap-2 text-zinc-500 dark:text-zinc-300">
                 <span class="size-2 rounded-full bg-current" />
                 <span>{{ label ?? y }}</span>

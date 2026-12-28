@@ -9,6 +9,7 @@ import {
     startOfYear,
     today,
 } from '@internationalized/date';
+import { dateLocale } from '@/lib/time';
 
 export type DateString = string;
 
@@ -33,10 +34,11 @@ export function toDateString(value: DateValue | null | undefined): DateString | 
     return value ? value.toString().slice(0, 10) : null;
 }
 
-export function formatDays(from: DateValue, to: DateValue, locale: string): string {
-    return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+export function formatDays(from: DateValue, to: DateValue): string {
+    return new Intl.DateTimeFormat(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
         .formatRange(from.toDate('UTC'), to.toDate('UTC'))
-        .replaceAll(' ', ' ');
+        .replaceAll(' ', ' ')
+        .replace(/Sept\b/g, 'Sep');
 }
 
 export function todayValue(): CalendarDate {
@@ -131,5 +133,5 @@ export function presets(names: string, locale: string): Preset[] {
 }
 
 export const monthNames = Array.from({ length: 12 }, (_, index) =>
-    new Date(2000, index, 1).toLocaleDateString(undefined, { month: 'long' }),
+    new Date(2000, index, 1).toLocaleDateString('en', { month: 'long' }),
 );

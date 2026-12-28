@@ -4,7 +4,7 @@ import { ref } from 'vue';
 import { Button, FieldError, Heading, Input, Modal, ModalClose, Spacer, Text } from '@/components/ui';
 import { ValidationFailed, postJson } from '@/lib/http';
 import { modal } from '@/lib/modals';
-import { longDate, relativeTime } from '@/lib/time';
+import { relativeTime, showDay } from '@/lib/time';
 import { type CreationOptions, createPasskey, passkeysSupported } from '@/passkeys';
 
 export interface PasskeyRow {
@@ -90,7 +90,7 @@ function remove(): void {
                 <div class="min-w-0">
                     <Heading class="truncate">{{ passkey.name }}</Heading>
                     <Text size="sm">
-                        Added {{ longDate(passkey.created_at) }} ·
+                        Added {{ showDay(new Date(passkey.created_at)) }} ·
                         {{ passkey.last_used_at ? `Last used ${relativeTime(passkey.last_used_at)}` : 'Never used' }}
                     </Text>
                 </div>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, useId } from 'vue';
 import { cn } from '@/lib/cn';
+import { showDay } from '@/lib/time';
 
 const props = defineProps<{
     points: { date: string; value: number }[];
@@ -35,7 +36,7 @@ const tip = computed(() => {
     if (!point) {
         return '';
     }
-    const day = new Date(`${point.date}T00:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    const day = showDay(new Date(`${point.date}T00:00:00`), { year: undefined });
 
     return `${props.label} · ${day}: ${new Intl.NumberFormat().format(point.value)}`;
 });

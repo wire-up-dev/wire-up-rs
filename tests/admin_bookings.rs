@@ -147,7 +147,7 @@ async fn bookings_list_upcoming_first_and_past_ones_on_their_own(app: Applicatio
     assert_eq!(names(&list), ["Tomorrow", "Next Week", "Called Off"]);
     list.assert_inertia()
         .component("Bookings/Index")
-        .equals("bookings.data.0.when", "Tue 17 Nov 2026, 10:00 AM")
+        .equals("bookings.data.0.when", "Tue, Nov 17, 2026, 10:00 AM")
         .equals("bookings.data.0.clashed", true)
         .equals("bookings.data.0.status.label", "Confirmed")
         .equals("availability_set", true)
@@ -296,7 +296,7 @@ async fn staff_cancel_and_move_a_booking_from_its_page(app: Application) {
         .equals("booking.notes", "Bring notes")
         .equals("booking.phone", "555")
         .equals("booking.length", "60 minutes")
-        .equals("booking.their_time", "Wednesday 18 November 2026, 7:00 PM (Asia/Tokyo)")
+        .equals("booking.their_time", "Wed, Nov 18, 2026, 7:00 PM (Asia/Tokyo)")
         .equals("move_to", json!({ "day": "2026-11-18", "time": "10:00" }))
         .equals("open_move", false);
 

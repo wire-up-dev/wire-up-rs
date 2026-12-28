@@ -1,3 +1,5 @@
+import { usePage } from '@inertiajs/vue3';
+
 const units: [Intl.RelativeTimeFormatUnit, number][] = [
     ['year', 31_536_000],
     ['month', 2_592_000],
@@ -9,7 +11,7 @@ const units: [Intl.RelativeTimeFormatUnit, number][] = [
 
 export function relativeTime(iso: string): string {
     const seconds = Math.round((Date.now() - new Date(iso).getTime()) / 1000);
-    const format = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
+    const format = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
 
     for (const [unit, size] of units) {
         if (Math.abs(seconds) >= size) {
@@ -20,8 +22,14 @@ export function relativeTime(iso: string): string {
     return format.format(-seconds, 'second');
 }
 
-export function longDate(iso: string): string {
-    return new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
+export function dateLocale(): string {
+    return usePage<{ day_first?: boolean }>().props.day_first ? 'en-AU' : 'en-US';
+}
+
+export function showDay(day: Date, options: Intl.DateTimeFormatOptions = {}): string {
+    return day
+        .toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric', ...options })
+        .replace(/Sept\b/, 'Sep');
 }
 
 export function localDay(iso: string | null): string | null {
@@ -45,5 +53,5 @@ export function shortDay(iso: string): string {
     const date = new Date(iso);
     const year = date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric';
 
-    return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year });
+    return showDay(date, { year });
 }

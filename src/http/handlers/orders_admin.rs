@@ -10,9 +10,9 @@ use serde_json::{Value, json};
 use crate::http::handlers::content_list::sort_direction;
 use crate::http::handlers::pages::PER_PAGE;
 use crate::http::handlers::users::{authorize, toast};
-use crate::localization::{self, t, t_with};
+use crate::localization::{t, t_with};
 use crate::models::{BookingStatus, Order, OrderStatus, Record, User};
-use crate::services::bookings::{self, BookingSettings};
+use crate::services::bookings::BookingSettings;
 use crate::services::search_words::every_word;
 use crate::services::site_settings::{SiteSettings, currency_for};
 use crate::services::{csv_export, orders, shop, stripe, viewer_clock};
@@ -308,10 +308,9 @@ pub async fn show(
     let booking = match order.booking().await? {
         Some(booking) => {
             let zone = BookingSettings(&settings).timezone();
-            let locale = localization::current_locale();
             Some(json!({
                 "service": booking.service_name,
-                "when": bookings::format_time(booking.starts_at, &zone, &locale).await,
+                "when": viewer_clock::booked(booking.starts_at, &zone),
                 "url": if viewer.may("bookings.view").await? { Some(format!("/admin/bookings/{}", booking.id)) } else { None },
                 "upcoming": booking.status == BookingStatus::Confirmed && booking.ends_at > laravel::now().timestamp(),
             }))

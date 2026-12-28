@@ -18,6 +18,7 @@ import {
 } from 'reka-ui';
 import { computed, ref, shallowRef } from 'vue';
 import { cn } from '@/lib/cn';
+import { showDay } from '@/lib/time';
 import {
     pickerCellSize,
     pickerHeadCell,
@@ -52,9 +53,10 @@ const model = defineModel<string | null>({ default: null });
 
 const open = ref(false);
 
-const locale = computed(() => props.locale ?? navigator.language);
+const locale = computed(() => props.locale ?? 'en');
+const region = computed(() => props.locale ?? navigator.language);
 
-const weekStartsOn = computed(() => startOfWeek(todayValue(), locale.value).toDate('UTC').getUTCDay() as 0);
+const weekStartsOn = computed(() => startOfWeek(todayValue(), region.value).toDate('UTC').getUTCDay() as 0);
 
 const selected = computed(() => toDateValue(model.value));
 
@@ -62,13 +64,7 @@ const placeholderDate = shallowRef<DateValue>(todayValue());
 
 const today = todayValue();
 
-const display = computed(() =>
-    selected.value
-        ? selected.value
-              .toDate('UTC')
-              .toLocaleDateString(locale.value, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
-        : null,
-);
+const display = computed(() => (selected.value ? showDay(selected.value.toDate('UTC'), { timeZone: 'UTC' }) : null));
 
 const monthOptions = computed(() =>
     Array.from({ length: 12 }, (_, index) => ({

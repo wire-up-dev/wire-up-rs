@@ -1,4 +1,5 @@
 import { usePage } from '@inertiajs/vue3';
+import { showDay } from './time';
 
 export function useClock() {
     const page = usePage<{ twelve_hour?: boolean }>();
@@ -18,14 +19,6 @@ export function useClock() {
 
             return time(new Date(2024, 0, 1, hours, minutes));
         },
-        dateTime: (iso: string): string =>
-            new Intl.DateTimeFormat('en-US', {
-                day: 'numeric',
-                month: 'short',
-                year: 'numeric',
-                hour: 'numeric',
-                minute: '2-digit',
-                hourCycle: hourCycle(),
-            }).format(new Date(iso)),
+        dateTime: (iso: string): string => `${showDay(new Date(iso))}, ${time(new Date(iso))}`,
     };
 }

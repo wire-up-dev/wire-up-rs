@@ -545,19 +545,6 @@ pub async fn format_short_day(day: civil::Date) -> String {
     )
 }
 
-pub async fn format_listing(instant: Timestamp, timezone: &str, locale: &str) -> String {
-    let local = instant.to_zoned_datetime(zone(timezone));
-    let month: String = month_name(local.month()).await.chars().take(3).collect();
-
-    format!(
-        "{} {} {month} {}, {}",
-        localization::t(SHORT_WEEKDAYS[(local.weekday().to_monday_one_offset() - 1) as usize]).await,
-        local.day(),
-        local.year(),
-        format_clock(instant, timezone, locale)
-    )
-}
-
 pub async fn format_month(day: civil::Date) -> String {
     format!("{} {}", month_name(day.month()).await, day.year())
 }
@@ -573,6 +560,13 @@ pub fn valid_timezone(name: &str) -> bool {
 
 pub fn twelve_hour(locale: &str) -> bool {
     locale == "en" || locale.starts_with("en-") || locale.starts_with("en_")
+}
+
+pub fn day_first(locale: &str) -> bool {
+    !matches!(
+        locale.replace('_', "-").to_ascii_lowercase().as_str(),
+        "en" | "en-us" | "en-ca"
+    )
 }
 
 pub fn format_clock(instant: Timestamp, timezone: &str, locale: &str) -> String {

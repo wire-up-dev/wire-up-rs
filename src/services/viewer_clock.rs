@@ -39,6 +39,14 @@ pub fn zone_name() -> Option<String> {
     context::get_hidden::<String>(ZONE_KEY)
 }
 
+fn date_format() -> &'static str {
+    if bookings::day_first(&localization::current_locale()) {
+        "%-d %b %Y"
+    } else {
+        "%b %-d, %Y"
+    }
+}
+
 fn local(at: Timestamp, format: &str) -> String {
     let zone = zone_name()
         .and_then(|name| bookings::named_zone(&name))
@@ -48,7 +56,7 @@ fn local(at: Timestamp, format: &str) -> String {
 }
 
 pub fn shown(at: Timestamp) -> String {
-    format!("{}, {}", local(at, "%b %-d, %Y"), shown_time(at))
+    format!("{}, {}", shown_day(at), shown_time(at))
 }
 
 pub fn shown_utc(at: civil::DateTime) -> String {
@@ -56,13 +64,26 @@ pub fn shown_utc(at: civil::DateTime) -> String {
 }
 
 pub fn shown_day(at: Timestamp) -> String {
-    local(at, "%B %-d, %Y")
+    local(at, date_format())
 }
 
 pub fn shown_time(at: Timestamp) -> String {
     let zone = zone_name().unwrap_or_else(|| "UTC".to_owned());
 
     bookings::format_clock(at, &zone, &localization::current_locale())
+}
+
+pub fn booked(at: Timestamp, timezone: &str) -> String {
+    let zone = bookings::named_zone(timezone).unwrap_or(TimeZone::UTC);
+    let day = at
+        .to_zoned_datetime(zone)
+        .strftime(&format!("%a, {}", date_format()))
+        .to_string();
+
+    format!(
+        "{day}, {}",
+        bookings::format_clock(at, timezone, &localization::current_locale())
+    )
 }
 
 pub fn exported(at: Timestamp) -> String {

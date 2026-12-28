@@ -17,7 +17,7 @@ import {
 } from '@/components/ui';
 import { ValidationFailed, postJson } from '@/lib/http';
 import { modal } from '@/lib/modals';
-import { longDate, relativeTime } from '@/lib/time';
+import { relativeTime, showDay } from '@/lib/time';
 
 export interface AccessTokenState {
     list: {
@@ -98,7 +98,7 @@ function revoke(): void {
                         }}</Badge>
                     </div>
                     <Text size="sm">
-                        {{ token.expired ? 'Expired' : `Expires ${longDate(token.expires_at)}` }} ·
+                        {{ token.expired ? 'Expired' : `Expires ${showDay(new Date(token.expires_at))}` }} ·
                         {{ token.last_used_at ? `Last used ${relativeTime(token.last_used_at)}` : 'Never used' }}
                     </Text>
                 </div>

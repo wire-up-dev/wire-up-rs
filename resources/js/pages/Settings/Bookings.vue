@@ -89,7 +89,7 @@ function closedDays(range: ClosedRange): string {
     const from = toDateValue(range.from);
     const to = toDateValue(range.to);
 
-    return from && to ? formatDays(from, to, navigator.language) : 'no dates';
+    return from && to ? formatDays(from, to) : 'no dates';
 }
 
 function setClosed(range: ClosedRange, days: string | DateRangeStrings | null): void {

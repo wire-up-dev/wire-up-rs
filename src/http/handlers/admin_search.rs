@@ -4,14 +4,15 @@ use laravel::str::Str;
 use serde_json::{Value, json};
 
 use crate::http::handlers::{bookings_admin, help, inbox, orders_admin, users};
-use crate::localization::{self, t, t_with};
+use crate::localization::{t, t_with};
 use crate::models::{Booking, HasPublishing, HasTranslations, Order, Page, Record, RecordType, Submission, User};
 use crate::services::admin_shell::{self, Access, settings_sections};
-use crate::services::bookings::{self, BookingSettings};
+use crate::services::bookings::BookingSettings;
 use crate::services::categories;
 use crate::services::search_words::{contained_in, every_word};
 use crate::services::site_search_query::matching_search;
 use crate::services::site_settings::SiteSettings;
+use crate::services::viewer_clock;
 
 const PER_GROUP: u64 = 5;
 const SUMMARY_LENGTH: usize = 80;
@@ -131,7 +132,6 @@ async fn categories_matching(term: &str) -> laravel::Result<Vec<Value>> {
 async fn bookings_matching(term: &str) -> laravel::Result<Vec<Value>> {
     let settings = SiteSettings::current().await?;
     let zone = BookingSettings(&settings).timezone();
-    let locale = localization::current_locale();
     let mut results = Vec::new();
 
     for booking in Booking::query()
@@ -143,7 +143,7 @@ async fn bookings_matching(term: &str) -> laravel::Result<Vec<Value>> {
     {
         results.push(result(
             booking.label(),
-            bookings::format_time(booking.starts_at, &zone, &locale).await,
+            viewer_clock::booked(booking.starts_at, &zone),
             "calendar-days",
             format!("/admin/bookings/{}", booking.id),
         ));

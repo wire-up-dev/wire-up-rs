@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 
 use crate::http::handlers::content_list::titles;
 use crate::http::handlers::users::{authorize, photo_url};
-use crate::localization::{self, t};
+use crate::localization::t;
 use crate::models::behaviours::HasPublishing;
 use crate::models::{
     Activity, Booking, BookingStatus, ContentStatus, Media, Order, OrderStatus, Page, Record, RecordType, Role,
@@ -225,7 +225,6 @@ async fn latest_messages() -> laravel::Result<Vec<Value>> {
 
 async fn upcoming_bookings(settings: &SiteSettings) -> laravel::Result<Vec<Value>> {
     let zone = BookingSettings(settings).timezone();
-    let locale = localization::current_locale();
     let mut rows = Vec::new();
 
     for booking in Booking::query()
@@ -239,7 +238,7 @@ async fn upcoming_bookings(settings: &SiteSettings) -> laravel::Result<Vec<Value
             "id": booking.id,
             "label": booking.label(),
             "service": booking.service_name,
-            "when": bookings::format_listing(booking.starts_at, &zone, &locale).await,
+            "when": viewer_clock::booked(booking.starts_at, &zone),
             "url": format!("/admin/bookings/{}", booking.id),
         }));
     }
