@@ -23,6 +23,7 @@ import {
 import BlockRichText from './BlockRichText.vue';
 import BlockText from './BlockText.vue';
 import { openItems, plainTitle, translatedText, type BlockFormProps, type Translated } from './fields';
+import ReorderHandle from '@/components/admin/ReorderHandle.vue';
 import HeadingLevel from './HeadingLevel.vue';
 
 type BuiltinField = { required: boolean; label: Translated; placeholder: Translated; column: string };
@@ -194,16 +195,18 @@ function title(token: string): string {
         <div class="flex flex-col gap-2">
             <Label>Fields</Label>
 
-            <VueDraggable v-model="order" handle="[data-field-handle]" :animation="150" class="flex flex-col gap-3">
-                <Card v-for="token in order" :key="token" size="sm" class="overflow-hidden p-0!">
+            <VueDraggable
+                v-model="order"
+                handle="[data-field-handle]"
+                data-reorder-list
+                :animation="150"
+                class="flex flex-col gap-3"
+            >
+                <Card v-for="(token, index) in order" :key="token" size="sm" class="overflow-hidden p-0!">
                     <div class="flex items-center justify-between gap-3 bg-zinc-100 px-3 py-2 dark:bg-white/10">
-                        <div
-                            data-field-handle
-                            class="relative touch-target cursor-grab text-zinc-400"
-                            title="Drag to reorder"
-                        >
-                            <Icon name="bars-3" variant="mini" />
-                        </div>
+                        <ReorderHandle data-field-handle v-model="order" :index="index" :name="title(token)"
+                            ><Icon name="bars-3" variant="mini"
+                        /></ReorderHandle>
 
                         <button
                             type="button"

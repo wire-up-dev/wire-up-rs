@@ -5,7 +5,7 @@ async function accordionPage(page: Page, indicator: 'Chevron' | 'Plus / minus'):
     await createPage(page, uniqueTitle(`Accordion ${indicator}`));
     await addBlock(page, 'Accordion');
     const block = blockCards(page).first();
-    const items = block.locator('xpath=.//div[./div/div[@data-item-handle]]');
+    const items = block.locator('xpath=.//div[./div/button[@data-item-handle]]');
 
     for (const [title, body] of [
         ['Shipping', 'We ship within two days.'],

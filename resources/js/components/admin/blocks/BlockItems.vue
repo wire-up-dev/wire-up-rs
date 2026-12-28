@@ -1,6 +1,7 @@
 <script setup lang="ts" generic="T extends BlockItem">
 import { VueDraggable } from 'vue-draggable-plus';
 import { Button, Card, Heading, Icon, Label } from '@/components/ui';
+import ReorderHandle from '@/components/admin/ReorderHandle.vue';
 import type { BlockTypeOption } from '@/lib/blocks';
 import { newItem, openItems as open, type BlockItem } from './fields';
 
@@ -50,16 +51,22 @@ function remove(index: number): void {
     <div class="flex flex-col gap-2">
         <Label>{{ label }}</Label>
 
-        <VueDraggable v-model="items" handle="[data-item-handle]" :animation="150" class="flex flex-col gap-3">
+        <VueDraggable
+            v-model="items"
+            handle="[data-item-handle]"
+            data-reorder-list
+            :animation="150"
+            class="flex flex-col gap-3"
+        >
             <Card v-for="(item, index) in items" :key="key(item, index)" size="sm" class="overflow-hidden p-0!">
                 <div class="flex items-center justify-between gap-3 bg-zinc-100 px-3 py-2 dark:bg-white/10">
-                    <div
+                    <ReorderHandle
                         data-item-handle
-                        class="relative touch-target cursor-grab text-zinc-400"
-                        title="Drag to reorder"
-                    >
-                        <Icon name="bars-3" variant="mini" />
-                    </div>
+                        v-model="items"
+                        :index="index"
+                        :name="title(item) || `${noun.toLowerCase()} ${index + 1}`"
+                        ><Icon name="bars-3" variant="mini"
+                    /></ReorderHandle>
 
                     <button
                         type="button"

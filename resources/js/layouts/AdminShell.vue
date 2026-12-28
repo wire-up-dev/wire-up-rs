@@ -10,6 +10,7 @@ import SignedOut from '@/components/admin/SignedOut.vue';
 import type { SearchGroup } from '@/components/admin/search';
 import { ToastGroup } from '@/components/ui';
 import { useAdmin } from '@/lib/admin';
+import { announcement } from '@/lib/announce';
 import { applyAppearance } from '@/lib/appearance';
 import { watchConnection } from '@/lib/connection';
 import { focusFirstError } from '@/lib/field';
@@ -98,6 +99,7 @@ onBeforeUnmount(() => {
 
 <template>
     <slot />
+    <div class="sr-only" aria-live="polite" data-announcement>{{ announcement }}</div>
     <ToastGroup />
     <AdminSearch :search="search" />
     <KeyboardShortcuts :shortcuts="shortcuts" />

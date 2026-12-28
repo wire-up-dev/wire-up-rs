@@ -2,6 +2,7 @@
 import { useForm } from '@inertiajs/vue3';
 import { VueDraggable } from 'vue-draggable-plus';
 import { computed, ref } from 'vue';
+import ReorderHandle from '@/components/admin/ReorderHandle.vue';
 import SaveBar from '@/components/admin/SaveBar.vue';
 import SettingsTabs from '@/components/admin/SettingsTabs.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
@@ -340,6 +341,7 @@ function update(): void {
                             :model-value="menu.items[locale]"
                             @update:model-value="(items: MenuItem[]) => (menu.items[locale] = items)"
                             handle="[data-item-handle]"
+                            data-reorder-list
                             :animation="150"
                             class="grid gap-3"
                         >
@@ -349,14 +351,13 @@ function update(): void {
                                 class="overflow-hidden rounded-lg border border-zinc-200 dark:border-white/10"
                             >
                                 <div class="flex items-center gap-2 bg-zinc-50 py-1.5 pr-1.5 pl-2 dark:bg-white/5">
-                                    <button
-                                        type="button"
+                                    <ReorderHandle
                                         data-item-handle
-                                        aria-label="Drag to reorder"
-                                        class="relative shrink-0 touch-target cursor-grab text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
-                                    >
-                                        <Icon name="bars-3" class="size-5" />
-                                    </button>
+                                        :model-value="menu.items[locale] ?? []"
+                                        @update:model-value="(items: MenuItem[]) => (menu.items[locale] = items)"
+                                        :index="position"
+                                        :name="itemTitle(item)"
+                                    />
                                     <button
                                         type="button"
                                         class="relative min-w-0 flex-1 touch-target-y text-left"

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { VueDraggable } from 'vue-draggable-plus';
 import { computed, ref } from 'vue';
+import ReorderHandle from '@/components/admin/ReorderHandle.vue';
 import MediaCropper from '@/components/admin/MediaCropper.vue';
 import {
     Badge,
@@ -190,6 +191,7 @@ function remove(): void {
                 <VueDraggable
                     v-model="items"
                     handle="[data-media-handle]"
+                    data-reorder-list
                     :animation="150"
                     :disabled="!multiple"
                     class="grid grid-cols-1 gap-3"
@@ -200,15 +202,14 @@ function remove(): void {
                         class="flex flex-col gap-4 rounded-xl border border-zinc-200 bg-zinc-50/80 p-3 md:flex-row md:items-start md:gap-4 dark:border-white/10 dark:bg-white/5"
                     >
                         <div class="flex flex-col items-center gap-3 md:shrink-0 md:flex-row">
-                            <button
-                                v-if="multiple"
-                                type="button"
+                            <ReorderHandle
                                 data-media-handle
-                                aria-label="Drag to reorder"
-                                class="relative shrink-0 touch-target cursor-grab text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
-                            >
-                                <Icon name="chevron-up-down" class="size-6" />
-                            </button>
+                                v-if="multiple"
+                                v-model="items"
+                                :index="index"
+                                :name="item.filename ?? 'media'"
+                                ><Icon name="chevron-up-down" class="size-6"
+                            /></ReorderHandle>
 
                             <button
                                 type="button"

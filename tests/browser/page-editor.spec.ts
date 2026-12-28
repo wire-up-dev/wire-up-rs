@@ -11,7 +11,7 @@ import {
 } from './support';
 
 const header = (block: Locator) => block.locator('xpath=./div[./div[@data-block-handle]]/h3/button/div[1]');
-const itemHeader = (item: Locator) => item.locator('xpath=./div[./div[@data-item-handle]]/button');
+const itemHeader = (item: Locator) => item.locator('xpath=./div[./button[@data-item-handle]]/button[@aria-expanded]');
 
 async function writeSource(field: Locator, html: string): Promise<void> {
     await field.getByRole('button', { name: 'View source' }).click();
@@ -92,7 +92,7 @@ test('list items open and close, start closed after a reload, and only a new one
     await createPage(page, uniqueTitle('Accordion items'));
     await addBlock(page, 'Accordion');
     const block = blockCards(page).first();
-    const items = block.locator('xpath=.//div[./div/div[@data-item-handle]]');
+    const items = block.locator('xpath=.//div[./div/button[@data-item-handle]]');
 
     await block.getByRole('button', { name: 'Add item' }).click();
     const first = items.last();
@@ -108,7 +108,7 @@ test('list items open and close, start closed after a reload, and only a new one
     await page.reload();
     await blockCards(page).first().locator('button[aria-expanded]').first().click();
 
-    const reloaded = blockCards(page).first().locator('xpath=.//div[./div/div[@data-item-handle]]');
+    const reloaded = blockCards(page).first().locator('xpath=.//div[./div/button[@data-item-handle]]');
     const count = await reloaded.count();
     expect(count).toBeGreaterThan(0);
     for (const item of await reloaded.all()) {

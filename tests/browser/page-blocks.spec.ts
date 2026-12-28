@@ -22,7 +22,7 @@ interface FormContent {
     fieldOrder: string[];
 }
 
-const fieldCards = (block: Locator) => block.locator('xpath=.//div[./div/div[@data-field-handle]]');
+const fieldCards = (block: Locator) => block.locator('xpath=.//div[./div/button[@data-field-handle]]');
 
 test('a new block keeps its id when the page is saved twice', async ({ page }) => {
     const errors = collectErrors(page);

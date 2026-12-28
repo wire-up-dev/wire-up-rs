@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { VueDraggable } from 'vue-draggable-plus';
 import { computed, ref, watch } from 'vue';
+import ReorderHandle from '@/components/admin/ReorderHandle.vue';
 import { Button, Card, Description, FieldError, Heading, Icon, Label, Text } from '@/components/ui';
 import { fetchRecords, selectRecords, type RecordSummary } from '@/lib/records';
 
@@ -94,24 +95,23 @@ function remove(id: string): void {
                     v-if="selected.length > 0"
                     v-model="selected"
                     handle="[data-record-handle]"
+                    data-reorder-list
                     :animation="150"
                     :disabled="!reorderable"
                     class="mb-4 flex flex-col gap-2"
                 >
                     <div
-                        v-for="record in selected"
+                        v-for="(record, index) in selected"
                         :key="record.id"
                         class="flex items-center gap-3 rounded-lg border border-zinc-200 bg-zinc-50/80 px-2 py-1.5 dark:border-white/10 dark:bg-white/5"
                     >
-                        <button
-                            v-if="reorderable"
-                            type="button"
+                        <ReorderHandle
                             data-record-handle
-                            aria-label="Drag to reorder"
-                            class="relative shrink-0 touch-target cursor-grab text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
-                        >
-                            <Icon name="bars-3" class="size-5" />
-                        </button>
+                            v-if="reorderable"
+                            v-model="selected"
+                            :index="index"
+                            :name="record.title"
+                        />
 
                         <span
                             class="size-9 shrink-0 overflow-hidden rounded-md border border-zinc-200 bg-zinc-100 dark:border-white/10 dark:bg-white/10"

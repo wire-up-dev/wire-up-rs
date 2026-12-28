@@ -2,6 +2,7 @@
 import { router, useForm } from '@inertiajs/vue3';
 import { VueDraggable } from 'vue-draggable-plus';
 import { computed, reactive, ref } from 'vue';
+import ReorderHandle from '@/components/admin/ReorderHandle.vue';
 import EmptyState from '@/components/admin/EmptyState.vue';
 import SaveBar from '@/components/admin/SaveBar.vue';
 import SettingsTabs from '@/components/admin/SettingsTabs.vue';
@@ -386,23 +387,22 @@ const recordsInUse = (count: number): string =>
                             v-else
                             v-model="form.types"
                             handle="[data-type-handle]"
+                            data-reorder-list
                             :animation="150"
                             class="grid gap-3"
                         >
                             <div
-                                v-for="type in form.types"
+                                v-for="(type, index) in form.types"
                                 :key="type._key"
                                 class="overflow-hidden rounded-lg border border-zinc-200 dark:border-white/10"
                             >
                                 <div class="flex items-center gap-2 bg-zinc-50 py-1.5 pr-1.5 pl-2 dark:bg-white/5">
-                                    <button
-                                        type="button"
+                                    <ReorderHandle
                                         data-type-handle
-                                        aria-label="Drag to reorder"
-                                        class="relative shrink-0 touch-target cursor-grab text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
-                                    >
-                                        <Icon name="bars-3" class="size-5" />
-                                    </button>
+                                        v-model="form.types"
+                                        :index="index"
+                                        :name="type.name || 'Untitled type'"
+                                    />
                                     <Icon
                                         :name="(type.icon || 'rectangle-stack') as IconName"
                                         class="size-4 shrink-0 text-zinc-400"
@@ -545,6 +545,7 @@ const recordsInUse = (count: number): string =>
                                             v-else
                                             v-model="type.fields"
                                             handle="[data-field-handle]"
+                                            data-reorder-list
                                             :animation="150"
                                             class="grid gap-2"
                                         >
@@ -556,14 +557,12 @@ const recordsInUse = (count: number): string =>
                                                 <div
                                                     class="flex items-center gap-2 bg-zinc-50 py-1.5 pr-1.5 pl-2 dark:bg-white/5"
                                                 >
-                                                    <button
-                                                        type="button"
+                                                    <ReorderHandle
                                                         data-field-handle
-                                                        aria-label="Drag to reorder"
-                                                        class="relative shrink-0 touch-target cursor-grab text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
-                                                    >
-                                                        <Icon name="bars-3" class="size-5" />
-                                                    </button>
+                                                        v-model="type.fields"
+                                                        :index="position"
+                                                        :name="field.label || 'New field'"
+                                                    />
                                                     <button
                                                         type="button"
                                                         :aria-expanded="opened.has(field._key)"
