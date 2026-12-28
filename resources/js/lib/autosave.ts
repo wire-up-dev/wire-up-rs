@@ -6,7 +6,7 @@ export interface KeptChanges {
     shown: boolean;
 }
 
-export type AutosaveStatus = 'idle' | 'kept' | 'failed' | 'signed-out';
+export type AutosaveStatus = 'idle' | 'kept' | 'failed' | 'signed-out' | 'off';
 
 const PAUSE_MS = 3_000;
 const LONGEST_WAIT_MS = 30_000;

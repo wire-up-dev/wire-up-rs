@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Button } from '@/components/ui';
-import type { SaveMode } from '@/lib/saving';
+import AutosaveStatus from '@/components/admin/AutosaveStatus.vue';
+import { Button, Text } from '@/components/ui';
+import type { AutosaveStatus as AutosaveState } from '@/lib/autosave';
+import { statusColors, type SaveMode, type StatusLabel } from '@/lib/saving';
 
 const props = defineProps<{
     mode: SaveMode;
@@ -10,6 +12,9 @@ const props = defineProps<{
     preview: boolean;
     draft: boolean;
     back: string;
+    status?: StatusLabel;
+    autosave: AutosaveState;
+    edited: string;
 }>();
 
 const emit = defineEmits<{ preview: []; publish: [] }>();
@@ -33,39 +38,50 @@ function publish(event: MouseEvent): void {
 
 <template>
     <div
-        class="fixed inset-x-0 bottom-0 z-20 flex gap-2 border-t border-zinc-200 bg-white px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:static md:z-auto md:grid md:grid-cols-2 md:gap-4 md:border-0 md:bg-transparent md:p-0 dark:border-zinc-700 dark:bg-zinc-800 dark:md:bg-transparent"
+        class="fixed inset-x-0 bottom-0 z-20 border-t border-zinc-200 bg-white px-4 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:static md:z-auto md:border-0 md:bg-transparent md:p-0 dark:border-zinc-700 dark:bg-zinc-800 dark:md:bg-transparent"
         data-editor-actions
     >
-        <Button
-            v-if="preview"
-            type="button"
-            variant="filled"
-            icon="eye"
-            :loading="previewing"
-            class="max-md:px-3 md:col-span-2"
-            @click="$emit('preview')"
-            ><span class="max-md:sr-only">Preview</span></Button
-        >
-        <Button
-            :type="twoWays ? 'button' : 'submit'"
-            variant="primary"
-            icon="check"
-            :loading="saving"
-            :data-save="twoWays ? undefined : ''"
-            :class="['max-md:order-last max-md:flex-1 max-md:px-3', twoWays && 'md:col-span-2']"
-            @click="publish"
-            >{{ labels[mode] }}</Button
-        >
-        <Button
-            v-if="twoWays"
-            type="submit"
-            variant="filled"
-            icon="document-text"
-            :held="saving"
-            data-save
-            class="max-md:flex-1 max-md:px-3"
-            >Save draft</Button
-        >
-        <Button :href="back" variant="filled" icon="arrow-left" class="max-md:hidden">Back</Button>
+        <div class="mb-2 flex items-baseline justify-between gap-3 md:hidden">
+            <Text v-if="status" size="sm" :class="['shrink-0 font-medium', statusColors[status.color]]">{{
+                status.label
+            }}</Text>
+            <AutosaveStatus :status="autosave" :edited="edited" />
+        </div>
+        <div class="flex gap-2 md:grid md:grid-cols-2 md:gap-4">
+            <Button
+                v-if="preview"
+                type="button"
+                variant="filled"
+                icon="eye"
+                :loading="previewing"
+                class="max-md:px-3 md:col-span-2"
+                @click="$emit('preview')"
+                ><span class="max-md:sr-only">Preview</span></Button
+            >
+            <Button
+                :type="twoWays ? 'button' : 'submit'"
+                variant="primary"
+                icon="check"
+                :loading="saving"
+                :data-save="twoWays ? undefined : ''"
+                :class="[
+                    'max-md:order-last max-md:flex-1 max-md:px-3 max-[23rem]:[&>svg]:hidden',
+                    twoWays && 'md:col-span-2',
+                ]"
+                @click="publish"
+                >{{ labels[mode] }}</Button
+            >
+            <Button
+                v-if="twoWays"
+                type="submit"
+                variant="filled"
+                icon="document-text"
+                :held="saving"
+                data-save
+                class="max-md:flex-1 max-md:px-3 max-[23rem]:[&>svg]:hidden"
+                >Save draft</Button
+            >
+            <Button :href="back" variant="filled" icon="arrow-left" class="max-md:hidden">Back</Button>
+        </div>
     </div>
 </template>

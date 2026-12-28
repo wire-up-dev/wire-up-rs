@@ -21,7 +21,7 @@ async function openBlock(page: Page): Promise<void> {
 
 async function typeAndKeep(page: Page, words: string): Promise<void> {
     await body(page).fill(words);
-    await expect(page.locator('[data-autosave-status]')).toHaveText('Changes autosaved');
+    await expect(page.locator('[data-autosave-status]:visible')).toHaveText('Changes autosaved');
 }
 
 async function reload(page: Page): Promise<void> {
@@ -32,7 +32,7 @@ async function reload(page: Page): Promise<void> {
 test('typed changes come back after leaving without saving', async ({ page }) => {
     const errors = collectErrors(page);
     const notice = page.locator('[data-kept-notice]');
-    const status = page.locator('[data-autosave-status]');
+    const status = page.locator('[data-autosave-status]:visible');
     const sent: string[] = [];
     page.on('request', (request) => request.url().endsWith('/autosave') && sent.push(request.method()));
 
@@ -108,6 +108,7 @@ test('changes from before another save wait until they are opened', async ({ pag
     await page.locator('[data-content-changed]').getByRole('button', { name: 'Reload' }).click();
 
     await expect(notice).toContainText('before this was last saved');
+    await expect(page.locator('[data-autosave-status]:visible')).toHaveText('Autosave is off');
     await openBlock(page);
     await expect(body(page)).toHaveText('Their words');
     await notice.getByRole('link', { name: 'Show my changes' }).click();
@@ -118,7 +119,7 @@ test('changes from before another save wait until they are opened', async ({ pag
 });
 
 test('the editor says when autosave stops working and catches up', async ({ page }) => {
-    const status = page.locator('[data-autosave-status]');
+    const status = page.locator('[data-autosave-status]:visible');
     await createPage(page, uniqueTitle('Offline'));
     await addBlock(page, 'Rich Text');
 
@@ -136,6 +137,23 @@ test('the editor says when autosave stops working and catches up', async ({ page
     await typeAndKeep(page, 'Back again');
 });
 
+test('a phone shows the status and the autosave state beside the buttons', async ({ page }) => {
+    const bar = page.locator('[data-editor-actions]');
+    await createPage(page, uniqueTitle('Pocket'));
+    await addBlock(page, 'Rich Text');
+    await publishPage(page);
+    await page.setViewportSize({ width: 320, height: 600 });
+    await expect(bar).toContainText('Published');
+    await expect(bar).toContainText('Last edited');
+
+    await typeAndKeep(page, 'Typed on a phone');
+    await expect(bar.getByText('Changes autosaved')).toBeInViewport({ ratio: 1 });
+
+    for (const name of ['Preview', 'Save draft', 'Publish changes']) {
+        await expect(bar.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
+    }
+});
+
 test('a record’s fields come back after leaving without saving', async ({ page }) => {
     const errors = collectErrors(page);
     const material = { key: 'material', type: 'text', label: 'Material', placement: 'main' };
@@ -150,7 +168,7 @@ test('a record’s fields come back after leaving without saving', async ({ page
 
     const field = page.locator('[data-field]').filter({ hasText: 'Material' }).getByRole('textbox');
     await field.fill('Walnut');
-    await expect(page.locator('[data-autosave-status]')).toHaveText('Changes autosaved');
+    await expect(page.locator('[data-autosave-status]:visible')).toHaveText('Changes autosaved');
     await reload(page);
     await expect(page.locator('[data-kept-notice]')).toContainText('These are your unsaved changes');
     await expect(field).toHaveValue('Walnut');

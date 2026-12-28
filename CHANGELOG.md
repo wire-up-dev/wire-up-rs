@@ -6,6 +6,8 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 
 - Built on Laravel for Rust 0.7.0.
 - Limits on repeated attempts count each IPv6 /64 network as one visitor, so changing addresses within it no longer gives more tries. This covers signing in with a password or passkey, password resets, registration, forms, bookings, checkout, access tokens, and new image sizes and share images.
+- On a phone, the bar at the bottom of the page and record editors shows the status and whether your changes are autosaved. Its buttons also fit narrow phones.
+- The editors say when autosave is off because older unsaved changes are waiting for you to show or discard them.
 
 ## v0.3.0 — 2026-12-28
 

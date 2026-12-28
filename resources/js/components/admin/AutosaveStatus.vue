@@ -13,6 +13,7 @@ defineProps<{ status: AutosaveStatus; edited: string }>();
         <template v-else-if="status === 'signed-out'"
             >You’re signed out. Sign in in another tab to keep your changes.</template
         >
+        <template v-else-if="status === 'off'">Autosave is off</template>
         <template v-else>Last edited {{ relativeTime(edited) }}</template>
     </Text>
 </template>

@@ -49,7 +49,7 @@ import type { SavedDraft } from '@/lib/drafts';
 import { postJson } from '@/lib/http';
 import { layoutPayload, mediaPayload, ogImageCrops, type LocalizedMedia } from '@/lib/media';
 import type { BlockTypeOption, EditorBlock, LinkedBlocks } from '@/lib/blocks';
-import { errorSummary, saveMode } from '@/lib/saving';
+import { ENDED, errorSummary, saveMode, savedStatus, statusColors, type StatusLabel } from '@/lib/saving';
 import { relativeTime } from '@/lib/time';
 import { toast } from '@/lib/toast';
 
@@ -87,20 +87,13 @@ const props = defineProps<{
     locale: string;
     default_locale: string;
     locales: { code: string; name: string }[];
-    statuses: { value: string; label: string; color: string }[];
+    statuses: StatusLabel[];
     categories: { id: number; name: string }[];
     menus: { key: string; label: string }[];
     app_url: string;
     members: boolean;
     can: { developer: boolean; create_categories: boolean };
 }>();
-
-const statusColors: Record<string, string> = {
-    green: 'text-green-600 dark:text-green-400',
-    orange: 'text-orange-600 dark:text-orange-400',
-    red: 'text-red-600 dark:text-red-400',
-    zinc: 'text-zinc-500 dark:text-zinc-400',
-};
 
 const TRANSLATED = ['title', 'description', 'slugs'];
 
@@ -120,11 +113,7 @@ const codes = computed(() => props.locales.map((option) => option.code));
 const ended = computed(
     () => form.status === 'published' && form.unpublish_at !== null && Date.parse(form.unpublish_at) <= Date.now(),
 );
-const status = computed(() =>
-    ended.value
-        ? { value: 'ended', label: 'Ended', color: 'zinc' }
-        : props.statuses.find((option) => option.value === form.status),
-);
+const status = computed(() => (ended.value ? ENDED : props.statuses.find((option) => option.value === form.status)));
 const canEnd = computed(
     () => ['published', 'scheduled'].includes(form.status) && (!props.page.is_home || form.unpublish_at !== null),
 );
@@ -199,17 +188,17 @@ const basePath = computed(() => `/admin/pages/${props.page.id}`);
 
 const dirty = () => form.isDirty || blocksChanged.value;
 
+const autosaveOff = computed(() => props.kept !== null && !props.kept.shown);
 const autosave = useAutosave({
     url: () => `${basePath.value}/autosave`,
     body: () => payload(form.data()),
     dirty,
-    blocked: () => form.processing || (props.kept !== null && !props.kept.shown),
+    blocked: () => form.processing || autosaveOff.value,
     onChanged: () => (stale.value = true),
 });
 const { status: autosaveStatus } = autosave;
-const autosaves = computed(
-    () => (props.kept === null || props.kept.shown) && !['failed', 'signed-out'].includes(autosaveStatus.value),
-);
+const shownAutosave = computed(() => (autosaveOff.value ? 'off' : autosaveStatus.value));
+const autosaves = computed(() => !autosaveOff.value && !['failed', 'signed-out'].includes(autosaveStatus.value));
 
 warnWhenDirty(
     () => dirty() && !form.processing,
@@ -473,7 +462,7 @@ function restoreRevision(id: number): void {
                 />
             </div>
 
-            <div class="mb-20 md:col-span-2 md:mb-0">
+            <div class="mb-28 md:col-span-2 md:mb-0">
                 <Card class="flex flex-col gap-6 md:sticky md:top-24">
                     <Accordion>
                         <AccordionItem :expanded="hasError('status', 'published_at', 'unpublish_at')">
@@ -590,13 +579,18 @@ function restoreRevision(id: number): void {
                         :preview="true"
                         :draft="form.status === 'draft'"
                         :back="listUrl('/admin/pages')"
+                        :status="savedStatus(statuses, props.form.status, can_draft)"
+                        :autosave="shownAutosave"
+                        :edited="page.updated_at"
                         @preview="preview"
                         @publish="publish"
                     />
 
-                    <div class="flex items-center justify-between gap-2">
-                        <AutosaveStatus :status="autosaveStatus" :edited="page.updated_at" />
-                        <Button size="xs" variant="ghost" icon="clock" @click="showHistory = true">History</Button>
+                    <div class="flex items-center gap-2">
+                        <AutosaveStatus :status="shownAutosave" :edited="page.updated_at" class="max-md:hidden" />
+                        <Button size="xs" variant="ghost" icon="clock" class="ms-auto" @click="showHistory = true"
+                            >History</Button
+                        >
                     </div>
                 </Card>
             </div>
