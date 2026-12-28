@@ -17,6 +17,7 @@ defineEmits<{ open: [] }>();
                 size="sm"
                 :variant="connected ? 'primary' : 'outline'"
                 :icon="connected ? 'check' : undefined"
+                :aria-label="connected ? `Connected: ${name}` : `Connect ${name}`"
                 @click="$emit('open')"
                 >{{ connected ? 'Connected' : 'Connect' }}</Button
             >

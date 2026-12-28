@@ -12,7 +12,7 @@ test('closing an integration window without saving leaves nothing unsaved, but u
     });
 
     await page.goto('/admin/settings/integrations');
-    await page.getByRole('button', { name: 'Connect' }).first().click();
+    await page.getByRole('button', { name: 'Connect Stripe' }).click();
     const window = page.getByRole('dialog');
     await window.getByRole('textbox').first().fill('typed-but-not-saved');
     await page.keyboard.press('Escape');
@@ -58,4 +58,23 @@ test('the email form says what each provider needs', async ({ page }) => {
     await provider.selectOption('custom');
     await expect(hint).toBeHidden();
     await expect(form.getByLabel('Password or API key')).toBeVisible();
+});
+
+test('the menus and the connect buttons have their own names', async ({ page }) => {
+    await page.goto('/admin/settings/integrations');
+    await expect(page.getByRole('button', { name: /^Connect(ed)?:? / }).first()).toBeVisible();
+    const connect = await page
+        .getByRole('button')
+        .filter({ hasText: /^\s*Connect(ed)?\s*$/ })
+        .evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label')));
+    expect(connect).toContain('Connect Stripe');
+    expect(connect.every(Boolean)).toBe(true);
+    expect(new Set(connect).size).toBe(connect.length);
+
+    await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Pages' })).toBeVisible();
+    await expect(
+        page.getByRole('navigation', { name: 'Section' }).getByRole('link', { name: 'Integrations' }),
+    ).toHaveAttribute('aria-current', 'page');
+    const menus = await page.locator('nav').evaluateAll((all) => all.map((nav) => nav.getAttribute('aria-label')));
+    expect(menus.every(Boolean)).toBe(true);
 });

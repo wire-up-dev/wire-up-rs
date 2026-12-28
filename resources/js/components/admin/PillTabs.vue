@@ -12,7 +12,7 @@ function selected(href: string): boolean {
 </script>
 
 <template>
-    <nav class="mb-8 flex gap-1 overflow-x-auto">
+    <nav aria-label="Section" class="mb-8 flex gap-1 overflow-x-auto">
         <Link
             v-for="tab in tabs"
             :key="tab.href"
