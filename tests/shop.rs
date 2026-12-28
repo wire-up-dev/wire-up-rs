@@ -20,6 +20,8 @@ use laravel::testing::prelude::*;
 use laravel::time::ToSpan;
 use serde_json::{Value, json};
 
+use crate::support::ipv6_neighbour;
+
 type Route = (&'static str, &'static str, u16, Value);
 
 fn fake_stripe(routes: Vec<Route>) -> HttpFake {
@@ -649,9 +651,10 @@ async fn opening_checkout_over_and_over_is_slowed_down(app: Application) {
     ]);
     let record = lamp("5", None).await;
 
-    for _ in 0..shop_site_max_checkouts() {
+    for host in 0..10 {
         app.post("/checkout")
             .with_session(cart(&[(&record, 1)]))
+            .with_ip(ipv6_neighbour(host))
             .await
             .assert_redirect_to("https://checkout.stripe.com/c/pay/cs_test_new");
         update!(Order::query() { stripe_session_id: None::<String> })
@@ -661,12 +664,9 @@ async fn opening_checkout_over_and_over_is_slowed_down(app: Application) {
 
     app.post("/checkout")
         .with_session(cart(&[(&record, 1)]))
+        .with_ip(ipv6_neighbour(10))
         .await
         .assert_invalid(&["checkout"]);
-}
-
-fn shop_site_max_checkouts() -> u32 {
-    app::http::handlers::shop_site::MAX_CHECKOUTS
 }
 
 #[laravel::test]

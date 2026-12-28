@@ -88,7 +88,7 @@ pub async fn authenticate_mcp_token(mut request: Request, next: Next) -> laravel
         return Ok(refuse(INSECURE, StatusCode::FORBIDDEN).await);
     }
 
-    let failures = format!("mcp-auth-failures:{}", request.ip());
+    let failures = format!("mcp-auth-failures:{}", request.ip_network());
     let failure_limit = Limit::per_minute(FAILURES_PER_MINUTE);
 
     if let Err(limited) = rate_limit::check(&failures, failure_limit).await? {

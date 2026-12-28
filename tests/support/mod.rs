@@ -51,3 +51,7 @@ pub fn capture_logs() -> Logs {
         from: LINES.lock().unwrap().len(),
     }
 }
+
+pub fn ipv6_neighbour(host: u16) -> std::net::IpAddr {
+    [0x2001, 0xdb8, 1, 2, 0, 0, 0, host].into()
+}

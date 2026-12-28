@@ -11,9 +11,12 @@ pub async fn show(
     Params((kind, id, file)): Params<(String, String, String)>,
     request: Request,
 ) -> laravel::Result<Response> {
-    if rate_limit::attempt(&format!("og:{}", request.ip()), Limit::per_minute(REQUESTS_PER_MINUTE))
-        .await?
-        .is_err()
+    if rate_limit::attempt(
+        &format!("og:{}", request.ip_network()),
+        Limit::per_minute(REQUESTS_PER_MINUTE),
+    )
+    .await?
+    .is_err()
     {
         return Err(laravel::abort(429));
     }

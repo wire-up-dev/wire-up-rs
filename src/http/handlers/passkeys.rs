@@ -68,7 +68,7 @@ pub async fn sign_in(
     session: Session,
     form: ValidRequest<PasskeySignIn>,
 ) -> laravel::Result<Redirect> {
-    let key = format!("passkey:{}", form.request().ip());
+    let key = format!("passkey:{}", form.request().ip_network());
 
     ensure_field_not_limited(&key, SIGN_IN_ATTEMPTS, "credential").await?;
 

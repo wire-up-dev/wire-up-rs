@@ -19,7 +19,7 @@ use crate::services::site_view;
 use crate::services::stripe;
 use crate::services::subscriptions;
 
-pub const MAX_CHECKOUTS: u32 = 10;
+const MAX_CHECKOUTS: u32 = 10;
 
 #[laravel::input]
 #[validate(anyone)]
@@ -169,7 +169,7 @@ pub async fn checkout(auth: Auth<User>, session: Session, request: Request) -> l
             .into_response());
     }
     let attempts = Limit::per(MAX_CHECKOUTS, 10.minutes());
-    let key = format!("checkout:{}", request.ip());
+    let key = format!("checkout:{}", request.ip_network());
     if rate_limit::check(&key, attempts).await?.is_err() {
         invalid!("checkout" => t("Too many checkout attempts. Please wait a few minutes and try again.").await);
     }

@@ -11,7 +11,7 @@ use laravel::prelude::ToSpan;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
-use crate::support;
+use crate::support::{self, ipv6_neighbour};
 
 async fn user_with(key: &str) -> User {
     let role = Role::preset(key).await.unwrap();
@@ -245,23 +245,23 @@ async fn five_failed_logins_lock_the_email_for_a_while(app: Application) {
 async fn addresses_in_one_ipv6_network_share_the_login_limit(app: Application) {
     let member = member().await;
 
-    for host in 1..=5 {
+    for host in 0..5 {
         app.post("/login")
-            .header("x-forwarded-for", format!("2001:db8:1:2::{host}"))
+            .with_ip(ipv6_neighbour(host))
             .form(credentials(&member, "wrong-password"))
             .await
             .assert_invalid_messages(&[("email", FAILED)]);
     }
 
     app.post("/login")
-        .header("x-forwarded-for", "2001:db8:1:2::6")
+        .with_ip(ipv6_neighbour(5))
         .form(credentials(&member, "password"))
         .await
-        .assert_invalid_messages(&[("email", "Too many login attempts. Please try again in ")])
+        .assert_invalid_messages(&[("email", "Too many attempts. Please try again in ")])
         .assert_guest();
 
     app.post("/login")
-        .header("x-forwarded-for", "2001:db8:1:3::1")
+        .with_ip([0x2001, 0xdb8, 1, 3, 0, 0, 0, 1])
         .form(credentials(&member, "password"))
         .await
         .assert_authenticated_as(&member);
@@ -490,10 +490,11 @@ async fn no_verification_link_is_sent_without_a_mail_provider(app: Application) 
 async fn sign_ups_are_throttled_after_five_tries_even_when_they_fail(app: Application) {
     open_registration(false).await;
 
-    for _ in 0..5 {
+    for host in 0..5 {
         app.post("/register")
             .from("/register")
             .form([("email", "not-an-email")])
+            .with_ip(ipv6_neighbour(host))
             .await
             .assert_invalid(&["email"]);
     }
@@ -501,6 +502,7 @@ async fn sign_ups_are_throttled_after_five_tries_even_when_they_fail(app: Applic
     app.post("/register")
         .from("/register")
         .form(sign_up("throttled@example.com"))
+        .with_ip(ipv6_neighbour(5))
         .await
         .assert_invalid_messages(&[("email", "Too many attempts. Please try again in")]);
     assert!(
@@ -911,14 +913,16 @@ async fn reset_links_and_resets_pause_after_five_tries(app: Application) {
     let _mail = mail::fake();
     let member = member().await;
 
-    for _ in 0..5 {
+    for host in 0..5 {
         app.post("/forgot-password")
             .form([("email", member.email.as_str())])
+            .with_ip(ipv6_neighbour(host))
             .await
             .assert_session_has("status", RESET_LINK_SENT);
     }
     app.post("/forgot-password")
         .form([("email", member.email.as_str())])
+        .with_ip(ipv6_neighbour(5))
         .await
         .assert_invalid_messages(&[("email", "Too many attempts. Please try again in ")]);
 
@@ -928,14 +932,16 @@ async fn reset_links_and_resets_pause_after_five_tries(app: Application) {
         ("password", "a-new-password"),
         ("password_confirmation", "a-new-password"),
     ];
-    for _ in 0..5 {
+    for host in 0..5 {
         app.post("/reset-password")
             .form(attempt)
+            .with_ip(ipv6_neighbour(host))
             .await
             .assert_invalid_messages(&[("email", RESET_LINK_INVALID)]);
     }
     app.post("/reset-password")
         .form(attempt)
+        .with_ip(ipv6_neighbour(5))
         .await
         .assert_invalid_messages(&[("email", "Too many attempts. Please try again in ")]);
 }

@@ -17,6 +17,8 @@ use laravel::testing::prelude::*;
 use laravel::time::{Timestamp, ToSpan};
 use serde_json::{Map, Value, json};
 
+use crate::support::ipv6_neighbour;
+
 fn at(time: &str) -> Timestamp {
     format!("{}:00Z", time.replace(' ', "T")).parse().unwrap()
 }
@@ -564,7 +566,7 @@ async fn one_address_gets_five_tries_in_ten_minutes(app: Application) {
     let started = site_forms::started_token();
     app.travel(5.seconds());
 
-    for _ in 0..5 {
+    for host in 0..5 {
         app.post(format!("/booking/{}", block.id))
             .json(booking_form(
                 &massage,
@@ -572,11 +574,13 @@ async fn one_address_gets_five_tries_in_ten_minutes(app: Application) {
                 &started,
                 json!({ "name": "" }),
             ))
+            .with_ip(ipv6_neighbour(host))
             .await
             .assert_invalid(&["name"]);
     }
     app.post(format!("/booking/{}", block.id))
         .json(booking_form(&massage, "2026-11-17T10:00:00Z", &started, json!({})))
+        .with_ip(ipv6_neighbour(5))
         .await
         .assert_invalid_messages(&[("form", "Too many attempts. Please wait a moment and try again.")]);
     assert_eq!(Booking::query().count().await.unwrap(), 0);
@@ -590,20 +594,24 @@ async fn one_address_can_only_make_ten_free_bookings_an_hour(app: Application) {
     let (_, block) = booking_page(json!({ "recordIds": [massage.id] })).await;
     let started = site_forms::started_token();
     for _ in 0..10 {
-        rate_limit::hit("booking-address:10.0.2.1", Limit::per_hour(10))
-            .await
-            .unwrap();
+        for network in ["10.0.2.1", "2001:db8:1:2::/64"] {
+            rate_limit::hit(&format!("booking-address:{network}"), Limit::per_hour(10))
+                .await
+                .unwrap();
+        }
     }
     app.travel(5.seconds());
 
-    app.post(format!("/booking/{}", block.id))
-        .json(booking_form(&massage, "2026-11-17T10:00:00Z", &started, json!({})))
-        .with_ip([10, 0, 2, 1])
-        .await
-        .assert_invalid_messages(&[(
-            "form",
-            "Too many bookings were made from here in the last hour. Please try again later.",
-        )]);
+    for ip in [[10, 0, 2, 1].into(), ipv6_neighbour(1)] {
+        app.post(format!("/booking/{}", block.id))
+            .json(booking_form(&massage, "2026-11-17T10:00:00Z", &started, json!({})))
+            .with_ip(ip)
+            .await
+            .assert_invalid_messages(&[(
+                "form",
+                "Too many bookings were made from here in the last hour. Please try again later.",
+            )]);
+    }
     app.post(format!("/booking/{}", block.id))
         .json(booking_form(&massage, "2026-11-17T10:00:00Z", &started, json!({})))
         .with_ip([10, 0, 2, 2])

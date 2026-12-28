@@ -9,7 +9,7 @@ pub async fn show(Params((options, path)): Params<(String, String)>, request: Re
         return Err(laravel::abort(404));
     }
 
-    image_service::respond(&options, &path, request.ip()).await
+    image_service::respond(&options, &path, &request).await
 }
 
 pub async fn preview(
@@ -19,7 +19,7 @@ pub async fn preview(
 ) -> laravel::Result<Response> {
     auth.user().await?.ok_or_else(|| laravel::abort(403))?;
 
-    image_service::respond(&options, &path, request.ip()).await
+    image_service::respond(&options, &path, &request).await
 }
 
 pub async fn wire_up_mail_logo() -> Response {

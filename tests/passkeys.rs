@@ -14,6 +14,8 @@ use p256::ecdsa::{Signature, SigningKey};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
+use crate::support::ipv6_neighbour;
+
 const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 
 fn base64url(bytes: &[u8]) -> String {
@@ -400,15 +402,17 @@ async fn unknown_forged_or_disabled_passkeys_are_refused(app: Application) {
 
 #[laravel::test]
 async fn ten_failed_passkey_attempts_pause_passkey_sign_in(app: Application) {
-    for _ in 0..10 {
+    for host in 0..10 {
         app.post("/passkeys/sign-in")
             .form([("credential", "{}")])
+            .with_ip(ipv6_neighbour(host))
             .await
             .assert_invalid(&["credential"]);
     }
 
     app.post("/passkeys/sign-in")
         .form([("credential", "{}")])
+        .with_ip(ipv6_neighbour(10))
         .await
         .assert_invalid_messages(&[("credential", "Too many attempts")]);
 }

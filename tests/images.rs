@@ -327,6 +327,27 @@ async fn images_carry_a_noindex_header_when_search_engines_are_discouraged(app: 
 }
 
 #[laravel::test]
+async fn addresses_in_one_ipv6_network_share_the_transform_limit(app: Application) {
+    app.freeze_time();
+    let source = photo().await;
+    let limit = laravel::rate_limit::Limit::per_minute(image_service::TRANSFORMS_PER_MINUTE);
+    for _ in 0..image_service::TRANSFORMS_PER_MINUTE {
+        laravel::rate_limit::hit("img-transform:2a00:1450:1:2::/64", limit)
+            .await
+            .unwrap();
+    }
+
+    for (network, status) in [(2, 429), (3, 200)] {
+        app.get(image_service::url("w=40", &source))
+            .with_ip([0x2a00, 0x1450, 1, network, 0, 0, 0, 7])
+            .await
+            .assert_status(status);
+    }
+
+    image_service::purge(&source).await;
+}
+
+#[laravel::test]
 async fn transforms_are_rate_limited_per_address_but_cached_images_are_not(app: Application) {
     app.freeze_time();
     let source = photo().await;

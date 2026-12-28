@@ -98,7 +98,8 @@ pub async fn submit(Params(block_id): Params<i64>, request: Request) -> laravel:
     }
 
     let ip = request.ip().to_string();
-    let key = format!("{}:{ip}", if newsletter { "newsletter" } else { "contact-form" });
+    let form = if newsletter { "newsletter" } else { "contact-form" };
+    let key = format!("{form}:{}", request.ip_network());
     let limit = Limit::per_minute(MAX_ATTEMPTS);
     if rate_limit::check(&key, limit).await?.is_err() {
         return Ok(context.refuse(TOO_MANY).await);

@@ -4,7 +4,8 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 
 ## Unreleased
 
-- Built on Laravel for Rust 0.7.0. The limit of five password sign-ins a minute counts each IPv6 /64 network as one visitor, so changing addresses within it no longer gives more tries.
+- Built on Laravel for Rust 0.7.0.
+- Limits on repeated attempts count each IPv6 /64 network as one visitor, so changing addresses within it no longer gives more tries. This covers signing in with a password or passkey, password resets, registration, forms, bookings, checkout, access tokens, and new image sizes and share images.
 
 ## v0.3.0 — 2026-12-28
 

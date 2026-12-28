@@ -107,7 +107,7 @@ pub struct ResetLink {
 }
 
 fn throttle_key(action: &str, email: &str, request: &Request) -> String {
-    format!("{action}:{}|{}", email.to_lowercase(), request.ip())
+    format!("{action}:{}|{}", email.to_lowercase(), request.ip_network())
 }
 
 async fn ensure_not_limited(key: &str, limit: Limit) -> laravel::Result<()> {
@@ -344,7 +344,7 @@ pub async fn show_register(auth: Auth<User>, request: Request) -> laravel::Resul
 
 #[laravel::http::middleware]
 pub async fn throttle_sign_ups(request: Request, next: laravel::http::Next) -> laravel::Result<Response> {
-    let key = format!("register:{}", request.ip());
+    let key = format!("register:{}", request.ip_network());
 
     ensure_not_limited(&key, reset_attempts()).await?;
     rate_limit::hit(&key, reset_attempts()).await?;

@@ -172,7 +172,7 @@ pub async fn book(Params(block_id): Params<i64>, auth: Auth<User>, request: Requ
 
     let ip = request.ip().to_string();
     let attempts = Limit::per(MAX_ATTEMPTS, 10.minutes());
-    let attempts_key = format!("booking:{ip}");
+    let attempts_key = format!("booking:{}", request.ip_network());
     if rate_limit::check(&attempts_key, attempts).await?.is_err() {
         return Err(refuse("form", "Too many attempts. Please wait a moment and try again.").await);
     }
@@ -210,7 +210,7 @@ pub async fn book(Params(block_id): Params<i64>, auth: Auth<User>, request: Requ
         .await);
     }
     let per_address = Limit::per_hour(MAX_FREE_BOOKINGS_PER_ADDRESS);
-    let address_key = format!("booking-address:{ip}");
+    let address_key = format!("booking-address:{}", request.ip_network());
     if !charges && rate_limit::check(&address_key, per_address).await?.is_err() {
         return Err(refuse(
             "form",

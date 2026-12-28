@@ -17,7 +17,7 @@ use laravel::queue;
 use laravel::testing::prelude::*;
 use serde_json::{Map, Value, json};
 
-use crate::support;
+use crate::support::{self, ipv6_neighbour};
 
 async fn page_with(block_type: &str, content: Value) -> (Page, Block) {
     let page = Page::factory().published().create().await.unwrap();
@@ -303,6 +303,23 @@ async fn invalid_submissions_come_back_to_their_own_form(app: Application) {
     assert!(!html.contains("custom.topic"));
     assert_eq!(Submission::query().count().await.unwrap(), 0);
     mail.assert_nothing_sent();
+}
+
+#[laravel::test]
+async fn addresses_in_one_ipv6_network_share_the_form_limit(app: Application) {
+    let (_, block) = page_with("contact-form", contact_content(json!({}))).await;
+    let started = site_forms::started_token();
+    app.travel(5.seconds());
+
+    for host in 0..7 {
+        app.post(format!("/forms/{}", block.id))
+            .from("/contact")
+            .form(submission(&started, json!({})))
+            .with_ip(ipv6_neighbour(host))
+            .await;
+    }
+
+    assert_eq!(Submission::query().count().await.unwrap(), 5);
 }
 
 #[laravel::test]

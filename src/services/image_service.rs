@@ -71,7 +71,7 @@ pub fn has_valid_signature(path: &str, query: Option<&str>) -> bool {
         .any(|key| constant_time_eq(&self::signature(key.as_bytes(), &payload), signature))
 }
 
-pub async fn respond(options: &str, source: &str, ip: IpAddr) -> laravel::Result<Response> {
+pub async fn respond(options: &str, source: &str, request: &Request) -> laravel::Result<Response> {
     let lowered = source.to_lowercase();
     let mut response = if lowered.ends_with(".svg") {
         svg(source).await?
@@ -80,7 +80,7 @@ pub async fn respond(options: &str, source: &str, ip: IpAddr) -> laravel::Result
     } else if let Some(response) = cached(options, source).await? {
         response
     } else {
-        limit_transforms(ip).await?;
+        limit_transforms(request).await?;
         transform(options, source).await?
     };
 
@@ -91,12 +91,17 @@ pub async fn respond(options: &str, source: &str, ip: IpAddr) -> laravel::Result
     Ok(response)
 }
 
-async fn limit_transforms(ip: IpAddr) -> laravel::Result<()> {
-    if !is_public(ip) {
+async fn limit_transforms(request: &Request) -> laravel::Result<()> {
+    if !is_public(request.ip()) {
         return Ok(());
     }
 
-    match rate_limit::attempt(&format!("img-transform:{ip}"), Limit::per_minute(TRANSFORMS_PER_MINUTE)).await? {
+    match rate_limit::attempt(
+        &format!("img-transform:{}", request.ip_network()),
+        Limit::per_minute(TRANSFORMS_PER_MINUTE),
+    )
+    .await?
+    {
         Ok(_) => Ok(()),
         Err(_) => Err(laravel::abort(429)),
     }

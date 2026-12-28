@@ -9,6 +9,8 @@ use laravel::prelude::ToSpan;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
+use crate::support::ipv6_neighbour;
+
 async fn user_with(key: &str) -> User {
     let role = Role::preset(key).await.unwrap();
 
@@ -176,15 +178,17 @@ async fn twenty_bad_tokens_a_minute_are_throttled(app: Application) {
     app.freeze_time();
     remote_mcp(true).await;
 
-    for _ in 0..20 {
+    for host in 0..20 {
         app.post("/mcp")
             .header("authorization", "Bearer wu_guess")
+            .with_ip(ipv6_neighbour(host))
             .await
             .assert_status(401);
     }
 
     app.post("/mcp")
         .header("authorization", "Bearer wu_guess")
+        .with_ip(ipv6_neighbour(20))
         .await
         .assert_status(429)
         .assert_header_present("retry-after")

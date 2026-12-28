@@ -13,6 +13,8 @@ use laravel::testing::prelude::*;
 use laravel::time::ToSpan;
 use serde_json::{Value, json};
 
+use crate::support::ipv6_neighbour;
+
 fn unique_id() -> i64 {
     1_000_000_000
         + i64::from(
@@ -328,12 +330,12 @@ async fn one_address_gets_sixty_share_images_a_minute(app: Application) {
     let limit = laravel::rate_limit::Limit::per_minute(60);
     for _ in 0..60 {
         laravel::rate_limit::hit("og:10.0.9.1", limit).await.unwrap();
+        laravel::rate_limit::hit("og:2001:db8:1:2::/64", limit).await.unwrap();
     }
 
-    app.get("/og/page/1/en.png")
-        .with_ip([10, 0, 9, 1])
-        .await
-        .assert_status(429);
+    for ip in [[10, 0, 9, 1].into(), ipv6_neighbour(1)] {
+        app.get("/og/page/1/en.png").with_ip(ip).await.assert_status(429);
+    }
     app.get("/og/page/abc/en.png")
         .with_ip([10, 0, 9, 2])
         .await
