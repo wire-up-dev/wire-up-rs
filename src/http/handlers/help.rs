@@ -62,7 +62,7 @@ const FAQS: [(&str, &str, &str); 25] = [
     (
         "messages",
         "Where do contact form messages go?",
-        "Every message is saved in the [Inbox](/admin/inbox). Open one to read it, reply from your own email app, or delete it. Messages are also emailed to the communication email in [Settings → Site → General](/admin/settings/general), or to the addresses set in the Contact Form block.",
+        "Every message is saved in the [Inbox](/admin/inbox). Open one to read it, reply from your own email app, mark it as replied, or delete it. If Reply does nothing, copy the email address with the button beside it. Messages are also emailed to the communication email in [Settings → Site → General](/admin/settings/general), or to the addresses set in the Contact Form block.",
     ),
     (
         "messages",

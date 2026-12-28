@@ -1,3 +1,4 @@
+use laravel::db::Condition;
 use laravel::model::{Faker, IntoCreate, create, factory, model};
 use laravel::str::Str;
 use laravel::time::Timestamp;
@@ -66,6 +67,18 @@ impl Submission {
                     length,
                 )
             })
+    }
+
+    pub fn replied_at(&self) -> Option<&str> {
+        self.metadata.as_ref()?.get("replied")?.get("at")?.as_str()
+    }
+
+    pub fn replied() -> Condition {
+        Self::metadata.path("replied").is_not_null()
+    }
+
+    pub fn awaits_reply() -> Condition {
+        Self::r#type.ne(Self::NEWSLETTER) & Self::metadata.path("replied").is_null()
     }
 
     pub fn newsletter_status(&self) -> Option<&str> {

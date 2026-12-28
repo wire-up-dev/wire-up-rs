@@ -594,3 +594,73 @@ async fn unknown_bulk_actions_and_already_deleted_messages_are_handled(app: Appl
         .assert_redirect_to("/admin/inbox");
     assert_eq!(Submission::query().count().await.unwrap(), 1);
 }
+
+#[laravel::test]
+async fn messages_can_be_marked_as_replied(app: Application) {
+    let viewer = user_with(&["inbox.view"]).await;
+    let ada = create!(Submission::factory() {
+        name: Some("Ada".to_owned()),
+        metadata: Some(json!({ "topic": { "label": "Topic", "value": "Sales", "position": 0 } })),
+    })
+    .await
+    .unwrap();
+    let grace = message("Grace", "grace@example.com", "Contact").await;
+    let sign_up = create!(Submission::factory() {
+        r#type: Submission::NEWSLETTER,
+        name: Some("Linus".to_owned()),
+    })
+    .await
+    .unwrap();
+    let names = async |status: &str| {
+        let list = app
+            .get(format!("/admin/inbox?status={status}&sort=name&direction=asc"))
+            .acting_as(&viewer)
+            .await;
+        list.assert_inertia()
+            .equals("filters.status", status)
+            .prop("submissions.data")
+            .unwrap()
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|row| row["name"].as_str().unwrap().to_owned())
+            .collect::<Vec<_>>()
+    };
+    let toggle = async |submission: &Submission| {
+        app.post(format!("/admin/inbox/{}/replied", submission.id))
+            .acting_as(&viewer)
+            .await
+            .assert_redirect();
+    };
+    assert_eq!(names("not-replied").await, ["Ada", "Grace"]);
+
+    toggle(&ada).await;
+    let replied = reload(&ada).await;
+    assert!(replied.read_at.is_some() && replied.replied_at().is_some());
+    assert_eq!(names("replied").await, ["Ada"]);
+    assert_eq!(names("not-replied").await, ["Grace"]);
+    app.get(format!("/admin/inbox/{}", ada.id))
+        .acting_as(&viewer)
+        .await
+        .assert_inertia()
+        .equals("submission.replied_at", replied.replied_at().unwrap())
+        .equals("details.1.label", "Topic");
+
+    toggle(&ada).await;
+    assert_eq!(reload(&ada).await.metadata, ada.metadata);
+    toggle(&sign_up).await;
+    assert!(reload(&sign_up).await.replied_at().is_none());
+
+    toggle(&ada).await;
+    let mark_all = async || {
+        toast(
+            &app.post("/admin/inbox/bulk")
+                .json(json!({ "action": "replied", "ids": [ada.id, grace.id, sign_up.id] }))
+                .acting_as(&viewer)
+                .await,
+        )
+    };
+    assert_eq!(mark_all().await, "1 message marked as replied.");
+    assert_eq!(mark_all().await, "None of the selected messages needed a reply.");
+    assert!(names("not-replied").await.is_empty());
+}

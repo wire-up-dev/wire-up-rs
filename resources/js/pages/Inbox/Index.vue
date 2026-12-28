@@ -14,6 +14,7 @@ import {
     Button,
     Checkbox,
     Dropdown,
+    Icon,
     Input,
     Menu,
     MenuItem,
@@ -41,6 +42,8 @@ interface SubmissionRow {
     form_name: string | null;
     summary: string;
     read: boolean;
+    replied: boolean;
+    can_reply: boolean;
     created_at: string;
 }
 
@@ -60,6 +63,14 @@ const props = defineProps<{
 const filtered = computed(() => props.filters.q !== '' || props.filters.status !== '');
 
 const base = '/admin/inbox';
+
+const statuses: Record<string, string> = {
+    unread: 'Unread',
+    read: 'Read',
+    'not-replied': 'Not replied',
+    replied: 'Replied',
+};
+
 const search = ref(props.filters.q);
 const status = ref(props.filters.status);
 
@@ -104,6 +115,10 @@ function exportCsv(): void {
 
 function toggleRead(row: SubmissionRow): void {
     router.post(`${base}/${row.id}/read`, {}, { preserveScroll: true });
+}
+
+function toggleReplied(row: SubmissionRow): void {
+    router.post(`${base}/${row.id}/replied`, {}, { preserveScroll: true });
 }
 
 function bulk(action: string): void {
@@ -154,8 +169,9 @@ function destroy(): void {
                     <Menu>
                         <MenuRadioGroup v-model="status" heading="Status">
                             <MenuRadio value="">All</MenuRadio>
-                            <MenuRadio value="unread">Unread</MenuRadio>
-                            <MenuRadio value="read">Read</MenuRadio>
+                            <MenuRadio v-for="(label, value) in statuses" :key="value" :value="value">{{
+                                label
+                            }}</MenuRadio>
                         </MenuRadioGroup>
                         <template v-if="status !== ''">
                             <MenuSeparator />
@@ -163,9 +179,7 @@ function destroy(): void {
                         </template>
                     </Menu>
                 </Dropdown>
-                <FilterChip v-if="status !== ''" @click="status = ''">{{
-                    status === 'unread' ? 'Unread' : 'Read'
-                }}</FilterChip>
+                <FilterChip v-if="status !== ''" @click="status = ''">{{ statuses[status] }}</FilterChip>
 
                 <Input
                     v-model="search"
@@ -184,6 +198,7 @@ function destroy(): void {
             <BulkBar v-else :count="selected.length" @clear="clear">
                 <MenuItem icon="envelope-open" @select="bulk('read')">Mark as read</MenuItem>
                 <MenuItem icon="envelope" @select="bulk('unread')">Mark as unread</MenuItem>
+                <MenuItem icon="arrow-uturn-left" @select="bulk('replied')">Mark as replied</MenuItem>
                 <MenuItem icon="arrow-down-tray" @select="exportCsv">Export</MenuItem>
                 <template v-if="can.delete">
                     <MenuSeparator />
@@ -248,6 +263,11 @@ function destroy(): void {
                                     aria-label="Unread"
                                 />
                             </Tooltip>
+                            <Tooltip v-else-if="row.replied" content="Replied">
+                                <span class="inline-flex text-zinc-400" role="img" aria-label="Replied">
+                                    <Icon name="arrow-uturn-left" variant="micro" />
+                                </span>
+                            </Tooltip>
                         </TableCell>
                         <TableCell class="max-w-0">
                             <a :href="`${base}/${row.id}`" class="relative block min-w-0 touch-target-y">
@@ -290,6 +310,12 @@ function destroy(): void {
                                         :icon="row.read ? 'envelope' : 'envelope-open'"
                                         @select="toggleRead(row)"
                                         >{{ row.read ? 'Mark as unread' : 'Mark as read' }}</MenuItem
+                                    >
+                                    <MenuItem
+                                        v-if="row.can_reply"
+                                        icon="arrow-uturn-left"
+                                        @select="toggleReplied(row)"
+                                        >{{ row.replied ? 'Mark as not replied' : 'Mark as replied' }}</MenuItem
                                     >
                                     <template v-if="can.delete">
                                         <MenuSeparator />

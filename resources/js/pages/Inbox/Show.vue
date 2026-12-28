@@ -2,7 +2,7 @@
 import { listUrl } from '@/lib/lists';
 import BreadcrumbsMenu from '@/components/admin/BreadcrumbsMenu.vue';
 import { router } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { modal } from '@/lib/modals';
 import { relativeTime } from '@/lib/time';
@@ -34,6 +34,8 @@ interface Submission {
     country: string | null;
     page: { id: number; title: string | null } | null;
     received: string;
+    replied_at: string | null;
+    can_reply: boolean;
     read_at: string | null;
 }
 
@@ -71,6 +73,18 @@ const reply = computed(() => {
 
     return `mailto:${encodeURIComponent(email ?? '').replace('%40', '@')}?${query.join('&')}`;
 });
+
+const copied = ref(false);
+
+async function copyEmail(): Promise<void> {
+    await navigator.clipboard.writeText(props.submission.email ?? '');
+    copied.value = true;
+    window.setTimeout(() => (copied.value = false), 1500);
+}
+
+function toggleReplied(): void {
+    router.post(`${base}/replied`, {}, { preserveScroll: true });
+}
 
 function retry(): void {
     router.post(`${base}/newsletter`, {}, { preserveScroll: true });
@@ -147,14 +161,24 @@ function destroy(): void {
 
             <div class="mb-10 md:col-span-2 md:mb-0">
                 <Card class="flex flex-col gap-6 md:sticky md:top-24">
+                    <div v-if="submission.email" class="flex gap-2">
+                        <Button :href="reply" external variant="primary" icon="arrow-uturn-left" class="min-w-0 flex-1"
+                            >Reply</Button
+                        >
+                        <Button
+                            variant="filled"
+                            :icon="copied ? 'check' : 'clipboard-document'"
+                            :tooltip="copied ? 'Copied' : 'Copy email address'"
+                            class="shrink-0"
+                            @click="copyEmail"
+                        />
+                    </div>
                     <Button
-                        v-if="submission.email"
-                        :href="reply"
-                        external
-                        variant="primary"
-                        icon="arrow-uturn-left"
+                        v-if="submission.can_reply"
+                        :icon="submission.replied_at ? 'x-mark' : 'check'"
                         class="w-full"
-                        >Reply</Button
+                        @click="toggleReplied"
+                        >{{ submission.replied_at ? 'Mark as not replied' : 'Mark as replied' }}</Button
                     >
                     <div class="grid grid-cols-2 gap-4">
                         <Button :href="listUrl('/admin/inbox')" variant="filled" icon="arrow-left">Back</Button>
@@ -162,7 +186,10 @@ function destroy(): void {
                             <Button icon="trash" class="w-full text-red-600 dark:text-red-300">Delete</Button>
                         </ModalTrigger>
                     </div>
-                    <Text v-if="submission.read_at" size="sm">Read {{ relativeTime(submission.read_at) }}</Text>
+                    <Text v-if="submission.replied_at" size="sm"
+                        >Marked as replied {{ relativeTime(submission.replied_at) }}</Text
+                    >
+                    <Text v-else-if="submission.read_at" size="sm">Read {{ relativeTime(submission.read_at) }}</Text>
                 </Card>
             </div>
         </div>

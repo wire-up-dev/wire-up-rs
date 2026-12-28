@@ -169,6 +169,7 @@ const ROUTES: &[AdminRoute] = &[
     get("/admin/inbox/{submission}", Some("inbox.view")),
     write("DELETE", "/admin/inbox/{submission}", Some("inbox.delete")),
     write("POST", "/admin/inbox/{submission}/read", Some("inbox.view")),
+    write("POST", "/admin/inbox/{submission}/replied", Some("inbox.view")),
     write("POST", "/admin/inbox/{submission}/newsletter", Some("inbox.view")),
     get("/admin/redirects", SETTINGS),
     write("POST", "/admin/redirects", SETTINGS_EDIT),

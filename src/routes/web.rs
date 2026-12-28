@@ -229,6 +229,7 @@ pub fn routes(route: &mut Router) {
             route.get("/admin/inbox/{submission}", inbox::show);
             route.delete("/admin/inbox/{submission}", inbox::destroy);
             route.post("/admin/inbox/{submission}/read", inbox::toggle_read);
+            route.post("/admin/inbox/{submission}/replied", inbox::toggle_replied);
             route.post("/admin/inbox/{submission}/newsletter", inbox::retry_newsletter);
             route.get("/admin/settings/updates", updates::show);
             route.post("/admin/settings/updates/check", updates::check);

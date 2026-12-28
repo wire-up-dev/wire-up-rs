@@ -132,16 +132,42 @@ async fn send_auto_reply(
     Ok(())
 }
 
+fn metadata(submission: &Submission) -> serde_json::Map<String, Value> {
+    match &submission.metadata {
+        Some(Value::Object(metadata)) => metadata.clone(),
+        _ => serde_json::Map::new(),
+    }
+}
+
+pub async fn mark_replied(submission: &Submission, replied: bool) -> laravel::Result<bool> {
+    if submission.r#type == Submission::NEWSLETTER || submission.replied_at().is_some() == replied {
+        return Ok(false);
+    }
+
+    let mut metadata = metadata(submission);
+    if replied {
+        let at = laravel::now().strftime("%Y-%m-%dT%H:%M:%S%:z").to_string();
+        metadata.insert("replied".to_owned(), json!({ "at": at }));
+    } else {
+        metadata.remove("replied");
+    }
+
+    update!(Submission::query().filter(Submission::id.eq(submission.id)) {
+        metadata: Some(Value::Object(metadata)),
+        read_at: submission.read_at.or_else(|| replied.then(|| laravel::now().timestamp())),
+    })
+    .await?;
+
+    Ok(true)
+}
+
 pub async fn mark_newsletter(
     submission: &Submission,
     provider: &str,
     status: &str,
     error: Option<&str>,
 ) -> laravel::Result<()> {
-    let mut metadata = match &submission.metadata {
-        Some(Value::Object(metadata)) => metadata.clone(),
-        _ => serde_json::Map::new(),
-    };
+    let mut metadata = metadata(submission);
     metadata.insert(
         "newsletter".to_owned(),
         json!({

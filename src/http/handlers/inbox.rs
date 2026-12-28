@@ -66,6 +66,8 @@ fn submissions_query(filters: &InboxFilters) -> Builder<Submission> {
     match filters.status.as_str() {
         "unread" => query = query.filter(Submission::read_at.is_null()),
         "read" => query = query.filter(Submission::read_at.is_not_null()),
+        "replied" => query = query.filter(Submission::replied()),
+        "not-replied" => query = query.filter(Submission::awaits_reply()),
         _ => {}
     }
     let search = filters.q.trim();
@@ -161,6 +163,8 @@ pub async fn index(auth: Auth<User>, Query(filters): Query<InboxFilters>) -> lar
                 "form_name": submission.form_name.clone().filter(|form| !form.is_empty()),
                 "summary": submission.summary(SUMMARY_LENGTH),
                 "read": submission.read_at.is_some(),
+                "replied": submission.replied_at().is_some(),
+                "can_reply": submission.r#type != Submission::NEWSLETTER,
                 "created_at": viewer_clock::shown(submission.created_at),
             })
         })
@@ -174,7 +178,7 @@ pub async fn index(auth: Auth<User>, Query(filters): Query<InboxFilters>) -> lar
             submissions => submissions,
             filters => json!({
                 "q": filters.q,
-                "status": if matches!(filters.status.as_str(), "read" | "unread") { filters.status.clone() } else { String::new() },
+                "status": if matches!(filters.status.as_str(), "read" | "unread" | "replied" | "not-replied") { filters.status.clone() } else { String::new() },
                 "sort": sort_column(&filters.sort),
                 "direction": sort_direction(&filters.direction),
             }),
@@ -187,6 +191,14 @@ pub async fn toggle_read(auth: Auth<User>, Params(id): Params<i64>) -> laravel::
     authorize(&auth, "inbox.view").await?;
     let submission = find(id).await?;
     mark_read(&submission, submission.read_at.is_none()).await?;
+
+    Ok(Redirect::back())
+}
+
+pub async fn toggle_replied(auth: Auth<User>, Params(id): Params<i64>) -> laravel::Result<Redirect> {
+    authorize(&auth, "inbox.view").await?;
+    let submission = find(id).await?;
+    submissions::mark_replied(&submission, submission.replied_at().is_none()).await?;
 
     Ok(Redirect::back())
 }
@@ -232,6 +244,22 @@ pub async fn bulk(auth: Auth<User>, form: ValidRequest<BulkAction>) -> laravel::
                 )
                 .await
             }
+        }
+        "replied" => {
+            let mut count = 0;
+            for submission in &selected {
+                if submissions::mark_replied(submission, true).await? {
+                    count += 1;
+                }
+            }
+            counted(
+                count,
+                "None of the selected messages needed a reply.",
+                ":count message marked as replied.",
+                ":count messages marked as replied.",
+                "",
+            )
+            .await
         }
         "delete" => {
             let count = selected.len();
@@ -411,6 +439,8 @@ pub async fn show(auth: Auth<User>, Params(id): Params<i64>) -> laravel::Result<
                 "country": country(&submission),
                 "page": page,
                 "received": viewer_clock::shown(submission.created_at),
+                "replied_at": submission.replied_at(),
+                "can_reply": submission.r#type != Submission::NEWSLETTER,
                 "read_at": submission.read_at.map(|read| read.strftime("%Y-%m-%dT%H:%M:%S%:z").to_string()),
             }),
             details => details(&submission).await,
