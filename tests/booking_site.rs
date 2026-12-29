@@ -330,9 +330,9 @@ async fn the_booking_endpoint_refuses_bots_bad_details_and_unoffered_times(app: 
         .with_ip([10, 0, 0, 3])
         .await
         .assert_invalid_messages(&[
-            ("name", "The name field is required."),
+            ("name", "Enter your name."),
             ("email", "The email field must be a valid email address."),
-            ("phone", "The phone field is required."),
+            ("phone", "Enter your phone number."),
         ]);
     app.post(&url)
         .json(booking_form(
@@ -537,7 +537,7 @@ async fn booking_details_have_length_limits_and_need_an_email(app: Application) 
         .await
         .assert_invalid_messages(&[
             ("name", "The name field must not be greater than 120 characters."),
-            ("email", "The email field is required."),
+            ("email", "Enter your email address."),
             ("phone", "The phone field must not be greater than 40 characters."),
             ("notes", "The notes field must not be greater than 2000 characters."),
         ]);

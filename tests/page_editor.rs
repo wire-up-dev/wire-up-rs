@@ -313,7 +313,7 @@ async fn saving_reports_each_invalid_field(app: Application) {
         .acting_as(&editor)
         .await
         .assert_invalid_messages(&[
-            ("title.en", "The title field is required."),
+            ("title.en", "Enter a title."),
             (
                 "description.en",
                 "The description must not be greater than 160 characters.",
@@ -721,10 +721,7 @@ async fn titles_and_addresses_are_required_only_for_live_languages(app: Applicat
         ))
         .acting_as(&editor)
         .await
-        .assert_invalid_messages(&[
-            ("slugs.en", "The web address field is required."),
-            ("title.fr", "The title field is required."),
-        ]);
+        .assert_invalid_messages(&[("slugs.en", "Enter a web address."), ("title.fr", "Enter a title.")]);
 }
 
 #[laravel::test]

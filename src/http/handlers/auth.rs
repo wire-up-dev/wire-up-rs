@@ -39,9 +39,9 @@ fn reset_attempts() -> Limit {
 #[validate(anyone)]
 pub struct Login {
     #[transform(lowercase)]
-    #[validate(required, email)]
+    #[validate(required.message("Enter your email address."), email)]
     email: String,
-    #[validate(required)]
+    #[validate(required.message("Enter your password."))]
     password: Password,
     #[serde(default)]
     remember: bool,
@@ -52,12 +52,12 @@ pub struct Login {
 #[laravel::input]
 #[validate(anyone)]
 pub struct Register {
-    #[validate(required, max_length(255))]
+    #[validate(required.message("Enter your name."), max_length(255))]
     name: String,
     #[transform(lowercase)]
-    #[validate(required, email, max_length(255), unique(User::email))]
+    #[validate(required.message("Enter your email address."), email, max_length(255), unique(User::email))]
     email: String,
-    #[validate(required, password, confirmed)]
+    #[validate(required.message("Enter a password."), password, confirmed)]
     password: Password,
     #[serde(rename = "cf-turnstile-response", default)]
     turnstile: String,
@@ -67,7 +67,7 @@ pub struct Register {
 #[validate(anyone)]
 pub struct ForgotPassword {
     #[transform(lowercase)]
-    #[validate(required, email)]
+    #[validate(required.message("Enter your email address."), email)]
     email: String,
     #[serde(rename = "cf-turnstile-response", default)]
     turnstile: String,
@@ -79,9 +79,9 @@ pub struct ResetPassword {
     #[validate(required)]
     token: String,
     #[transform(lowercase)]
-    #[validate(required, email)]
+    #[validate(required.message("Enter your email address."), email)]
     email: String,
-    #[validate(required, password, confirmed)]
+    #[validate(required.message("Enter a new password."), password, confirmed)]
     password: Password,
 }
 

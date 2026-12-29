@@ -296,7 +296,7 @@ async fn invalid_submissions_come_back_to_their_own_form(app: Application) {
         ),
     )
     .await;
-    assert!(html.contains("The Name field is required."));
+    assert!(html.contains("Enter your name."));
     assert!(html.contains("The Email field must be a valid email address."));
     assert!(html.contains("The Message field must not be greater than 5000 characters."));
     assert!(html.contains("The selected Topic is invalid."));
@@ -527,7 +527,7 @@ async fn newsletter_sign_ups_are_kept_and_pushed_to_the_provider(app: Applicatio
     assert!(
         send(&app, &block, submission(&started, json!({ "email": "" })))
             .await
-            .contains("The Email field is required.")
+            .contains("Enter your email address.")
     );
 
     let html = send(
@@ -959,9 +959,9 @@ async fn phone_subject_numbers_and_required_checkboxes_are_checked(app: Applicat
     )
     .await;
 
-    assert!(html.contains("The Phone field is required."), "phone");
+    assert!(html.contains("Enter your phone number."), "phone");
     assert!(html.contains("The Guests field must be a number."), "guests");
-    assert!(html.contains("The Terms field must be accepted."), "terms");
+    assert!(html.contains("Tick this box to continue."), "terms");
     assert!(!html.contains("The Notes field"), "notes");
     assert!(!html.contains("The Subject field"), "subject");
     assert_eq!(Submission::query().count().await.unwrap(), 0);
@@ -1450,4 +1450,50 @@ async fn the_message_email_shows_the_time_where_the_site_is(app: Application) {
             .unwrap();
         mail.assert_sent_where::<SubmissionReceived>(|email| email.html().is_some_and(|html| html.contains(expected)));
     }
+}
+
+#[laravel::test]
+async fn empty_fields_name_what_is_missing_and_keep_an_older_translation(app: Application) {
+    let _mail = mail::fake();
+    let mut content = contact_content(json!({}));
+    content["fieldOrder"] = json!(["name", "email", "subject", "message", "topic", "size"]);
+    content["fields"] = json!({
+        "name": { "required": true, "label": { "en": "Company" } },
+        "email": { "required": true, "label": { "en": "Where can we write to you?" } },
+        "subject": { "required": true },
+        "message": { "required": true },
+    });
+    content["customFields"].as_array_mut().unwrap().push(
+        json!({ "id": "size", "label": { "en": "How big is it?" }, "type": "text", "required": true, "column": "left" }),
+    );
+    let (_, block) = page_with("contact-form", content).await;
+    let started = site_forms::started_token();
+    app.travel(5.seconds());
+    let empty = submission(
+        &started,
+        json!({ "name": "", "email": "", "subject": "", "message": "", "custom[topic]": "", "custom[size]": "" }),
+    );
+
+    let html = send(&app, &block, empty.clone()).await;
+    for message in [
+        "Fill in “Company”.",
+        "Enter your email address.",
+        "Enter a subject.",
+        "Enter a message.",
+        "Choose an option for “Topic”.",
+        "Fill in “How big is it?”.",
+    ] {
+        assert!(html.contains(message), "{message}");
+    }
+
+    save(json!({ "ui_translations": { "en": {
+        "The :attribute field is required.": "We need :attribute.",
+        "Enter a subject.": "Tell us the subject.",
+    } } }))
+    .await;
+    let html = send(&app, &block, empty).await;
+    for message in ["We need Company.", "Tell us the subject.", "We need Topic."] {
+        assert!(html.contains(message), "{message}");
+    }
+    assert!(!html.contains("Enter a message."));
 }

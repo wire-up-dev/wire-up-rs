@@ -203,10 +203,6 @@ async fn too_long(attribute: &str, max: usize) -> String {
     .await
 }
 
-async fn required(attribute: &str) -> String {
-    localization::t_with("The :attribute field is required.", &[("attribute", attribute)]).await
-}
-
 async fn check(types: &[Value], locales: &[String]) -> laravel::Result<InvalidInput> {
     let mut errors = InvalidInput::new();
     let link_targets: BTreeSet<&str> = types
@@ -222,7 +218,7 @@ async fn check(types: &[Value], locales: &[String]) -> laravel::Result<InvalidIn
         let name = text(kind, "name").trim();
 
         if name.is_empty() {
-            errors.add(format!("{base}.name"), required("name").await);
+            errors.add(format!("{base}.name"), localization::t("Enter a name.").await);
         } else if name.chars().count() > 255 {
             errors.add(format!("{base}.name"), too_long("name", 255).await);
         }
@@ -237,7 +233,7 @@ async fn check(types: &[Value], locales: &[String]) -> laravel::Result<InvalidIn
 
         let prefix = text(kind, "slug_prefix");
         let prefix_error = if prefix.is_empty() {
-            Some(required("URL prefix").await)
+            Some(localization::t("Enter a URL prefix.").await)
         } else if prefix.chars().count() > 255 {
             Some(too_long("URL prefix", 255).await)
         } else if !is_prefix(prefix) {
@@ -284,7 +280,7 @@ async fn check(types: &[Value], locales: &[String]) -> laravel::Result<InvalidIn
             if key.is_empty() {
                 errors.add(
                     format!("{field_base}.key"),
-                    required(&localization::t_with(":label key", &[("label", &display)]).await).await,
+                    localization::t_with("Enter a key for “:label”.", &[("label", &display)]).await,
                 );
             } else if seen_keys.get(key).copied().unwrap_or(0) > 1 {
                 errors.add(
@@ -309,7 +305,7 @@ async fn check(types: &[Value], locales: &[String]) -> laravel::Result<InvalidIn
             if label.trim().is_empty() {
                 errors.add(
                     format!("{field_base}.label"),
-                    required(&localization::t_with("field :n label", &[("n", &number)]).await).await,
+                    localization::t_with("Enter a label for field :n.", &[("n", &number)]).await,
                 );
             } else if label.chars().count() > 255 {
                 errors.add(format!("{field_base}.label"), too_long("label", 255).await);

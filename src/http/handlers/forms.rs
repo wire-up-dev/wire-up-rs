@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 
 use crate::blocks::BlockType;
 use crate::jobs::SubscribeToNewsletter;
-use crate::localization;
+use crate::localization::{self, OLDER_ACCEPTED};
 use crate::models::Submission;
 use crate::models::behaviours::truthy;
 use crate::services::site_forms::{self, FormField, MAX_ATTEMPTS};
@@ -154,7 +154,7 @@ async fn subscribe(
         errors.add("name", too_long(&first_name, 100).await);
     }
     if email.is_empty() {
-        errors.add("email", required(&email_label).await);
+        errors.add("email", site_forms::missing("email", &email_label).await);
     } else if !site_forms::is_email(&email) {
         errors.add("email", not_email(&email_label).await);
     } else if email.chars().count() > 255 {
@@ -269,9 +269,7 @@ async fn field_error(field: &FormField, raw: Option<&Value>) -> Option<String> {
 
     if field.r#type == "checkbox" {
         if field.required && !raw.is_some_and(truthy) {
-            return Some(
-                localization::t_with("The :attribute field must be accepted.", &[("attribute", attribute)]).await,
-            );
+            return Some(localization::t_or_older("Tick this box to continue.", OLDER_ACCEPTED, attribute).await);
         }
         return None;
     }
@@ -284,7 +282,7 @@ async fn field_error(field: &FormField, raw: Option<&Value>) -> Option<String> {
 
     if value.is_empty() {
         return if field.required {
-            Some(required(attribute).await)
+            Some(site_forms::missing_field(field).await)
         } else {
             None
         };
@@ -316,10 +314,6 @@ async fn field_error(field: &FormField, raw: Option<&Value>) -> Option<String> {
         Some(max) if value.chars().count() > max => Some(too_long(attribute, max).await),
         _ => None,
     }
-}
-
-async fn required(attribute: &str) -> String {
-    localization::t_with("The :attribute field is required.", &[("attribute", attribute)]).await
 }
 
 async fn not_email(attribute: &str) -> String {

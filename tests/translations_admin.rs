@@ -1,4 +1,4 @@
-use app::localization;
+use app::localization::{self, OLDER_REQUIRED};
 use app::models::{Activity, Locale, Role, User};
 use app::services::{settings, ui_strings};
 use laravel::db::Json;
@@ -79,7 +79,7 @@ async fn editors_save_one_string_at_a_time(app: Application) {
     with_french().await;
     settings::set([(
         "ui_translations".to_owned(),
-        json!({ "fr": { first.clone(): "Bonjour", "Gone from the catalog": "Parti" } }),
+        json!({ "fr": { first.clone(): "Bonjour", "Gone from the catalog": "Parti", OLDER_REQUIRED: "Il manque :attribute." } }),
     )])
     .await
     .unwrap();
@@ -94,7 +94,7 @@ async fn editors_save_one_string_at_a_time(app: Application) {
 
     assert_eq!(
         stored().await,
-        json!({ "fr": { first.clone(): "Bonjour", second.clone(): "Salut" } })
+        json!({ "fr": { first.clone(): "Bonjour", second.clone(): "Salut", OLDER_REQUIRED: "Il manque :attribute." } })
     );
     assert_eq!(
         Activity::query().first().await.unwrap().unwrap().event,
@@ -117,5 +117,8 @@ async fn editors_save_one_string_at_a_time(app: Application) {
         .await
         .assert_redirect();
 
-    assert_eq!(stored().await, json!({ "fr": { second: "Salut" } }));
+    assert_eq!(
+        stored().await,
+        json!({ "fr": { second: "Salut", OLDER_REQUIRED: "Il manque :attribute." } })
+    );
 }

@@ -231,7 +231,7 @@ async fn a_token_needs_a_name(app: Application) {
             ("password", "password"),
         ])
         .await
-        .assert_invalid_messages(&[("name", "The name field is required.")]);
+        .assert_invalid_messages(&[("name", "Enter a name.")]);
     assert_eq!(AccessToken::query().count().await.unwrap(), 0);
 }
 

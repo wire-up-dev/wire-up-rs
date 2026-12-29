@@ -4,7 +4,7 @@ use laravel::db::{self, Condition, col};
 use laravel::model::{MorphType, create, update};
 use laravel::validation::InvalidInput;
 
-use crate::localization;
+use crate::localization::{self, OLDER_REQUIRED};
 use crate::models::behaviours::pick_translation;
 use crate::models::{Category, Translation};
 use crate::services::activity_log::{ActivityEvent, entry};
@@ -126,7 +126,7 @@ pub async fn check_names(names: &Names) -> laravel::Result<()> {
         if locale == &default && name.trim().is_empty() {
             errors.add(
                 field,
-                localization::t_with("The :attribute field is required.", &[("attribute", "name")]).await,
+                localization::t_or_older("Enter a name.", OLDER_REQUIRED, "name").await,
             );
         } else if name.chars().count() > 255 {
             errors.add(

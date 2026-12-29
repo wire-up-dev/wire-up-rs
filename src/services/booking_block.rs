@@ -7,7 +7,7 @@ use crate::services::site_forms::{self, escape, has_text, localized};
 use crate::services::site_settings::SiteSettings;
 use crate::services::turnstile;
 
-const LABELS: [(&str, &str); 42] = [
+const LABELS: [(&str, &str); 41] = [
     ("choose_service", "Choose a service"),
     ("change", "Change"),
     ("choose_time", "Choose a date and time"),
@@ -42,7 +42,6 @@ const LABELS: [(&str, &str); 42] = [
     ("keep", "Keep my booking"),
     ("move", "Move to another time"),
     ("cancel", "Cancel booking"),
-    ("required", "The :attribute field is required."),
     ("name_attribute", "name"),
     ("email_attribute", "email"),
     ("phone_attribute", "phone"),
@@ -59,6 +58,10 @@ pub async fn labels() -> Value {
     let mut labels = Map::new();
     for (key, text) in LABELS {
         labels.insert(key.to_owned(), Value::String(localization::t(text).await));
+    }
+    for key in ["name", "email", "phone"] {
+        let message = site_forms::missing(key, &localization::t(key).await).await;
+        labels.insert(format!("{key}_missing"), Value::String(message));
     }
 
     Value::Object(labels)

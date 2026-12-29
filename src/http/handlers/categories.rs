@@ -31,7 +31,7 @@ pub struct CategoryFilters {
 #[laravel::input]
 #[validate(anyone)]
 pub struct NewCategory {
-    #[validate(required, max_length(255), label = "name")]
+    #[validate(required.message("Enter a name."), max_length(255), label = "name")]
     name: String,
 }
 

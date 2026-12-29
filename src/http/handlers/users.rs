@@ -196,11 +196,11 @@ pub async fn index(auth: Auth<User>, session: Session, Query(filters): Query<Use
 
 #[laravel::input]
 pub struct NewUser {
-    #[validate(required, max_length(255))]
+    #[validate(required.message("Enter a name."), max_length(255))]
     name: String,
-    #[validate(required, email, max_length(255), unique(User::email))]
+    #[validate(required.message("Enter an email address."), email, max_length(255), unique(User::email))]
     email: String,
-    #[validate(required)]
+    #[validate(required.message("Choose a role."))]
     role_id: i64,
 }
 
@@ -323,11 +323,11 @@ pub async fn edit(auth: Auth<User>, session: Session, Params(id): Params<i64>) -
 
 #[laravel::input]
 pub struct UserUpdate {
-    #[validate(required, max_length(255))]
+    #[validate(required.message("Enter a name."), max_length(255))]
     name: String,
-    #[validate(required, email, max_length(255), unique(User::email, ignore = route("user")))]
+    #[validate(required.message("Enter an email address."), email, max_length(255), unique(User::email, ignore = route("user")))]
     email: String,
-    #[validate(required)]
+    #[validate(required.message("Choose a role."))]
     role_id: i64,
     #[serde(default)]
     active: bool,

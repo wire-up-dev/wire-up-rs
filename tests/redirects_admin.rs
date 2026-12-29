@@ -105,7 +105,7 @@ async fn editors_add_change_and_delete_redirects(app: Application) {
         .form([("from", ""), ("to", "/shop"), ("status_code", "303")])
         .await
         .assert_invalid_messages(&[
-            ("from", "The old address field is required."),
+            ("from", "Enter the old address."),
             ("status_code", "The selected type is invalid."),
         ]);
 

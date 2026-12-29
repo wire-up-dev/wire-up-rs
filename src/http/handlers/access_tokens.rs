@@ -16,13 +16,13 @@ use crate::services::text_slug;
 #[laravel::input]
 #[validate(anyone)]
 pub struct NewAccessToken {
-    #[validate(required, max_length(255))]
+    #[validate(required.message("Enter a name."), max_length(255))]
     name: String,
     #[validate(required)]
     access: String,
     #[validate(required)]
     days: i64,
-    #[validate(required)]
+    #[validate(required.message("Enter your password."))]
     password: String,
 }
 

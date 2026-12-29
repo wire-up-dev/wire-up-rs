@@ -28,11 +28,11 @@ pub struct RedirectFilters {
 #[laravel::input]
 #[validate(anyone)]
 pub struct RedirectForm {
-    #[validate(required, max_length(500), label = "old address")]
+    #[validate(required.message("Enter the old address."), max_length(500), label = "old address")]
     from: String,
-    #[validate(required, max_length(2048), label = "new address")]
+    #[validate(required.message("Enter the new address."), max_length(2048), label = "new address")]
     to: String,
-    #[validate(required, one_of(["301", "302"]), label = "type")]
+    #[validate(required.message("Choose a type."), one_of(["301", "302"]), label = "type")]
     status_code: u16,
 }
 

@@ -190,7 +190,7 @@ async fn check_title(errors: &mut InvalidInput, field: String, title: &str, live
 
     if title.is_empty() {
         if live {
-            errors.add(field, localization::t("The title field is required.").await);
+            errors.add(field, localization::t("Enter a title.").await);
         }
     } else if live && length < 3 {
         errors.add(
@@ -217,7 +217,7 @@ async fn check_slug<C: HasSlugs>(
     let length = slug.chars().count();
 
     let message = if slug.is_empty() {
-        live.then_some("The web address field is required.")
+        live.then_some("Enter a web address.")
     } else if live && length < 3 {
         Some("The web address field must be at least 3 characters.")
     } else if length > 255 {

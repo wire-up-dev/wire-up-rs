@@ -1,7 +1,7 @@
 use laravel::validation::InvalidInput;
 use serde_json::{Map, Value, json};
 
-use crate::localization;
+use crate::localization::{self, OLDER_REQUIRED};
 use crate::models::behaviours::strip_tags;
 use crate::models::{DURATION_FIELD, Field, FieldType, Record, RecordType, field_key, field_type};
 use crate::services::content_editor::ContentForm;
@@ -311,8 +311,16 @@ async fn type_error(kind: FieldType, field: &Field, value: &Value, label: &str) 
     Some(localization::t_with(line, &[("attribute", label)]).await)
 }
 
-async fn required(label: &str) -> String {
-    localization::t_with("The :attribute field is required.", &[("attribute", label)]).await
+async fn required(kind: FieldType, label: &str) -> String {
+    let line = match kind {
+        FieldType::Select | FieldType::MultiSelect | FieldType::Relationship => "Choose an option for :attribute.",
+        FieldType::Date | FieldType::Datetime => "Pick a date for :attribute.",
+        FieldType::Color => "Pick a color for :attribute.",
+        FieldType::Tags => "Add at least one tag to :attribute.",
+        _ => "Enter a value for :attribute.",
+    };
+
+    localization::t_or_older(line, OLDER_REQUIRED, label).await
 }
 
 pub fn apply_prefills(record_type: &RecordType, data: &Value, form: &mut ContentForm, locales: &[String]) {
@@ -393,7 +401,7 @@ pub async fn check_data(
             let count = ids.as_ref().map_or(0, Vec::len);
             let max = if flag(&field, "multiple") { 30 } else { 1 };
             if is_required && count == 0 {
-                errors.add(&path, required(&label).await);
+                errors.add(&path, required(kind, &label).await);
             } else if count > max {
                 errors.add(
                     &path,
@@ -424,7 +432,7 @@ pub async fn check_data(
             let allowed = (kind == FieldType::MultiSelect).then(|| options(&field));
             let raw = normalize_list(&value, None).unwrap_or_default();
             if is_required && raw.is_empty() {
-                errors.add(&path, required(&label).await);
+                errors.add(&path, required(kind, &label).await);
             } else if let Some(allowed) = &allowed
                 && raw.iter().any(|item| !allowed.contains(item))
             {
@@ -458,7 +466,7 @@ pub async fn check_data(
                 let locale_path = format!("{path}.{locale}");
                 if is_blank(&entry) {
                     if is_required && published_locales.contains(locale) {
-                        errors.add(&locale_path, required(&label).await);
+                        errors.add(&locale_path, required(kind, &label).await);
                     }
                 } else if let Some(message) = type_error(kind, &field, &entry, &label).await {
                     errors.add(&locale_path, message);
@@ -477,7 +485,7 @@ pub async fn check_data(
         };
         if is_blank(&value) && kind != FieldType::Boolean {
             if is_required {
-                errors.add(&path, required(&label).await);
+                errors.add(&path, required(kind, &label).await);
             }
             clean.insert(key, Value::Null);
             continue;

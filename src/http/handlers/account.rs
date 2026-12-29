@@ -148,9 +148,9 @@ pub async fn show(
 #[laravel::input]
 #[validate(anyone)]
 pub struct Details {
-    #[validate(required, max_length(255))]
+    #[validate(required.message("Enter your name."), max_length(255))]
     name: String,
-    #[validate(required, email, max_length(255))]
+    #[validate(required.message("Enter your email address."), email, max_length(255))]
     email: String,
 }
 
@@ -192,9 +192,9 @@ pub async fn update_details(
 #[laravel::input]
 #[validate(anyone)]
 pub struct NewPassword {
-    #[validate(required)]
+    #[validate(required.message("Enter your current password."))]
     current_password: String,
-    #[validate(required, password, confirmed)]
+    #[validate(required.message("Enter a new password."), password, confirmed)]
     password: Password,
 }
 
@@ -241,7 +241,7 @@ pub async fn enable_two_factor(auth: Auth<User>, session: Session) -> laravel::R
 #[laravel::input]
 #[validate(anyone)]
 pub struct TwoFactorCode {
-    #[validate(required)]
+    #[validate(required.message("Enter the code."))]
     code: String,
 }
 
@@ -278,7 +278,7 @@ pub async fn cancel_two_factor(auth: Auth<User>, session: Session) -> laravel::R
 #[laravel::input]
 #[validate(anyone)]
 pub struct ConfirmPassword {
-    #[validate(required)]
+    #[validate(required.message("Enter your password."))]
     password: String,
 }
 

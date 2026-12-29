@@ -28,7 +28,7 @@ pub struct PasskeySignIn {
 #[laravel::input]
 #[validate(anyone)]
 pub struct CurrentPassword {
-    #[validate(required)]
+    #[validate(required.message("Enter your password."))]
     password: String,
 }
 

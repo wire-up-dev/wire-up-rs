@@ -136,7 +136,7 @@ async fn editors_save_content_types_with_friendly_errors(app: Application) {
         ] }))
         .await
         .assert_invalid_messages(&[
-            ("types.0.name", "The name field is required."),
+            ("types.0.name", "Enter a name."),
             ("types.0.slug_prefix", "That URL prefix is reserved. Choose another."),
             ("types.0.fields.0.key", "That field key is reserved. Choose another."),
             (
@@ -144,7 +144,7 @@ async fn editors_save_content_types_with_friendly_errors(app: Application) {
                 "Use lowercase letters, numbers and hyphens only.",
             ),
             ("types.1.fields.0.key", "Each field needs a unique key."),
-            ("types.1.fields.0.label", "The field 1 label field is required."),
+            ("types.1.fields.0.label", "Enter a label for field 1."),
             ("types.1.fields.1.type", "The selected Second type is invalid."),
             (
                 "types.1.fields.2.record_type",
@@ -441,13 +441,13 @@ async fn every_content_type_and_field_value_is_checked(app: Application) {
                 "types.0.translations.fr",
                 "The name field must not be greater than 255 characters.",
             ),
-            ("types.0.slug_prefix", "The URL prefix field is required."),
+            ("types.0.slug_prefix", "Enter a URL prefix."),
             (
                 "types.1.slug_prefix",
                 "The URL prefix field must not be greater than 255 characters.",
             ),
             ("types.2.slug_prefix", "That URL prefix is already in use."),
-            ("types.2.fields.0.key", "The Unnamed key field is required."),
+            ("types.2.fields.0.key", "Enter a key for “Unnamed”."),
             (
                 "types.2.fields.1.key",
                 "Field keys must start with a letter and use lowercase letters, numbers and underscores.",

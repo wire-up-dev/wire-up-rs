@@ -13,7 +13,7 @@ test('an error stays until the same thing is tried again', async ({ page }) => {
     await page.clock.install();
     const title = translatedField(page, 'Title').getByRole('textbox');
     const publish = page.getByRole('button', { name: 'Publish', exact: true });
-    const error = messages(page).filter({ hasText: 'The title field is required.' });
+    const error = messages(page).filter({ hasText: 'Enter a title.' });
 
     await title.fill('');
     await publish.click();

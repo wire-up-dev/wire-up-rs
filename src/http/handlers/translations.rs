@@ -7,7 +7,7 @@ use laravel::validation::ValidRequest;
 use serde_json::{Map, Value, json};
 
 use crate::http::handlers::users::{authorize, toast};
-use crate::localization;
+use crate::localization::{self, OLDER_ACCEPTED, OLDER_REQUIRED};
 use crate::models::User;
 use crate::services::site_settings::SiteSettings;
 use crate::services::{date_names, settings, ui_strings};
@@ -93,10 +93,12 @@ pub async fn update(auth: Auth<User>, form: ValidRequest<TranslationString>) -> 
     }
 
     let settings = SiteSettings::current().await?;
+    let mut kept = strings;
+    kept.extend([OLDER_ACCEPTED.to_owned(), OLDER_REQUIRED.to_owned()]);
     let mut clean = Map::new();
 
     for (code, _) in &locales {
-        let mut lines = stored(&settings, code, &strings);
+        let mut lines = stored(&settings, code, &kept);
 
         if *code == locale {
             let value = form.value.as_deref().unwrap_or_default().trim();

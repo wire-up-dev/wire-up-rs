@@ -98,7 +98,7 @@ async fn editors_create_rename_and_delete_categories(app: Application) {
         .from("/admin/categories")
         .form([("name", "")])
         .await
-        .assert_invalid_messages(&[("name", "The name field is required.")]);
+        .assert_invalid_messages(&[("name", "Enter a name.")]);
 
     let created = app
         .post("/admin/categories")
@@ -126,7 +126,7 @@ async fn editors_create_rename_and_delete_categories(app: Application) {
         .from(&format!("/admin/categories/{}/edit", news.id))
         .json(json!({ "name": { "en": "", "fr": "Actualités" } }))
         .await
-        .assert_invalid_messages(&[("name.en", "The name field is required.")]);
+        .assert_invalid_messages(&[("name.en", "Enter a name.")]);
 
     let saved = app
         .put(format!("/admin/categories/{}", news.id))

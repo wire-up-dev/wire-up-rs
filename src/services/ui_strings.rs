@@ -53,7 +53,7 @@ const FORM_MESSAGE_SOURCES: [&str; 11] = [
     include_str!("../services/subscriptions.rs"),
 ];
 
-const TRANSLATING_CALLS: [&str; 5] = ["t", "t_with", "invalid", "refuse", "saved"];
+const TRANSLATING_CALLS: [&str; 6] = ["t", "t_with", "t_or_older", "invalid", "refuse", "saved"];
 
 pub fn with_form_messages(mut catalog: Vec<CatalogGroup>, sources: &[&str]) -> Vec<CatalogGroup> {
     let seen: BTreeSet<&String> = catalog.iter().flat_map(|group| &group.strings).collect();

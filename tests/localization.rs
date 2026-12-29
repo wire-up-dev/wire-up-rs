@@ -366,7 +366,9 @@ async fn messages_set_in_code_are_listed_for_translation(_app: Application) {
         .unwrap();
 
     for message in [
-        "The :attribute field is required.",
+        "Enter your email address.",
+        "Fill in “:attribute”.",
+        "Tick this box to continue.",
         "Too many attempts. Please try again in :seconds seconds.",
         "That time was just taken. Please pick another.",
         "This link has expired or is no longer valid. Request a new one.",

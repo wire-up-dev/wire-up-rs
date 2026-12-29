@@ -5,7 +5,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::blocks::scalar_string;
-use crate::localization;
+use crate::localization::{self, OLDER_REQUIRED};
 use crate::models::behaviours::truthy;
 use crate::services::site_settings::SiteSettings;
 use crate::services::turnstile;
@@ -118,6 +118,34 @@ fn builtin_label(key: &str) -> Option<&'static str> {
         "message" => Some("Message"),
         _ => None,
     }
+}
+
+pub async fn missing(key: &str, label: &str) -> String {
+    match key {
+        "name" => localization::t_or_older("Enter your name.", OLDER_REQUIRED, label).await,
+        "email" => localization::t_or_older("Enter your email address.", OLDER_REQUIRED, label).await,
+        "phone" => localization::t_or_older("Enter your phone number.", OLDER_REQUIRED, label).await,
+        "subject" => localization::t_or_older("Enter a subject.", OLDER_REQUIRED, label).await,
+        "message" => localization::t_or_older("Enter a message.", OLDER_REQUIRED, label).await,
+        "select" => localization::t_or_older("Choose an option for “:attribute”.", OLDER_REQUIRED, label).await,
+        _ => localization::t_or_older("Fill in “:attribute”.", OLDER_REQUIRED, label).await,
+    }
+}
+
+pub async fn missing_field(field: &FormField) -> String {
+    let renamed = match builtin_label(&field.key) {
+        Some(default) => field.key != "email" && field.aria != localization::t(default).await,
+        None => true,
+    };
+    let key = if field.r#type == "select" {
+        "select"
+    } else if field.kind == "custom" || renamed {
+        ""
+    } else {
+        &field.key
+    };
+
+    missing(key, &field.aria).await
 }
 
 fn builtin_type(key: &str) -> &'static str {

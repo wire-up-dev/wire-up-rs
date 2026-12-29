@@ -96,17 +96,17 @@ function validateDetails(): boolean {
     const phone = details.phone.trim();
 
     if (name === '') {
-        errors.name = message('required', 'name_attribute');
+        errors.name = labels.name_missing ?? '';
     } else if (name.length > 120) {
         errors.name = message('too_long', 'name_attribute', 120);
     }
     if (email === '') {
-        errors.email = message('required', 'email_attribute');
+        errors.email = labels.email_missing ?? '';
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         errors.email = message('invalid_email', 'email_attribute');
     }
     if (props.phone === 'required' && phone === '') {
-        errors.phone = message('required', 'phone_attribute');
+        errors.phone = labels.phone_missing ?? '';
     } else if (phone.length > 40) {
         errors.phone = message('too_long', 'phone_attribute', 40);
     }

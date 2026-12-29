@@ -16,6 +16,9 @@ const LOCALES_CACHE_KEY: &str = "site-locales";
 const LOCALES_VERSION_KEY: &str = "localization.version";
 pub const UI_STRINGS_VIEW_KEY: &str = "ui_strings";
 
+pub const OLDER_REQUIRED: &str = "The :attribute field is required.";
+pub const OLDER_ACCEPTED: &str = "The :attribute field must be accepted.";
+
 pub type UiLines = BTreeMap<String, String>;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -287,6 +290,17 @@ pub async fn t(key: &str) -> String {
 
 pub async fn t_with(key: &str, replacements: &[(&str, &str)]) -> String {
     translate(&ui_lines(&current_locale()).await, key, replacements)
+}
+
+pub async fn t_or_older(key: &str, older: &str, attribute: &str) -> String {
+    let lines = ui_lines(&current_locale()).await;
+    let known = if lines.contains_key(key) || !lines.contains_key(older) {
+        key
+    } else {
+        older
+    };
+
+    translate(&lines, known, &[("attribute", attribute)])
 }
 
 pub fn template_t(state: &State, key: String, replace: Kwargs) -> Result<String, TemplateError> {

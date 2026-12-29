@@ -39,9 +39,9 @@ pub async fn profile(auth: Auth<User>) -> laravel::Result<Page> {
 #[laravel::input]
 #[validate(authenticated)]
 pub struct Profile {
-    #[validate(required, max_length(255))]
+    #[validate(required.message("Enter your name."), max_length(255))]
     name: String,
-    #[validate(required, email, max_length(255), unique(User::email, ignore = user), label = "email address")]
+    #[validate(required.message("Enter your email address."), email, max_length(255), unique(User::email, ignore = user), label = "email address")]
     email: String,
     #[validate(image, max_kilobytes(10240))]
     photo: Option<UploadedFile>,

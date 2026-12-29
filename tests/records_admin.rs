@@ -502,6 +502,28 @@ fn with_stock(mut form: Value, stock: &str) -> Value {
 }
 
 #[laravel::test]
+async fn an_empty_field_says_what_its_kind_needs(app: Application) {
+    let fields = json!([
+        { "key": "starts", "type": "date", "required": true, "label": { "en": "Start day" } },
+        { "key": "accent", "type": "color", "required": true, "label": { "en": "Accent" } },
+        { "key": "size", "type": "select", "required": true, "options": ["S"], "label": { "en": "Size" } },
+    ]);
+    let events = record_type("events", false, fields).await;
+    let editor = user_with("editor").await;
+    let fair = record(&events, "Fair", json!({})).await;
+
+    app.put(format!("/admin/records/events/{}", fair.id))
+        .json(editor_form(&fair, json!({ "starts": "", "accent": "", "size": "" })).await)
+        .acting_as(&editor)
+        .await
+        .assert_invalid_messages(&[
+            ("data.starts", "Pick a date for Start day."),
+            ("data.accent", "Pick a color for Accent."),
+            ("data.size", "Choose an option for Size."),
+        ]);
+}
+
+#[laravel::test]
 async fn saving_reports_invalid_field_values_by_name(app: Application) {
     let shop = shop_type().await;
     let editor = user_with("editor").await;
@@ -531,7 +553,7 @@ async fn saving_reports_invalid_field_values_by_name(app: Application) {
         .acting_as(&editor)
         .await
         .assert_invalid_messages(&[
-            ("data.subtitle.en", "The Subtitle field is required."),
+            ("data.subtitle.en", "Enter a value for Subtitle."),
             ("data.price", "The Price field must be a number."),
             ("data.website", "The Website field must be a valid URL."),
             ("data.contact", "The Contact field must be a valid email address."),
@@ -770,9 +792,9 @@ async fn saving_a_record_reports_list_relationship_and_value_errors(app: Applica
         .acting_as(&editor)
         .await
         .assert_invalid_messages(&[
-            ("data.lead", "The Chef field is required."),
+            ("data.lead", "Choose an option for Chef."),
             ("data.links", "The links field must not have more than 1 items."),
-            ("data.badges", "The badges field is required."),
+            ("data.badges", "Add at least one tag to badges."),
             (
                 "data.keywords",
                 "The keywords field must not be greater than 100 characters.",
@@ -782,7 +804,7 @@ async fn saving_a_record_reports_list_relationship_and_value_errors(app: Applica
             ("data.active", "The active field must be true or false."),
             ("data.on", "The on field must be true or false."),
             ("data.flags", "The flags field must be true or false."),
-            ("data.code", "The code field is required."),
+            ("data.code", "Enter a value for code."),
             ("data.count", "The count field must be a number."),
             ("stock", "The stock field must be an integer."),
             ("media.cover.en", "Add at least one item."),

@@ -107,13 +107,6 @@ async fn detail_errors(form: &BookingForm, phone_mode: &str) -> InvalidInput {
     let email = trimmed(form.email.as_ref());
     let phone = trimmed(form.phone.as_ref());
     let notes = trimmed(form.notes.as_ref());
-    let required = async |attribute: &str| {
-        t_with(
-            "The :attribute field is required.",
-            &[("attribute", &t(attribute).await)],
-        )
-        .await
-    };
     let too_long = async |attribute: &str, max: usize| {
         t_with(
             "The :attribute field must not be greater than :max characters.",
@@ -123,12 +116,12 @@ async fn detail_errors(form: &BookingForm, phone_mode: &str) -> InvalidInput {
     };
 
     if name.is_empty() {
-        errors.add("name", required("name").await);
+        errors.add("name", site_forms::missing("name", &t("name").await).await);
     } else if name.chars().count() > 120 {
         errors.add("name", too_long("name", 120).await);
     }
     if email.is_empty() {
-        errors.add("email", required("email").await);
+        errors.add("email", site_forms::missing("email", &t("email").await).await);
     } else if !site_forms::is_email(&email) {
         errors.add(
             "email",
@@ -142,7 +135,7 @@ async fn detail_errors(form: &BookingForm, phone_mode: &str) -> InvalidInput {
         errors.add("email", too_long("email", 255).await);
     }
     if phone_mode == "required" && phone.is_empty() {
-        errors.add("phone", required("phone").await);
+        errors.add("phone", site_forms::missing("phone", &t("phone").await).await);
     } else if phone.chars().count() > 40 {
         errors.add("phone", too_long("phone", 40).await);
     }
