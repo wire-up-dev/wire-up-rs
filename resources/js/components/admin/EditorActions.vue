@@ -38,7 +38,7 @@ function publish(event: MouseEvent): void {
 
 <template>
     <div
-        class="fixed inset-x-0 bottom-0 z-20 border-t border-zinc-200 bg-white px-4 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:static md:z-auto md:border-0 md:bg-transparent md:p-0 dark:border-zinc-700 dark:bg-zinc-800 dark:md:bg-transparent"
+        class="md:@container fixed inset-x-0 bottom-0 z-20 border-t border-zinc-200 bg-white px-4 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:static md:z-auto md:border-0 md:bg-transparent md:p-0 dark:border-zinc-700 dark:bg-zinc-800 dark:md:bg-transparent"
         data-editor-actions
     >
         <div class="mb-2 flex items-baseline justify-between gap-3 md:hidden">
@@ -78,10 +78,16 @@ function publish(event: MouseEvent): void {
                 icon="document-text"
                 :held="saving"
                 data-save
-                class="max-md:flex-1 max-md:px-3 max-[23rem]:[&>svg]:hidden"
+                class="max-md:flex-1 max-md:px-3 max-[23rem]:[&>svg]:hidden @max-[16rem]:px-3 @max-[16rem]:[&>svg]:hidden"
                 >Save draft</Button
             >
-            <Button :href="back" variant="filled" icon="arrow-left" class="max-md:hidden">Back</Button>
+            <Button
+                :href="back"
+                variant="filled"
+                icon="arrow-left"
+                class="max-md:hidden @max-[16rem]:px-3 @max-[16rem]:[&>svg]:hidden"
+                >Back</Button
+            >
         </div>
     </div>
 </template>

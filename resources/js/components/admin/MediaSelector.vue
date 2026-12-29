@@ -194,14 +194,14 @@ function remove(): void {
                     data-reorder-list
                     :animation="150"
                     :disabled="!multiple"
-                    class="grid grid-cols-1 gap-3"
+                    class="@container grid grid-cols-1 gap-3"
                 >
                     <div
                         v-for="(item, index) in items"
                         :key="`${item.id}-${index}`"
-                        class="flex flex-col gap-4 rounded-xl border border-zinc-200 bg-zinc-50/80 p-3 md:flex-row md:items-start md:gap-4 dark:border-white/10 dark:bg-white/5"
+                        class="flex flex-col gap-4 rounded-xl border border-zinc-200 bg-zinc-50/80 p-3 @xs:flex-row @xs:items-start dark:border-white/10 dark:bg-white/5"
                     >
-                        <div class="flex flex-col items-center gap-3 md:shrink-0 md:flex-row">
+                        <div class="flex flex-col items-center gap-3 @xs:shrink-0 @[22rem]:flex-row">
                             <ReorderHandle
                                 data-media-handle
                                 v-if="multiple"
@@ -215,7 +215,7 @@ function remove(): void {
                                 type="button"
                                 title="Change"
                                 :style="{ aspectRatio: aspect(item) }"
-                                class="group relative h-32 w-full shrink-0 overflow-hidden rounded-lg border border-black/80 bg-black/80 md:w-40 dark:border-white/10 dark:bg-white/80"
+                                class="group relative h-32 w-full shrink-0 overflow-hidden rounded-lg border border-black/80 bg-black/80 @xs:w-32 @lg:w-40 dark:border-white/10 dark:bg-white/80"
                                 @click="open(index)"
                             >
                                 <img
@@ -241,66 +241,68 @@ function remove(): void {
                             </button>
                         </div>
 
-                        <div class="min-w-0 space-y-0.5 md:flex-1 md:pt-3">
-                            <Heading class="flex max-w-11/12 overflow-hidden" :title="item.filename ?? ''">
-                                <span class="min-w-0 truncate">{{ nameParts(item)[0] }}</span>
-                                <span v-if="nameParts(item)[1]" class="shrink-0 whitespace-nowrap">{{
-                                    nameParts(item)[1]
-                                }}</span>
-                            </Heading>
-                            <Text v-if="item.width && item.height" size="sm" variant="subtle"
-                                >Original: {{ item.width }} × {{ item.height }}</Text
-                            >
-                            <Text v-if="item.duration" size="sm" variant="subtle"
-                                >Duration: {{ readableDuration(item.duration) }}</Text
-                            >
-                            <template v-if="isCroppable(item)">
-                                <template v-for="(variant, key) in crops" :key="key">
-                                    <Text
-                                        v-if="item.crop[key]?.crop_w && item.crop[key]?.crop_h"
-                                        size="sm"
-                                        variant="subtle"
-                                        >{{ variant.label }}: {{ item.crop[key]?.crop_w }} ×
-                                        {{ item.crop[key]?.crop_h }}</Text
-                                    >
+                        <div class="flex min-w-0 flex-1 flex-col gap-3 @lg:flex-row @lg:items-start @lg:gap-4">
+                            <div class="min-w-0 space-y-0.5 @lg:flex-1 @lg:pt-3">
+                                <Heading class="flex max-w-11/12 overflow-hidden" :title="item.filename ?? ''">
+                                    <span class="min-w-0 truncate">{{ nameParts(item)[0] }}</span>
+                                    <span v-if="nameParts(item)[1]" class="shrink-0 whitespace-nowrap">{{
+                                        nameParts(item)[1]
+                                    }}</span>
+                                </Heading>
+                                <Text v-if="item.width && item.height" size="sm" variant="subtle"
+                                    >Original: {{ item.width }} × {{ item.height }}</Text
+                                >
+                                <Text v-if="item.duration" size="sm" variant="subtle"
+                                    >Duration: {{ readableDuration(item.duration) }}</Text
+                                >
+                                <template v-if="isCroppable(item)">
+                                    <template v-for="(variant, key) in crops" :key="key">
+                                        <Text
+                                            v-if="item.crop[key]?.crop_w && item.crop[key]?.crop_h"
+                                            size="sm"
+                                            variant="subtle"
+                                            >{{ variant.label }}: {{ item.crop[key]?.crop_w }} ×
+                                            {{ item.crop[key]?.crop_h }}</Text
+                                        >
+                                    </template>
                                 </template>
-                            </template>
-                            <div v-if="withCaption" class="pt-2">
-                                <Input
-                                    size="sm"
-                                    :model-value="item.metadata.caption ?? ''"
-                                    placeholder="Add a caption"
-                                    @blur="setCaption(index, ($event.target as HTMLInputElement).value)"
+                                <div v-if="withCaption" class="pt-2">
+                                    <Input
+                                        size="sm"
+                                        :model-value="item.metadata.caption ?? ''"
+                                        placeholder="Add a caption"
+                                        @blur="setCaption(index, ($event.target as HTMLInputElement).value)"
+                                    />
+                                </div>
+                            </div>
+
+                            <div class="flex gap-1 @lg:shrink-0">
+                                <Button
+                                    variant="filled"
+                                    icon="arrows-right-left"
+                                    square
+                                    tooltip="Change"
+                                    :aria-label="`Change ${item.filename ?? 'media'}`"
+                                    @click="open(index)"
+                                />
+                                <Button
+                                    v-if="isCroppable(item)"
+                                    variant="filled"
+                                    icon="scissors"
+                                    square
+                                    tooltip="Crop"
+                                    :aria-label="`Crop ${item.filename ?? 'media'}`"
+                                    @click="cropping = { index, item }"
+                                />
+                                <Button
+                                    variant="filled"
+                                    icon="x-mark"
+                                    square
+                                    tooltip="Remove"
+                                    :aria-label="`Remove ${item.filename ?? 'media'}`"
+                                    @click="removing = index"
                                 />
                             </div>
-                        </div>
-
-                        <div class="flex gap-1 md:shrink-0">
-                            <Button
-                                variant="filled"
-                                icon="arrows-right-left"
-                                square
-                                tooltip="Change"
-                                :aria-label="`Change ${item.filename ?? 'media'}`"
-                                @click="open(index)"
-                            />
-                            <Button
-                                v-if="isCroppable(item)"
-                                variant="filled"
-                                icon="scissors"
-                                square
-                                tooltip="Crop"
-                                :aria-label="`Crop ${item.filename ?? 'media'}`"
-                                @click="cropping = { index, item }"
-                            />
-                            <Button
-                                variant="filled"
-                                icon="x-mark"
-                                square
-                                tooltip="Remove"
-                                :aria-label="`Remove ${item.filename ?? 'media'}`"
-                                @click="removing = index"
-                            />
                         </div>
                     </div>
                 </VueDraggable>

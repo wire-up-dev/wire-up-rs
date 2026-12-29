@@ -140,3 +140,59 @@ test('an optional date is readable in a narrow window', async ({ page }) => {
     expect(await shown.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
     await expect(picker.getByLabel('Clear date')).toBeVisible();
 });
+
+test('a photo keeps its name clear of its buttons in a narrow window', async ({ page }) => {
+    const key = await createContentType(page, 'Pictured', [
+        { key: 'photo', type: 'photo', label: 'Photo', placement: 'main' },
+    ]);
+    await page.setViewportSize({ width: 1024, height: 800 });
+    await page.goto(`/admin/records/${key}`);
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Title').fill(uniqueTitle('Framed'));
+    await dialog.getByRole('button', { name: 'Create' }).click();
+    await expect(page).toHaveURL(/\/edit$/);
+
+    const photo = {
+        id: 1,
+        type: 'image',
+        filename: 'walnut-desk-lamp.jpg',
+        mime_type: 'image/jpeg',
+        width: 1200,
+        height: 900,
+        is_private: false,
+        url: '/',
+        icon: 'photo',
+        crop: {},
+        metadata: {},
+    };
+    await page.route('**/edit', async (route) => {
+        const response = await route.fetch();
+        const body = (await response.text()).replace(
+            /("photo":\{"\w+":)\[\]/,
+            (_, start: string) => `${start}[${JSON.stringify(photo)}]`,
+        );
+        await route.fulfill({ response, body });
+    });
+    await page.reload();
+
+    const name = (await page.getByTitle('walnut-desk-lamp.jpg').boundingBox())!;
+    const size = (await page.getByText('Original: 1200 × 900').boundingBox())!;
+    expect(size.height).toBeLessThan(24);
+
+    for (const button of ['Change', 'Crop', 'Remove']) {
+        const box = (await page.getByRole('button', { name: `${button} walnut-desk-lamp.jpg` }).boundingBox())!;
+        const beside = box.x >= Math.max(name.x + name.width, size.x + size.width);
+        const below = box.y >= size.y + size.height;
+        expect(beside || below).toBe(true);
+    }
+
+    const save = page.getByRole('button', { name: 'Save draft', exact: true });
+    const room = await save.evaluate((element) => {
+        const text = document.createRange();
+        text.selectNodeContents(element);
+
+        return text.getBoundingClientRect().left - element.getBoundingClientRect().left;
+    });
+    expect(room).toBeGreaterThan(8);
+});
