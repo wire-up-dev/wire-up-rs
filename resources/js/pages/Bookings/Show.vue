@@ -6,6 +6,7 @@ import BreadcrumbsMenu from '@/components/admin/BreadcrumbsMenu.vue';
 import CancelBooking from '@/components/admin/CancelBooking.vue';
 import StatusBadge from '@/components/admin/StatusBadge.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
+import { emailLink, phoneLink } from '@/lib/contact';
 import { modal } from '@/lib/modals';
 import { useTakenTimes } from '@/lib/taken-times';
 import { relativeTime } from '@/lib/time';
@@ -19,6 +20,7 @@ import {
     Description,
     Heading,
     Input,
+    Link,
     Modal,
     ModalClose,
     ModalTrigger,
@@ -61,6 +63,7 @@ const props = defineProps<{
 }>();
 
 const base = `/admin/bookings/${props.booking.id}`;
+const canMove = computed(() => props.booking.confirmed && props.can.edit);
 const canCancel = computed(() => props.booking.confirmed && props.booking.upcoming);
 
 const moving = useForm({ day: props.move_to.day as string | null, time: props.move_to.time });
@@ -147,11 +150,20 @@ onMounted(() => {
                         <dd class="break-words">{{ booking.name ?? 'Blocked time' }}</dd>
                         <template v-if="booking.email">
                             <dt class="text-sm font-medium text-zinc-500 dark:text-zinc-300">Email</dt>
-                            <dd class="break-words">{{ booking.email }}</dd>
+                            <dd class="min-w-0">
+                                <Link class="break-words" :href="emailLink(booking.email)" external>{{
+                                    booking.email
+                                }}</Link>
+                            </dd>
                         </template>
                         <template v-if="booking.phone">
                             <dt class="text-sm font-medium text-zinc-500 dark:text-zinc-300">Phone</dt>
-                            <dd>{{ booking.phone }}</dd>
+                            <dd>
+                                <Link v-if="phoneLink(booking.phone)" :href="phoneLink(booking.phone)" external>{{
+                                    booking.phone
+                                }}</Link>
+                                <template v-else>{{ booking.phone }}</template>
+                            </dd>
                         </template>
                         <template v-if="booking.order">
                             <dt class="text-sm font-medium text-zinc-500 dark:text-zinc-300">Order</dt>
@@ -181,23 +193,25 @@ onMounted(() => {
 
             <div class="mb-10 md:col-span-2 md:mb-0" data-side-card>
                 <Card class="flex flex-col gap-6 md:sticky md:top-24">
-                    <Button
-                        v-if="booking.confirmed && can.edit"
-                        variant="primary"
-                        icon="arrows-right-left"
-                        class="w-full"
-                        @click="openMove"
-                        >Move</Button
-                    >
-                    <Button
-                        v-else-if="!booking.confirmed && booking.email"
-                        :href="`mailto:${booking.email}`"
-                        external
-                        variant="primary"
-                        icon="envelope"
-                        class="w-full"
-                        >Email</Button
-                    >
+                    <div v-if="canMove || booking.email" class="grid gap-4">
+                        <Button
+                            v-if="canMove"
+                            variant="primary"
+                            icon="arrows-right-left"
+                            class="w-full"
+                            @click="openMove"
+                            >Move</Button
+                        >
+                        <Button
+                            v-if="booking.email"
+                            :href="emailLink(booking.email)"
+                            external
+                            :variant="canMove ? 'filled' : 'primary'"
+                            icon="envelope"
+                            class="w-full"
+                            >Email</Button
+                        >
+                    </div>
                     <div class="flex flex-wrap gap-4">
                         <Button :href="listUrl('/admin/bookings')" variant="filled" icon="arrow-left" class="flex-1"
                             >Back</Button

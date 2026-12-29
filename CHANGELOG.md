@@ -59,6 +59,8 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - When your site can't send email yet, the Forgot password page says so and tells people to ask the administrator, instead of promising a link that never arrives.
 - "Set up email" on the dashboard and "Connect Google" on Analytics open the right window instead of the top of Integrations.
 - Email addresses for users, accounts and the site's contact address need a full domain, such as name@example.com. An address such as "tess@lindenoak" is refused.
+- On a booking, the customer's email and phone number are links, and the Email button shows on every booking that has an address.
+- Select several orders in the list to mark them as fulfilled or not fulfilled at once. Orders that aren't waiting to be shipped are skipped, and the message says how many.
 
 ## v0.3.0 — 2026-12-28
 

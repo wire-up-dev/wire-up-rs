@@ -214,6 +214,7 @@ pub fn routes(route: &mut Router) {
             route.post("/admin/bookings/{booking}/move", bookings_admin::reschedule);
             route.get("/admin/orders", orders_admin::index);
             route.get("/admin/orders/export", orders_admin::export);
+            route.post("/admin/orders/bulk", orders_admin::bulk);
             route.get("/admin/orders/{order}", orders_admin::show);
             route.post("/admin/orders/{order}/fulfil", orders_admin::fulfil);
             route.post("/admin/orders/{order}/unfulfil", orders_admin::unfulfil);

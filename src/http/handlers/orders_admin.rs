@@ -7,8 +7,8 @@ use laravel::str::Str;
 use laravel::validation::{ValidRequest, invalid};
 use serde_json::{Value, json};
 
-use crate::http::handlers::content_list::sort_direction;
-use crate::http::handlers::pages::PER_PAGE;
+use crate::http::handlers::content_list::{counted, sort_direction};
+use crate::http::handlers::pages::{BulkAction, PER_PAGE};
 use crate::http::handlers::users::{authorize, toast};
 use crate::localization::{t, t_with};
 use crate::models::{BookingStatus, Order, OrderStatus, Record, User};
@@ -391,6 +391,68 @@ pub async fn unfulfil(auth: Auth<User>, Params(id): Params<i64>) -> laravel::Res
     }
 
     Ok(Redirect::back())
+}
+
+pub async fn bulk(auth: Auth<User>, form: ValidRequest<BulkAction>) -> laravel::Result<Redirect> {
+    authorize(&auth, "orders.edit").await?;
+    let selected = Order::query()
+        .filter(Order::id.is_in(form.ids.clone()))
+        .order_by(Order::id.asc())
+        .get()
+        .await?;
+    let mut count = 0;
+
+    let (text, tone) = match form.action.as_str() {
+        "fulfil" => {
+            for order in &selected {
+                if orders::mark_fulfilled(order).await? {
+                    count += 1;
+                }
+            }
+            let marked = counted(
+                count,
+                "",
+                ":count order marked as fulfilled.",
+                ":count orders marked as fulfilled.",
+                "",
+            )
+            .await;
+            let skipped = selected.len() - count;
+            let left = counted(
+                skipped,
+                "",
+                ":count order was skipped because it isn’t waiting to be shipped.",
+                ":count orders were skipped because they aren’t waiting to be shipped.",
+                "",
+            )
+            .await;
+
+            (
+                format!("{marked} {left}").trim().to_owned(),
+                if skipped > 0 { "warning" } else { "success" },
+            )
+        }
+        "unfulfil" => {
+            for order in &selected {
+                if orders::mark_unfulfilled(order).await? {
+                    count += 1;
+                }
+            }
+            let text = counted(
+                count,
+                "None of the selected orders were marked as fulfilled.",
+                ":count order marked as not fulfilled.",
+                ":count orders marked as not fulfilled.",
+                "",
+            )
+            .await;
+
+            (text, "success")
+        }
+        _ => return Err(laravel::abort(422)),
+    };
+
+    Ok(Redirect::back().with("toast", toast(text, tone, (tone == "warning").then_some(10_000))))
 }
 
 pub async fn cancel(auth: Auth<User>, Params(id): Params<i64>) -> laravel::Result<Redirect> {

@@ -2,17 +2,20 @@
 import FilterChip from '@/components/admin/FilterChip.vue';
 import { router } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
+import BulkBar from '@/components/admin/BulkBar.vue';
 import EmptyState from '@/components/admin/EmptyState.vue';
 import StatusBadge from '@/components/admin/StatusBadge.vue';
 import CancelOrder from '@/components/admin/CancelOrder.vue';
 import RowDetails from '@/components/admin/RowDetails.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { modal } from '@/lib/modals';
+import { useSelection } from '@/lib/selection';
 import {
     Badge,
     Breadcrumbs,
     BreadcrumbsItem,
     Button,
+    Checkbox,
     Dropdown,
     Input,
     Menu,
@@ -100,6 +103,18 @@ function exportCsv(): void {
     window.location.href = `${base}/export?${new URLSearchParams(params()).toString()}`;
 }
 
+const { selected, all, some, clear, toggleRow } = useSelection(() => props.orders.data.map((row) => row.id));
+
+function bulk(action: 'fulfil' | 'unfulfil'): void {
+    router.post(`${base}/bulk`, { action, ids: selected.value }, { preserveScroll: true, onSuccess: clear });
+}
+
+function toggleSelected(event: MouseEvent, id: number): void {
+    if (props.can.edit) {
+        toggleRow(event, id);
+    }
+}
+
 function fulfil(row: OrderRow): void {
     router.post(`${base}/${row.id}/fulfil`, {}, { preserveScroll: true });
 }
@@ -137,7 +152,7 @@ function cancel(): void {
         </template>
 
         <div class="grid gap-6">
-            <div class="flex flex-wrap items-center gap-3">
+            <div v-if="selected.length === 0" class="flex flex-wrap items-center gap-3">
                 <Dropdown>
                     <template #trigger>
                         <Button size="sm" icon="funnel" icon-variant="outline" class="shrink-0">Filter</Button>
@@ -173,17 +188,25 @@ function cancel(): void {
                 >
             </div>
 
+            <BulkBar v-else :count="selected.length" @clear="clear">
+                <MenuItem icon="truck" @select="bulk('fulfil')">Mark as fulfilled</MenuItem>
+                <MenuItem icon="arrow-uturn-left" @select="bulk('unfulfil')">Mark as not fulfilled</MenuItem>
+            </BulkBar>
+
             <Table :paginate="orders">
                 <TableColumns>
+                    <TableColumn v-if="can.edit" class="w-11 ps-3!">
+                        <Checkbox v-model="all" :indeterminate="some" aria-label="Select all" />
+                    </TableColumn>
                     <TableColumn
-                        class="whitespace-nowrap"
+                        class="whitespace-nowrap max-md:w-full"
                         sortable
                         :sorted="filters.sort === 'reference'"
                         :direction="filters.direction"
                         @sort="sortBy('reference')"
                         >Order</TableColumn
                     >
-                    <TableColumn class="w-full">Customer</TableColumn>
+                    <TableColumn class="w-full max-md:hidden">Customer</TableColumn>
                     <TableColumn class="max-md:hidden">Status</TableColumn>
                     <TableColumn
                         class="whitespace-nowrap"
@@ -205,29 +228,48 @@ function cancel(): void {
                     <TableColumn class="w-12" />
                 </TableColumns>
                 <TableRows>
-                    <TableRow v-for="row in orders.data" :key="row.id" tappable data-order-row>
-                        <TableCell class="align-top whitespace-nowrap md:align-middle">
+                    <TableRow
+                        v-for="row in orders.data"
+                        :key="row.id"
+                        :tappable="selected.length === 0"
+                        :class="selected.includes(row.id) ? 'bg-zinc-50 dark:bg-zinc-900' : undefined"
+                        data-order-row
+                        @dblclick="toggleSelected($event, row.id)"
+                        @mousedown="$event.detail > 1 && $event.preventDefault()"
+                    >
+                        <TableCell v-if="can.edit" class="ps-3! align-top md:align-middle">
+                            <Checkbox
+                                v-model="selected"
+                                :value="row.id"
+                                :aria-label="`Select order ${row.reference}`"
+                            />
+                        </TableCell>
+                        <TableCell class="align-top whitespace-nowrap max-md:max-w-0 md:align-middle">
                             <a
                                 :href="`${base}/${row.id}`"
                                 class="relative inline-block touch-target-y font-medium hover:underline"
                                 >{{ row.reference }}</a
                             >
+                            <Text
+                                variant="strong"
+                                class="truncate md:hidden"
+                                :title="row.name ?? row.email ?? undefined"
+                                >{{ row.name ?? row.email ?? 'Guest' }}</Text
+                            >
+                            <RowDetails class="whitespace-normal">
+                                <StatusBadge :color="row.status.color">{{ row.status.label }}</StatusBadge>
+                                <Badge v-if="row.oversold" size="sm" color="red" icon="exclamation-triangle"
+                                    >Oversold</Badge
+                                >
+                                <span>{{ row.placed }}</span>
+                            </RowDetails>
                         </TableCell>
-                        <TableCell class="max-w-0">
+                        <TableCell class="max-w-0 max-md:hidden">
                             <div class="min-w-0">
                                 <Text variant="strong" class="truncate" :title="row.name ?? undefined">{{
                                     row.name ?? 'Guest'
                                 }}</Text>
-                                <Text v-if="row.email" class="truncate max-md:hidden" :title="row.email">{{
-                                    row.email
-                                }}</Text>
-                                <RowDetails>
-                                    <StatusBadge :color="row.status.color">{{ row.status.label }}</StatusBadge>
-                                    <Badge v-if="row.oversold" size="sm" color="red" icon="exclamation-triangle"
-                                        >Oversold</Badge
-                                    >
-                                    <span>{{ row.placed }}</span>
-                                </RowDetails>
+                                <Text v-if="row.email" class="truncate" :title="row.email">{{ row.email }}</Text>
                             </div>
                         </TableCell>
                         <TableCell class="max-md:hidden">

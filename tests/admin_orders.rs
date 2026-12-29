@@ -473,6 +473,55 @@ async fn staff_mark_paid_orders_fulfilled_but_not_booking_payments(app: Applicat
 }
 
 #[laravel::test]
+async fn staff_mark_several_orders_at_once_and_hear_which_were_skipped(app: Application) {
+    let owner = owner().await;
+    let first = paid("SHIP0001").await;
+    let second = paid("SHIP0002").await;
+    let untouched = paid("SHIP0003").await;
+    let unpaid = create!(Order::factory() { reference: "WAIT0001" }).await.unwrap();
+    let booked = paid("BOOKPAID").await;
+    upcoming_booking(&booked).await;
+    let bulk = async |action: &str, orders: &[&Order]| {
+        let ids: Vec<i64> = orders.iter().map(|order| order.id).collect();
+
+        app.post("/admin/orders/bulk")
+            .json(json!({ "action": action, "ids": ids }))
+            .acting_as(&owner)
+            .await
+    };
+
+    assert_eq!(
+        toast(&bulk("fulfil", &[&first, &second, &unpaid, &booked]).await),
+        "2 orders marked as fulfilled. 2 orders were skipped because they aren’t waiting to be shipped."
+    );
+    for (order, status) in [
+        (&first, OrderStatus::Fulfilled),
+        (&second, OrderStatus::Fulfilled),
+        (&untouched, OrderStatus::Paid),
+        (&unpaid, OrderStatus::Pending),
+        (&booked, OrderStatus::Paid),
+    ] {
+        assert_eq!(reload(order).await.status, status, "{}", order.reference);
+    }
+    assert_eq!(events("order.fulfilled").await.len(), 2);
+    assert_eq!(
+        toast(&bulk("fulfil", &[&first]).await),
+        "1 order was skipped because it isn’t waiting to be shipped."
+    );
+
+    assert_eq!(
+        toast(&bulk("unfulfil", &[&first, &untouched]).await),
+        "1 order marked as not fulfilled."
+    );
+    assert_eq!(reload(&first).await.status, OrderStatus::Paid);
+    assert_eq!(
+        toast(&bulk("unfulfil", &[&first]).await),
+        "None of the selected orders were marked as fulfilled."
+    );
+    assert_eq!(bulk("refund", &[&second]).await.status(), 422);
+}
+
+#[laravel::test]
 async fn the_sidebar_shows_orders_once_the_shop_is_in_use_with_a_count_to_ship(app: Application) {
     let owner = owner().await;
     let orders_item = |items: &[Value]| items.iter().find(|item| item["label"] == "Orders").cloned();

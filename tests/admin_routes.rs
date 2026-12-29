@@ -160,6 +160,7 @@ const ROUTES: &[AdminRoute] = &[
     write("POST", "/admin/bookings/{booking}/move", Some("bookings.edit")),
     get("/admin/orders", Some("orders.view")),
     get("/admin/orders/export", Some("orders.view")),
+    write("POST", "/admin/orders/bulk", Some("orders.edit")),
     get("/admin/orders/{order}", Some("orders.view")),
     write("POST", "/admin/orders/{order}/fulfil", Some("orders.edit")),
     write("POST", "/admin/orders/{order}/unfulfil", Some("orders.edit")),
@@ -329,6 +330,7 @@ fn body(route: &AdminRoute, role_id: i64) -> Value {
         }
         "/admin/pages" | "/admin/pages/{page}/duplicate" => json!({ "title": "Copy" }),
         "/admin/pages/bulk" | "/admin/records/{record_type}/bulk" => json!({ "action": "publish", "ids": [] }),
+        "/admin/orders/bulk" => json!({ "action": "fulfil", "ids": [] }),
         "/admin/inbox/bulk" => json!({ "action": "read", "ids": [] }),
         "/admin/settings/errors/bulk" => json!({ "action": "resolve", "ids": [] }),
         "/admin/records/{record_type}" | "/admin/records/{record_type}/{record}/duplicate" => {
