@@ -16,6 +16,8 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - Screen readers name the main menu, the section tabs and each Connect button, such as "Connect Stripe".
 - Date and time fields use the admin's own calendar and time list, in your date format. Picking a day starts at 9:00, and times are offered every 15 minutes.
 - Dates on record pages, record cards and the customer account page follow the page's language, such as "4 juillet 2026 · 16:05". Booking pages and emails do too. Month and weekday names are built in for French, Spanish, German, Italian, Portuguese, Dutch, Romanian, Swedish, Danish and Norwegian. Change them, or add another language, under Dates in Settings, Content, Translations.
+- Prices on record pages, in the cart, on the booking form and in order emails follow the language of the page or email, such as "1 234,50 €" in French and "1.234,50 €" in German. English pages, the admin and exports are unchanged.
+- On a phone, item names in the cart have a line of their own. Prices in the cart stay lined up when they reach the thousands.
 - Record cards and the admin's record lists write dates out instead of showing "2026-07-04 16:05".
 - The editors say when autosave is off because older unsaved changes are waiting for you to show or discard them.
 

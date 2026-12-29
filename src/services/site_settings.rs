@@ -7,6 +7,7 @@ use crate::integrations::MAIL_REQUIRED_SETTINGS;
 use crate::localization;
 use crate::models::behaviours::{ImageRequest, crop_string, truthy};
 use crate::models::{HasPublishing, Locale, Page, Slug};
+use crate::services::prices;
 use crate::services::settings::{self, SettingsMap};
 use crate::services::theme_css;
 use crate::theme::{self, Palette};
@@ -771,15 +772,18 @@ impl SiteSettings {
     }
 
     pub async fn format_money(&self, amount: &Value) -> laravel::Result<String> {
-        let Some(amount) = numeric(Some(amount)) else {
-            return Ok(String::new());
-        };
+        self.money_in(amount, "en").await
+    }
 
-        Ok(format!(
-            "{}{}",
-            self.currency_symbol().await?,
-            group_thousands(amount, self.currency_decimals().await?)
-        ))
+    pub async fn local_money(&self, amount: &Value) -> laravel::Result<String> {
+        self.money_in(amount, &localization::current_locale()).await
+    }
+
+    async fn money_in(&self, amount: &Value, locale: &str) -> laravel::Result<String> {
+        Ok(match numeric(Some(amount)) {
+            Some(amount) => prices::written(amount, &self.currency().await?, locale),
+            None => String::new(),
+        })
     }
 
     pub async fn interface_translation_locales(&self) -> laravel::Result<Vec<String>> {

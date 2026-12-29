@@ -343,9 +343,9 @@ async fn price_view(record: &Record) -> laravel::Result<Value> {
     Ok(json!({
         "kind": "price",
         "key": PRICE_FIELD,
-        "price": if price_number.is_some() { Some(settings.format_money(&price).await?) } else { None },
+        "price": if price_number.is_some() { Some(settings.local_money(&price).await?) } else { None },
         "discount": discount,
-        "compare": if discount.is_some() { Some(settings.format_money(&compare).await?) } else { None },
+        "compare": if discount.is_some() { Some(settings.local_money(&compare).await?) } else { None },
         "sold": is_sold,
     }))
 }
@@ -420,7 +420,7 @@ async fn value_view(
         }
         FieldType::Money => {
             text = if is_numeric(&value) {
-                SiteSettings::current().await?.format_money(&value).await?
+                SiteSettings::current().await?.local_money(&value).await?
             } else {
                 String::new()
             };

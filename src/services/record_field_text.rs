@@ -128,7 +128,13 @@ pub async fn column(
         }
         Some(FieldType::Money) => {
             let amount = if is_numeric(&value) { value } else { Value::Null };
-            SiteSettings::current().await?.format_money(&amount).await?
+            let settings = SiteSettings::current().await?;
+
+            if published_only {
+                settings.local_money(&amount).await?
+            } else {
+                settings.format_money(&amount).await?
+            }
         }
         Some(FieldType::Date | FieldType::Datetime) => {
             let Some(date) = parse_date(&value) else {

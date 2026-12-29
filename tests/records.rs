@@ -1137,6 +1137,17 @@ async fn field_text_formats_columns_and_exports_for_every_kind(_: Application) {
     assert_eq!(listed("en").await, "Jul 4, 2026");
     assert_eq!(listed("fr").await, "4 Jul 2026");
     assert_eq!(column(&massage, "fee").await, "$12.50");
+    let fee = field("fee");
+    let french_fee = async |published_only: bool| {
+        app::localization::with_locale(
+            "fr",
+            record_field_text::column(&massage, &services, &fee, published_only),
+        )
+        .await
+        .unwrap()
+    };
+    assert_eq!(french_fee(true).await, "12,50\u{a0}$");
+    assert_eq!(french_fee(false).await, "$12.50");
 
     assert_eq!(export(&massage, "hosts").await, "Ana");
     assert_eq!(export(&massage, "photo").await, "massage.jpg; unnamed.png");

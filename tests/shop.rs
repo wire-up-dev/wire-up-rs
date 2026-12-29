@@ -6,6 +6,7 @@ use app::models::{
     RecordType, User, Webhook, WebhookDelivery,
 };
 use app::services::orders::{self, OrderConfirmation, OrderReceived};
+use app::services::prices;
 use app::services::settings;
 use app::services::shop::{self, CartLine};
 use app::services::site_settings::SiteSettings;
@@ -303,6 +304,35 @@ async fn prices_billing_shipping_and_stock_follow_the_record(_app: Application) 
     assert_eq!(shop::max_quantity(&digital), shop::MAX_QUANTITY);
     assert_eq!(shop::format_minor(123_456, "USD"), "$1,234.56");
     assert_eq!(shop::format_minor(500, "JPY"), "¥500");
+}
+
+#[test]
+fn prices_are_written_the_way_each_language_does() {
+    for (locale, currency, expected) in [
+        ("en", "USD", "$1,234.50"),
+        ("en", "SEK", "kr 1,234.50"),
+        ("ja", "JPY", "¥1,234"),
+        ("fr", "EUR", "1 234,50 €"),
+        ("fr-CA", "CAD", "1 234,50 CA$"),
+        ("fr", "CHF", "CHF 1'234.50"),
+        ("de", "EUR", "1.234,50 €"),
+        ("es", "EUR", "1.234,50 €"),
+        ("es", "MXN", "MX$1,234.50"),
+        ("pt", "EUR", "1 234,50 €"),
+        ("pt", "BRL", "R$ 1.234,50"),
+        ("nl", "EUR", "€ 1.234,50"),
+        ("ro", "RON", "1.234,50 lei"),
+        ("sv", "SEK", "1 234,50 kr"),
+        ("pl", "PLN", "1 234,50 zł"),
+        ("tr", "TRY", "₺1.234,50"),
+        ("fr", "XYZ", "1 234,50 XYZ"),
+    ] {
+        assert_eq!(
+            prices::written(1234.5, currency, locale).replace('\u{a0}', " "),
+            expected,
+            "{locale} {currency}"
+        );
+    }
 }
 
 #[laravel::test]
@@ -1433,7 +1463,7 @@ async fn a_guest_order_without_an_email_has_no_reply_address_and_no_receipt(_app
 }
 
 #[laravel::test]
-async fn the_receipt_uses_the_buyers_language_and_the_owners_wording(_app: Application) {
+async fn the_receipt_uses_the_buyers_language_and_the_owners_wording(app: Application) {
     update!(Locale::query().filter(Locale::code.eq("fr")) { active: true })
         .await
         .unwrap();
@@ -1445,13 +1475,25 @@ async fn the_receipt_uses_the_buyers_language_and_the_owners_wording(_app: Appli
     mail.assert_queued_where::<OrderConfirmation>(|email| {
         email
             .html()
-            .is_some_and(|html| html.contains("Merci pour votre commande"))
+            .is_some_and(|html| html.contains("Merci pour votre commande") && html.contains("26,50\u{a0}$"))
     });
     mail.assert_queued_where::<OrderReceived>(|email| {
         email
             .html()
-            .is_some_and(|html| !html.contains("Merci") && html.contains("New order"))
+            .is_some_and(|html| !html.contains("Merci") && html.contains("New order") && html.contains("$26.50"))
     });
+
+    let mut lamp = lamp("12.50", Some(5)).await;
+    update!(lamp {
+        metadata: Some(json!({ "published_locales": ["en", "fr"] }))
+    })
+    .await
+    .unwrap();
+    app.get("/fr/cart")
+        .with_session(json!({ "cart": { lamp.id.to_string(): 2 } }))
+        .await
+        .assert_ok()
+        .assert_see("25,00\u{a0}$");
 }
 
 #[laravel::test]

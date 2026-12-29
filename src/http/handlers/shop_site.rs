@@ -13,6 +13,7 @@ use crate::models::behaviours::normalize_layout;
 use crate::models::{Order, OrderStatus, Record, RecordType, User};
 use crate::services::impersonation;
 use crate::services::orders;
+use crate::services::prices;
 use crate::services::shop;
 use crate::services::site_settings::SiteSettings;
 use crate::services::site_view;
@@ -134,8 +135,8 @@ pub async fn show(auth: Auth<User>, session: Session, request: Request) -> larav
             "url": if line.record_type.has_detail_page { Some(line.record.url(&line.record_type).await?) } else { None },
             "quantity": line.quantity,
             "max": shop::max_quantity(&line.record),
-            "unit": shop::format_minor(line.unit_amount, &currency),
-            "amount": shop::format_minor(line.line_amount, &currency),
+            "unit": prices::local(line.unit_amount, &currency),
+            "amount": prices::local(line.line_amount, &currency),
             "update_url": localization::url(&format!("/cart/{}", line.record.id)).await,
             "remove_url": localization::url(&format!("/cart/{}/remove", line.record.id)).await,
             "remove_label": t_with("Remove :item", &[("item", &heading)]).await,
@@ -151,7 +152,7 @@ pub async fn show(auth: Auth<User>, session: Session, request: Request) -> larav
             title => t("Cart").await,
             description => t("Review the items in your cart.").await,
             lines => lines,
-            subtotal => shop::format_minor(subtotal, &currency),
+            subtotal => prices::local(subtotal, &currency),
             checkout_url => localization::url("/checkout").await,
             home_url => localization::url("/").await,
         },
@@ -276,7 +277,7 @@ async fn order_summary(order: &Order) -> laravel::Result<Value> {
             json!({
                 "name": item.name,
                 "quantity": item.quantity,
-                "amount": shop::format_minor(item.line_amount, currency),
+                "amount": prices::local(item.line_amount, currency),
             })
         })
         .collect();
@@ -284,8 +285,8 @@ async fn order_summary(order: &Order) -> laravel::Result<Value> {
     Ok(json!({
         "message": message,
         "items": items,
-        "shipping": (order.shipping_amount > 0).then(|| shop::format_minor(order.shipping_amount, currency)),
-        "tax": (order.tax_amount > 0).then(|| shop::format_minor(order.tax_amount, currency)),
-        "total": shop::format_minor(order.total_amount, currency),
+        "shipping": (order.shipping_amount > 0).then(|| prices::local(order.shipping_amount, currency)),
+        "tax": (order.tax_amount > 0).then(|| prices::local(order.tax_amount, currency)),
+        "total": prices::local(order.total_amount, currency),
     }))
 }

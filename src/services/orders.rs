@@ -17,6 +17,7 @@ use crate::services::booking_actions;
 use crate::services::bookings::site_url;
 use crate::services::mail_frame::{self, MailFrame};
 use crate::services::page_cache;
+use crate::services::prices;
 use crate::services::shop::{self, CartLine};
 use crate::services::site_forms;
 use crate::services::site_settings::SiteSettings;
@@ -847,19 +848,23 @@ async fn mail_details(order: &Order, settings: &SiteSettings, with_total: bool) 
             json!({
                 "name": item.name,
                 "quantity": item.quantity,
-                "amount": shop::format_minor(item.line_amount, currency),
+                "amount": prices::local(item.line_amount, currency),
             })
         })
         .collect();
     let mut totals = Vec::new();
     if order.shipping_amount > 0 {
-        totals.push(json!({ "label": t("Shipping").await, "amount": shop::format_minor(order.shipping_amount, currency), "strong": false }));
+        totals.push(json!({ "label": t("Shipping").await, "amount": prices::local(order.shipping_amount, currency), "strong": false }));
     }
     if order.tax_amount > 0 {
-        totals.push(json!({ "label": t("Tax").await, "amount": shop::format_minor(order.tax_amount, currency), "strong": false }));
+        totals.push(
+            json!({ "label": t("Tax").await, "amount": prices::local(order.tax_amount, currency), "strong": false }),
+        );
     }
     if with_total {
-        totals.push(json!({ "label": t("Total").await, "amount": shop::format_minor(order.total_amount, currency), "strong": true }));
+        totals.push(
+            json!({ "label": t("Total").await, "amount": prices::local(order.total_amount, currency), "strong": true }),
+        );
     }
     let address = order.shipping_address.as_ref().map(|address| {
         let lines: Vec<String> = address["address"]
@@ -961,7 +966,7 @@ pub struct OrderReceived {
 
 impl OrderReceived {
     pub async fn new(order: &Order, recipients: Vec<String>, settings: &SiteSettings) -> laravel::Result<Self> {
-        let total = shop::format_minor(order.total_amount, &order.currency);
+        let total = prices::local(order.total_amount, &order.currency);
         let oversold = if order.oversold {
             t("This payment arrived after the checkout had expired and there was not enough stock left. Check your stock before you ship it.").await
         } else {

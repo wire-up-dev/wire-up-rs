@@ -7,8 +7,9 @@ use crate::localization;
 use crate::models::behaviours::truthy;
 use crate::models::{HasPublishing, PRICE_FIELD, Record, RecordType, is_numeric};
 use crate::services::countries;
+use crate::services::prices;
 use crate::services::record_type_presets::{BILLING_FIELD, SHIPPABLE_FIELD};
-use crate::services::site_settings::{SiteSettings, currency_for, group_thousands};
+use crate::services::site_settings::{SiteSettings, currency_for};
 use crate::services::stripe;
 
 pub const ONE_TIME: &str = "one-time";
@@ -60,20 +61,18 @@ pub fn decimals_of(currency: &str) -> usize {
     currency_for(currency).map_or(2, |currency| currency.decimals)
 }
 
-pub fn format_minor(amount: i64, currency: &str) -> String {
-    let decimals = decimals_of(currency);
-    let symbol = currency_for(currency).map_or(currency, |currency| currency.symbol);
+pub fn major_units(amount: i64, currency: &str) -> f64 {
+    amount as f64 / 10_f64.powi(decimals_of(currency) as i32)
+}
 
-    format!(
-        "{symbol}{}",
-        group_thousands(amount as f64 / 10_f64.powi(decimals as i32), decimals)
-    )
+pub fn format_minor(amount: i64, currency: &str) -> String {
+    prices::written(major_units(amount, currency), currency, "en")
 }
 
 pub fn decimal_amount(amount: i64, currency: &str) -> String {
     let decimals = decimals_of(currency);
 
-    format!("{:.*}", decimals, amount as f64 / 10_f64.powi(decimals as i32))
+    format!("{:.*}", decimals, major_units(amount, currency))
 }
 
 pub fn country_options() -> Vec<(&'static str, &'static str)> {

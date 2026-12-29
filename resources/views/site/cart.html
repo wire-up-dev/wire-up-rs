@@ -18,7 +18,7 @@
             <ul class="mt-8 divide-y divide-current/10 border-y border-current/10">
                 {% for line in lines %}
                     <li class="flex flex-wrap items-center gap-4 py-5" data-cart-line="{{ line.id }}">
-                        <div class="min-w-0 flex-1">
+                        <div class="min-w-0 grow basis-full sm:basis-0">
                             {% if line.url %}
                                 <a href="{{ line.url }}" class="font-medium hover:underline">{{ line.heading }}</a>
                             {% else %}
@@ -43,7 +43,7 @@
                             >
                         </form>
 
-                        <span class="w-24 text-end font-medium tabular-nums">{{ line.amount }}</span>
+                        <span class="ms-auto min-w-32 text-end font-medium tabular-nums">{{ line.amount }}</span>
 
                         <form method="POST" action="{{ line.remove_url }}">
                             {{ csrf_field() }}

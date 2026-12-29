@@ -86,13 +86,13 @@ pub fn record_ids(content: &Value) -> Vec<i64> {
 
 async fn service(record: &Record, settings: &SiteSettings, show_prices: bool) -> laravel::Result<Value> {
     let price = match bookings::price(record) {
-        Some(price) if show_prices => settings.format_money(&Value::String(price)).await?,
+        Some(price) if show_prices => settings.local_money(&Value::String(price)).await?,
         _ => String::new(),
     };
 
     let charges = bookings::charges_on_booking(record, settings);
     let charge_price = match bookings::price(record) {
-        Some(price) if charges => settings.format_money(&Value::String(price)).await?,
+        Some(price) if charges => settings.local_money(&Value::String(price)).await?,
         _ => String::new(),
     };
 

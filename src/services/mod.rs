@@ -53,6 +53,7 @@ pub mod permissions;
 pub mod pexels;
 pub mod php_passkeys;
 pub mod previews;
+pub mod prices;
 pub mod public_url_guard;
 pub mod quotes;
 pub mod record_collection_query;
