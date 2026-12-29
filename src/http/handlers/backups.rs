@@ -6,7 +6,7 @@ use laravel::validation::{InvalidInput, ValidRequest, invalid};
 use serde_json::{Value, json};
 
 use crate::http::handlers::app_integrations::{allows_another_test, last_four, report};
-use crate::http::handlers::users::{authorize, toast};
+use crate::http::handlers::users::{authorize, settings_saved, toast};
 use crate::jobs::{CopyBackupOffsite, RunBackup};
 use crate::localization::t;
 use crate::models::User;
@@ -118,7 +118,7 @@ pub async fn update(auth: Auth<User>, form: ValidRequest<BackupSettings>) -> lar
     ])
     .await?;
 
-    Ok(Redirect::back().with("toast", toast(t("Backup settings saved.").await, "success", None)))
+    Ok(settings_saved().await)
 }
 
 pub async fn start(auth: Auth<User>) -> laravel::Result<Redirect> {
@@ -327,7 +327,7 @@ pub async fn update_offsite(auth: Auth<User>, form: ValidRequest<OffsiteForm>) -
     ])
     .await?;
 
-    Ok(Redirect::back().with("toast", toast(t("Off-site copies saved.").await, "success", None)))
+    Ok(settings_saved().await)
 }
 
 pub async fn test_offsite(auth: Auth<User>, form: ValidRequest<OffsiteForm>) -> laravel::Result<Redirect> {

@@ -8,7 +8,7 @@ use laravel::prelude::*;
 use laravel::validation::{ValidRequest, invalid};
 use serde_json::json;
 
-use crate::http::handlers::users::{authorize, toast};
+use crate::http::handlers::users::{authorize, settings_saved};
 use crate::localization;
 use crate::models::{Role, User};
 use crate::services::activity_log::{ActivityEvent, entry};
@@ -20,7 +20,6 @@ use crate::services::user_guard::UserGuard;
 pub const NAME_REQUIRED: &str = "Give this role a name.";
 pub const NOT_HELD: &str = "You can’t change access you don’t have yourself.";
 pub const STILL_IN_USE: &str = ":name still has members — reassign them first.";
-pub const UPDATED: &str = "Roles have been updated.";
 
 const ACTION_LABELS: [(&str, &str); 5] = [
     (VIEW, "View"),
@@ -219,7 +218,7 @@ pub async fn update(auth: Auth<User>, form: ValidRequest<RolesUpdate>) -> larave
         }
     }
 
-    Ok(Redirect::back().with("toast", toast(localization::t(UPDATED).await, "success", None)))
+    Ok(settings_saved().await)
 }
 
 async fn unique_key(name: &str) -> laravel::Result<String> {

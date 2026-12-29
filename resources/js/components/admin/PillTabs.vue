@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
+import { onMounted, useTemplateRef, watch } from 'vue';
 import { Badge } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { currentPath, isCurrent, type PillTab } from '@/lib/admin';
@@ -9,10 +10,28 @@ const props = defineProps<{ tabs: PillTab[]; url: string; exact?: boolean }>();
 function selected(href: string): boolean {
     return props.exact ? currentPath(props.url) === href : isCurrent(props.url, href);
 }
+
+const row = useTemplateRef<HTMLElement>('row');
+
+function showCurrent(): void {
+    const current = row.value?.querySelector('[aria-current]');
+
+    if (!row.value || !current) {
+        return;
+    }
+
+    const visible = row.value.getBoundingClientRect();
+    const tab = current.getBoundingClientRect();
+
+    row.value.scrollLeft += tab.left + tab.width / 2 - (visible.left + visible.width / 2);
+}
+
+onMounted(showCurrent);
+watch(() => props.url, showCurrent, { flush: 'post' });
 </script>
 
 <template>
-    <nav aria-label="Section" class="mb-8 flex gap-1 overflow-x-auto">
+    <nav ref="row" aria-label="Section" class="mb-8 flex gap-1 overflow-x-auto">
         <Link
             v-for="tab in tabs"
             :key="tab.href"

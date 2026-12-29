@@ -4,7 +4,7 @@ use laravel::prelude::*;
 use laravel::validation::{InvalidInput, ValidRequest};
 use serde_json::{Map, Value, json};
 
-use crate::http::handlers::users::{authorize, toast};
+use crate::http::handlers::users::{authorize, settings_saved};
 use crate::localization::{self, t, t_with};
 use crate::models::{Media, User};
 use crate::services::content_editor::{LocaleQuery, editor_locales, requested_or_current_locale};
@@ -165,5 +165,5 @@ pub async fn update(auth: Auth<User>, form: ValidRequest<IdentitySettings>) -> l
     ])
     .await?;
 
-    Ok(Redirect::back().with("toast", toast(t("Identity has been updated.").await, "success", None)))
+    Ok(settings_saved().await)
 }

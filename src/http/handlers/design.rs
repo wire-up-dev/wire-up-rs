@@ -5,7 +5,7 @@ use laravel::prelude::*;
 use laravel::validation::{InvalidInput, ValidRequest};
 use serde_json::{Map, Value, json};
 
-use crate::http::handlers::users::{authorize, toast};
+use crate::http::handlers::users::{authorize, settings_saved};
 use crate::http::handlers::{auth, site};
 use crate::localization::{t, t_with};
 use crate::models::{Media, User};
@@ -541,5 +541,5 @@ pub async fn update(auth: Auth<User>, form: ValidRequest<DesignSettings>) -> lar
     settings::update(checked(&form.design, true).await?).await?;
     site_fonts::queue_copy().await?;
 
-    Ok(Redirect::back().with("toast", toast(t("Design has been updated.").await, "success", None)))
+    Ok(settings_saved().await)
 }

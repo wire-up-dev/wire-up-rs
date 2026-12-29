@@ -1,6 +1,6 @@
 use app::http::handlers::users::{
     ADDED_WITHOUT_MAIL, INVITATION_SENT, INVITATION_TOO_SOON, MAIL_NOT_CONFIGURED, MANAGE_REFUSED, OWN_ROLE,
-    ROLE_TOO_HIGH, UPDATED,
+    ROLE_TOO_HIGH,
 };
 use app::models::{Activity, Role, User};
 use app::services::invitations::InvitationEmail;
@@ -273,7 +273,7 @@ async fn updating_a_user_changes_details_role_and_password(app: Application) {
         }))
         .await;
     response.assert_redirect();
-    assert_eq!(toast_text(&response), UPDATED);
+    assert_eq!(toast_text(&response), "Changes saved.");
 
     let updated = User::find(editor.id).await.unwrap().unwrap();
     assert_eq!(updated.name, "Edna Mode");

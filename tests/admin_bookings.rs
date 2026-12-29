@@ -620,7 +620,7 @@ async fn availability_settings_save_the_hours_rules_and_closed_days(app: Applica
         }))
         .acting_as(&owner)
         .await;
-    assert_eq!(toast(&saved), "Booking settings have been updated.");
+    assert_eq!(toast(&saved), "Settings saved.");
 
     app.get("/admin/settings/bookings")
         .acting_as(&owner)

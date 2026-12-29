@@ -903,7 +903,7 @@ async fn shop_settings_save_shipping_and_tax_once_stripe_is_connected(app: Appli
             "prices_include_tax": true,
         }))
         .await;
-    assert_eq!(toast(&response), "Shop settings have been updated.");
+    assert_eq!(toast(&response), "Settings saved.");
     let settings = SiteSettings::current().await.unwrap();
     assert_eq!(shop::shipping_countries(&settings), ["CA", "US"]);
     assert_eq!(shop::shipping_rates(&settings)[0].name, "Standard delivery");

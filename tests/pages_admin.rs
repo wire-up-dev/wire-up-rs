@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use app::http::handlers::pages::{HOME_PAGE_KEPT, PAGE_DELETED};
+use app::http::handlers::pages::HOME_PAGE_KEPT;
 use app::models::behaviours::BlockInput;
 use app::models::{
     Activity, Block, Category, Content, ContentStatus, HasBlocks, HasCategories, HasMedia, HasPublishing, HasSlugs,
@@ -232,7 +232,7 @@ async fn deleting_a_page_keeps_the_homepage(app: Application) {
         .from("/admin/pages")
         .acting_as(&editor)
         .await;
-    assert_eq!(toast(&deleted).0, PAGE_DELETED);
+    assert_eq!(toast(&deleted).0, "“Old” deleted.");
     assert!(Page::find(old.id).await.unwrap().is_none());
     assert_eq!(events().await, vec!["page.deleted"]);
 }

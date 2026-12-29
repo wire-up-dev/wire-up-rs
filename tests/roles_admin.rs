@@ -1,4 +1,4 @@
-use app::http::handlers::roles::{NAME_REQUIRED, NOT_HELD, STILL_IN_USE, UPDATED};
+use app::http::handlers::roles::{NAME_REQUIRED, NOT_HELD, STILL_IN_USE};
 use app::models::{Activity, Role, User};
 use laravel::db::Json;
 use laravel::model::create;
@@ -78,7 +78,7 @@ async fn saving_creates_renames_and_removes_roles(app: Application) {
         .json(json!({ "roles": rows }))
         .await;
     response.assert_redirect();
-    assert_eq!(response.session("toast").unwrap()["text"], UPDATED);
+    assert_eq!(response.session("toast").unwrap()["text"], "Settings saved.");
 
     let created = Role::query()
         .filter(Role::key.eq("shop-staff"))

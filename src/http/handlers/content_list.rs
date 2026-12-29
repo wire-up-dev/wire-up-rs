@@ -197,6 +197,10 @@ pub async fn counted(count: usize, none: &str, one: &str, many: &str, category: 
         .replace(":category", category)
 }
 
+pub async fn deleted(name: &str) -> String {
+    localization::t_with("“:name” deleted.", &[("name", name)]).await
+}
+
 pub async fn with_kept_copies(message: String, copies: usize) -> String {
     let kept = counted(
         copies,

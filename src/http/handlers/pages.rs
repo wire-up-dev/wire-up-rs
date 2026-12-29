@@ -7,8 +7,8 @@ use laravel::validation::{InvalidInput, ValidRequest, invalid};
 use serde_json::{Value, json};
 
 use crate::http::handlers::content_list::{
-    category_options, counted, list_statuses, locale_options, publishing_date, slugs, soonest_first, sort_direction,
-    status_filter, statuses, titles, with_kept_copies,
+    category_options, counted, deleted, list_statuses, locale_options, publishing_date, slugs, soonest_first,
+    sort_direction, status_filter, statuses, titles, with_kept_copies,
 };
 use crate::http::handlers::site;
 use crate::http::handlers::users::{authorize, toast};
@@ -18,6 +18,7 @@ use crate::models::{ContentStatus, Page, User};
 use crate::services::admin_shell::Access;
 use crate::services::autosave::{self, CHANGES_DISCARDED};
 use crate::services::block_editor;
+use crate::services::block_sources::title_of;
 use crate::services::content_actions::{self, status_json};
 use crate::services::content_drafts::{self, DRAFT_DISCARDED, DRAFT_SAVED, DraftInput, NO_CHANGES, NOT_PUBLISHED};
 use crate::services::content_editor::{self, CHANGED_ELSEWHERE, ContentForm, EditorRules, Saving};
@@ -31,7 +32,6 @@ use crate::services::{linked_blocks, redirects, revision_history, viewer_clock};
 pub const PER_PAGE: u64 = 20;
 pub const HOME_PAGE_KEPT: &str =
     "The homepage can’t be deleted. Choose another homepage in Settings → Site → General first.";
-pub const PAGE_DELETED: &str = "Page deleted successfully.";
 
 #[laravel::query]
 pub struct PageFilters {
@@ -511,8 +511,9 @@ pub async fn destroy(auth: Auth<User>, Params(id): Params<i64>) -> laravel::Resu
     }
 
     let copies = linked_blocks::places_keeping_copies::<Page>(&[page.id]).await?;
+    let title = title_of(&page).await?;
     content_actions::delete(page).await?;
-    let text = with_kept_copies(localization::t(PAGE_DELETED).await, copies).await;
+    let text = with_kept_copies(deleted(&title).await, copies).await;
 
     Ok(Redirect::back().with("toast", toast(text, "success", None)))
 }

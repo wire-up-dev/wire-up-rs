@@ -7,7 +7,7 @@ use laravel::prelude::*;
 use laravel::validation::{InvalidInput, ValidRequest};
 use serde_json::{Value, json};
 
-use crate::http::handlers::users::{authorize, toast};
+use crate::http::handlers::users::{authorize, settings_saved, toast};
 use crate::localization;
 use crate::models::{FieldPlacement, FieldType, RecordType, User};
 use crate::services::record_type_presets::{self as presets, label_in};
@@ -493,10 +493,7 @@ pub async fn update(auth: Auth<User>, form: ValidRequest<ContentTypesForm>) -> l
     })
     .await?;
 
-    Ok(Redirect::back().with(
-        "toast",
-        toast(localization::t("Content types updated.").await, "success", None),
-    ))
+    Ok(settings_saved().await)
 }
 
 pub async fn destroy(auth: Auth<User>, Params(id): Params<i64>) -> laravel::Result<Redirect> {

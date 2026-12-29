@@ -123,10 +123,7 @@ async fn a_restored_record_is_the_one_that_was_deleted(app: Application) {
     app.get("/products/chair").await.assert_ok().assert_see("Solid ash");
 
     app.travel(2.days());
-    assert_eq!(
-        toast(&delete(&app, &editor, &chair).await),
-        "Products deleted successfully."
-    );
+    assert_eq!(toast(&delete(&app, &editor, &chair).await), "“Chair” deleted.");
     assert!(Record::find(chair.id).await.unwrap().is_none());
     assert_eq!(Block::query().count().await.unwrap(), 0);
     app.get("/products/chair").await.assert_not_found();

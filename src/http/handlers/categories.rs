@@ -8,6 +8,7 @@ use laravel::prelude::*;
 use laravel::validation::ValidRequest;
 use serde_json::json;
 
+use crate::http::handlers::content_list::deleted;
 use crate::http::handlers::users::{authorize, toast};
 use crate::localization;
 use crate::models::{Category, Translatable, User};
@@ -172,10 +173,9 @@ pub async fn update(
 pub async fn destroy(auth: Auth<User>, Params(id): Params<i64>) -> laravel::Result<Redirect> {
     authorize(&auth, "categories.delete").await?;
 
-    categories::delete(find(id).await?).await?;
+    let category = find(id).await?;
+    let name = categories::name(category.id).await?;
+    categories::delete(category).await?;
 
-    Ok(Redirect::back().with(
-        "toast",
-        toast(localization::t("Category deleted successfully.").await, "success", None),
-    ))
+    Ok(Redirect::back().with("toast", toast(deleted(&name).await, "success", None)))
 }

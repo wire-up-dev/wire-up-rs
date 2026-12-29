@@ -30,7 +30,7 @@ import {
 import { isCurrent, useAdmin, type AdminNavGroup, type AdminNavItem } from '@/lib/admin';
 import { openMediaGallery } from '@/lib/media';
 import { commandKey } from '@/lib/shortcuts';
-import { sidebar } from '@/lib/sidebar';
+import { closeSidebar, sidebar } from '@/lib/sidebar';
 
 const props = defineProps<{ title?: string }>();
 
@@ -51,7 +51,14 @@ const groups = computed(() =>
 );
 
 function select(item: AdminNavItem) {
-    if (item.action === 'media') {
+    if (item.action !== 'media') {
+        return;
+    }
+
+    if (sidebar.mobileOpen) {
+        closeSidebar();
+        requestAnimationFrame(openMediaGallery);
+    } else {
         openMediaGallery();
     }
 }

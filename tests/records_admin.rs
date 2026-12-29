@@ -257,7 +257,7 @@ async fn deleting_a_record_unlinks_it_and_stays_within_its_type(app: Application
         .from("/admin/records/products")
         .acting_as(&editor)
         .await;
-    assert_eq!(toast(&deleted), "Products deleted successfully.");
+    assert_eq!(toast(&deleted), "“Mug” deleted.");
     assert!(Record::find(mug.id).await.unwrap().is_none());
     assert_eq!(
         Record::find(bundle.id).await.unwrap().unwrap().data,

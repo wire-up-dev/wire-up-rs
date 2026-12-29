@@ -235,7 +235,7 @@ async fn deleting_the_originals_page_or_record_says_how_many_pages_keep_a_copy(a
         .await;
     assert_eq!(
         toast(&response),
-        "Products deleted successfully. 1 page keeps a copy of a linked block."
+        "“Chair” deleted. 1 page keeps a copy of a linked block."
     );
 
     let html = app.get("/about").await.text();
@@ -247,7 +247,7 @@ async fn deleting_the_originals_page_or_record_says_how_many_pages_keep_a_copy(a
         .from("/admin/pages")
         .acting_as(&admin)
         .await;
-    assert_eq!(toast(&response), "Page deleted successfully.");
+    assert_eq!(toast(&response), "“About” deleted.");
 }
 
 #[laravel::test]

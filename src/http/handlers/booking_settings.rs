@@ -4,7 +4,7 @@ use laravel::prelude::*;
 use laravel::validation::{InvalidInput, ValidRequest};
 use serde_json::{Map, Value, json};
 
-use crate::http::handlers::users::{authorize, toast};
+use crate::http::handlers::users::{authorize, settings_saved, toast};
 use crate::localization::{t, t_with};
 use crate::models::User;
 use crate::services::bookings::{self, BookingSettings};
@@ -229,10 +229,7 @@ pub async fn update(auth: Auth<User>, form: ValidRequest<AvailabilityForm>) -> l
     ])
     .await?;
 
-    Ok(Redirect::back().with(
-        "toast",
-        toast(t("Booking settings have been updated.").await, "success", None),
-    ))
+    Ok(settings_saved().await)
 }
 
 pub async fn new_feed_link(auth: Auth<User>) -> laravel::Result<Redirect> {

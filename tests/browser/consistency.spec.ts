@@ -19,7 +19,7 @@ test('a social link gets https:// by itself and a wrong one an inline error', as
     await facebook.fill('facebook.com/lindenandoak');
     await facebook.press('Enter');
     await expect(facebook).toHaveValue('https://facebook.com/lindenandoak');
-    await expect(page.getByText('Social links have been updated.')).toBeVisible();
+    await expect(page.getByText('Settings saved.')).toBeVisible();
     await page.reload();
     await expect(facebook).toHaveValue('https://facebook.com/lindenandoak');
 });

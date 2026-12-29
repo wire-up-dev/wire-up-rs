@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 
 use crate::http::handlers::content_list::counted;
 use crate::http::handlers::pages::{BulkAction, PER_PAGE};
-use crate::http::handlers::users::{authorize, toast};
+use crate::http::handlers::users::{authorize, settings_saved, toast};
 use crate::localization::{t, t_with};
 use crate::models::{ErrorLog, User};
 use crate::services::search_words::every_word;
@@ -111,10 +111,7 @@ pub async fn update(auth: Auth<User>, form: ValidRequest<ErrorReportSettings>) -
     }
     settings::update(values).await?;
 
-    Ok(Redirect::back().with(
-        "toast",
-        toast(t("Error reports have been updated.").await, "success", None),
-    ))
+    Ok(settings_saved().await)
 }
 
 pub async fn remove_slack(auth: Auth<User>) -> laravel::Result<Redirect> {

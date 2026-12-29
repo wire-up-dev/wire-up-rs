@@ -11,8 +11,8 @@ use laravel::validation::{InvalidInput, ValidRequest, invalid};
 use serde_json::{Value, json};
 
 use crate::http::handlers::content_list::{
-    category_options, counted, list_statuses, locale_options, publishing_date, slugs, soonest_first, sort_direction,
-    status_filter, statuses, titles, with_kept_copies,
+    category_options, counted, deleted, list_statuses, locale_options, publishing_date, slugs, soonest_first,
+    sort_direction, status_filter, statuses, titles, with_kept_copies,
 };
 use crate::http::handlers::pages::{BulkAction, NewPage, PER_PAGE, draft_toast};
 use crate::http::handlers::site;
@@ -26,6 +26,7 @@ use crate::models::{
 };
 use crate::services::admin_shell::Access;
 use crate::services::autosave::{self, CHANGES_DISCARDED};
+use crate::services::block_sources::title_of;
 use crate::services::content_actions::{self, status_json};
 use crate::services::content_drafts::{self, DRAFT_DISCARDED, DraftInput, NOT_PUBLISHED};
 use crate::services::content_editor::{self, CHANGED_ELSEWHERE, ContentForm, EditorRules, Saving};
@@ -723,14 +724,9 @@ pub async fn destroy(auth: Auth<User>, Params((key, id)): Params<(String, i64)>)
     authorize(&auth, &ability(&record_type, "delete")).await?;
     let record = record_of(&record_type, id).await?;
     let copies = linked_blocks::places_keeping_copies::<Record>(&[record.id]).await?;
+    let title = title_of(&record).await?;
     content_actions::delete(record).await?;
-
-    let text = localization::t_with(
-        ":name deleted successfully.",
-        &[("name", &record_type.display_name().await?)],
-    )
-    .await;
-    let text = with_kept_copies(text, copies).await;
+    let text = with_kept_copies(deleted(&title).await, copies).await;
 
     Ok(Redirect::back().with("toast", toast(text, "success", None)))
 }

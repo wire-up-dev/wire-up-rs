@@ -200,7 +200,7 @@ async fn developers_set_where_reports_go(app: Application) {
         .json(json!({ "error_report_email": " dev@example.com ", "error_report_slack_webhook_url": "https://hooks.slack.com/services/T/B/abcd" }))
         .acting_as(&developer)
         .await;
-    assert_eq!(toast(&saved)["text"], "Error reports have been updated.");
+    assert_eq!(toast(&saved)["text"], "Settings saved.");
     app.put("/admin/settings/developer")
         .json(json!({ "error_report_email": "dev@example.com", "error_report_slack_webhook_url": "" }))
         .acting_as(&developer)

@@ -5,7 +5,7 @@ use laravel::time::ToSpan;
 use laravel::validation::{InvalidInput, ValidRequest};
 use serde_json::{Value, json};
 
-use crate::http::handlers::users::{authorize, toast};
+use crate::http::handlers::users::{authorize, settings_saved, toast};
 use crate::localization::{t, t_with};
 use crate::models::User;
 use crate::services::google_analytics::{self, Analytics};
@@ -772,5 +772,5 @@ pub async fn update_custom_code(auth: Auth<User>, form: ValidRequest<CustomCodeF
     ])
     .await?;
 
-    Ok(Redirect::back().with("toast", toast(t("Settings have been updated.").await, "success", None)))
+    Ok(settings_saved().await)
 }

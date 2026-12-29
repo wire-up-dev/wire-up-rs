@@ -344,7 +344,7 @@ async fn custom_code_is_saved_for_the_public_site(app: Application) {
         .json(json!({ "head_scripts": " <meta name=\"verify\" content=\"1\"> ", "body_scripts": "<script>chat()</script>" }))
         .acting_as(&owner)
         .await;
-    assert_eq!(toast(&saved_code)["text"], "Settings have been updated.");
+    assert_eq!(toast(&saved_code)["text"], "Settings saved.");
     assert_eq!(saved("head_scripts").await, "<meta name=\"verify\" content=\"1\">");
 
     app.get("/admin/settings/integrations")

@@ -159,7 +159,7 @@ async fn the_off_site_settings_validate_save_test_and_turn_off(app: Application)
             "keep": "7",
         }))
         .await;
-    assert_eq!(saved.session("toast").unwrap()["text"], "Off-site copies saved.");
+    assert_eq!(saved.session("toast").unwrap()["text"], "Settings saved.");
 
     let offsite = props(&app, &owner).await["offsite"].clone();
     assert_eq!(offsite["connected"], true);

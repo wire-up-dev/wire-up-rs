@@ -8,7 +8,7 @@ use laravel::validation::{InvalidInput, Rule, Rules, ValidRequest};
 use serde_json::{Map, Value, json};
 
 use crate::http::handlers::content_list::titles;
-use crate::http::handlers::users::{authorize, toast};
+use crate::http::handlers::users::{authorize, settings_saved, toast};
 use crate::localization::{self, t};
 use crate::models::behaviours::HasPublishing;
 use crate::models::behaviours::UNPUBLISH_AT;
@@ -210,7 +210,7 @@ pub async fn update(auth: Auth<User>, form: ValidRequest<GeneralSettings>) -> la
     ])
     .await?;
 
-    Ok(Redirect::back().with("toast", toast(t("Settings have been updated.").await, "success", None)))
+    Ok(settings_saved().await)
 }
 
 pub async fn clear_page_cache(auth: Auth<User>) -> laravel::Result<Redirect> {

@@ -4,7 +4,7 @@ use laravel::prelude::*;
 use laravel::validation::{InvalidInput, ValidRequest};
 use serde_json::{Value, json};
 
-use crate::http::handlers::users::{authorize, toast};
+use crate::http::handlers::users::{authorize, settings_saved};
 use crate::localization::{t, t_with};
 use crate::models::User;
 use crate::services::settings;
@@ -127,8 +127,5 @@ pub async fn update(auth: Auth<User>, form: ValidRequest<ShopForm>) -> laravel::
     ])
     .await?;
 
-    Ok(Redirect::back().with(
-        "toast",
-        toast(t("Shop settings have been updated.").await, "success", None),
-    ))
+    Ok(settings_saved().await)
 }

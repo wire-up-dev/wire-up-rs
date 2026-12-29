@@ -11,6 +11,7 @@ use serde_json::{Value, json};
 use crate::localization;
 use crate::models::{Role, User};
 use crate::services::activity_log::{ActivityEvent, entry};
+use crate::services::content_editor::CHANGES_SAVED;
 use crate::services::impersonation;
 use crate::services::invitations::{self, SendStatus};
 use crate::services::search_words::every_word;
@@ -29,7 +30,6 @@ pub const MAIL_NOT_CONFIGURED: &str =
     "No email provider is set up, so the invitation cannot be sent. Set one up under Settings → Integrations.";
 pub const INVITATION_SENT: &str = "Invitation email sent to :email";
 pub const INVITATION_TOO_SOON: &str = "The invitation could not be sent just yet. Please try again in a minute.";
-pub const UPDATED: &str = "User details have been updated.";
 
 pub async fn authorize(auth: &Auth<User>, ability: &str) -> laravel::Result<User> {
     let user = auth.user().await?.ok_or_else(|| laravel::abort(403))?;
@@ -51,6 +51,13 @@ async fn requester_may(request: &Request, ability: &str) -> laravel::Result<Opti
 
 pub fn toast(text: String, variant: &str, duration: Option<u32>) -> Value {
     json!({ "id": laravel::str::random(12), "text": text, "variant": variant, "duration": duration })
+}
+
+pub async fn settings_saved() -> Redirect {
+    Redirect::back().with(
+        "toast",
+        toast(localization::t("Settings saved.").await, "success", None),
+    )
 }
 
 async fn assignable_roles(guard: &UserGuard) -> laravel::Result<Vec<Role>> {
@@ -431,7 +438,7 @@ pub async fn update(
         .await;
     }
 
-    Ok(Redirect::back().with("toast", toast(localization::t(UPDATED).await, "success", None)))
+    Ok(Redirect::back().with("toast", toast(localization::t(CHANGES_SAVED).await, "success", None)))
 }
 
 pub async fn send_invitation(auth: Auth<User>, Params(id): Params<i64>) -> laravel::Result<Redirect> {

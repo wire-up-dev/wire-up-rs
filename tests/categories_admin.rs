@@ -158,11 +158,13 @@ async fn editors_create_rename_and_delete_categories(app: Application) {
         .acting_as(&viewer)
         .await
         .assert_forbidden();
-    app.delete(format!("/admin/categories/{}", news.id))
+    let deleted = app
+        .delete(format!("/admin/categories/{}", news.id))
         .acting_as(&editor)
         .from("/admin/categories")
-        .await
-        .assert_redirect_to("/admin/categories");
+        .await;
+    deleted.assert_redirect_to("/admin/categories");
+    assert_eq!(deleted.session("toast").unwrap()["text"], "“News” deleted.");
 
     assert_eq!(Category::query().count().await.unwrap(), 0);
     assert_eq!(Translation::query().count().await.unwrap(), 0);

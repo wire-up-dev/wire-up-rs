@@ -7,7 +7,7 @@ use laravel::validation::{InvalidInput, ValidRequest};
 use serde_json::{Map, Value, json};
 
 use crate::http::handlers::content_list::titles;
-use crate::http::handlers::users::{authorize, toast};
+use crate::http::handlers::users::{authorize, settings_saved};
 use crate::localization;
 use crate::models::behaviours::HasPublishing;
 use crate::models::{Page, User};
@@ -409,8 +409,5 @@ pub async fn update(auth: Auth<User>, form: ValidRequest<MenusForm>) -> laravel:
 
     settings::update([("menus".to_owned(), Value::Array(payload))]).await?;
 
-    Ok(Redirect::back().with(
-        "toast",
-        toast(localization::t("Menus have been updated.").await, "success", None),
-    ))
+    Ok(settings_saved().await)
 }

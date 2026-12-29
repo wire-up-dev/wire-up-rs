@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use crate::config::services::Sentry;
 use crate::http::handlers::app_integrations::{allows_another_test, report};
 use crate::http::handlers::dashboard::health;
-use crate::http::handlers::users::{authorize, toast};
+use crate::http::handlers::users::{authorize, settings_saved, toast};
 use crate::localization::{t, t_with};
 use crate::models::User;
 use crate::services::role_presets::DEVELOPER;
@@ -74,10 +74,7 @@ pub async fn update(auth: Auth<User>, form: ValidRequest<SentryForm>) -> laravel
     }
     settings::update(values).await?;
 
-    Ok(Redirect::back().with(
-        "toast",
-        toast(t("Sentry settings have been updated.").await, "success", None),
-    ))
+    Ok(settings_saved().await)
 }
 
 pub async fn remove(auth: Auth<User>) -> laravel::Result<Redirect> {

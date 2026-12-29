@@ -48,3 +48,33 @@ test('the sidebar names its groups for screen readers and keeps the gaps when co
     await expect.poll(gap).toBe(open);
     await page.getByRole('button', { name: 'Toggle sidebar' }).click();
 });
+
+test.describe('on a phone', () => {
+    test.use({ viewport: { width: 375, height: 700 } });
+
+    test('the media library replaces the menu it was opened from', async ({ page }) => {
+        await page.goto('/admin/pages');
+        const menu = page.getByRole('button', { name: 'Open navigation' });
+        const navigation = page.getByRole('dialog', { name: 'Navigation' });
+        const library = page.getByRole('dialog', { name: 'Media library' });
+
+        await menu.click();
+        await navigation.getByRole('button', { name: 'Media', exact: true }).click();
+        await expect(library).toBeVisible();
+        await expect(navigation).toHaveCount(0);
+
+        await library.getByRole('button', { name: 'Close' }).click();
+        await expect(library).toHaveCount(0);
+        await expect(navigation).toHaveCount(0);
+        await expect(menu).toBeFocused();
+    });
+
+    test('the current settings tab is in view', async ({ page }) => {
+        for (const path of ['errors', 'general']) {
+            await page.goto(`/admin/settings/${path}`);
+            await expect(page.locator('nav[aria-label="Section"] [aria-current]')).toBeInViewport({ ratio: 1 });
+        }
+
+        expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    });
+});
