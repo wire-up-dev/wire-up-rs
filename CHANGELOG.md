@@ -2,6 +2,12 @@
 
 Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the release workflow publishes it as the release's notes, and **Settings → Updates** shows the notes of every release newer than the installed one.
 
+## Unreleased
+
+- The activity log leaves out sign-ins and sign-outs, so changes are easier to find. Failed sign-ins still show. Choose "All with sign-ins" in its filter to see everything.
+- On a phone, every dialog keeps a margin on both sides, and the language button in translated fields and the filter chips are easier to tap.
+- Translations explains codes such as ":date" and says when your text is missing one.
+
 ## v0.4.0 — 2026-12-29
 
 ### Public site

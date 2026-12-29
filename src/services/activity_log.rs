@@ -18,6 +18,8 @@ use crate::services::viewer_clock;
 
 pub const DAYS_KEPT: i64 = 180;
 pub const PER_PAGE: u64 = 50;
+pub const WITH_SIGN_INS: &str = "all";
+const ROUTINE_SIGN_INS: [&str; 2] = [ActivityEvent::SignedIn.value(), ActivityEvent::SignedOut.value()];
 pub const IP_KEY: &str = "activity.ip";
 pub const USER_KEY: &str = "activity.user";
 pub const IMPERSONATOR_KEY: &str = "activity.impersonator";
@@ -383,6 +385,8 @@ pub async fn search(viewer: &User, filters: &Filters) -> laravel::Result<Value> 
 
     if let Some(area) = ActivityArea::parse(&filters.area) {
         query = query.filter(Activity::event.is_in(area.events()));
+    } else if filters.area != WITH_SIGN_INS {
+        query = query.filter(Activity::event.is_not_in(ROUTINE_SIGN_INS));
     }
     if let Ok(person) = filters.person.parse::<i64>() {
         query = query.filter(Activity::user_id.eq(person) | Activity::impersonator_id.eq(person));

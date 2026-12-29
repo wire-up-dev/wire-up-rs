@@ -113,7 +113,7 @@ const flyoutPositions = {
                                 flyoutPositions[position],
                             ),
                         variant === 'default' &&
-                            'top-1/2 left-1/2 max-h-[calc(100vh-2rem)] w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl bg-white p-6 shadow-lg ring ring-black/5 sm:w-auto sm:min-w-[22rem] dark:bg-zinc-800 dark:ring-zinc-700',
+                            'top-1/2 left-1/2 max-h-[calc(100vh-2rem)] w-[calc(100vw-2rem)] max-w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl bg-white p-6 shadow-lg ring ring-black/5 sm:w-auto sm:min-w-[22rem] dark:bg-zinc-800 dark:ring-zinc-700',
                         variant === 'bare' &&
                             'top-1/2 left-1/2 w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 sm:w-auto',
                         props.class,

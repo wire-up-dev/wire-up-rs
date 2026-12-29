@@ -77,3 +77,17 @@ test('a phrase stays in place while its translation is typed', async ({ page }) 
         await removeFrench(page);
     }
 });
+
+test('a phrase says which code its wording has to keep', async ({ page }) => {
+    await page.goto('/admin/settings/translations');
+    const phrase = page.getByLabel('Added :date', { exact: true });
+    const field = page.locator('main div').filter({ has: phrase }).last().locator('..');
+
+    await expect(field.getByText('Keep :date in your text.')).toBeVisible();
+    await phrase.fill('Here since');
+    await expect(field.getByText('Your text is missing :date.')).toBeVisible();
+    await phrase.fill('Here since :date');
+    await expect(field.getByText('Keep :date in your text.')).toBeVisible();
+    await phrase.fill('');
+    await phrase.blur();
+});

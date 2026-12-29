@@ -8,7 +8,7 @@ defineProps<{ shortcuts: Shortcut[]; singleKeys: boolean }>();
 </script>
 
 <template>
-    <Modal name="shortcuts" heading="Keyboard shortcuts" class="w-full max-w-md">
+    <Modal name="shortcuts" heading="Keyboard shortcuts" class="w-full sm:max-w-md">
         <ul class="grid gap-1" data-shortcuts>
             <li
                 v-for="shortcut in shortcuts"

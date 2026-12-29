@@ -72,6 +72,16 @@ const rows = computed(() =>
 
 const original = ref('');
 
+const codesIn = (text: string): string[] => [...new Set(text.match(/(?<!\w):[a-z_]+/gi) ?? [])];
+
+function missingCodes(string: string): string[] {
+    const text = (current.value[string] ?? '').trim();
+
+    return text === '' ? [] : codesIn(string).filter((code) => !codesIn(text).includes(code));
+}
+
+const list = new Intl.ListFormat('en');
+
 function clear(): void {
     search.value = '';
     onlyChanged.value = false;
@@ -135,24 +145,35 @@ const vGrow = {
                 <div v-for="group in rows" :key="`${locale}-${group.group}`">
                     <Heading size="lg" class="mb-4" :level="2">{{ group.group }}</Heading>
                     <div class="grid gap-6">
-                        <Textarea
-                            v-for="string in group.strings"
-                            :key="`${locale}-${string}`"
-                            v-model="current[string]"
-                            v-grow
-                            :label="string"
-                            :rows="1"
-                            resize="none"
-                            :readonly="!can_edit"
-                            :placeholder="
-                                builtIn[string] ??
-                                (rewording ? 'Write your own wording here' : `Write the ${localeName} translation here`)
-                            "
-                            style="overflow: hidden"
-                            @input="grow"
-                            @focus="remember($event, string)"
-                            @blur="save(string)"
-                        />
+                        <div v-for="string in group.strings" :key="`${locale}-${string}`" class="grid gap-2">
+                            <Textarea
+                                v-model="current[string]"
+                                v-grow
+                                :label="string"
+                                :rows="1"
+                                resize="none"
+                                :readonly="!can_edit"
+                                :placeholder="
+                                    builtIn[string] ??
+                                    (rewording
+                                        ? 'Write your own wording here'
+                                        : `Write the ${localeName} translation here`)
+                                "
+                                style="overflow: hidden"
+                                @input="grow"
+                                @focus="remember($event, string)"
+                                @blur="save(string)"
+                            />
+                            <Text
+                                v-if="missingCodes(string).length > 0"
+                                size="sm"
+                                class="text-amber-700 dark:text-amber-400"
+                                >Your text is missing {{ list.format(missingCodes(string)) }}.</Text
+                            >
+                            <Text v-else-if="codesIn(string).length > 0" size="sm"
+                                >Keep {{ list.format(codesIn(string)) }} in your text.</Text
+                            >
+                        </div>
                     </div>
                 </div>
 
@@ -188,6 +209,8 @@ const vGrow = {
                         >These are the words your site shows around your content. Fill one in to replace it, or leave it
                         empty to keep it.</Text
                     >
+
+                    <Text>Your site replaces codes such as :date with the real value, for example Dec 23, 2026.</Text>
 
                     <Input
                         v-model="search"

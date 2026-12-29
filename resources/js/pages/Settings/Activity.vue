@@ -57,7 +57,10 @@ const search = ref(props.filters.q);
 const area = ref(props.filters.area);
 const person = ref(props.filters.person);
 
-const areaLabel = computed(() => props.areas.find((option) => option.value === area.value)?.label);
+const withSignIns = 'All with sign-ins';
+const areaLabel = computed(() =>
+    area.value === 'all' ? withSignIns : props.areas.find((option) => option.value === area.value)?.label,
+);
 const personName = computed(() => props.staff.find((member) => String(member.id) === person.value)?.name);
 const filtered = computed(() => props.filters.q !== '' || props.filters.area !== '' || props.filters.person !== '');
 
@@ -100,7 +103,8 @@ function clearFilters(): void {
                     </template>
                     <Menu>
                         <MenuRadioGroup v-model="area" heading="Area">
-                            <MenuRadio value="">All</MenuRadio>
+                            <MenuRadio value="">All except sign-ins</MenuRadio>
+                            <MenuRadio value="all">{{ withSignIns }}</MenuRadio>
                             <MenuRadio v-for="option in areas" :key="option.value" :value="option.value">{{
                                 option.label
                             }}</MenuRadio>
@@ -202,7 +206,12 @@ function clearFilters(): void {
                 "
             />
 
-            <Text size="sm">Entries are kept for {{ days }} days.</Text>
+            <Text size="sm"
+                >Entries are kept for {{ days }} days.<template v-if="area === ''">
+                    Sign-ins and sign-outs are hidden, except failed ones.
+                    <Link @click="area = 'all'">Show them</Link></template
+                ></Text
+            >
         </div>
     </AdminLayout>
 </template>

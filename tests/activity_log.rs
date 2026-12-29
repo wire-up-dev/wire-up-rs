@@ -195,6 +195,8 @@ async fn the_activity_tab_filters_by_area_person_and_search(app: Application) {
     let member = user_with("member", "Mo").await;
 
     entry(ActivityEvent::SignedIn).by(Some(editor.id)).record().await;
+    entry(ActivityEvent::SignedOut).by(Some(editor.id)).record().await;
+    entry(ActivityEvent::SignInFailed).record().await;
     entry(ActivityEvent::SettingsUpdated)
         .by(Some(admin.id))
         .properties(json!({ "keys": ["brand_name", "theme_accent"] }))
@@ -236,16 +238,21 @@ async fn the_activity_tab_filters_by_area_person_and_search(app: Application) {
         )
         .equals("activities.data.0.subject_url", serde_json::Value::Null)
         .equals("activities.data.3.details", "Brand Name, Theme Accent")
-        .equals("activities.data.4.area", "sign_ins");
+        .equals("activities.data.4.label", "Failed sign-in");
     page.satisfies::<Vec<serde_json::Value>>("staff", |staff| {
         staff.iter().any(|person| person["name"] == "Ada") && staff.iter().all(|person| person["name"] != "Mo")
     });
 
+    app.get("/admin/settings/activity?area=all")
+        .acting_as(&admin)
+        .await
+        .assert_inertia()
+        .has_count("activities.data", 7);
     app.get("/admin/settings/activity?area=sign_ins")
         .acting_as(&admin)
         .await
         .assert_inertia()
-        .has_count("activities.data", 2);
+        .has_count("activities.data", 4);
     app.get(format!("/admin/settings/activity?person={}", admin.id))
         .acting_as(&admin)
         .await
@@ -255,7 +262,12 @@ async fn the_activity_tab_filters_by_area_person_and_search(app: Application) {
         .acting_as(&admin)
         .await
         .assert_inertia()
-        .has_count("activities.data", 1);
+        .has_count("activities.data", 0);
+    app.get("/admin/settings/activity?q=Edna&area=all")
+        .acting_as(&admin)
+        .await
+        .assert_inertia()
+        .has_count("activities.data", 2);
     app.get("/admin/settings/activity?q=Phone")
         .acting_as(&admin)
         .await

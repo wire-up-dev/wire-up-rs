@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { createContentType, createPage, labelledField, uniqueTitle } from './support';
+import { addFrench, createContentType, createPage, labelledField, removeFrench, uniqueTitle } from './support';
 
 const tappableHeight = (target: Locator): Promise<number> =>
     target.evaluate((element) => {
@@ -123,6 +123,38 @@ test.describe('on a very small phone', () => {
         ]) {
             await expect(target).toBeVisible();
             expect(await tappableHeight(target), String(target)).toBeGreaterThanOrEqual(39);
+        }
+    });
+});
+
+test.describe('dialogs and small buttons on a phone', () => {
+    test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+    test('dialogs keep a margin on both sides', async ({ page }) => {
+        const margins = async () => {
+            const box = (await page.getByRole('dialog').boundingBox())!;
+
+            return [Math.round(box.x), Math.round(390 - box.x - box.width)];
+        };
+
+        await page.goto('/admin/settings/webhooks');
+        await page.getByRole('button', { name: 'Add webhook' }).first().click();
+        await expect.poll(margins).toEqual([16, 16]);
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('dialog')).toBeHidden();
+        await page.keyboard.press('?');
+        await expect(page.getByRole('heading', { name: 'Keyboard shortcuts' })).toBeVisible();
+        await expect.poll(margins).toEqual([16, 16]);
+    });
+
+    test('the language button is easy to tap', async ({ page }) => {
+        await addFrench(page);
+        try {
+            await page.goto('/admin/settings/identity');
+            const button = page.getByRole('button', { name: 'EN', exact: true }).first();
+            expect(await tappableHeight(button)).toBeGreaterThanOrEqual(36);
+        } finally {
+            await removeFrench(page);
         }
     });
 });

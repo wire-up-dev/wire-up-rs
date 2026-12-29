@@ -72,6 +72,7 @@ const insets: Record<string, string> = {
         :class="
             cn(
                 'inline-flex items-center gap-1 font-medium whitespace-nowrap',
+                as === 'button' && 'relative touch-target',
                 variant === 'pill' ? 'rounded-full' : 'rounded-md',
                 size === 'sm' ? 'h-6 px-2 text-xs' : 'h-8 px-2.5 text-sm',
                 colors[color],
