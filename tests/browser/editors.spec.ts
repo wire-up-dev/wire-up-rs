@@ -3,6 +3,7 @@ import {
     addBlock,
     blockCards,
     createContentType,
+    pageProps,
     createPage,
     labelledField,
     saveSettings,
@@ -91,6 +92,47 @@ test('a record date is picked from the calendar and cleared from the keyboard', 
     await page.reload();
     await expect(opens).toHaveAccessibleName('Opens, Select a date');
     await expect(closes).toHaveAccessibleName('Closes, May 9, 2027');
+});
+
+test('a record date and time is picked, kept and cleared', async ({ page }) => {
+    const key = await createContentType(page, 'Workshops', [
+        { key: 'starts_at', type: 'datetime', label: 'Starts', placement: 'main' },
+    ]);
+    await page.goto(`/admin/records/${key}`);
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Title').fill('Wood carving');
+    await dialog.getByRole('button', { name: 'Create' }).click();
+    await expect(page).toHaveURL(/\/edit$/);
+
+    const record = new URL(page.url()).pathname.replace(/\/edit$/, '');
+    const submit = page.locator('[data-editor-actions] [type="submit"]');
+    const day = page.getByRole('button', { name: /^Starts date, / });
+    const time = page.getByRole('button', { name: /^Starts time, / });
+    const saved = async () => {
+        const props = (await pageProps(page)) as { form: { values: { starts_at: string | null } } };
+
+        return props.form.values.starts_at;
+    };
+    await expect(time).toBeDisabled();
+
+    await day.click();
+    await page.getByLabel('Month', { exact: true }).selectOption('5');
+    await page.getByLabel('Year', { exact: true }).selectOption('2027');
+    await page.getByRole('button', { name: / May 3, 2027$/ }).click();
+    await expect(time).toHaveAccessibleName('Starts time, 9:00 AM');
+    await time.click();
+    await page.getByRole('option', { name: '2:15 PM', exact: true }).click();
+    await saveSettings(page, record, submit);
+    await page.reload();
+    await expect(day).toHaveAccessibleName('Starts date, May 3, 2027');
+    await expect(time).toHaveAccessibleName('Starts time, 2:15 PM');
+    expect(await saved()).toBe('2027-05-03T14:15');
+
+    await day.press('Delete');
+    await expect(time).toBeDisabled();
+    await saveSettings(page, record, submit);
+    expect(await saved()).toBeNull();
 });
 
 test('the keyboard adds a booking, starting at the first opening hour', async ({ page }) => {

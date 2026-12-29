@@ -14,6 +14,7 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - Mark a message as replied from its page, its row menu or for several at once. The inbox marks replied messages with an arrow, and its filter can show only the ones without a reply. A button beside Reply copies the email address, for when no email app opens.
 - The editor and the activity log use a content type's own name, such as "Edited product", instead of "record". A type whose name isn't a plural, such as Journal, says "journal entry". Entries already in the log for deleted items still say "record".
 - Screen readers name the main menu, the section tabs and each Connect button, such as "Connect Stripe".
+- Date and time fields use the admin's own calendar and time list, in your date format. Picking a day starts at 9:00, and times are offered every 15 minutes.
 - The editors say when autosave is off because older unsaved changes are waiting for you to show or discard them.
 
 ## v0.3.0 — 2026-12-28

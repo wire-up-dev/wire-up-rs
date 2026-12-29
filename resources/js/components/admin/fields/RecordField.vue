@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import DateTimePicker from '@/components/admin/DateTimePicker.vue';
 import RecordSelector from '@/components/admin/RecordSelector.vue';
 import TranslatedField from '@/components/admin/TranslatedField.vue';
 import {
@@ -181,12 +182,12 @@ const selected = computed({
             selectable-header
         />
 
-        <Input
+        <DateTimePicker
             v-else-if="field.type === 'datetime'"
             :key="path"
-            v-model="text"
-            type="datetime-local"
-            :required="field.required"
+            v-model="selected"
+            :label="field.label"
+            :clearable="!field.required"
         />
 
         <Select
