@@ -4,6 +4,8 @@ use std::sync::OnceLock;
 
 use serde::Serialize;
 
+use crate::services::bookings::{MONTHS, SHORT_WEEKDAYS, WEEKDAYS};
+
 pub const AREAS: [(&str, &[&str]); 5] = [
     ("Account", &["site/account"]),
     ("Cart", &["site/cart"]),
@@ -22,10 +24,21 @@ pub fn catalog() -> &'static [CatalogGroup] {
     static CATALOG: OnceLock<Vec<CatalogGroup>> = OnceLock::new();
 
     CATALOG.get_or_init(|| {
-        with_form_messages(
+        let mut catalog = with_form_messages(
             scan(&laravel::config().app.resource_path("views")),
             &FORM_MESSAGE_SOURCES,
-        )
+        );
+        catalog.push(CatalogGroup {
+            group: "Dates".to_owned(),
+            strings: MONTHS
+                .iter()
+                .chain(&WEEKDAYS)
+                .chain(&SHORT_WEEKDAYS)
+                .map(|name| (*name).to_owned())
+                .collect(),
+        });
+
+        catalog
     })
 }
 

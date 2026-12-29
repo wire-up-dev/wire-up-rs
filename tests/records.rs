@@ -131,11 +131,11 @@ fn events_fields() -> Value {
 }
 
 #[laravel::test]
-fn dates_and_values_format_like_the_php_views() {
+async fn dates_and_values_format_like_the_php_views(_: Application) {
     let date = parse_date(&json!("2026-07-04T16:05")).unwrap();
-    assert_eq!(date.long_date(), "July 4, 2026");
-    assert_eq!(date.time(), "4:05 PM");
-    assert_eq!(parse_date(&json!("2026-01-09")).unwrap().time(), "12:00 AM");
+    assert_eq!(date.long_date("en").await, "July 4, 2026");
+    assert_eq!(date.time("en"), "4:05 PM");
+    assert_eq!(parse_date(&json!("2026-01-09")).unwrap().time("en"), "12:00 AM");
     assert_eq!(parse_date(&json!("2026-02-30")), None);
     assert_eq!(parse_date(&json!("2026-04-31")), None);
     assert_eq!(parse_date(&json!("2026-07-04T24:00")), None);
@@ -190,7 +190,12 @@ async fn column_text_formats_each_field_type(_: Application) {
         record_field_text::column(&fair, &events, &field, true).await.unwrap()
     };
 
-    assert_eq!(column("starts_at").await, "2026-07-04 10:00");
+    assert_eq!(column("starts_at").await, "July 4, 2026 · 10:00 AM");
+    let starts = events.field_by_key("starts_at").unwrap();
+    assert_eq!(
+        record_field_text::column(&fair, &events, &starts, false).await.unwrap(),
+        "Jul 4, 2026, 10:00 AM"
+    );
     assert_eq!(column("free").await, "No");
     assert_eq!(column("tags").await, "Outdoor, Family");
     assert_eq!(column("overview").await, "Bring friends");
@@ -1122,7 +1127,15 @@ async fn field_text_formats_columns_and_exports_for_every_kind(_: Application) {
     assert_eq!(column(&massage, "labels").await, "Calm, 2");
     assert_eq!(column(&massage, "duration_minutes").await, "60 min");
     assert_eq!(column(&lonely, "duration_minutes").await, "30 min");
-    assert_eq!(column(&lonely, "day").await, "2026-07-04");
+    assert_eq!(column(&lonely, "day").await, "July 4, 2026");
+    let listed = async |locale: &'static str| {
+        let day = field("day");
+        app::localization::with_locale(locale, record_field_text::column(&lonely, &services, &day, false))
+            .await
+            .unwrap()
+    };
+    assert_eq!(listed("en").await, "Jul 4, 2026");
+    assert_eq!(listed("fr").await, "4 Jul 2026");
     assert_eq!(column(&massage, "fee").await, "$12.50");
 
     assert_eq!(export(&massage, "hosts").await, "Ana");
@@ -1943,4 +1956,51 @@ async fn site_search_reads_the_language_the_visitor_is_in(app: Application) {
             .contains("wire-card--search")
     );
     assert!(!html(&app, "/fr/find?search=cheese").await.contains("wire-card--search"));
+}
+
+#[laravel::test]
+async fn record_dates_follow_the_language_of_the_page(app: Application) {
+    laravel::model::update!(app::models::Locale::query().filter(app::models::Locale::code.eq("fr")) { active: true })
+        .await
+        .unwrap();
+    app::services::settings::set([(
+        "ui_translations".to_owned(),
+        json!({ "fr": { "July": "juillet", "Saturday": "samedi" } }),
+    )])
+    .await
+    .unwrap();
+    let fields = json!([
+        { "key": "starts_at", "type": "datetime", "label": { "en": "Starts" } },
+        { "key": "day", "type": "date", "label": { "en": "Day" }, "placement": "main" },
+    ]);
+    let events = record_type("event", "events", "Events", fields).await;
+    let mut fair = record(
+        &events,
+        "Fair",
+        json!({ "starts_at": "2026-07-04T16:05", "day": "2026-07-01" }),
+    )
+    .await;
+    laravel::model::update!(fair {
+        metadata: Some(json!({ "published_locales": ["en", "fr"] }))
+    })
+    .await
+    .unwrap();
+
+    app.get("/events/fair")
+        .await
+        .assert_see("July 4, 2026 · 4:05 PM")
+        .assert_see("July 1, 2026");
+    app.get("/fr/events/fair")
+        .await
+        .assert_see("4 juillet 2026 · 16:05")
+        .assert_see("1 juillet 2026");
+
+    let date = parse_date(&json!("2026-07-04T16:05")).unwrap();
+    assert_eq!(date.long_date("en-GB").await, "4 July 2026");
+    let dates = app::services::ui_strings::catalog()
+        .iter()
+        .find(|group| group.group == "Dates")
+        .unwrap();
+    assert_eq!(dates.strings.len(), 26);
+    assert!(dates.strings.contains(&"July".to_owned()) && dates.strings.contains(&"Saturday".to_owned()));
 }

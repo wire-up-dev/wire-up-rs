@@ -17,7 +17,7 @@ pub const LOCATION_FIELD: &str = "booking_location";
 pub const HOLD_MINUTES: i64 = 35;
 
 const DEFAULT_RANGE: (&str, &str) = ("09:00", "17:00");
-const SHORT_WEEKDAYS: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+pub const SHORT_WEEKDAYS: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 pub const WEEKDAYS: [&str; 7] = [
     "Monday",
     "Tuesday",
@@ -27,7 +27,7 @@ pub const WEEKDAYS: [&str; 7] = [
     "Saturday",
     "Sunday",
 ];
-const MONTHS: [&str; 12] = [
+pub const MONTHS: [&str; 12] = [
     "January",
     "February",
     "March",
@@ -569,22 +569,49 @@ pub fn day_first(locale: &str) -> bool {
     )
 }
 
+pub fn time_of_day(hour: u32, minute: u32, locale: &str) -> String {
+    if !twelve_hour(locale) {
+        return format!("{hour:02}:{minute:02}");
+    }
+
+    let shown = match hour % 12 {
+        0 => 12,
+        hour => hour,
+    };
+
+    format!("{shown}:{minute:02} {}", if hour < 12 { "AM" } else { "PM" })
+}
+
+pub async fn long_date(year: i32, month: u32, day: u32, locale: &str) -> String {
+    let month = localization::t(MONTHS[(month - 1) as usize]).await;
+
+    if day_first(locale) {
+        format!("{day} {month} {year}")
+    } else {
+        format!("{month} {day}, {year}")
+    }
+}
+
+pub async fn format_date(instant: Timestamp, timezone: &str, locale: &str) -> String {
+    let date = local_date(instant, timezone);
+
+    long_date(
+        date.year().into(),
+        date.month().unsigned_abs().into(),
+        date.day().unsigned_abs().into(),
+        locale,
+    )
+    .await
+}
+
 pub fn format_clock(instant: Timestamp, timezone: &str, locale: &str) -> String {
     let local = instant.to_zoned_datetime(zone(timezone));
 
-    if twelve_hour(locale) {
-        let hour = match local.hour() % 12 {
-            0 => 12,
-            hour => hour,
-        };
-        format!(
-            "{hour}:{:02} {}",
-            local.minute(),
-            if local.hour() < 12 { "AM" } else { "PM" }
-        )
-    } else {
-        format!("{:02}:{:02}", local.hour(), local.minute())
-    }
+    time_of_day(
+        local.hour().unsigned_abs().into(),
+        local.minute().unsigned_abs().into(),
+        locale,
+    )
 }
 
 pub async fn format_time(instant: Timestamp, timezone: &str, locale: &str) -> String {

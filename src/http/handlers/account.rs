@@ -13,7 +13,8 @@ use crate::localization;
 use crate::models::behaviours::normalize_layout;
 use crate::models::{Booking, BookingStatus, User};
 use crate::services::activity_log::{ActivityEvent, entry};
-use crate::services::bookings::{self, site_url};
+use crate::services::bookings::{self, BookingSettings, site_url};
+use crate::services::site_settings::SiteSettings;
 use crate::services::site_view;
 use crate::services::{impersonation, passkeys, stripe, subscriptions, two_factor};
 
@@ -100,14 +101,20 @@ pub async fn show(
     let site = site_view::build(normalize_layout(&Value::Null), &BTreeMap::new(), &current).await?;
     let awaiting = user.two_factor_secret.is_some() && !user.has_enabled_two_factor();
     let show_codes = session.get::<bool>(SHOW_CODES).unwrap_or_default() && user.two_factor_secret.is_some();
+    let timezone = BookingSettings(&SiteSettings::current().await?).timezone();
+    let locale = localization::current_locale();
     let mut keys = Vec::new();
 
     for passkey in passkeys::of(&user).await? {
+        let used = match passkey.last_used_at {
+            Some(at) => Some(bookings::format_date(at, &timezone, &locale).await),
+            None => None,
+        };
         keys.push(json!({
             "id": passkey.id,
             "name": passkey.name,
-            "added": passkey.created_at.strftime("%B %-d, %Y").to_string(),
-            "used": passkey.last_used_at.map(|at| at.strftime("%B %-d, %Y").to_string()),
+            "added": bookings::format_date(passkey.created_at, &timezone, &locale).await,
+            "used": used,
         }));
     }
 

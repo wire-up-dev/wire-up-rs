@@ -67,6 +67,16 @@ pub fn shown_day(at: Timestamp) -> String {
     local(at, date_format())
 }
 
+pub fn written_day(year: i32, month: u32, day: u32) -> String {
+    let month = &bookings::MONTHS[(month - 1) as usize][..3];
+
+    if bookings::day_first(&localization::current_locale()) {
+        format!("{day} {month} {year}")
+    } else {
+        format!("{month} {day}, {year}")
+    }
+}
+
 pub fn shown_time(at: Timestamp) -> String {
     let zone = zone_name().unwrap_or_else(|| "UTC".to_owned());
 

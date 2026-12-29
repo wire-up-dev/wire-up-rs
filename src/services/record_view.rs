@@ -9,10 +9,12 @@ use crate::models::{
     field_key, field_type, is_numeric, is_translatable,
 };
 use crate::services::block_html_sanitizer;
+use crate::services::bookings;
 use crate::services::media_urls::{image_url, media_image_size, media_image_srcset, media_image_url};
 use crate::services::record_field_text::{self, EMPTY, text_of};
 use crate::services::shop;
 use crate::services::site_settings::SiteSettings;
+use crate::services::viewer_clock;
 
 const PLACEHOLDER: &str = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR4nGNgYAAAAAMAASsJTYQAAAAASUVORK5CYII=";
 
@@ -424,9 +426,13 @@ async fn value_view(
             };
         }
         FieldType::Date => {
-            text = parse_date(&value).map(|date| date.long_date()).unwrap_or_default();
+            text = match parse_date(&value) {
+                Some(date) => date.long_date(&localization::current_locale()).await,
+                None => String::new(),
+            };
         }
         FieldType::Datetime => {
+            let locale = localization::current_locale();
             let start = parse_date(&value);
             let end_field = if key == "starts_at" {
                 record_type.field_by_key("ends_at")
@@ -441,16 +447,21 @@ async fn value_view(
             text = match (start, end) {
                 (None, _) => String::new(),
                 (Some(start), Some(end)) if start.same_day(&end) => {
-                    format!("{} · {} – {}", start.long_date(), start.time(), end.time())
+                    format!(
+                        "{} · {} – {}",
+                        start.long_date(&locale).await,
+                        start.time(&locale),
+                        end.time(&locale)
+                    )
                 }
                 (Some(start), Some(end)) => format!(
                     "{} · {} – {} · {}",
-                    start.long_date(),
-                    start.time(),
-                    end.long_date(),
-                    end.time()
+                    start.long_date(&locale).await,
+                    start.time(&locale),
+                    end.long_date(&locale).await,
+                    end.time(&locale)
                 ),
-                (Some(start), None) => format!("{} · {}", start.long_date(), start.time()),
+                (Some(start), None) => format!("{} · {}", start.long_date(&locale).await, start.time(&locale)),
             };
         }
         FieldType::Url if has_http_scheme(&text) => {
@@ -502,21 +513,6 @@ pub struct DateTimeParts {
     minute: u32,
 }
 
-const MONTHS: [&str; 12] = [
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
-];
-
 impl DateTimeParts {
     pub fn atom(&self) -> String {
         format!(
@@ -525,17 +521,16 @@ impl DateTimeParts {
         )
     }
 
-    pub fn long_date(&self) -> String {
-        format!("{} {}, {}", MONTHS[(self.month - 1) as usize], self.day, self.year)
+    pub async fn long_date(&self, locale: &str) -> String {
+        bookings::long_date(self.year, self.month, self.day, locale).await
     }
 
-    pub fn time(&self) -> String {
-        let hour = match self.hour % 12 {
-            0 => 12,
-            hour => hour,
-        };
+    pub fn short_date(&self) -> String {
+        viewer_clock::written_day(self.year, self.month, self.day)
+    }
 
-        format!("{hour}:{:02} {}", self.minute, if self.hour < 12 { "AM" } else { "PM" })
+    pub fn time(&self, locale: &str) -> String {
+        bookings::time_of_day(self.hour, self.minute, locale)
     }
 
     fn same_day(&self, other: &Self) -> bool {

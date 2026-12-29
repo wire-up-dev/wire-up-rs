@@ -9,6 +9,7 @@ use crate::models::{
     DURATION_FIELD, Field, FieldType, HasMedia, HasTranslations, Record, RecordType, field_key, field_type, is_numeric,
     is_translatable,
 };
+use crate::services::record_view::parse_date;
 use crate::services::site_settings::SiteSettings;
 
 pub const EMPTY: &str = "—";
@@ -129,8 +130,20 @@ pub async fn column(
             let amount = if is_numeric(&value) { value } else { Value::Null };
             SiteSettings::current().await?.format_money(&amount).await?
         }
-        Some(FieldType::Date) => text.chars().take(10).collect(),
-        Some(FieldType::Datetime) => text.replace('T', " ").chars().take(16).collect(),
+        Some(FieldType::Date | FieldType::Datetime) => {
+            let Some(date) = parse_date(&value) else {
+                return Ok(text.limit(60));
+            };
+            let locale = localization::current_locale();
+            let with_time = kind == Some(FieldType::Datetime);
+
+            match (published_only, with_time) {
+                (true, true) => format!("{} · {}", date.long_date(&locale).await, date.time(&locale)),
+                (true, false) => date.long_date(&locale).await,
+                (false, true) => format!("{}, {}", date.short_date(), date.time(&locale)),
+                (false, false) => date.short_date(),
+            }
+        }
         Some(FieldType::RichText) => strip_tags(&text).squish().limit(60),
         _ => text.limit(60),
     })

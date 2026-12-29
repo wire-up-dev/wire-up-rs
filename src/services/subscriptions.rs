@@ -4,9 +4,9 @@ use laravel::time::Timestamp;
 use laravel::validation::InvalidInput;
 use serde_json::{Value, json};
 
-use crate::localization::{t, t_with};
+use crate::localization::{current_locale, t, t_with};
 use crate::models::{Record, RecordType, Subscription, SubscriptionItem, User};
-use crate::services::bookings::site_url;
+use crate::services::bookings::{self, BookingSettings, site_url};
 use crate::services::shop::{self, MONTHLY};
 use crate::services::site_settings::SiteSettings;
 use crate::services::stripe;
@@ -401,6 +401,7 @@ pub async fn cancel_running(user: &User) -> laravel::Result<()> {
 }
 
 pub async fn account_rows(user: &User) -> laravel::Result<Vec<Value>> {
+    let timezone = BookingSettings(&SiteSettings::current().await?).timezone();
     let mut rows = Vec::new();
     for subscription in of(user).await? {
         let name = match subscription.record_id() {
@@ -410,11 +411,9 @@ pub async fn account_rows(user: &User) -> laravel::Result<Vec<Value>> {
             },
             None => t("Subscription").await,
         };
-        let status = if subscription.on_grace_period() {
-            let date = subscription
-                .ends_at
-                .map(|ends_at| ends_at.strftime("%B %-d, %Y").to_string())
-                .unwrap_or_default();
+        let ends_at = subscription.ends_at.filter(|_| subscription.on_grace_period());
+        let status = if let Some(ends_at) = ends_at {
+            let date = bookings::format_date(ends_at, &timezone, &current_locale()).await;
             t_with("Ends :date", &[("date", &date)]).await
         } else if subscription.ended() {
             t("Ended").await
