@@ -297,9 +297,9 @@ async fn invalid_submissions_come_back_to_their_own_form(app: Application) {
     )
     .await;
     assert!(html.contains("Enter your name."));
-    assert!(html.contains("The Email field must be a valid email address."));
-    assert!(html.contains("The Message field must not be greater than 5000 characters."));
-    assert!(html.contains("The selected Topic is invalid."));
+    assert!(html.contains("Enter a valid email address, such as name@example.com."));
+    assert!(html.contains("Use 5000 characters or fewer."));
+    assert!(html.contains("Choose an option from the list."));
     assert!(html.contains(r#"value="not-an-email""#));
     assert!(!html.contains("custom.topic"));
     assert_eq!(Submission::query().count().await.unwrap(), 0);
@@ -960,7 +960,7 @@ async fn phone_subject_numbers_and_required_checkboxes_are_checked(app: Applicat
     .await;
 
     assert!(html.contains("Enter your phone number."), "phone");
-    assert!(html.contains("The Guests field must be a number."), "guests");
+    assert!(html.contains("Enter a number."), "guests");
     assert!(html.contains("Tick this box to continue."), "terms");
     assert!(!html.contains("The Notes field"), "notes");
     assert!(!html.contains("The Subject field"), "subject");
@@ -1006,11 +1006,11 @@ async fn only_form_blocks_take_submissions_and_newsletter_details_are_checked(ap
         submission(&started, json!({ "name": "N".repeat(101), "email": "nope" })),
     )
     .await;
+    assert!(html.contains("Use 100 characters or fewer."), "name");
     assert!(
-        html.contains("The First name field must not be greater than 100 characters."),
-        "name"
+        html.contains("Enter a valid email address, such as name@example.com."),
+        "email"
     );
-    assert!(html.contains("The Email field must be a valid email address."), "email");
 
     let html = send(
         &app,
@@ -1018,10 +1018,7 @@ async fn only_form_blocks_take_submissions_and_newsletter_details_are_checked(ap
         submission(&started, json!({ "email": format!("{}@example.com", "a".repeat(250)) })),
     )
     .await;
-    assert!(
-        html.contains("The Email field must not be greater than 255 characters."),
-        "long email"
-    );
+    assert!(html.contains("Use 255 characters or fewer."), "long email");
 
     let (_, text) = page_with("rich-text", json!({})).await;
     app.post(format!("/forms/{}", text.id))
@@ -1496,4 +1493,41 @@ async fn empty_fields_name_what_is_missing_and_keep_an_older_translation(app: Ap
         assert!(html.contains(message), "{message}");
     }
     assert!(!html.contains("Enter a message."));
+}
+
+#[laravel::test]
+async fn wrong_values_say_what_to_enter_and_keep_an_older_translation(app: Application) {
+    let _mail = mail::fake();
+    let mut content = contact_content(json!({}));
+    content["fieldOrder"] = json!(["name", "email", "message", "guests"]);
+    content["customFields"].as_array_mut().unwrap().push(
+        json!({ "id": "guests", "label": { "en": "Guests" }, "type": "number", "required": false, "column": "left" }),
+    );
+    let (_, block) = page_with("contact-form", content).await;
+    let started = site_forms::started_token();
+    app.travel(5.seconds());
+    let wrong = submission(
+        &started,
+        json!({ "name": "Ana", "email": "ana", "message": "x".repeat(5001), "custom[guests]": "many" }),
+    );
+
+    let html = send(&app, &block, wrong.clone()).await;
+    for message in [
+        "Enter a valid email address, such as name@example.com.",
+        "Use 5000 characters or fewer.",
+        "Enter a number.",
+    ] {
+        assert!(html.contains(message), "{message}");
+    }
+
+    save(json!({ "ui_translations": { "en": {
+        "The :attribute field must be a valid email address.": "Check :attribute.",
+        "The :attribute field must not be greater than :max characters.": "Keep :attribute under :max.",
+        "Enter a number.": "Digits only.",
+    } } }))
+    .await;
+    let html = send(&app, &block, wrong).await;
+    for message in ["Check Email.", "Keep Message under 5000.", "Digits only."] {
+        assert!(html.contains(message), "{message}");
+    }
 }

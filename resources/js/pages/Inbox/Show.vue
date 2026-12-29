@@ -159,7 +159,7 @@ function destroy(): void {
                 </Text>
             </div>
 
-            <div class="mb-10 md:col-span-2 md:mb-0">
+            <div class="mb-10 md:col-span-2 md:mb-0" data-side-card>
                 <Card class="flex flex-col gap-6 md:sticky md:top-24">
                     <div v-if="submission.email" class="flex gap-2">
                         <Button :href="reply" external variant="primary" icon="arrow-uturn-left" class="min-w-0 flex-1"

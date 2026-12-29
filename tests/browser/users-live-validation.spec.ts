@@ -25,7 +25,7 @@ test('the new user form shows an email error before it is submitted', async ({ p
     await email.blur();
     await validation;
 
-    await expect(dialog.getByText('The email has already been taken.')).toBeVisible();
+    await expect(dialog.getByText('This email address is already in use.')).toBeVisible();
     await expect(email).toHaveAttribute('aria-invalid', 'true');
     await expect(dialog).toBeVisible();
     expect(submitted).toEqual([]);

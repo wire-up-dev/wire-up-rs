@@ -220,7 +220,7 @@ async fn category_names_are_limited_and_matched_once_per_category(app: Applicati
         .from(&format!("/admin/categories/{}/edit", news.id))
         .json(json!({ "name": { "en": "n".repeat(256) } }))
         .await
-        .assert_invalid_messages(&[("name.en", "The name field must not be greater than 255 characters.")]);
+        .assert_invalid_messages(&[("name.en", "Use 255 characters or fewer.")]);
 
     assert_eq!(
         categories::matching("News", 5).await.unwrap(),

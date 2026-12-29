@@ -28,6 +28,7 @@ pub mod deleted_records;
 pub mod editor_media;
 pub mod error_reports;
 pub mod feeds;
+pub mod field_errors;
 pub mod font_metrics;
 pub mod google_analytics;
 pub mod html_entities;

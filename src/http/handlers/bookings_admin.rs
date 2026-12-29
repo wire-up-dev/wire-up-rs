@@ -12,6 +12,7 @@ use crate::localization::{self, t, t_with};
 use crate::models::{Booking, BookingActor, BookingStatus, Order, Record, RecordType, User};
 use crate::services::booking_actions::{self, BookingDetails};
 use crate::services::bookings::{self, BookingSettings};
+use crate::services::field_errors;
 use crate::services::search_words::every_word;
 use crate::services::site_forms;
 use crate::services::site_settings::SiteSettings;
@@ -188,14 +189,7 @@ async fn start_from(errors: &mut InvalidInput, day: &str, time: &str, zone: &str
 
 async fn too_long(errors: &mut InvalidInput, field: &str, label: &str, value: &str, max: usize) {
     if value.trim().chars().count() > max {
-        errors.add(
-            field,
-            t_with(
-                "The :attribute must not be longer than :max characters.",
-                &[("attribute", &t(label).await), ("max", &max.to_string())],
-            )
-            .await,
-        );
+        errors.add(field, field_errors::too_long(&t(label).await, max).await);
     }
 }
 
@@ -362,7 +356,7 @@ pub async fn store(auth: Auth<User>, form: ValidRequest<AddBooking>) -> laravel:
     .await;
     let email = form.email.as_deref().unwrap_or_default().trim();
     if !email.is_empty() && !site_forms::is_email(email) {
-        errors.add("email", t("Enter a valid email address.").await);
+        errors.add("email", field_errors::email(&t("email").await).await);
     }
     too_long(&mut errors, "email", "email", email, 255).await;
     too_long(

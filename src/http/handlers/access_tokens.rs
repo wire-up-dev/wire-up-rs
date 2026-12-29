@@ -16,7 +16,7 @@ use crate::services::text_slug;
 #[laravel::input]
 #[validate(anyone)]
 pub struct NewAccessToken {
-    #[validate(required.message("Enter a name."), max_length(255))]
+    #[validate(required.message("Enter a name."), max_length(255).message("Use :max characters or fewer."))]
     name: String,
     #[validate(required)]
     access: String,
@@ -55,10 +55,10 @@ pub async fn store(
 
     let name = form.name.trim();
     let Some(access) = TokenAccess::parse(&form.access) else {
-        invalid!(access => localization::t("The selected access is invalid.").await);
+        invalid!(access => localization::t("Choose an option from the list.").await);
     };
     if !EXPIRY_DAYS.contains(&form.days) {
-        invalid!(days => localization::t("The selected expiry is invalid.").await);
+        invalid!(days => localization::t("Choose an option from the list.").await);
     }
     if !hash::check(&form.password, user.password.as_str()).await {
         invalid!(password => localization::t(PASSWORD_INCORRECT).await);

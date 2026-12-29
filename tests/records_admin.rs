@@ -554,15 +554,15 @@ async fn saving_reports_invalid_field_values_by_name(app: Application) {
         .await
         .assert_invalid_messages(&[
             ("data.subtitle.en", "Enter a value for Subtitle."),
-            ("data.price", "The Price field must be a number."),
-            ("data.website", "The Website field must be a valid URL."),
-            ("data.contact", "The Contact field must be a valid email address."),
-            ("data.accent", "The Accent field format is invalid."),
-            ("data.size", "The selected Size is invalid."),
-            ("data.colors", "The selected Colors is invalid."),
-            ("data.related", "The selected Related is invalid."),
-            ("data.launch", "The Launch field must be a valid date."),
-            ("stock", "The stock field must be at least 0."),
+            ("data.price", "Enter a number."),
+            ("data.website", "Enter a full web address, such as https://example.com."),
+            ("data.contact", "Enter a valid email address, such as name@example.com."),
+            ("data.accent", "Enter a color code, such as #1d4ed8."),
+            ("data.size", "Choose an option from the list."),
+            ("data.colors", "Choose an option from the list."),
+            ("data.related", "Choose an option from the list."),
+            ("data.launch", "Enter a valid date."),
+            ("stock", "Enter 0 or more."),
         ]);
 }
 
@@ -793,27 +793,21 @@ async fn saving_a_record_reports_list_relationship_and_value_errors(app: Applica
         .await
         .assert_invalid_messages(&[
             ("data.lead", "Choose an option for Chef."),
-            ("data.links", "The links field must not have more than 1 items."),
+            ("data.links", "Choose no more than 1."),
             ("data.badges", "Add at least one tag to badges."),
-            (
-                "data.keywords",
-                "The keywords field must not be greater than 100 characters.",
-            ),
-            ("data.price.en", "The price field must be a number."),
-            ("data.note", "The note field must be a string."),
-            ("data.active", "The active field must be true or false."),
-            ("data.on", "The on field must be true or false."),
-            ("data.flags", "The flags field must be true or false."),
+            ("data.keywords", "Use 100 characters or fewer."),
+            ("data.price.en", "Enter a number."),
+            ("data.note", "Enter text."),
+            ("data.active", "Choose yes or no."),
+            ("data.on", "Choose yes or no."),
+            ("data.flags", "Choose yes or no."),
             ("data.code", "Enter a value for code."),
-            ("data.count", "The count field must be a number."),
-            ("stock", "The stock field must be an integer."),
+            ("data.count", "Enter a number."),
+            ("stock", "Enter a whole number."),
             ("media.cover.en", "Add at least one item."),
         ]);
 
-    for (stock, message) in [
-        ("2000000", "The stock field must not be greater than 1000000."),
-        ("abc", "The stock field must be an integer."),
-    ] {
+    for (stock, message) in [("2000000", "Enter 1000000 or less."), ("abc", "Enter a whole number.")] {
         let mut form = editor_form(&item, json!({ "lead": [first.id], "badges": ["new"], "code": "K-1" })).await;
         form["stock"] = json!(stock);
         app.put(format!("/admin/records/kit/{}", item.id))
@@ -931,7 +925,7 @@ async fn prices_are_read_as_typed_and_words_are_refused(app: Application) {
         .json(editor_form(&mug, json!({ "price": "abc" })).await)
         .acting_as(&editor)
         .await
-        .assert_invalid_messages(&[("data.price", "The price field must be a number.")]);
+        .assert_invalid_messages(&[("data.price", "Enter a number.")]);
     assert_eq!(
         Record::find(mug.id).await.unwrap().unwrap().data,
         Some(json!({ "price": 18.5 }))
@@ -1828,7 +1822,7 @@ async fn a_price_below_zero_is_refused(app: Application) {
             .await;
 
         if refused {
-            response.assert_invalid_messages(&[("data.price", "The Price can’t be negative.")]);
+            response.assert_invalid_messages(&[("data.price", "Enter 0 or more.")]);
         } else {
             response.assert_valid(&["data.price"]);
         }

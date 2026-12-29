@@ -12,6 +12,7 @@ use crate::jobs::SubscribeToNewsletter;
 use crate::localization::{self, OLDER_ACCEPTED};
 use crate::models::Submission;
 use crate::models::behaviours::truthy;
+use crate::services::field_errors;
 use crate::services::site_forms::{self, FormField, MAX_ATTEMPTS};
 use crate::services::site_settings::SiteSettings;
 use crate::services::submissions::{self, NewSubmission};
@@ -151,14 +152,14 @@ async fn subscribe(
     let mut errors = InvalidInput::new();
 
     if name.chars().count() > 100 {
-        errors.add("name", too_long(&first_name, 100).await);
+        errors.add("name", field_errors::too_long(&first_name, 100).await);
     }
     if email.is_empty() {
         errors.add("email", site_forms::missing("email", &email_label).await);
     } else if !site_forms::is_email(&email) {
-        errors.add("email", not_email(&email_label).await);
+        errors.add("email", field_errors::email(&email_label).await);
     } else if email.chars().count() > 255 {
-        errors.add("email", too_long(&email_label, 255).await);
+        errors.add("email", field_errors::too_long(&email_label, 255).await);
     }
     if !errors.is_empty() {
         return Ok(Some(context.invalid(errors)));
@@ -269,7 +270,14 @@ async fn field_error(field: &FormField, raw: Option<&Value>) -> Option<String> {
 
     if field.r#type == "checkbox" {
         if field.required && !raw.is_some_and(truthy) {
-            return Some(localization::t_or_older("Tick this box to continue.", OLDER_ACCEPTED, attribute).await);
+            return Some(
+                localization::t_or_older(
+                    "Tick this box to continue.",
+                    OLDER_ACCEPTED,
+                    &[("attribute", attribute)],
+                )
+                .await,
+            );
         }
         return None;
     }
@@ -296,38 +304,18 @@ async fn field_error(field: &FormField, raw: Option<&Value>) -> Option<String> {
     };
 
     match field.r#type.as_str() {
-        "email" if !site_forms::is_email(&value) => return Some(not_email(attribute).await),
+        "email" if !site_forms::is_email(&value) => return Some(field_errors::email(attribute).await),
         "number" if value.parse::<f64>().is_err() => {
-            return Some(
-                localization::t_with("The :attribute field must be a number.", &[("attribute", attribute)]).await,
-            );
+            return Some(field_errors::number(attribute).await);
         }
         "select" if !field.options.contains(&value) => {
-            return Some(
-                localization::t_with("The selected :attribute is invalid.", &[("attribute", attribute)]).await,
-            );
+            return Some(field_errors::choice(attribute).await);
         }
         _ => {}
     }
 
     match max {
-        Some(max) if value.chars().count() > max => Some(too_long(attribute, max).await),
+        Some(max) if value.chars().count() > max => Some(field_errors::too_long(attribute, max).await),
         _ => None,
     }
-}
-
-async fn not_email(attribute: &str) -> String {
-    localization::t_with(
-        "The :attribute field must be a valid email address.",
-        &[("attribute", attribute)],
-    )
-    .await
-}
-
-async fn too_long(attribute: &str, max: usize) -> String {
-    localization::t_with(
-        "The :attribute field must not be greater than :max characters.",
-        &[("attribute", attribute), ("max", &max.to_string())],
-    )
-    .await
 }

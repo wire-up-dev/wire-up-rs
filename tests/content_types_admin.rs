@@ -145,7 +145,7 @@ async fn editors_save_content_types_with_friendly_errors(app: Application) {
             ),
             ("types.1.fields.0.key", "Each field needs a unique key."),
             ("types.1.fields.0.label", "Enter a label for field 1."),
-            ("types.1.fields.1.type", "The selected Second type is invalid."),
+            ("types.1.fields.1.type", "Choose a type."),
             (
                 "types.1.fields.2.record_type",
                 "Choose which content type this field links to.",
@@ -433,38 +433,23 @@ async fn every_content_type_and_field_value_is_checked(app: Application) {
         ] }))
         .await
         .assert_invalid_messages(&[
-            (
-                "types.0.name",
-                "The name field must not be greater than 255 characters.",
-            ),
-            (
-                "types.0.translations.fr",
-                "The name field must not be greater than 255 characters.",
-            ),
+            ("types.0.name", "Use 255 characters or fewer."),
+            ("types.0.translations.fr", "Use 255 characters or fewer."),
             ("types.0.slug_prefix", "Enter a URL prefix."),
-            (
-                "types.1.slug_prefix",
-                "The URL prefix field must not be greater than 255 characters.",
-            ),
+            ("types.1.slug_prefix", "Use 255 characters or fewer."),
             ("types.2.slug_prefix", "That URL prefix is already in use."),
             ("types.2.fields.0.key", "Enter a key for “Unnamed”."),
             (
                 "types.2.fields.1.key",
                 "Field keys must start with a letter and use lowercase letters, numbers and underscores.",
             ),
-            (
-                "types.2.fields.1.label",
-                "The label field must not be greater than 255 characters.",
-            ),
-            (
-                "types.2.fields.1.help",
-                "The help field must not be greater than 500 characters.",
-            ),
+            ("types.2.fields.1.label", "Use 255 characters or fewer."),
+            ("types.2.fields.1.help", "Use 500 characters or fewer."),
             (
                 "types.2.fields.1.record_type",
                 "Choose a saved content type to link to.",
             ),
-            ("types.2.fields.1.placement", "The selected placement is invalid."),
+            ("types.2.fields.1.placement", "Choose an option from the list."),
         ]);
     assert_eq!(types().await.len(), 1);
 }

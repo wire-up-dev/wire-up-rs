@@ -17,9 +17,9 @@ import type { IconName } from './icons';
 
 const props = withDefaults(
     defineProps<{
-        position?: 'top center' | 'top right' | 'bottom right' | 'bottom center';
+        position?: 'top center' | 'top right' | 'bottom right' | 'bottom center' | 'adaptive';
     }>(),
-    { position: 'top center' },
+    { position: 'adaptive' },
 );
 
 const positions: Record<string, string> = {
@@ -27,6 +27,8 @@ const positions: Record<string, string> = {
     'top right': 'top-0 right-4 items-end',
     'bottom right': 'bottom-0 right-4 items-end',
     'bottom center': 'bottom-0 left-1/2 -translate-x-1/2 items-center',
+    adaptive:
+        'max-md:top-0 max-md:left-1/2 max-md:-translate-x-1/2 max-md:items-center md:right-0 md:bottom-0 md:items-end md:in-[body:has([data-save-bar].sticky)]:bottom-21 md:in-[body:has([data-side-card])]:right-[40vw]',
 };
 
 const icons: Record<ToastVariant, { name: IconName; class: string }> = {
@@ -74,7 +76,7 @@ function resumeUnlessUsed(item: ToastItem, event: MouseEvent | FocusEvent) {
     >
         <TransitionGroup
             enter-active-class="transition duration-200 ease-out"
-            enter-from-class="opacity-0 -translate-y-2"
+            enter-from-class="opacity-0 max-md:-translate-y-2 md:translate-y-2"
             leave-active-class="transition duration-150 ease-in"
             leave-to-class="opacity-0"
         >

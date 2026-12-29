@@ -173,7 +173,7 @@ const vGrow = {
                 />
             </div>
 
-            <div class="order-first md:order-none md:col-span-2">
+            <div class="order-first md:order-none md:col-span-2" data-side-card>
                 <Card class="flex flex-col gap-6 md:sticky md:top-24">
                     <Select v-if="locales.length > 1" v-model="locale" variant="listbox" label="Language">
                         <SelectOption

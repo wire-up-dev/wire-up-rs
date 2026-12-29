@@ -8,6 +8,7 @@ use crate::localization::{self, OLDER_REQUIRED};
 use crate::models::behaviours::pick_translation;
 use crate::models::{Category, Translation};
 use crate::services::activity_log::{ActivityEvent, entry};
+use crate::services::field_errors;
 use crate::services::search_words::every_word;
 
 pub type Names = BTreeMap<String, String>;
@@ -126,13 +127,10 @@ pub async fn check_names(names: &Names) -> laravel::Result<()> {
         if locale == &default && name.trim().is_empty() {
             errors.add(
                 field,
-                localization::t_or_older("Enter a name.", OLDER_REQUIRED, "name").await,
+                localization::t_or_older("Enter a name.", OLDER_REQUIRED, &[("attribute", "name")]).await,
             );
         } else if name.chars().count() > 255 {
-            errors.add(
-                field,
-                localization::t("The name field must not be greater than 255 characters.").await,
-            );
+            errors.add(field, field_errors::too_long("name", 255).await);
         }
     }
 

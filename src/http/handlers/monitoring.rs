@@ -18,7 +18,7 @@ use crate::services::site_settings::SiteSettings;
 #[laravel::input]
 #[validate(anyone)]
 pub struct SentryForm {
-    #[validate(max_length(500))]
+    #[validate(max_length(500).message("Use :max characters or fewer."))]
     sentry_dsn: Option<String>,
     sentry_traces_sample_rate: Option<Value>,
 }

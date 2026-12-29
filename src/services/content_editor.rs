@@ -13,6 +13,7 @@ use crate::models::behaviours::{
 };
 use crate::models::{Category, Slug};
 use crate::services::admin_shell::Access;
+use crate::services::field_errors;
 use crate::services::site_settings::SiteSettings;
 use crate::services::structured_data;
 use crate::services::{block_editor, categories, editor_media, linked_blocks, redirects};
@@ -193,15 +194,9 @@ async fn check_title(errors: &mut InvalidInput, field: String, title: &str, live
             errors.add(field, localization::t("Enter a title.").await);
         }
     } else if live && length < 3 {
-        errors.add(
-            field,
-            localization::t("The title field must be at least 3 characters.").await,
-        );
+        errors.add(field, localization::t("Use at least 3 characters.").await);
     } else if length > 255 {
-        errors.add(
-            field,
-            localization::t("The title field must not be greater than 255 characters.").await,
-        );
+        errors.add(field, field_errors::too_long("title", 255).await);
     }
 }
 
@@ -219,15 +214,15 @@ async fn check_slug<C: HasSlugs>(
     let message = if slug.is_empty() {
         live.then_some("Enter a web address.")
     } else if live && length < 3 {
-        Some("The web address field must be at least 3 characters.")
+        Some("Use at least 3 characters.")
     } else if length > 255 {
-        Some("The web address field must not be greater than 255 characters.")
+        Some("Use 255 characters or fewer.")
     } else if !is_slug(slug) {
         Some("Web addresses can only use lowercase letters, numbers and hyphens.")
     } else if base_path.is_empty() && RESERVED_PAGE_SLUGS.contains(&slug) {
         Some("The site already uses this web address. Choose a different one.")
     } else if slug_taken(content, slug, locale, base_path).await? {
-        Some("The web address has already been taken.")
+        Some("This web address is already in use.")
     } else {
         None
     };
@@ -255,15 +250,12 @@ async fn check_layout(errors: &mut InvalidInput, layout: Option<&Value>, develop
     if text("backgroundColor").chars().count() > 30 {
         errors.add(
             "layout.backgroundColor",
-            localization::t("The background color must not be greater than 30 characters.").await,
+            field_errors::too_long("background color", 30).await,
         );
     }
 
     if text("customCss").chars().count() > CUSTOM_CSS_MAX {
-        errors.add(
-            "layout.customCss",
-            localization::t("The custom CSS must not be greater than 50000 characters.").await,
-        );
+        errors.add("layout.customCss", field_errors::too_long("custom CSS", 50000).await);
     }
 
     let structured = text("structuredData");
@@ -271,7 +263,7 @@ async fn check_layout(errors: &mut InvalidInput, layout: Option<&Value>, develop
         if structured.chars().count() > structured_data::MAX_LENGTH {
             errors.add(
                 "layout.structuredData",
-                localization::t("The structured data must not be greater than 20000 characters.").await,
+                field_errors::too_long("structured data", 20000).await,
             );
         } else if structured_data::nodes(&structured).is_none() {
             errors.add(
@@ -376,7 +368,7 @@ pub async fn check_with<C: HasSlugs + HasPublishing>(
         if description.chars().count() > 160 {
             errors.add(
                 format!("description.{locale}"),
-                localization::t("The description must not be greater than 160 characters.").await,
+                field_errors::too_long("description", 160).await,
             );
         }
 
@@ -420,7 +412,7 @@ pub async fn check_with<C: HasSlugs + HasPublishing>(
     } else if new_categories.iter().any(|name| name.chars().count() > 255) {
         errors.add(
             "categories",
-            localization::t("Category names must not be greater than 255 characters.").await,
+            localization::t("Category names must be 255 characters or fewer.").await,
         );
     }
 

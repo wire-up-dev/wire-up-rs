@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 use crate::http::handlers::users::{authorize, settings_saved, toast};
 use crate::localization;
 use crate::models::{FieldPlacement, FieldType, RecordType, User};
+use crate::services::field_errors;
 use crate::services::record_type_presets::{self as presets, label_in};
 use crate::services::record_types::{self, Attributes, RESERVED_FIELD_KEYS, RESERVED_PREFIXES};
 use crate::services::{deleted_records, feeds};
@@ -195,14 +196,6 @@ fn is_field_key(key: &str) -> bool {
         && bytes.all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_')
 }
 
-async fn too_long(attribute: &str, max: usize) -> String {
-    localization::t_with(
-        "The :attribute field must not be greater than :max characters.",
-        &[("attribute", attribute), ("max", &max.to_string())],
-    )
-    .await
-}
-
 async fn check(types: &[Value], locales: &[String]) -> laravel::Result<InvalidInput> {
     let mut errors = InvalidInput::new();
     let link_targets: BTreeSet<&str> = types
@@ -220,13 +213,16 @@ async fn check(types: &[Value], locales: &[String]) -> laravel::Result<InvalidIn
         if name.is_empty() {
             errors.add(format!("{base}.name"), localization::t("Enter a name.").await);
         } else if name.chars().count() > 255 {
-            errors.add(format!("{base}.name"), too_long("name", 255).await);
+            errors.add(format!("{base}.name"), field_errors::too_long("name", 255).await);
         }
 
         if let Some(translations) = kind.get("translations").and_then(Value::as_object) {
             for (code, translated) in translations {
                 if translated.as_str().unwrap_or_default().chars().count() > 255 {
-                    errors.add(format!("{base}.translations.{code}"), too_long("name", 255).await);
+                    errors.add(
+                        format!("{base}.translations.{code}"),
+                        field_errors::too_long("name", 255).await,
+                    );
                 }
             }
         }
@@ -235,7 +231,7 @@ async fn check(types: &[Value], locales: &[String]) -> laravel::Result<InvalidIn
         let prefix_error = if prefix.is_empty() {
             Some(localization::t("Enter a URL prefix.").await)
         } else if prefix.chars().count() > 255 {
-            Some(too_long("URL prefix", 255).await)
+            Some(field_errors::too_long("URL prefix", 255).await)
         } else if !is_prefix(prefix) {
             Some(localization::t("Use lowercase letters, numbers and hyphens only.").await)
         } else if RESERVED_PREFIXES.contains(&prefix) || locales.iter().any(|code| code == prefix) {
@@ -308,27 +304,20 @@ async fn check(types: &[Value], locales: &[String]) -> laravel::Result<InvalidIn
                     localization::t_with("Enter a label for field :n.", &[("n", &number)]).await,
                 );
             } else if label.chars().count() > 255 {
-                errors.add(format!("{field_base}.label"), too_long("label", 255).await);
+                errors.add(
+                    format!("{field_base}.label"),
+                    field_errors::too_long("label", 255).await,
+                );
             }
 
             let field_type = FieldType::from_value(text(field, "type"));
 
             if field_type.is_none() {
-                errors.add(
-                    format!("{field_base}.type"),
-                    localization::t_with(
-                        "The selected :attribute is invalid.",
-                        &[(
-                            "attribute",
-                            &localization::t_with(":label type", &[("label", &display)]).await,
-                        )],
-                    )
-                    .await,
-                );
+                errors.add(format!("{field_base}.type"), localization::t("Choose a type.").await);
             }
 
             if text(field, "help").chars().count() > 500 {
-                errors.add(format!("{field_base}.help"), too_long("help", 500).await);
+                errors.add(format!("{field_base}.help"), field_errors::too_long("help", 500).await);
             }
 
             let target = text(field, "record_type");
@@ -348,7 +337,7 @@ async fn check(types: &[Value], locales: &[String]) -> laravel::Result<InvalidIn
             if FieldPlacement::from_value(text(field, "placement")).is_none() {
                 errors.add(
                     format!("{field_base}.placement"),
-                    localization::t("The selected placement is invalid.").await,
+                    localization::t("Choose an option from the list.").await,
                 );
             }
         }

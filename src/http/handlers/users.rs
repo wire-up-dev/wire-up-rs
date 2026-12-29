@@ -196,9 +196,9 @@ pub async fn index(auth: Auth<User>, session: Session, Query(filters): Query<Use
 
 #[laravel::input]
 pub struct NewUser {
-    #[validate(required.message("Enter a name."), max_length(255))]
+    #[validate(required.message("Enter a name."), max_length(255).message("Use :max characters or fewer."))]
     name: String,
-    #[validate(required.message("Enter an email address."), email, max_length(255), unique(User::email))]
+    #[validate(required.message("Enter an email address."), email.message("Enter a valid email address, such as name@example.com."), max_length(255).message("Use :max characters or fewer."), unique(User::email).message("This email address is already in use."))]
     email: String,
     #[validate(required.message("Choose a role."))]
     role_id: i64,
@@ -218,7 +218,7 @@ pub async fn store(auth: Auth<User>, form: ValidRequest<NewUser>) -> laravel::Re
         .into_iter()
         .find(|role| role.id == form.role_id)
     else {
-        invalid!(role_id => localization::t("The selected role is invalid.").await);
+        invalid!(role_id => localization::t("Choose a role from the list.").await);
     };
 
     let password = hash::make(&Password::from(laravel::str::random(16))).await?;
@@ -323,9 +323,9 @@ pub async fn edit(auth: Auth<User>, session: Session, Params(id): Params<i64>) -
 
 #[laravel::input]
 pub struct UserUpdate {
-    #[validate(required.message("Enter a name."), max_length(255))]
+    #[validate(required.message("Enter a name."), max_length(255).message("Use :max characters or fewer."))]
     name: String,
-    #[validate(required.message("Enter an email address."), email, max_length(255), unique(User::email, ignore = route("user")))]
+    #[validate(required.message("Enter an email address."), email.message("Enter a valid email address, such as name@example.com."), max_length(255).message("Use :max characters or fewer."), unique(User::email, ignore = route("user")).message("This email address is already in use."))]
     email: String,
     #[validate(required.message("Choose a role."))]
     role_id: i64,
@@ -333,7 +333,7 @@ pub struct UserUpdate {
     active: bool,
     #[serde(default)]
     remove_photo: bool,
-    #[validate(password, confirmed)]
+    #[validate(password, confirmed.message("The passwords don’t match."))]
     password: Option<Password>,
 }
 
@@ -361,11 +361,11 @@ pub async fn update(
         .exists()
         .await?
     {
-        invalid!(email => localization::t("The email has already been taken.").await);
+        invalid!(email => localization::t("This email address is already in use.").await);
     }
 
     let Some(target_role) = Role::find(form.role_id).await? else {
-        invalid!(role_id => localization::t("The selected role is invalid.").await);
+        invalid!(role_id => localization::t("Choose a role from the list.").await);
     };
     let current_role = user.assigned_role().await?;
     let role_changed = user.role_id != Some(target_role.id);

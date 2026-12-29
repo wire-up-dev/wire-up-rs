@@ -104,10 +104,7 @@ async fn editors_add_change_and_delete_redirects(app: Application) {
         .from("/admin/redirects")
         .form([("from", ""), ("to", "/shop"), ("status_code", "303")])
         .await
-        .assert_invalid_messages(&[
-            ("from", "Enter the old address."),
-            ("status_code", "The selected type is invalid."),
-        ]);
+        .assert_invalid_messages(&[("from", "Enter the old address."), ("status_code", "Choose a type.")]);
 
     app.post("/admin/redirects")
         .acting_as(&editor)

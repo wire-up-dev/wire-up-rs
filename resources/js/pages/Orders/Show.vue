@@ -176,7 +176,7 @@ onMounted(() => {
                 </section>
             </div>
 
-            <div class="md:col-span-2">
+            <div class="md:col-span-2" data-side-card>
                 <Card class="flex flex-col gap-6 md:sticky md:top-24">
                     <div class="grid gap-1">
                         <Heading :level="2">Customer</Heading>

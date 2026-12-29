@@ -597,7 +597,7 @@ function restoreRevision(id: number): void {
                 </template>
             </div>
 
-            <div class="mb-28 md:col-span-2 md:mb-0">
+            <div class="mb-28 md:col-span-2 md:mb-0" data-side-card>
                 <Card class="flex flex-col gap-6 md:sticky md:top-24">
                     <Accordion>
                         <template v-if="!record_type.admin_only">

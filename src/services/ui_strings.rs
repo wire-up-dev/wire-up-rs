@@ -39,7 +39,7 @@ pub fn catalog() -> &'static [CatalogGroup] {
 
 const FORM_MESSAGES: &str = "Form messages";
 
-const FORM_MESSAGE_SOURCES: [&str; 11] = [
+const FORM_MESSAGE_SOURCES: [&str; 12] = [
     include_str!("../http/handlers/account.rs"),
     include_str!("../http/handlers/auth.rs"),
     include_str!("../http/handlers/booking_site.rs"),
@@ -48,6 +48,7 @@ const FORM_MESSAGE_SOURCES: [&str; 11] = [
     include_str!("../http/handlers/shop_site.rs"),
     include_str!("../services/booking_actions.rs"),
     include_str!("../services/booking_block.rs"),
+    include_str!("../services/field_errors.rs"),
     include_str!("../services/newsletter.rs"),
     include_str!("../services/site_forms.rs"),
     include_str!("../services/subscriptions.rs"),

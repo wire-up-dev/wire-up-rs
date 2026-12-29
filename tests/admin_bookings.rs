@@ -253,7 +253,7 @@ async fn staff_add_bookings_or_block_time_without_overlapping(app: Application) 
         .assert_invalid_messages(&[
             ("day", "Pick a day."),
             ("duration", "Use steps of 5 minutes."),
-            ("email", "Enter a valid email address."),
+            ("email", "Enter a valid email address, such as name@example.com."),
         ]);
     app.post("/admin/bookings")
         .json(json!({ "service": "blocked", "day": "2026-11-18", "time": "21:00", "duration": 120 }))
@@ -829,10 +829,10 @@ async fn adding_a_booking_checks_the_service_length_and_details(app: Application
         .assert_invalid_messages(&[
             ("service", "Select a service."),
             ("time", "Pick a time."),
-            ("name", "The name must not be longer than 120 characters."),
-            ("email", "The email must not be longer than 255 characters."),
-            ("phone", "The phone must not be longer than 40 characters."),
-            ("notes", "The notes must not be longer than 2000 characters."),
+            ("name", "Use 120 characters or fewer."),
+            ("email", "Use 255 characters or fewer."),
+            ("phone", "Use 40 characters or fewer."),
+            ("notes", "Use 2000 characters or fewer."),
         ]);
     app.post("/admin/bookings")
         .json(json!({ "service": "blocked", "day": "2026-11-18", "time": "10:00", "duration": "725" }))

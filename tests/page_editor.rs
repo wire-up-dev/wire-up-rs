@@ -314,11 +314,8 @@ async fn saving_reports_each_invalid_field(app: Application) {
         .await
         .assert_invalid_messages(&[
             ("title.en", "Enter a title."),
-            (
-                "description.en",
-                "The description must not be greater than 160 characters.",
-            ),
-            ("slugs.en", "The web address has already been taken."),
+            ("description.en", "Use 160 characters or fewer."),
+            ("slugs.en", "This web address is already in use."),
             ("published_at", "The scheduled date must be in the future."),
             (
                 "published_locales",
@@ -533,17 +530,11 @@ async fn saving_reports_lengths_formats_and_unknown_statuses(app: Application) {
         .assert_invalid_messages(&[
             ("status", "Choose a status."),
             ("published_at", "Choose a valid date."),
-            ("title.en", "The title field must be at least 3 characters."),
-            ("slugs.en", "The web address field must be at least 3 characters."),
-            ("categories", "Category names must not be greater than 255 characters."),
-            (
-                "layout.backgroundColor",
-                "The background color must not be greater than 30 characters.",
-            ),
-            (
-                "layout.customCss",
-                "The custom CSS must not be greater than 50000 characters.",
-            ),
+            ("title.en", "Use at least 3 characters."),
+            ("slugs.en", "Use at least 3 characters."),
+            ("categories", "Category names must be 255 characters or fewer."),
+            ("layout.backgroundColor", "Use 30 characters or fewer."),
+            ("layout.customCss", "Use 50000 characters or fewer."),
         ]);
 
     app.put(format!("/admin/pages/{}", page.id))
@@ -554,11 +545,8 @@ async fn saving_reports_lengths_formats_and_unknown_statuses(app: Application) {
         .acting_as(&editor)
         .await
         .assert_invalid_messages(&[
-            ("title.en", "The title field must not be greater than 255 characters."),
-            (
-                "slugs.en",
-                "The web address field must not be greater than 255 characters.",
-            ),
+            ("title.en", "Use 255 characters or fewer."),
+            ("slugs.en", "Use 255 characters or fewer."),
         ]);
 
     app.put(format!("/admin/pages/{}", page.id))
@@ -568,10 +556,7 @@ async fn saving_reports_lengths_formats_and_unknown_statuses(app: Application) {
         ))
         .acting_as(&user_with("developer").await)
         .await
-        .assert_invalid_messages(&[(
-            "layout.structuredData",
-            "The structured data must not be greater than 20000 characters.",
-        )]);
+        .assert_invalid_messages(&[("layout.structuredData", "Use 20000 characters or fewer.")]);
 }
 
 #[laravel::test]

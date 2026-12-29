@@ -233,34 +233,34 @@ async fn every_menu_item_field_is_checked_with_a_friendly_message(app: Applicati
         }))
         .await
         .assert_invalid_messages(&[
-            ("menus.0.items.en.0.type", "The selected type is invalid."),
-            ("menus.0.items.en.0.appearance", "The selected appearance is invalid."),
-            ("menus.0.items.en.0.target", "The selected target is invalid."),
+            ("menus.0.items.en.0.type", "Choose an option from the list."),
+            ("menus.0.items.en.0.appearance", "Choose an option from the list."),
+            ("menus.0.items.en.0.target", "Choose an option from the list."),
             (
                 "menus.0.items.en.1.label",
-                "The label field must not be greater than 100 characters.",
+                "Use 100 characters or fewer.",
             ),
             ("menus.0.items.en.1.page_id", "Select a valid page."),
             (
                 "menus.0.items.en.2.url",
-                "The link field must not be greater than 255 characters.",
+                "Use 255 characters or fewer.",
             ),
-            ("menus.0.items.en.3.icon", "The selected icon is invalid."),
+            ("menus.0.items.en.3.icon", "Choose an icon from the list."),
             (
                 "menus.0.items.en.3.badge",
-                "The badge field must not be greater than 20 characters.",
+                "Use 20 characters or fewer.",
             ),
-            ("menus.0.items.en.3.badgeColor", "The selected badge color is invalid."),
+            ("menus.0.items.en.3.badgeColor", "Choose an option from the list."),
             ("menus.0.items.en.4.icon_name", "Enter a Lucide icon name."),
             (
                 "menus.0.items.en.5.icon_name",
-                "The Lucide icon field must not be greater than 60 characters.",
+                "Use 60 characters or fewer.",
             ),
             (
                 "menus.1.name",
-                "The menu name field must not be greater than 100 characters.",
+                "Use 100 characters or fewer.",
             ),
-            ("menus.1.items.en.0.appearance", "The selected appearance is invalid."),
+            ("menus.1.items.en.0.appearance", "Choose an option from the list."),
             (
                 "menus.2.name",
                 "This menu could not be saved. Reload the page and try again.",

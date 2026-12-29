@@ -57,13 +57,13 @@ async fn staff_with_the_mcp_ability_make_tokens_with_their_password(app: Applica
         .from("/admin/account/security")
         .form(form("wrong", "owner", "7"))
         .await
-        .assert_invalid_messages(&[("access", "The selected access is invalid.")]);
+        .assert_invalid_messages(&[("access", "Choose an option from the list.")]);
     app.post("/admin/account/tokens")
         .acting_as(&admin)
         .from("/admin/account/security")
         .form(form("wrong", "edit", "7"))
         .await
-        .assert_invalid_messages(&[("days", "The selected expiry is invalid.")]);
+        .assert_invalid_messages(&[("days", "Choose an option from the list.")]);
     app.post("/admin/account/tokens")
         .acting_as(&admin)
         .from("/admin/account/security")

@@ -14,18 +14,10 @@ use crate::services::{block_html_sanitizer, settings};
 
 const DEFAULT_MESSAGE: &str = "We use cookies to understand how visitors use this site.";
 
-const LABELS: [(&str, &str, &str); 3] = [
-    ("accept", "Accept", "The Accept button may not exceed :max characters."),
-    (
-        "decline",
-        "Decline",
-        "The Decline button may not exceed :max characters.",
-    ),
-    (
-        "link",
-        "Cookie settings",
-        "The footer link may not exceed :max characters.",
-    ),
+const LABELS: [(&str, &str); 3] = [
+    ("accept", "Accept"),
+    ("decline", "Decline"),
+    ("link", "Cookie settings"),
 ];
 
 #[laravel::input]
@@ -79,8 +71,8 @@ pub async fn edit(auth: Auth<User>, Query(query): Query<LocaleQuery>) -> laravel
                 None => {
                     let default = LABELS
                         .iter()
-                        .find(|(key, _, _)| *key == field)
-                        .map_or("", |(_, text, _)| *text);
+                        .find(|(key, _)| *key == field)
+                        .map_or("", |(_, text)| *text);
                     translate(&lines, default, &[])
                 }
             };
@@ -117,13 +109,13 @@ pub async fn update(auth: Auth<User>, form: ValidRequest<CookieConsentSettings>)
         if message.chars().count() > 1000 {
             errors.add(
                 format!("message.{code}"),
-                t_with("The message may not exceed :max characters.", &[("max", "1000")]).await,
+                t_with("Use :max characters or fewer.", &[("max", "1000")]).await,
             );
         } else if let Some(clean) = filled(Some(&Value::from(block_html_sanitizer::value(message.trim())))) {
             messages.insert(code.clone(), Value::from(clean));
         }
 
-        for (index, (field, _, too_long)) in LABELS.iter().enumerate() {
+        for (index, (field, _)) in LABELS.iter().enumerate() {
             let input = match *field {
                 "accept" => &form.accept,
                 "decline" => &form.decline,
@@ -134,7 +126,10 @@ pub async fn update(auth: Auth<User>, form: ValidRequest<CookieConsentSettings>)
             };
 
             if text.chars().count() > 40 {
-                errors.add(format!("{field}.{code}"), t_with(too_long, &[("max", "40")]).await);
+                errors.add(
+                    format!("{field}.{code}"),
+                    t_with("Use :max characters or fewer.", &[("max", "40")]).await,
+                );
             } else {
                 labels[index].insert(code.clone(), Value::from(text));
             }

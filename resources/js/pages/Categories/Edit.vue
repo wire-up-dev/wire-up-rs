@@ -71,7 +71,7 @@ const lastEdited = computed(() => relativeTime(props.category.updated_at));
                 </fieldset>
             </div>
 
-            <div class="mb-10 md:col-span-2 md:mb-0">
+            <div class="mb-10 md:col-span-2 md:mb-0" data-side-card>
                 <Card class="flex flex-col gap-6 md:sticky md:top-24">
                     <div class="grid grid-cols-2 gap-4">
                         <Button type="submit" variant="primary" icon="check" :loading="form.processing" data-save

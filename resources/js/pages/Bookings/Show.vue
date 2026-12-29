@@ -179,7 +179,7 @@ onMounted(() => {
                 </Text>
             </div>
 
-            <div class="mb-10 md:col-span-2 md:mb-0">
+            <div class="mb-10 md:col-span-2 md:mb-0" data-side-card>
                 <Card class="flex flex-col gap-6 md:sticky md:top-24">
                     <Button
                         v-if="booking.confirmed && can.edit"

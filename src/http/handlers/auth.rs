@@ -39,7 +39,7 @@ fn reset_attempts() -> Limit {
 #[validate(anyone)]
 pub struct Login {
     #[transform(lowercase)]
-    #[validate(required.message("Enter your email address."), email)]
+    #[validate(required.message("Enter your email address."), email.message("Enter a valid email address, such as name@example.com."))]
     email: String,
     #[validate(required.message("Enter your password."))]
     password: Password,
@@ -52,12 +52,12 @@ pub struct Login {
 #[laravel::input]
 #[validate(anyone)]
 pub struct Register {
-    #[validate(required.message("Enter your name."), max_length(255))]
+    #[validate(required.message("Enter your name."), max_length(255).message("Use :max characters or fewer."))]
     name: String,
     #[transform(lowercase)]
-    #[validate(required.message("Enter your email address."), email, max_length(255), unique(User::email))]
+    #[validate(required.message("Enter your email address."), email.message("Enter a valid email address, such as name@example.com."), max_length(255).message("Use :max characters or fewer."), unique(User::email).message("This email address is already in use."))]
     email: String,
-    #[validate(required.message("Enter a password."), password, confirmed)]
+    #[validate(required.message("Enter a password."), password, confirmed.message("The passwords don’t match."))]
     password: Password,
     #[serde(rename = "cf-turnstile-response", default)]
     turnstile: String,
@@ -67,7 +67,7 @@ pub struct Register {
 #[validate(anyone)]
 pub struct ForgotPassword {
     #[transform(lowercase)]
-    #[validate(required.message("Enter your email address."), email)]
+    #[validate(required.message("Enter your email address."), email.message("Enter a valid email address, such as name@example.com."))]
     email: String,
     #[serde(rename = "cf-turnstile-response", default)]
     turnstile: String,
@@ -79,9 +79,9 @@ pub struct ResetPassword {
     #[validate(required)]
     token: String,
     #[transform(lowercase)]
-    #[validate(required.message("Enter your email address."), email)]
+    #[validate(required.message("Enter your email address."), email.message("Enter a valid email address, such as name@example.com."))]
     email: String,
-    #[validate(required.message("Enter a new password."), password, confirmed)]
+    #[validate(required.message("Enter a new password."), password, confirmed.message("The passwords don’t match."))]
     password: Password,
 }
 

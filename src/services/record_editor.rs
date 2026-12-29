@@ -6,6 +6,7 @@ use crate::models::behaviours::strip_tags;
 use crate::models::{DURATION_FIELD, Field, FieldType, Record, RecordType, field_key, field_type};
 use crate::services::content_editor::ContentForm;
 use crate::services::editor_media::MediaRole;
+use crate::services::field_errors;
 use crate::services::record_view::is_email;
 
 const STOCK_MAX: u64 = 1_000_000;
@@ -290,25 +291,23 @@ fn is_boolean(value: &Value) -> bool {
 async fn type_error(kind: FieldType, field: &Field, value: &Value, label: &str) -> Option<String> {
     let text = value.as_str();
     let line = match kind {
-        FieldType::Number | FieldType::Money if numeric(value).is_none() => "The :attribute field must be a number.",
-        FieldType::Money if numeric(value).is_some_and(|amount| amount < 0.0) => "The :attribute can’t be negative.",
-        FieldType::Url if !text.is_some_and(is_url) => "The :attribute field must be a valid URL.",
-        FieldType::Email if !text.is_some_and(is_email) => "The :attribute field must be a valid email address.",
-        FieldType::Color if !text.is_some_and(is_color) => "The :attribute field format is invalid.",
-        FieldType::Boolean if !is_boolean(value) => "The :attribute field must be true or false.",
-        FieldType::Date | FieldType::Datetime if !text.is_some_and(is_date) => {
-            "The :attribute field must be a valid date."
+        FieldType::Number | FieldType::Money if numeric(value).is_none() => {
+            return Some(field_errors::number(label).await);
         }
+        FieldType::Email if !text.is_some_and(is_email) => return Some(field_errors::email(label).await),
         FieldType::Select if !text.is_some_and(|text| options(field).iter().any(|option| option == text)) => {
-            "The selected :attribute is invalid."
+            return Some(field_errors::choice(label).await);
         }
-        FieldType::Text | FieldType::Textarea | FieldType::RichText if text.is_none() => {
-            "The :attribute field must be a string."
-        }
+        FieldType::Money if numeric(value).is_some_and(|amount| amount < 0.0) => "Enter 0 or more.",
+        FieldType::Url if !text.is_some_and(is_url) => "Enter a full web address, such as https://example.com.",
+        FieldType::Color if !text.is_some_and(is_color) => "Enter a color code, such as #1d4ed8.",
+        FieldType::Boolean if !is_boolean(value) => "Choose yes or no.",
+        FieldType::Date | FieldType::Datetime if !text.is_some_and(is_date) => "Enter a valid date.",
+        FieldType::Text | FieldType::Textarea | FieldType::RichText if text.is_none() => "Enter text.",
         _ => return None,
     };
 
-    Some(localization::t_with(line, &[("attribute", label)]).await)
+    Some(localization::t(line).await)
 }
 
 async fn required(kind: FieldType, label: &str) -> String {
@@ -320,7 +319,7 @@ async fn required(kind: FieldType, label: &str) -> String {
         _ => "Enter a value for :attribute.",
     };
 
-    localization::t_or_older(line, OLDER_REQUIRED, label).await
+    localization::t_or_older(line, OLDER_REQUIRED, &[("attribute", label)]).await
 }
 
 pub fn apply_prefills(record_type: &RecordType, data: &Value, form: &mut ContentForm, locales: &[String]) {
@@ -405,11 +404,7 @@ pub async fn check_data(
             } else if count > max {
                 errors.add(
                     &path,
-                    localization::t_with(
-                        "The :attribute field must not have more than :max items.",
-                        &[("attribute", &label), ("max", &max.to_string())],
-                    )
-                    .await,
+                    localization::t_with("Choose no more than :max.", &[("max", &max.to_string())]).await,
                 );
             } else if let Some(ids) = &ids {
                 let target = target_type(&field).await?.map_or(0, |target| target.id);
@@ -418,10 +413,7 @@ pub async fn check_data(
                     .count()
                     .await?;
                 if known != ids.len() as u64 {
-                    errors.add(
-                        &path,
-                        localization::t_with("The selected :attribute is invalid.", &[("attribute", &label)]).await,
-                    );
+                    errors.add(&path, field_errors::choice(&label).await);
                 }
             }
             clean.insert(key, json!(ids));
@@ -436,19 +428,9 @@ pub async fn check_data(
             } else if let Some(allowed) = &allowed
                 && raw.iter().any(|item| !allowed.contains(item))
             {
-                errors.add(
-                    &path,
-                    localization::t_with("The selected :attribute is invalid.", &[("attribute", &label)]).await,
-                );
+                errors.add(&path, field_errors::choice(&label).await);
             } else if kind == FieldType::Tags && raw.iter().any(|tag| tag.chars().count() > 100) {
-                errors.add(
-                    &path,
-                    localization::t_with(
-                        "The :attribute field must not be greater than :max characters.",
-                        &[("attribute", &label), ("max", "100")],
-                    )
-                    .await,
-                );
+                errors.add(&path, field_errors::too_long(&label, 100).await);
             }
             clean.insert(key, json!(normalize_list(&value, allowed.as_deref())));
             continue;
@@ -518,45 +500,27 @@ pub async fn check_stock(errors: &mut InvalidInput, value: Option<&Value>) -> Op
     if is_blank(value) {
         return None;
     }
-    let label = localization::t("stock").await;
     let number = numeric(value);
 
     match number {
         Some(number) if number.fract() != 0.0 => {
-            errors.add(
-                "stock",
-                localization::t_with("The :attribute field must be an integer.", &[("attribute", &label)]).await,
-            );
+            errors.add("stock", localization::t("Enter a whole number.").await);
             None
         }
         Some(number) if number < 0.0 => {
-            errors.add(
-                "stock",
-                localization::t_with(
-                    "The :attribute field must be at least :min.",
-                    &[("attribute", &label), ("min", "0")],
-                )
-                .await,
-            );
+            errors.add("stock", localization::t("Enter 0 or more.").await);
             None
         }
         Some(number) if number > STOCK_MAX as f64 => {
             errors.add(
                 "stock",
-                localization::t_with(
-                    "The :attribute field must not be greater than :max.",
-                    &[("attribute", &label), ("max", &STOCK_MAX.to_string())],
-                )
-                .await,
+                localization::t_with("Enter :max or less.", &[("max", &STOCK_MAX.to_string())]).await,
             );
             None
         }
         Some(number) => Some(number as u32),
         None => {
-            errors.add(
-                "stock",
-                localization::t_with("The :attribute field must be an integer.", &[("attribute", &label)]).await,
-            );
+            errors.add("stock", localization::t("Enter a whole number.").await);
             None
         }
     }

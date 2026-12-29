@@ -48,7 +48,7 @@ pub struct PageFilters {
 #[laravel::input]
 #[validate(anyone)]
 pub struct NewPage {
-    #[validate(required.message("Enter a title."), max_length(255))]
+    #[validate(required.message("Enter a title."), max_length(255).message("Use :max characters or fewer."))]
     pub title: String,
 }
 

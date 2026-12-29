@@ -39,11 +39,11 @@ pub async fn profile(auth: Auth<User>) -> laravel::Result<Page> {
 #[laravel::input]
 #[validate(authenticated)]
 pub struct Profile {
-    #[validate(required.message("Enter your name."), max_length(255))]
+    #[validate(required.message("Enter your name."), max_length(255).message("Use :max characters or fewer."))]
     name: String,
-    #[validate(required.message("Enter your email address."), email, max_length(255), unique(User::email, ignore = user), label = "email address")]
+    #[validate(required.message("Enter your email address."), email.message("Enter a valid email address, such as name@example.com."), max_length(255).message("Use :max characters or fewer."), unique(User::email, ignore = user).message("This email address is already in use."), label = "email address")]
     email: String,
-    #[validate(image, max_kilobytes(10240))]
+    #[validate(image.message("Choose an image file."), max_kilobytes(10240).message("Choose an image of 10 MB or less."))]
     photo: Option<UploadedFile>,
     #[serde(default)]
     remove_photo: bool,
@@ -58,7 +58,7 @@ pub async fn update_profile(auth: Auth<User>, form: ValidRequest<Profile>) -> la
         .exists()
         .await?
     {
-        invalid!(email => localization::t("The email address has already been taken.").await);
+        invalid!(email => localization::t("This email address is already in use.").await);
     }
 
     if (form.photo.is_some() || form.remove_photo)
@@ -209,7 +209,7 @@ pub async fn update_appearance(auth: Auth<User>, form: ValidRequest<Appearance>)
     let user = signed_in(&auth).await?;
 
     if !APPEARANCES.contains(&form.appearance.as_str()) {
-        invalid!(appearance => localization::t("The selected theme is invalid.").await);
+        invalid!(appearance => localization::t("Choose an option from the list.").await);
     }
 
     remember(user, "appearance", Value::from(form.appearance.clone())).await

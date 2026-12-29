@@ -319,7 +319,7 @@ async fn the_profile_form_checks_the_email_live(app: Application) {
     check("taken@example.com")
         .await
         .assert_status(422)
-        .assert_invalid_messages(&[("email", "The email address has already been taken.")]);
+        .assert_invalid_messages(&[("email", "This email address is already in use.")]);
 }
 
 #[laravel::test]

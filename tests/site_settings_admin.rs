@@ -166,8 +166,8 @@ async fn identity_saves_titles_taglines_and_images(app: Application) {
         }))
         .await
         .assert_invalid_messages(&[
-            ("title.en", "The title must be at least 3 characters."),
-            ("description.en", "The tagline may not exceed 255 characters."),
+            ("title.en", "Use at least 3 characters."),
+            ("description.en", "Use 255 characters or fewer."),
             ("favicon", "The selected favicon is no longer available."),
         ]);
 
@@ -259,7 +259,7 @@ async fn cookie_consent_shows_defaults_and_cleans_what_it_saves(app: Application
         .acting_as(&editor)
         .json(json!({ "accept": { "en": "a".repeat(41) } }))
         .await
-        .assert_invalid_messages(&[("accept.en", "The Accept button may not exceed 40 characters.")]);
+        .assert_invalid_messages(&[("accept.en", "Use 40 characters or fewer.")]);
 
     app.put("/admin/settings/cookie-consent")
         .acting_as(&editor)
@@ -688,7 +688,7 @@ async fn identity_titles_are_limited_to_120_characters(app: Application) {
         .acting_as(&editor)
         .json(json!({ "title": { "en": "T".repeat(121) } }))
         .await
-        .assert_invalid_messages(&[("title.en", "The title may not exceed 120 characters.")]);
+        .assert_invalid_messages(&[("title.en", "Use 120 characters or fewer.")]);
 }
 
 #[laravel::test]
@@ -709,7 +709,7 @@ async fn saved_cookie_notice_text_is_shown_and_long_messages_are_refused(app: Ap
         .acting_as(&editor)
         .json(json!({ "message": { "en": format!("<p>{}</p>", "m".repeat(1001)) } }))
         .await
-        .assert_invalid_messages(&[("message.en", "The message may not exceed 1000 characters.")]);
+        .assert_invalid_messages(&[("message.en", "Use 1000 characters or fewer.")]);
 }
 
 #[laravel::test]

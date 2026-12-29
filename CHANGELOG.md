@@ -39,7 +39,8 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - Keyboard shortcuts show Ctrl instead of ⌘ on Windows and Linux.
 - Adding or moving a booking without a time says "Pick a time."
 - Deleting a page, a record or a category says which one was deleted, and every settings screen says "Settings saved." after saving.
-- Empty fields say what to do, such as "Enter a title." or "Enter your email address." If you translated the old message under Translations, it stays in use until you translate the new ones.
+- Errors say what to do, such as "Enter a title.", "Enter a valid email address, such as name@example.com." or "Use 255 characters or fewer." If you translated the old messages under Translations, they stay in use until you translate the new ones.
+- On a computer, messages such as "Changes saved." appear at the bottom right, so they no longer cover the page title.
 - Recent activity on the dashboard shows repeated changes as one row, such as "Edited product 3 times".
 - Single-key shortcuts such as N, G and / can be turned off under Account → Appearance.
 - Settings screens have the same name everywhere: "Integrations" instead of "App Integrations", and "Roles" instead of "User Roles".

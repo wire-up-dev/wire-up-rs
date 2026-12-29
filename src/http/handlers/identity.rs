@@ -112,21 +112,15 @@ pub async fn update(auth: Auth<User>, form: ValidRequest<IdentitySettings>) -> l
         if title.is_empty() {
             errors.add(&field, t("Enter a title for the selected language.").await);
         } else if title.chars().count() < 3 {
-            errors.add(
-                &field,
-                t_with("The title must be at least :min characters.", &[("min", "3")]).await,
-            );
+            errors.add(&field, t_with("Use at least :min characters.", &[("min", "3")]).await);
         } else if title.chars().count() > 120 {
-            errors.add(
-                &field,
-                t_with("The title may not exceed :max characters.", &[("max", "120")]).await,
-            );
+            errors.add(&field, t_with("Use :max characters or fewer.", &[("max", "120")]).await);
         }
 
         if description.chars().count() > 255 {
             errors.add(
                 format!("description.{code}"),
-                t_with("The tagline may not exceed :max characters.", &[("max", "255")]).await,
+                t_with("Use :max characters or fewer.", &[("max", "255")]).await,
             );
         }
 

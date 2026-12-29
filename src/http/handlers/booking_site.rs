@@ -19,6 +19,7 @@ use crate::services::booking_block;
 use crate::services::booking_calendar;
 use crate::services::booking_picker::{self, MonthRequest};
 use crate::services::bookings;
+use crate::services::field_errors;
 use crate::services::impersonation;
 use crate::services::linked_blocks;
 use crate::services::orders;
@@ -107,40 +108,26 @@ async fn detail_errors(form: &BookingForm, phone_mode: &str) -> InvalidInput {
     let email = trimmed(form.email.as_ref());
     let phone = trimmed(form.phone.as_ref());
     let notes = trimmed(form.notes.as_ref());
-    let too_long = async |attribute: &str, max: usize| {
-        t_with(
-            "The :attribute field must not be greater than :max characters.",
-            &[("attribute", &t(attribute).await), ("max", &max.to_string())],
-        )
-        .await
-    };
 
     if name.is_empty() {
         errors.add("name", site_forms::missing("name", &t("name").await).await);
     } else if name.chars().count() > 120 {
-        errors.add("name", too_long("name", 120).await);
+        errors.add("name", field_errors::too_long(&t("name").await, 120).await);
     }
     if email.is_empty() {
         errors.add("email", site_forms::missing("email", &t("email").await).await);
     } else if !site_forms::is_email(&email) {
-        errors.add(
-            "email",
-            t_with(
-                "The :attribute field must be a valid email address.",
-                &[("attribute", &t("email").await)],
-            )
-            .await,
-        );
+        errors.add("email", field_errors::email(&t("email").await).await);
     } else if email.chars().count() > 255 {
-        errors.add("email", too_long("email", 255).await);
+        errors.add("email", field_errors::too_long(&t("email").await, 255).await);
     }
     if phone_mode == "required" && phone.is_empty() {
         errors.add("phone", site_forms::missing("phone", &t("phone").await).await);
     } else if phone.chars().count() > 40 {
-        errors.add("phone", too_long("phone", 40).await);
+        errors.add("phone", field_errors::too_long(&t("phone").await, 40).await);
     }
     if notes.chars().count() > 2000 {
-        errors.add("notes", too_long("notes", 2000).await);
+        errors.add("notes", field_errors::too_long(&t("notes").await, 2000).await);
     }
 
     errors

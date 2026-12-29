@@ -12,6 +12,7 @@ use crate::localization;
 use crate::models::behaviours::HasPublishing;
 use crate::models::{Page, User};
 use crate::services::content_editor::{LocaleQuery, editor_locales, requested_or_current_locale};
+use crate::services::field_errors;
 use crate::services::menu_resolver::{BADGE_COLORS, MENU_ICONS};
 use crate::services::site_settings::{BUILTIN_MENUS, SiteSettings, normalize_menu_display};
 use crate::services::{lucide, settings};
@@ -155,19 +156,19 @@ async fn check_item(
     if !ITEM_TYPES.contains(&kind) {
         errors.add(
             format!("{base}.type"),
-            localization::t("The selected type is invalid.").await,
+            localization::t("Choose an option from the list.").await,
         );
     }
     if !appearances.contains(&appearance) {
         errors.add(
             format!("{base}.appearance"),
-            localization::t("The selected appearance is invalid.").await,
+            localization::t("Choose an option from the list.").await,
         );
     }
     if !["_self", "_blank"].contains(&text(item.get("target"))) {
         errors.add(
             format!("{base}.target"),
-            localization::t("The selected target is invalid.").await,
+            localization::t("Choose an option from the list.").await,
         );
     }
 
@@ -177,10 +178,7 @@ async fn check_item(
             localization::t("Give this menu item a label.").await,
         );
     } else if label.chars().count() > 100 {
-        errors.add(
-            format!("{base}.label"),
-            localization::t("The label field must not be greater than 100 characters.").await,
-        );
+        errors.add(format!("{base}.label"), field_errors::too_long("label", 100).await);
     }
 
     match page_value(item.get("page_id")) {
@@ -208,10 +206,7 @@ async fn check_item(
             );
         }
     } else if url.chars().count() > 255 {
-        errors.add(
-            format!("{base}.url"),
-            localization::t("The link field must not be greater than 255 characters.").await,
-        );
+        errors.add(format!("{base}.url"), field_errors::too_long("link", 255).await);
     } else if !is_menu_url(url) {
         errors.add(format!("{base}.url"), localization::t(URL_HINT).await);
     }
@@ -220,19 +215,16 @@ async fn check_item(
     if !icon.is_empty() && !MENU_ICONS.contains(&icon) {
         errors.add(
             format!("{base}.icon"),
-            localization::t("The selected icon is invalid.").await,
+            localization::t("Choose an icon from the list.").await,
         );
     }
     if text(item.get("badge")).chars().count() > 20 {
-        errors.add(
-            format!("{base}.badge"),
-            localization::t("The badge field must not be greater than 20 characters.").await,
-        );
+        errors.add(format!("{base}.badge"), field_errors::too_long("badge", 20).await);
     }
     if !BADGE_COLORS.contains(&item.get("badgeColor").and_then(Value::as_str).unwrap_or("zinc")) {
         errors.add(
             format!("{base}.badgeColor"),
-            localization::t("The selected badge color is invalid.").await,
+            localization::t("Choose an option from the list.").await,
         );
     }
 
@@ -249,7 +241,7 @@ async fn check_item(
         } else if icon_name.chars().count() > 60 {
             errors.add(
                 format!("{base}.icon_name"),
-                localization::t("The Lucide icon field must not be greater than 60 characters.").await,
+                field_errors::too_long("Lucide icon", 60).await,
             );
         } else if !lucide::is_valid_name(icon_name) {
             errors.add(
@@ -341,7 +333,7 @@ pub async fn update(auth: Auth<User>, form: ValidRequest<MenusForm>) -> laravel:
         } else if name.chars().count() > 100 {
             errors.add(
                 format!("menus.{index}.name"),
-                localization::t("The menu name field must not be greater than 100 characters.").await,
+                field_errors::too_long("menu name", 100).await,
             );
         }
 

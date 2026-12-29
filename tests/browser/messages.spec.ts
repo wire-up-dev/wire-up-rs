@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { addBlock, blockCards, createPage, publishPage, translatedField, uniqueTitle } from './support';
 
 const messages = (page: Page) => page.locator('[data-toasts] > *');
@@ -88,4 +88,37 @@ test('files that fail to upload together share one message', async ({ page }) =>
     await expect(messages(page)).toContainText('2 uploads failed');
     await expect(messages(page)).toContainText('one.png');
     await expect(messages(page)).toContainText('two.png');
+});
+
+test('messages stay clear of the page title and the Save button', async ({ page }) => {
+    const box = async (locator: Locator) => (await locator.boundingBox())!;
+
+    await page.goto('/admin/settings/general');
+    await page.getByRole('button', { name: 'Clear saved copies' }).click();
+    const message = messages(page).first();
+    await expect(message).toBeVisible();
+    await page.waitForTimeout(300);
+
+    const bar = await box(page.locator('[data-save-bar]'));
+    const desktop = await box(message);
+    expect(desktop.y + desktop.height).toBeLessThanOrEqual(bar.y);
+    expect(desktop.x).toBeGreaterThan(page.viewportSize()!.width / 2);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect((await box(message)).y).toBeLessThan(100);
+});
+
+test('messages stay clear of the buttons beside an editor', async ({ page }) => {
+    await createPage(page, uniqueTitle('Beside'));
+    await translatedField(page, 'Title').getByRole('textbox').fill('');
+    await page.getByRole('button', { name: 'Publish', exact: true }).click();
+    await expect(messages(page).first()).toBeVisible();
+
+    for (const width of [800, 1280, 1800]) {
+        await page.setViewportSize({ width, height: 720 });
+        const message = (await messages(page).first().boundingBox())!;
+        const side = (await page.locator('[data-side-card]').boundingBox())!;
+        expect(message.x).toBeGreaterThanOrEqual(0);
+        expect(message.x + message.width).toBeLessThanOrEqual(side.x);
+    }
 });

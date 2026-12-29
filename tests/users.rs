@@ -387,7 +387,7 @@ async fn updating_a_user_checks_the_role_and_the_sign_in_lock(app: Application) 
         .acting_as(&owner)
         .json(json!({ "name": "Olive", "email": owner.email, "role_id": 999_999, "active": true }))
         .await
-        .assert_invalid_messages(&[("role_id", "The selected role is invalid.")]);
+        .assert_invalid_messages(&[("role_id", "Choose a role from the list.")]);
     app.put(format!("/admin/users/{}", owner.id))
         .acting_as(&owner)
         .json(json!({ "name": "Olive", "email": owner.email, "role_id": role_id("owner").await, "active": false }))

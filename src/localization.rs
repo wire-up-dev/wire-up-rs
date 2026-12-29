@@ -18,6 +18,18 @@ pub const UI_STRINGS_VIEW_KEY: &str = "ui_strings";
 
 pub const OLDER_REQUIRED: &str = "The :attribute field is required.";
 pub const OLDER_ACCEPTED: &str = "The :attribute field must be accepted.";
+pub const OLDER_EMAIL: &str = "The :attribute field must be a valid email address.";
+pub const OLDER_NUMBER: &str = "The :attribute field must be a number.";
+pub const OLDER_CHOICE: &str = "The selected :attribute is invalid.";
+pub const OLDER_LENGTH: &str = "The :attribute field must not be greater than :max characters.";
+pub const OLDER_LINES: [&str; 6] = [
+    OLDER_REQUIRED,
+    OLDER_ACCEPTED,
+    OLDER_EMAIL,
+    OLDER_NUMBER,
+    OLDER_CHOICE,
+    OLDER_LENGTH,
+];
 
 pub type UiLines = BTreeMap<String, String>;
 
@@ -292,7 +304,7 @@ pub async fn t_with(key: &str, replacements: &[(&str, &str)]) -> String {
     translate(&ui_lines(&current_locale()).await, key, replacements)
 }
 
-pub async fn t_or_older(key: &str, older: &str, attribute: &str) -> String {
+pub async fn t_or_older(key: &str, older: &str, replacements: &[(&str, &str)]) -> String {
     let lines = ui_lines(&current_locale()).await;
     let known = if lines.contains_key(key) || !lines.contains_key(older) {
         key
@@ -300,7 +312,7 @@ pub async fn t_or_older(key: &str, older: &str, attribute: &str) -> String {
         older
     };
 
-    translate(&lines, known, &[("attribute", attribute)])
+    translate(&lines, known, replacements)
 }
 
 pub fn template_t(state: &State, key: String, replace: Kwargs) -> Result<String, TemplateError> {

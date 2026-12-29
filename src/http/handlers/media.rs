@@ -14,6 +14,7 @@ use zip::write::SimpleFileOptions;
 
 use crate::localization;
 use crate::models::{Media, User};
+use crate::services::field_errors;
 use crate::services::media_store::{self, IncomingFile, MediaKind, UploadDetails, UploadError};
 use crate::services::search_words::every_word;
 use crate::services::site_bundle::media_disk;
@@ -225,12 +226,7 @@ pub async fn update(
     let alt_text = form.alt_text.as_deref().unwrap_or_default().trim().to_owned();
 
     if alt_text.chars().count() > 255 {
-        let message = if media.r#type == MediaKind::Image.value() {
-            "The description must be 255 characters or fewer."
-        } else {
-            "The name must be 255 characters or fewer."
-        };
-        invalid!(alt_text => localization::t(message).await);
+        invalid!(alt_text => field_errors::too_long("description", 255).await);
     }
 
     update!(media {

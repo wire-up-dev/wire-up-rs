@@ -35,7 +35,7 @@ pub struct CurrentPassword {
 #[laravel::input]
 #[validate(anyone)]
 pub struct NewPasskey {
-    #[validate(max_length(255))]
+    #[validate(max_length(255).message("Use :max characters or fewer."))]
     name: Option<String>,
     #[validate(required)]
     credential: String,

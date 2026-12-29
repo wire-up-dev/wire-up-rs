@@ -148,9 +148,9 @@ pub async fn show(
 #[laravel::input]
 #[validate(anyone)]
 pub struct Details {
-    #[validate(required.message("Enter your name."), max_length(255))]
+    #[validate(required.message("Enter your name."), max_length(255).message("Use :max characters or fewer."))]
     name: String,
-    #[validate(required.message("Enter your email address."), email, max_length(255))]
+    #[validate(required.message("Enter your email address."), email.message("Enter a valid email address, such as name@example.com."), max_length(255).message("Use :max characters or fewer."))]
     email: String,
 }
 
@@ -170,7 +170,7 @@ pub async fn update_details(
         .exists()
         .await?
     {
-        invalid!(email => localization::t("The email address has already been taken.").await);
+        invalid!(email => localization::t("This email address is already in use.").await);
     }
 
     let email_changed = user.email != email;
@@ -194,7 +194,7 @@ pub async fn update_details(
 pub struct NewPassword {
     #[validate(required.message("Enter your current password."))]
     current_password: String,
-    #[validate(required.message("Enter a new password."), password, confirmed)]
+    #[validate(required.message("Enter a new password."), password, confirmed.message("The passwords don’t match."))]
     password: Password,
 }
 

@@ -119,7 +119,7 @@ async fn names_and_access_can_be_changed(app: Application) {
         .json(json!({ "alt_text": "x".repeat(256), "private": true }))
         .acting_as(&editor)
         .await
-        .assert_invalid_messages(&[("alt_text", "The name must be 255 characters or fewer.")]);
+        .assert_invalid_messages(&[("alt_text", "Use 255 characters or fewer.")]);
 }
 
 #[laravel::test]
@@ -506,5 +506,5 @@ async fn a_changed_image_description_shows_on_the_site_right_away(app: Applicati
 
     describe(&"x".repeat(256))
         .await
-        .assert_invalid_messages(&[("alt_text", "The description must be 255 characters or fewer.")]);
+        .assert_invalid_messages(&[("alt_text", "Use 255 characters or fewer.")]);
 }

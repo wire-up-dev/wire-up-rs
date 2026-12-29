@@ -1,13 +1,13 @@
 use serde_json::{Map, Value, json};
 
-use crate::localization;
+use crate::localization::{self, OLDER_EMAIL, OLDER_LENGTH};
 use crate::models::Record;
 use crate::services::bookings::{self, BookingSettings};
 use crate::services::site_forms::{self, escape, has_text, localized};
 use crate::services::site_settings::SiteSettings;
 use crate::services::turnstile;
 
-const LABELS: [(&str, &str); 41] = [
+const LABELS: [(&str, &str); 39] = [
     ("choose_service", "Choose a service"),
     ("change", "Change"),
     ("choose_time", "Choose a date and time"),
@@ -45,11 +45,6 @@ const LABELS: [(&str, &str); 41] = [
     ("name_attribute", "name"),
     ("email_attribute", "email"),
     ("phone_attribute", "phone"),
-    ("invalid_email", "The :attribute field must be a valid email address."),
-    (
-        "too_long",
-        "The :attribute field must not be greater than :max characters.",
-    ),
     ("booking", "Booking…"),
     ("moving", "Moving…"),
 ];
@@ -58,6 +53,17 @@ pub async fn labels() -> Value {
     let mut labels = Map::new();
     for (key, text) in LABELS {
         labels.insert(key.to_owned(), Value::String(localization::t(text).await));
+    }
+    for (key, line, older) in [
+        (
+            "invalid_email",
+            "Enter a valid email address, such as name@example.com.",
+            OLDER_EMAIL,
+        ),
+        ("too_long", "Use :max characters or fewer.", OLDER_LENGTH),
+    ] {
+        let message = localization::t_or_older(line, older, &[]).await;
+        labels.insert(key.to_owned(), Value::String(message));
     }
     for key in ["name", "email", "phone"] {
         let message = site_forms::missing(key, &localization::t(key).await).await;
