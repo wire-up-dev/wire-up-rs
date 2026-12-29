@@ -30,6 +30,9 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - An order whose payment is still processing explains that the bank hasn't confirmed it and to wait before you ship. The Mark as fulfilled button says that the customer won't get an email. An order without an address says so under Ship to.
 - In the page and record editors, a field's error goes away as soon as you change that field. The others stay until you fix them.
 - Error messages in the corner stay until you close them or try again. Other messages still go away on their own, but wait while your mouse or keyboard focus is on them. Files that fail to upload together are listed in one message.
+- The "Take down on" calendar starts at the first day you can use: tomorrow, or the day after the publish date.
+- Deleting a category says how many items use it.
+- Send or resend an invitation from a user's row menu in the Users list.
 - In narrow windows, a photo's buttons in the editors move below its name instead of covering it, and the Save draft button has room for its text.
 - On a phone, the Export button stays on the same line as the search in the inbox, orders and record lists.
 - Errors copied for AI say that their times are in UTC.

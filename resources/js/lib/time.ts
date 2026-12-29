@@ -49,6 +49,14 @@ export function instantOf(day: string): string {
     return new Date(year, month - 1, date).toISOString();
 }
 
+export function firstTakeDownDay(publishedAt: string | null): string | undefined {
+    const after = new Date(Math.max(Date.now(), publishedAt ? Date.parse(publishedAt) : 0));
+
+    after.setDate(after.getDate() + 1);
+
+    return localDay(after.toISOString()) ?? undefined;
+}
+
 export function shortDay(iso: string): string {
     const date = new Date(iso);
     const year = date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric';

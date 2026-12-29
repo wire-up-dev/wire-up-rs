@@ -115,6 +115,10 @@ function toggle(user: UserRow): void {
     router.post(`/admin/users/${user.id}/toggle`, {}, { preserveScroll: true });
 }
 
+function sendInvitation(user: UserRow): void {
+    router.post(`/admin/users/${user.id}/invitation`, {}, { preserveScroll: true });
+}
+
 function impersonate(user: UserRow): void {
     router.post(`/admin/users/${user.id}/impersonate`);
 }
@@ -231,6 +235,12 @@ function impersonate(user: UserRow): void {
                                 </template>
                                 <Menu>
                                     <MenuItem icon="pencil" :href="`/admin/users/${row.id}/edit`">Edit</MenuItem>
+                                    <MenuItem
+                                        v-if="row.active && !row.signed_in"
+                                        icon="envelope"
+                                        @select="sendInvitation(row)"
+                                        >{{ row.invited ? 'Resend invitation' : 'Send invitation' }}</MenuItem
+                                    >
                                     <MenuItem
                                         v-if="row.can_impersonate"
                                         icon="arrow-right-end-on-rectangle"

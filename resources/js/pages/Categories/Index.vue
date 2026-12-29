@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { router, useForm } from '@inertiajs/vue3';
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import EmptyState from '@/components/admin/EmptyState.vue';
 import RowDetails from '@/components/admin/RowDetails.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
@@ -68,6 +68,18 @@ function create(): void {
 }
 
 const deleting = ref<CategoryRow | null>(null);
+
+const deletingUsed = computed(() => {
+    const used = deleting.value?.used ?? 0;
+
+    if (used === 0) {
+        return '';
+    }
+
+    return used === 1
+        ? '1 item uses it and will lose this category. '
+        : `${used} items use it and will lose this category. `;
+});
 
 function confirmDelete(row: CategoryRow): void {
     deleting.value = row;
@@ -200,7 +212,7 @@ function destroy(): void {
         </Modal>
 
         <Modal name="confirm-delete" heading="Delete category" class="min-w-88">
-            <Text>Delete “{{ deleting?.name }}”? This can’t be undone.</Text>
+            <Text>Delete “{{ deleting?.name }}”? {{ deletingUsed }}This can’t be undone.</Text>
             <div class="mt-6 flex gap-3">
                 <Spacer />
                 <ModalClose>

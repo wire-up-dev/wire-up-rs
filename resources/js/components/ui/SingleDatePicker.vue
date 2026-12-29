@@ -83,7 +83,10 @@ function onOpen(value: boolean) {
     open.value = value;
 
     if (value) {
-        placeholderDate.value = selected.value ?? todayValue();
+        const start = selected.value ?? todayValue();
+        const first = toDateValue(props.min);
+
+        placeholderDate.value = first && start.compare(first) < 0 ? first : start;
     }
 }
 

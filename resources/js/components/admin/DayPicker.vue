@@ -3,7 +3,7 @@ import { computed } from 'vue';
 import { DatePicker } from '@/components/ui';
 import { instantOf, localDay } from '@/lib/time';
 
-defineProps<{ label: string; description?: string; error?: string; clearable?: boolean }>();
+defineProps<{ label: string; description?: string; error?: string; min?: string; clearable?: boolean }>();
 
 const model = defineModel<string | null>({ required: true });
 
@@ -19,6 +19,7 @@ const day = computed({
         :label="label"
         :description="description"
         :error="error"
+        :min="min"
         :clearable="clearable"
         selectable-header
     />

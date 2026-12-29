@@ -58,7 +58,7 @@ import {
     statusColors,
     type StatusLabel,
 } from '@/lib/saving';
-import { relativeTime } from '@/lib/time';
+import { firstTakeDownDay, relativeTime } from '@/lib/time';
 import { clearFailures, toast } from '@/lib/toast';
 
 type Translated = Record<string, string>;
@@ -509,6 +509,7 @@ function restoreRevision(id: number): void {
                                     v-model="form.unpublish_at"
                                     label="Take down on"
                                     :error="form.errors.unpublish_at"
+                                    :min="firstTakeDownDay(form.status === 'scheduled' ? form.published_at : null)"
                                     clearable
                                 />
                             </AccordionContent>
