@@ -11,7 +11,13 @@ export function collectErrors(page: Page, ignore: RegExp[] = []): string[] {
     const keep = (text: string) => !ignore.some((pattern) => pattern.test(text)) && errors.push(text);
 
     page.on('pageerror', (error) => keep(error.message));
-    page.on('console', (message) => message.type() === 'error' && keep(message.text()));
+    page.on(
+        'console',
+        (message) =>
+            message.type() === 'error' &&
+            !message.location().url.startsWith('https://fonts.googleapis.com/') &&
+            keep(message.text()),
+    );
 
     return errors;
 }

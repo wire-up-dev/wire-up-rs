@@ -13,6 +13,7 @@ export default defineConfig({
     use: {
         baseURL: `http://localhost:${port}`,
         trace: 'retain-on-failure',
+        launchOptions: { args: ['--host-resolver-rules=MAP fonts.googleapis.com ~NOTFOUND'] },
     },
     projects: [
         { name: 'setup', testMatch: /sign-in\.setup\.ts/ },

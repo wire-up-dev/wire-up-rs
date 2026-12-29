@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import {
     addBlock,
     blockCards,
@@ -104,4 +104,39 @@ test.describe('on a phone', () => {
         const library = page.getByRole('dialog', { name: 'Media library' });
         await expect(library.getByRole('button', { name: 'Close' })).toBeInViewport();
     });
+
+    test('Export stays beside the search', async ({ page }) => {
+        const key = await createContentType(page, 'Exportable');
+
+        for (const path of ['inbox', 'orders', `records/${key}`]) {
+            await page.goto(`/admin/${path}`);
+            const top = async (locator: Locator) => Math.round((await locator.boundingBox())!.y);
+            const button = page.getByRole('button', { name: 'Export', exact: true });
+            await expect(button).toBeVisible();
+            expect(await top(button)).toBe(await top(page.getByRole('button', { name: 'Filter', exact: true })));
+        }
+    });
+});
+
+test('an optional date is readable in a narrow window', async ({ page }) => {
+    const key = await createContentType(page, 'Narrow', [
+        { key: 'day', type: 'date', label: 'Day', placement: 'main' },
+        { key: 'other', type: 'date', label: 'Other', placement: 'main' },
+    ]);
+    await page.setViewportSize({ width: 1024, height: 800 });
+    await page.goto(`/admin/records/${key}`);
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Title').fill(uniqueTitle('Dated'));
+    await dialog.getByRole('button', { name: 'Create' }).click();
+    await expect(page).toHaveURL(/\/edit$/);
+
+    const picker = page.getByRole('button', { name: /^Day, / });
+    await picker.click();
+    await page.locator('[data-reka-calendar-cell-trigger]:not([data-outside-view])').getByText('28').click();
+    const shown = picker.getByText(/28, \d{4}$/);
+    await expect(shown).toBeVisible();
+    expect((await picker.boundingBox())!.width).toBeLessThan(200);
+    expect(await shown.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+    await expect(picker.getByLabel('Clear date')).toBeVisible();
 });

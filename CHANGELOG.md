@@ -21,6 +21,11 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - On a phone, item names in the cart have a line of their own. Prices in the cart stay lined up when they reach the thousands.
 - Record cards and the admin's record lists write dates out instead of showing "2026-07-04 16:05".
 - The editors say when autosave is off because older unsaved changes are waiting for you to show or discard them.
+- A new site loads Instrument Sans, the font the design starts with. Until a font was chosen, visitors saw a plain system font instead.
+- When you preview something unpublished, the banner names it, such as "This product is not published".
+- In narrow windows, optional dates in the editors are no longer cut off.
+- On a phone, the Export button stays on the same line as the search in the inbox, orders and record lists.
+- Errors copied for AI say that their times are in UTC.
 
 ## v0.3.0 — 2026-12-28
 

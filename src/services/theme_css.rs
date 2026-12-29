@@ -214,16 +214,7 @@ pub fn font_families(settings: &SiteSettings) -> Vec<String> {
     let mut families: Vec<String> = Vec::new();
 
     for slot in ["heading", "body"] {
-        let key = settings.setting_or(&format!("{slot}_font"), "");
-        if key.is_empty() {
-            continue;
-        }
-
-        let family = if key == "custom" {
-            settings.custom_font(slot)
-        } else {
-            theme::font(&key).map_or_else(String::new, |font| font.google.to_owned())
-        };
+        let family = settings.font_for(slot).google;
 
         if !family.is_empty() && !families.contains(&family) {
             families.push(family);

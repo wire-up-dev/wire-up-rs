@@ -65,8 +65,8 @@ impl ErrorLog {
             format!(
                 "Occurrences: {} (first {}, last {})",
                 self.occurrences,
-                self.created_at.strftime("%b %d, %Y %H:%M"),
-                self.last_seen_at.strftime("%b %d, %Y %H:%M")
+                self.created_at.strftime("%b %d, %Y %H:%M UTC"),
+                self.last_seen_at.strftime("%b %d, %Y %H:%M UTC")
             ),
             format!(
                 "Version: Wire Up {}, Rust, {}",

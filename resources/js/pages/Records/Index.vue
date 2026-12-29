@@ -338,7 +338,7 @@ const selectedRow = 'bg-(--row) [--row:var(--color-zinc-50)] dark:[--row:var(--c
                     size="sm"
                     placeholder="Search..."
                     clearable
-                    class="ms-auto min-w-40 flex-1 sm:w-52 sm:flex-none"
+                    class="ms-auto min-w-28 flex-1 sm:w-52 sm:flex-none"
                 />
                 <Button
                     v-if="!deleted"
@@ -347,7 +347,7 @@ const selectedRow = 'bg-(--row) [--row:var(--color-zinc-50)] dark:[--row:var(--c
                     icon-variant="outline"
                     class="shrink-0"
                     @click="exportCsv"
-                    >Export</Button
+                    ><span class="max-sm:sr-only">Export</span></Button
                 >
             </div>
 

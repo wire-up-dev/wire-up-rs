@@ -167,9 +167,13 @@ async fn language_urls(seo: &Seo, content: Option<Crumbable<'_>>) -> laravel::Re
 
 pub const PAGE_UNPUBLISHED: &str = "This page is not published";
 
-pub const RECORD_UNPUBLISHED: &str = "This record is not published";
-
 pub const RECORD_UNREACHABLE: &str = "This content type has no detail pages, so visitors cannot reach this";
+
+async fn record_unpublished(record_type: &RecordType) -> laravel::Result<String> {
+    let name = localization::with_locale(&localization::default_locale(), record_type.item_name()).await?;
+
+    Ok(format!("This {name} is not published"))
+}
 
 async fn is_privileged(auth: &Auth<User>, request: &Request) -> laravel::Result<bool> {
     if request.has_valid_signature() {
@@ -231,7 +235,7 @@ pub async fn render_sample(auth: Auth<User>, request: Request) -> laravel::Resul
 
 pub async fn render_page(
     page: Page,
-    notice: Option<&'static str>,
+    notice: Option<String>,
     auth: Auth<User>,
     request: Request,
 ) -> laravel::Result<Response> {
@@ -275,11 +279,11 @@ async fn page_draft(id: i64, auth: Auth<User>, request: Request) -> laravel::Res
     if let Some(draft) = page.draft_row().await? {
         let draft = previews::saved_page_draft(&page, &draft);
 
-        return render(page, Some(DRAFT_UNPUBLISHED), Some(draft), auth, request).await;
+        return render(page, Some(DRAFT_UNPUBLISHED.to_owned()), Some(draft), auth, request).await;
     }
 
     if !page.is_live_in_locale(None).await? {
-        return render_page(page, Some(PAGE_UNPUBLISHED), auth, request).await;
+        return render_page(page, Some(PAGE_UNPUBLISHED.to_owned()), auth, request).await;
     }
 
     let home = SiteSettings::current().await?.home_page(true).await?;
@@ -299,16 +303,21 @@ async fn record_draft(id: i64, auth: Auth<User>, request: Request) -> laravel::R
 
     if let Some(draft) = record.draft_row().await? {
         let draft = previews::saved_record_draft(&record, &draft);
+        let notice = Some(DRAFT_UNPUBLISHED.to_owned());
 
-        return record_from_draft(record, record_type, Some(DRAFT_UNPUBLISHED), draft, auth, request).await;
+        return record_from_draft(record, record_type, notice, draft, auth, request).await;
     }
 
     if !record.is_live_in_locale(None).await? {
-        return render_record(record, record_type, Some(RECORD_UNPUBLISHED), None, auth, request).await;
+        let notice = record_unpublished(&record_type).await?;
+
+        return render_record(record, record_type, Some(notice), None, auth, request).await;
     }
 
     if !record_type.has_detail_page {
-        return render_record(record, record_type, Some(RECORD_UNREACHABLE), None, auth, request).await;
+        let notice = Some(RECORD_UNREACHABLE.to_owned());
+
+        return render_record(record, record_type, notice, None, auth, request).await;
     }
 
     let target = format!("{}{}", request.origin(), record.url(&record_type).await?);
@@ -318,7 +327,7 @@ async fn record_draft(id: i64, auth: Auth<User>, request: Request) -> laravel::R
 
 async fn render(
     page: Page,
-    notice: Option<&'static str>,
+    notice: Option<String>,
     draft: Option<PageDraft>,
     auth: Auth<User>,
     request: Request,
@@ -389,7 +398,7 @@ pub async fn home(auth: Auth<User>, request: Request) -> laravel::Result<Respons
     };
 
     if privileged {
-        let notice = (!home.is_live_in_locale(None).await?).then_some(PAGE_UNPUBLISHED);
+        let notice = (!home.is_live_in_locale(None).await?).then(|| PAGE_UNPUBLISHED.to_owned());
 
         return render_page(home, notice, auth, request).await;
     }
@@ -437,7 +446,7 @@ pub async fn page(Params(slug): Params<String>, auth: Auth<User>, request: Reque
 
     if let Some(page) = Page::query().filter(matching).first().await? {
         if privileged {
-            let notice = (!page.is_live_in_locale(None).await?).then_some(PAGE_UNPUBLISHED);
+            let notice = (!page.is_live_in_locale(None).await?).then(|| PAGE_UNPUBLISHED.to_owned());
 
             return render_page(page, notice, auth, request).await;
         }
@@ -528,9 +537,9 @@ pub async fn record(
     };
 
     let notice = if !record_type.has_detail_page {
-        Some(RECORD_UNREACHABLE)
+        Some(RECORD_UNREACHABLE.to_owned())
     } else if privileged && !record.is_live_in_locale(None).await? {
-        Some(RECORD_UNPUBLISHED)
+        Some(record_unpublished(&record_type).await?)
     } else {
         None
     };
@@ -555,7 +564,7 @@ pub async fn render_record_draft(
 async fn record_from_draft(
     mut record: Record,
     record_type: RecordType,
-    notice: Option<&'static str>,
+    notice: Option<String>,
     draft: RecordDraft,
     auth: Auth<User>,
     request: Request,
@@ -584,7 +593,7 @@ async fn record_from_draft(
 async fn render_record(
     record: Record,
     record_type: RecordType,
-    notice: Option<&'static str>,
+    notice: Option<String>,
     draft: Option<RecordDraft>,
     auth: Auth<User>,
     request: Request,

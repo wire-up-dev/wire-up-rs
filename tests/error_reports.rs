@@ -282,7 +282,10 @@ async fn the_error_log_filters_shows_and_resolves_errors(app: Application) {
         .equals("viewing.where", "src/http/handlers/pages.rs:42")
         .equals("viewing.resolver", name.as_str())
         .satisfies::<String>("viewing.prompt", |prompt| {
-            prompt.contains("Message: Mailer timed out") && prompt.contains("Stack trace:")
+            prompt.contains("Message: Mailer timed out")
+                && prompt.contains(" UTC, last ")
+                && prompt.contains(" UTC)")
+                && prompt.contains("Stack trace:")
         });
 
     let resolved = app

@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use app::localization;
 use app::models::{ContentStatus, HasSlugs, HasTranslations, Locale, Page, Record, RecordType, Role, User};
-use app::services::previews::{page_preview_url, record_preview_url};
+use app::services::previews::{draft_preview_url, page_preview_url, record_preview_url};
 use app::services::settings;
 use laravel::model::{create, update};
 use laravel::testing::prelude::*;
@@ -41,6 +41,7 @@ async fn record_type(prefix: &str, has_detail_page: bool) -> RecordType {
         .state(move |record_type, _| {
             record_type
                 .key(prefix.clone())
+                .name(prefix.clone())
                 .slug_prefix(prefix.clone())
                 .has_detail_page(has_detail_page)
         })
@@ -251,14 +252,14 @@ async fn staff_see_unpublished_and_unreachable_records(app: Application) {
         .acting_as(&staff)
         .await
         .assert_ok()
-        .assert_see("This record is not published");
+        .assert_see("This project is not published");
     app.get("/notes/memo").await.assert_not_found();
     app.get("/notes/memo")
         .acting_as(&staff)
         .await
         .assert_ok()
         .assert_see("This content type has no detail pages, so visitors cannot reach this")
-        .assert_dont_see("This record is not published");
+        .assert_dont_see("This project is not published");
 
     let url = record_preview_url(&draft, None).await.unwrap();
     assert!(url.starts_with("http://localhost/projects/bridge?expires="));
@@ -269,6 +270,14 @@ async fn staff_see_unpublished_and_unreachable_records(app: Application) {
         .await
         .assert_ok()
         .assert_see("visitors cannot reach this");
+
+    for (id, notice) in [
+        (draft.id, "This project is not published"),
+        (note.id, "visitors cannot reach this"),
+    ] {
+        let url = draft_preview_url("record", id, "en").await.unwrap();
+        app.get(path_of(&url)).await.assert_ok().assert_see(notice);
+    }
 }
 
 #[laravel::test]

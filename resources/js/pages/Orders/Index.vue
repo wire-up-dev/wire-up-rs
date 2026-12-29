@@ -166,7 +166,7 @@ function cancel(): void {
                     size="sm"
                     placeholder="Search..."
                     clearable
-                    class="ms-auto min-w-40 flex-1 sm:w-52 sm:flex-none"
+                    class="ms-auto min-w-28 flex-1 sm:w-52 sm:flex-none"
                 />
                 <Button size="sm" icon="arrow-down-tray" icon-variant="outline" class="shrink-0" @click="exportCsv"
                     >Export</Button

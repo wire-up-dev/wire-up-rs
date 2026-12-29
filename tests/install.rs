@@ -2,11 +2,13 @@ use std::path::PathBuf;
 
 use app::console::create_admin::{name_problem, password_problem};
 use app::console::install::{create_sqlite_folder, is_locale_code, with_env_value};
+use app::jobs::FetchSiteFonts;
 use app::models::{Page, Role, User};
 use app::services::system_health::store_problems;
 use laravel::hash::{self, Password};
 use laravel::model::create;
 use laravel::process;
+use laravel::queue;
 use laravel::testing::prelude::*;
 
 const NOT_PRODUCTION: &str = "The application environment is not production. Continue anyway?";
@@ -54,6 +56,7 @@ fn production_server_app() -> Application {
             ("CACHE_STORE", "database"),
             ("QUEUE_CONNECTION", "database"),
             ("SESSION_DRIVER", "database"),
+            ("WIREUP_LOCAL_FONTS", "true"),
         ])
         .with_env(
             "DATABASE_URL",
@@ -124,6 +127,7 @@ async fn the_installer_without_a_terminal_leaves_the_admin_for_later(app: Applic
     let base = base_path();
     app.command("migrate --force").await.assert_successful();
     let processes = process::fake();
+    let queue = queue::fake();
 
     app.command("wireup:install --no-interaction")
         .await
@@ -132,6 +136,7 @@ async fn the_installer_without_a_terminal_leaves_the_admin_for_later(app: Applic
         .assert_error_output_contains("Wire Up is installed.");
 
     processes.assert_ran("bun run build");
+    queue.assert_pushed_times::<FetchSiteFonts>(1);
     assert_eq!(User::query().count().await.unwrap(), 0);
     assert_eq!(Page::query().count().await.unwrap(), 3);
 

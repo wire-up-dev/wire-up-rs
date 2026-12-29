@@ -116,7 +116,7 @@ const headerSelect =
             <button
                 :id="id"
                 type="button"
-                :class="pickerTrigger(size, invalid)"
+                :class="['@container', pickerTrigger(size, invalid)]"
                 :disabled="disabled"
                 :aria-label="[label, display ?? placeholder].filter(Boolean).join(', ')"
                 :aria-invalid="invalid ? 'true' : undefined"
@@ -158,9 +158,12 @@ const headerSelect =
                     name="chevron-down"
                     variant="mini"
                     :class="
-                        disabled
-                            ? 'ms-2 -me-1 text-zinc-200 dark:text-white/40'
-                            : 'ms-2 -me-1 text-zinc-400/75 group-hover/date-picker:text-zinc-800 dark:text-white/60 dark:group-hover/date-picker:text-white'
+                        cn(
+                            disabled
+                                ? 'ms-2 -me-1 text-zinc-200 dark:text-white/40'
+                                : 'ms-2 -me-1 text-zinc-400/75 group-hover/date-picker:text-zinc-800 dark:text-white/60 dark:group-hover/date-picker:text-white',
+                            clearable && display && !disabled && '@max-[11.5rem]:hidden',
+                        )
                     "
                 />
             </button>

@@ -311,9 +311,16 @@ fn fonts_resolve_from_the_registry_or_a_custom_family() {
 fn the_google_stylesheet_lists_each_chosen_family_once() {
     let families = |values| theme_css::font_families(&site(values));
 
-    assert!(families(json!({ "theme": "ocean" })).is_empty());
-    assert!(families(json!({ "heading_font": "custom" })).is_empty());
-    assert!(families(json!({ "body_font": "system" })).is_empty());
+    assert_eq!(families(json!({ "theme": "ocean" })), ["Instrument Sans"]);
+    assert_eq!(
+        families(json!({ "heading_font": "custom", "body_font": "inter" })),
+        ["Inter"]
+    );
+    assert_eq!(
+        families(json!({ "heading_font": "inter" })),
+        ["Inter", "Instrument Sans"]
+    );
+    assert!(families(json!({ "heading_font": "system", "body_font": "system" })).is_empty());
     assert_eq!(
         families(json!({ "heading_font": "inter", "body_font": "inter" })),
         ["Inter"]
@@ -392,10 +399,16 @@ fn theme_app() -> Application {
         .with_routing(|routing, _| {
             routing.web(|route| {
                 route.get("/theme-dark", async || {
-                    themed(site(json!({ "body_font": "inter", "custom_css": "p{color:red}" }))).await
+                    themed(site(
+                        json!({ "heading_font": "inter", "body_font": "inter", "custom_css": "p{color:red}" }),
+                    ))
+                    .await
                 });
                 route.get("/theme-light", async || {
-                    themed(site(json!({ "theme_dark": "none" }))).await
+                    themed(site(
+                        json!({ "theme_dark": "none", "heading_font": "system", "body_font": "system" }),
+                    ))
+                    .await
                 });
             });
         })
@@ -442,14 +455,9 @@ fn the_css_matches_the_php_output_for_the_same_settings() {
         let settings = site(set);
         let families = theme_css::font_families(&settings);
         assert_eq!(theme_css::css(&settings), expected[index * 2], "set {index}");
-        assert_eq!(
-            if families.is_empty() {
-                "none".to_owned()
-            } else {
-                theme_css::google_stylesheet(&families)
-            },
-            expected[index * 2 + 1],
-            "set {index}"
-        );
+        match expected[index * 2 + 1] {
+            "none" => assert_eq!(families, ["Instrument Sans"], "set {index}"),
+            url => assert_eq!(theme_css::google_stylesheet(&families), url, "set {index}"),
+        }
     }
 }
