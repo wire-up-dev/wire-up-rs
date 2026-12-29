@@ -4,71 +4,72 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 
 ## Unreleased
 
-- Built on Laravel for Rust 0.7.0.
-- Limits on repeated attempts count each IPv6 /64 network as one visitor, so changing addresses within it no longer gives more tries. This covers signing in with a password or passkey, password resets, registration, forms, bookings, checkout, access tokens, and new image sizes and share images.
-- On a phone, the bar at the bottom of the page and record editors shows the status and whether your changes are autosaved. Tap the status to change it or to schedule the page. Its buttons also fit narrow phones.
-- On a phone, the numbers on the dashboard sit two by two, so warnings are higher on the screen.
-- On the narrowest phones, confirmation dialogs and the opening hours under Availability fit the screen. The search in record lists has more room, and Preview opens at the width of a phone.
-- "Publish changes" stands out only when there is something to publish, and otherwise says there are no changes.
-- "Published pages" on the dashboard counts pages only, like the list it opens. The Content box also shows how many pages are live.
-- Items on an order link to their product.
-- On a phone, a long title in the header is shortened to fit and no longer runs under the search button.
-- Dates look the same on every admin screen, for example “Dec 23, 2026”, and follow the site’s main language: sites in other languages, or in British English, show the day first. Bookings, passkeys, access tokens and date pickers used formats of their own.
-- The text of the Cancel booking button stays inside the button on tablets and small windows.
-- Emails about new messages show the time in the time zone set under Availability, in the same format as the admin. Without a time zone they say the time is in UTC, and so do error reports.
-- Mark a message as replied from its page, its row menu or for several at once. The inbox marks replied messages with an arrow, and its filter can show only the ones without a reply. A button beside Reply copies the email address, for when no email app opens.
-- The editor and the activity log use a content type's own name, such as "Edited product", instead of "record". A type whose name isn't a plural, such as Journal, says "journal entry". Entries already in the log for deleted items still say "record".
-- Screen readers name the main menu, the section tabs and each Connect button, such as "Connect Stripe".
-- Date and time fields use the admin's own calendar and time list, in your date format. Picking a day starts at 9:00, and times are offered every 15 minutes.
-- Dates on record pages, record cards and the customer account page follow the page's language, such as "4 juillet 2026 · 16:05". Booking pages and emails do too. Month and weekday names are built in for French, Spanish, German, Italian, Portuguese, Dutch, Romanian, Swedish, Danish and Norwegian. Change them, or add another language, under Dates in Settings, Content, Translations.
-- Prices on record pages, in the cart, on the booking form and in order emails follow the language of the page or email, such as "1 234,50 €" in French and "1.234,50 €" in German. English pages, the admin and exports are unchanged.
-- Search engines get the right price from the Pricing block when it is typed as "19,90 €" or "1.234,50 €". A plain "$" now means your site's own dollars instead of always US dollars, and prices written with your currency's letters, such as "99 kr", are included too.
-- On a phone, item names in the cart have a line of their own. Prices in the cart stay lined up when they reach the thousands.
-- Record cards and the admin's record lists write dates out instead of showing "2026-07-04 16:05".
-- The editors say when autosave is off because older unsaved changes are waiting for you to show or discard them.
+### Public site
+
+- Dates on record pages, record cards, booking pages, emails and the customer account page follow the page's language, such as "4 juillet 2026 · 16:05". Month and weekday names are built in for ten languages. Change them, or add another language, under Dates in Settings → Content → Translations.
+- Prices on record pages, in the cart, on the booking form and in order emails follow the language too, such as "1 234,50 €" in French. English pages, the admin and exports are unchanged.
+- Search engines get the right price from the Pricing block when it is typed as "19,90 €" or "99 kr". A plain "$" now means your site's own dollars instead of always US dollars.
+- Google Analytics no longer counts shared draft links or other unpublished pages. Scripts from Custom code, such as chat widgets, don't run there or in Preview; styles still apply.
 - A new site loads Instrument Sans, the font the design starts with. Until a font was chosen, visitors saw a plain system font instead.
-- When you preview something unpublished, the banner names it, such as "This product is not published".
-- In narrow windows, optional dates in the editors are no longer cut off.
-- Google Analytics no longer counts shared draft links or other unpublished pages, and scripts from Custom code, such as chat widgets, don't run there or in Preview. Styles from Custom code still apply.
-- Adding or moving a booking marks the times that overlap another booking as taken, using the length of the service and your break between bookings. If you change the day or the service and your time no longer fits, it says so before you save.
-- The dialogs for showing two-factor recovery codes, turning off two-factor and removing a passkey no longer keep your password filled in after you use them. Add booking no longer opens with the details of the booking you just added.
-- An order whose payment is still processing explains that the bank hasn't confirmed it and to wait before you ship. The Mark as fulfilled button says that the customer won't get an email. An order without an address says so under Ship to.
-- In the page and record editors, a field's error goes away as soon as you change that field. The others stay until you fix them. The boxes for adding or editing pages, records, categories, redirects, webhooks and bookings work the same way.
-- Error messages in the corner stay until you close them or try again. Other messages still go away on their own, but wait while your mouse or keyboard focus is on them. Files that fail to upload together are listed in one message.
-- The "Take down on" calendar starts at the first day you can use: tomorrow, or the day after the publish date.
-- Deleting a category says how many items use it.
-- Send or resend an invitation from a user's row menu in the Users list.
+- On a phone, item names in the cart have a line of their own, and prices stay lined up when they reach the thousands.
+
+### Page and record editors
+
+- On a phone, the bar at the bottom shows the status and whether your changes are autosaved. Tap the status to change it or to schedule the page. Preview opens at the width of a phone.
+- "Publish changes" stands out only when there is something to publish, and otherwise says there are no changes. The editors also say when autosave is off because older unsaved changes are waiting for you.
+- Save draft keeps an item whose required fields are still empty. They are needed when you publish, schedule or make the item private. Publishing several items at once skips the unfinished ones and says how many.
+- Date and time fields use the admin's own calendar and time list. Picking a day starts at 9:00, times are offered every 15 minutes, and the "Take down on" calendar starts at the first day you can use.
 - When you type a category or tag that doesn't exist yet, the list offers to add it. Typing the name of an existing category picks that one instead of creating a second one.
-- Lists with fixed choices, such as languages, shipping countries and role permissions, no longer accept text that isn't one of the choices.
-- In "Add a block", Enter adds the first match for your search, which is outlined. Blocks with the search word in their name come first.
-- Keyboard shortcuts show Ctrl instead of ⌘ on Windows and Linux.
-- Adding or moving a booking without a time says "Pick a time."
-- Deleting a page, a record or a category says which one was deleted, and every settings screen says "Settings saved." after saving.
-- Errors say what to do, such as "Enter a title.", "Enter a valid email address, such as name@example.com." or "Use 255 characters or fewer." If you translated the old messages under Translations, they stay in use until you translate the new ones.
-- On a computer, messages such as "Changes saved." appear at the bottom right, so they no longer cover the page title.
-- Recent activity on the dashboard shows repeated changes as one row, such as "Edited product 3 times".
-- Single-key shortcuts such as N, G and / can be turned off under Account → Appearance.
-- Settings screens have the same name everywhere: "Integrations" instead of "App Integrations", and "Roles" instead of "User Roles".
-- On a phone, the current tab in Settings scrolls into view, and opening the media library closes the menu.
-- In narrow windows, a photo's buttons in the editors move below its name instead of covering it, and the Save draft button has room for its text.
-- On a phone, the Export button stays on the same line as the search in the inbox, orders and record lists.
-- Errors copied for AI say that their times are in UTC.
-- Every dropdown can be reached with Tab and used from the keyboard: open it with Enter, Space or an arrow key, move with the arrow keys or by typing the first letters, and close it with Escape or Tab.
-- In the search box (⌘K or Ctrl K), the first result is always selected, so Enter opens it. Enter pressed before the results arrive opens the first one when they do.
-- Disconnecting an integration asks first and says what stops working, such as payments with Stripe.
-- Removing a field from a content type shows Undo. Saving without a field asks first when the type has records, because what they have in it is lost.
-- Disabling or enabling a user from the list shows a message with Undo.
-- Closing a window opened from a menu returns keyboard focus to the button of that menu, and the top bar and table headers no longer hide the item that has the focus.
-- Help answers how to add a page, schedule it, add a video, go back to an earlier version, get back a deleted record and choose what search engines show. Its search understands questions such as "how do I change the logo" and words such as "staff", and puts the closest question first.
-- Save draft keeps an item whose required fields are still empty. They are needed when you publish, schedule or make the item private, and the message then appears under each field. Publishing several items at once skips the unfinished ones and says how many.
-- When your site can't send email yet, the Forgot password page says so and tells people to ask the administrator, instead of promising a link that never arrives.
-- "Set up email" on the dashboard and "Connect Google" on Analytics open the right window instead of the top of Integrations.
-- Email addresses for users, accounts and the site's contact address need a full domain, such as name@example.com. An address such as "tess@lindenoak" is refused.
-- On a booking, the customer's email and phone number are links, and the Email button shows on every booking that has an address.
-- Select several orders in the list to mark them as fulfilled or not fulfilled at once. Orders that aren't waiting to be shipped are skipped, and the message says how many.
-- A content type can't take a name that another type already has, and Add no longer lists a preset whose name is in use.
+- In Add a block, Enter adds the first match for your search, and blocks with the search word in their name come first.
+- The admin uses a content type's own name, such as "Edited product" or "This product is not published", instead of "record".
+- In narrow windows, dates are no longer cut off and a photo's buttons move below its name.
+
+### Inbox, orders and bookings
+
+- Mark messages as replied from their page, their row menu or for several at once. The inbox marks them with an arrow, and its filter can show only the ones without a reply. A button beside Reply copies the email address.
+- Select several orders to mark them as fulfilled or not fulfilled at once. Orders that aren't waiting to be shipped are skipped, and the message says how many.
+- Items on an order link to their product. An order whose payment is still processing says to wait before you ship, one without an address says so, and Mark as fulfilled says that the customer won't get an email.
+- Adding or moving a booking marks the times that overlap another booking as taken, using the length of the service and your break between bookings.
+- On a booking, the customer's email and phone number are links, and every booking with an address has an Email button.
+- Emails about new messages show the time in the time zone set under Availability. Without one they say the time is in UTC.
+
+### Dashboard, lists and search
+
+- The search box (⌘K or Ctrl+K) lists the closest title first and always selects the first result, so Enter opens it. Messages show when they arrived.
+- "Published pages" on the dashboard counts pages only, like the list it opens. Repeated changes in Recent activity are one row, such as "Edited product 3 times".
+- On a phone, the numbers on the dashboard sit two by two, a long title in the header is shortened to fit, and the search in lists has more room. On the narrowest phones, confirmation dialogs and the opening hours fit the screen.
 - The "…" button at the end of each row stays in view in Pages, Inbox and Orders on tablets and in small windows.
-- The admin search lists the closest title first, moves a group with an exact match to the top, and shows when each message arrived.
+- Dates look the same on every admin screen, for example "Dec 23, 2026". Sites in other languages, or in British English, show the day first.
+- Help answers how to add a page, schedule it, add a video, go back to an earlier version and get back a deleted record. Its search understands questions such as "how do I change the logo" and puts the closest one first.
+
+### Messages and errors
+
+- Errors say what to do, such as "Enter a title." or "Use 255 characters or fewer.", and go away as soon as you change the field. If you translated the old messages under Translations, they stay in use until you translate the new ones.
+- Error messages in the corner stay until you close them or try again. Other messages wait while your mouse or keyboard focus is on them. On a computer they appear at the bottom right, so they no longer cover the page title.
+- Deleting something says which page, record or category was deleted, and deleting a category says how many items use it.
+
+### Users and settings
+
+- Send or resend an invitation from a user's row menu. Disabling or enabling a user shows a message with Undo.
+- When your site can't send email yet, the Forgot password page says so instead of promising a link that never arrives. "Set up email" on the dashboard opens the email settings directly.
+- Email addresses for users, accounts and the site's contact address need a full domain, such as name@example.com.
+- Disconnecting an integration asks first and says what stops working. Removing a field from a content type shows Undo, and saving asks first when records would lose what they have in it.
+- A content type can't take a name that another type already has.
+- Settings screens have the same name everywhere: "Integrations" instead of "App Integrations", and "Roles" instead of "User Roles".
+
+### Keyboard and screen readers
+
+- Every dropdown works from the keyboard: Tab reaches it, Enter, Space or an arrow key opens it, and typing the first letters finds a choice.
+- Closing a window opened from a menu returns the focus to that menu's button, and the top bar and table headers no longer hide the item that has the focus.
+- Screen readers name the main menu, the section tabs and each Connect button, such as "Connect Stripe".
+- Keyboard shortcuts show Ctrl instead of ⌘ on Windows and Linux. Single-key shortcuts such as N, G and / can be turned off under Account → Appearance.
+
+### Security and framework
+
+- Limits on repeated attempts count each IPv6 /64 network as one visitor, so changing addresses within it no longer gives more tries. This covers signing in, password resets, registration, forms, bookings, checkout and access tokens.
+- The dialogs that ask for your password no longer keep it filled in after you use them.
+- Lists with fixed choices, such as languages, shipping countries and role permissions, no longer accept text that isn't one of the choices.
+- Built on Laravel for Rust 0.7.0.
 
 ## v0.3.0 — 2026-12-28
 
