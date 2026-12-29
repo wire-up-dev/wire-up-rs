@@ -101,3 +101,4 @@ pub mod viewer_clock;
 pub mod visitor_counter;
 pub mod visitor_stats;
 pub mod webhooks;
+pub mod written_prices;

@@ -2,14 +2,14 @@ use serde_json::{Map, Value, json};
 
 use super::template::{BlockReader, VideoEmbed, plain_text};
 use super::{BlockType, BlockView};
-
-const CURRENCY_SYMBOLS: [(&str, &str); 4] = [("$", "USD"), ("€", "EUR"), ("£", "GBP"), ("¥", "JPY")];
+use crate::services::written_prices;
 
 pub struct BlockSchema<'a> {
     pub page_name: &'a str,
     pub org_id: &'a str,
     pub fallback_image: Option<&'a str>,
     pub origin: &'a str,
+    pub currency: &'a str,
 }
 
 impl BlockSchema<'_> {
@@ -19,7 +19,7 @@ impl BlockSchema<'_> {
         match BlockType::from_value(&view.r#type) {
             Some(BlockType::Location) => self.location(&block),
             Some(BlockType::Team) => self.team(&block),
-            Some(BlockType::Pricing) => Self::pricing(&block),
+            Some(BlockType::Pricing) => self.pricing(&block),
             Some(BlockType::Video) => self.video(&block, &view.created_at),
             Some(BlockType::Audio) => self.audio(&block),
             Some(BlockType::Gallery) => self.gallery(&block),
@@ -111,7 +111,7 @@ impl BlockSchema<'_> {
         nodes
     }
 
-    fn pricing(block: &BlockReader) -> Vec<Value> {
+    fn pricing(&self, block: &BlockReader) -> Vec<Value> {
         let mut nodes = Vec::new();
 
         for key in block.item_keys("items") {
@@ -126,7 +126,7 @@ impl BlockSchema<'_> {
             offer.insert("name".into(), name.into());
             insert_present(&mut offer, "description", plain_text(&block.text(&path("description"))));
 
-            if let Some((price, currency)) = parse_price(&block.text(&path("price"))) {
+            if let Some((price, currency)) = written_prices::parse(&block.text(&path("price")), self.currency) {
                 offer.insert("price".into(), price.into());
                 offer.insert("priceCurrency".into(), currency.into());
             }
@@ -226,37 +226,4 @@ fn insert_present(node: &mut Map<String, Value>, key: &str, value: String) {
     if !value.is_empty() {
         node.insert(key.to_owned(), value.into());
     }
-}
-
-pub fn parse_price(raw: &str) -> Option<(String, &'static str)> {
-    let currency = CURRENCY_SYMBOLS
-        .iter()
-        .find(|(symbol, _)| raw.contains(symbol))
-        .map(|(_, code)| *code)?;
-
-    let characters: Vec<char> = raw.chars().collect();
-    let mut normalized = String::with_capacity(raw.len());
-
-    for (index, character) in characters.iter().enumerate() {
-        let thousands = *character == ','
-            && characters
-                .get(index + 1..index + 4)
-                .is_some_and(|digits| digits.iter().all(char::is_ascii_digit))
-            && characters.get(index + 4).is_none_or(|after| !after.is_ascii_digit());
-
-        if !thousands {
-            normalized.push(*character);
-        }
-    }
-
-    let start = normalized.find(|character: char| character.is_ascii_digit())?;
-    let rest = &normalized[start..];
-    let whole = rest.chars().take_while(char::is_ascii_digit).count();
-    let fraction = rest[whole..]
-        .strip_prefix('.')
-        .map(|after| after.chars().take_while(char::is_ascii_digit).count())
-        .filter(|digits| *digits > 0)
-        .map_or(0, |digits| digits + 1);
-
-    Some((rest[..whole + fraction].to_owned(), currency))
 }

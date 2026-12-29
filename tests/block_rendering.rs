@@ -73,6 +73,7 @@ fn schema(view: &BlockView) -> Vec<Value> {
         org_id: "https://site.test/#organization",
         fallback_image: Some("https://site.test/og.png"),
         origin: "https://site.test",
+        currency: "USD",
     }
     .nodes(view)
 }
@@ -538,6 +539,7 @@ async fn audio_videos_and_galleries_describe_their_media(_: Application) {
         org_id: "https://site.test/#organization",
         fallback_image: None,
         origin: "https://site.test",
+        currency: "USD",
     }
     .nodes(&view(
         "video",

@@ -1,7 +1,6 @@
 use std::collections::BTreeMap;
 
 use app::blocks::BlockType;
-use app::blocks::schema::parse_price;
 use app::http::handlers::site::prefers_markdown;
 use app::localization;
 use app::models::behaviours::BlockInput;
@@ -12,7 +11,7 @@ use app::models::{
 use app::services::content_markdown::{self, Subject};
 use app::services::html_markdown::from_html;
 use app::services::record_schema::RecordSchema;
-use app::services::{settings, structured_data};
+use app::services::{settings, structured_data, written_prices};
 use laravel::model::update;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
@@ -306,13 +305,69 @@ fn structured_data_accepts_json_ld_nodes_only() {
 }
 
 #[test]
-fn prices_and_accept_headers_parse_like_php() {
-    assert_eq!(parse_price("$1,299.50 / month"), Some(("1299.50".to_owned(), "USD")));
-    assert_eq!(parse_price("From €12"), Some(("12".to_owned(), "EUR")));
-    assert_eq!(parse_price("£1,00"), Some(("1".to_owned(), "GBP")));
-    assert_eq!(parse_price("Free"), None);
-    assert_eq!(parse_price("$"), None);
+fn prices_typed_by_hand_are_read_in_every_format() {
+    for (site, written, price, currency) in [
+        ("USD", "$1,299.50 / month", "1299.50", "USD"),
+        ("USD", "From €12", "12", "EUR"),
+        ("USD", "from$20", "20", "USD"),
+        ("USD", "£1,00", "1.00", "GBP"),
+        ("EUR", "19,90 €", "19.90", "EUR"),
+        ("EUR", "1.234,50 €", "1234.50", "EUR"),
+        ("EUR", "1 234,50 €", "1234.50", "EUR"),
+        ("EUR", "1\u{a0}234\u{a0}567,50\u{a0}€", "1234567.50", "EUR"),
+        ("EUR", "1.200 €", "1200", "EUR"),
+        ("EUR", "1.234.567 €", "1234567", "EUR"),
+        ("EUR", "€1,234,567.89", "1234567.89", "EUR"),
+        ("EUR", "€ 1 234", "1234", "EUR"),
+        ("EUR", "€0,125", "0.125", "EUR"),
+        ("EUR", "€5.5", "5.5", "EUR"),
+        ("EUR", "€ 19,-", "19", "EUR"),
+        ("EUR", "€12-15", "12", "EUR"),
+        ("EUR", "€10, €20", "10", "EUR"),
+        ("EUR", "2 users for €20", "20", "EUR"),
+        ("EUR", "Plan 2 €20", "20", "EUR"),
+        ("EUR", "3 séances, 45,50 €", "45.50", "EUR"),
+        ("EUR", "3 45,50 €", "45.50", "EUR"),
+        ("EUR", "€ per month: 9", "9", "EUR"),
+        ("USD", "1200.$", "1200", "USD"),
+        ("CAD", "$50", "50", "CAD"),
+        ("USD", "CA$50", "50", "CAD"),
+        ("USD", "C$50", "50", "CAD"),
+        ("CAD", "US$50", "50", "USD"),
+        ("CAD", "AU$50", "50", "AUD"),
+        ("CAD", "A$50", "50", "AUD"),
+        ("USD", "$50 CAD", "50", "CAD"),
+        ("EUR", "$50", "50", "USD"),
+        ("USD", "NT$50", "50", "USD"),
+        ("USD", "FROM€50", "50", "EUR"),
+        ("JPY", "¥500", "500", "JPY"),
+        ("CNY", "¥500", "500", "CNY"),
+        ("CHF", "CHF 1'234.50", "1234.50", "CHF"),
+        ("CHF", "1’200 CHF", "1200", "CHF"),
+        ("SEK", "1 234,50 kr", "1234.50", "SEK"),
+        ("RON", "99 lei / lună", "99", "RON"),
+        ("RON", "99 RON", "99", "RON"),
+    ] {
+        assert_eq!(
+            written_prices::parse(written, site),
+            Some((price.to_owned(), currency)),
+            "{written} on a {site} site"
+        );
+    }
 
+    for (site, written) in [
+        ("USD", "Free"),
+        ("USD", "$"),
+        ("USD", "20"),
+        ("USD", "99 kr"),
+        ("ZZZ", "20"),
+    ] {
+        assert_eq!(written_prices::parse(written, site), None, "{written} on a {site} site");
+    }
+}
+
+#[test]
+fn accept_headers_parse_like_php() {
     assert!(prefers_markdown(Some("text/markdown")));
     assert!(prefers_markdown(Some("text/html;q=0.5, text/markdown")));
     assert!(!prefers_markdown(Some("text/html, text/markdown")));
@@ -327,6 +382,7 @@ async fn pages_carry_seo_meta_tags_and_a_json_ld_graph(app: Application) {
         "title": { "en": "Acme" },
         "description": { "en": "We make things." },
         "social": { "x": "https://x.com/acme" },
+        "currency": "CAD",
     }))
     .await;
     page("Home").await;
@@ -392,7 +448,11 @@ async fn pages_carry_seo_meta_tags_and_a_json_ld_graph(app: Application) {
     let business = graph_node(&graph, "LocalBusiness").unwrap();
     assert_eq!(business["name"], "About");
     assert_eq!(business["address"], "1 Main Street");
-    assert_eq!(graph_node(&graph, "Offer").unwrap()["price"], "1200");
+    let offer = graph_node(&graph, "Offer").unwrap();
+    assert_eq!(
+        (&offer["price"], &offer["priceCurrency"]),
+        (&json!("1200"), &json!("CAD"))
+    );
     let video = graph_node(&graph, "VideoObject").unwrap();
     assert_eq!(video["embedUrl"], "https://www.youtube.com/embed/dQw4w9WgXcQ");
     assert!(

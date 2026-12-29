@@ -346,11 +346,13 @@ impl Seo {
             }
 
             let page_name = if title.is_empty() { name.clone() } else { title };
+            let currency = self.settings.currency().await?;
             let schema = BlockSchema {
                 page_name: &page_name,
                 org_id: &organization_id,
                 fallback_image: image.as_deref(),
                 origin: &self.origin,
+                currency: &currency,
             };
             for block in blocks {
                 graph.extend(schema.nodes(block));
