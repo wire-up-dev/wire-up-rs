@@ -1,14 +1,16 @@
 use laravel::auth::Auth;
+use laravel::db::{Builder, Condition};
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
 use crate::http::handlers::{bookings_admin, help, inbox, orders_admin, users};
 use crate::localization::{t, t_with};
+use crate::models::behaviours::Content;
 use crate::models::{Booking, HasPublishing, HasTranslations, Order, Page, Record, RecordType, Submission, User};
 use crate::services::admin_shell::{self, Access, settings_sections};
 use crate::services::bookings::BookingSettings;
 use crate::services::categories;
-use crate::services::search_words::{contained_in, every_word};
+use crate::services::search_words::{Closeness, closeness, contained_in, every_word};
 use crate::services::site_search_query::matching_search;
 use crate::services::site_settings::SiteSettings;
 use crate::services::viewer_clock;
@@ -40,6 +42,42 @@ fn result(label: String, description: String, icon: &str, url: String) -> Value 
     json!({ "label": label, "description": description, "icon": icon, "url": url })
 }
 
+fn closeness_of(item: &Value, term: &str) -> Closeness {
+    closeness(item["label"].as_str().unwrap_or_default(), term)
+}
+
+fn has_exact_match(group: &Value, term: &str) -> bool {
+    group["items"]
+        .as_array()
+        .is_some_and(|items| items.iter().any(|item| closeness_of(item, term) == Closeness::Exact))
+}
+
+async fn closest_titles<T: HasTranslations>(
+    query: Builder<T>,
+    matching: Condition,
+    term: &str,
+) -> laravel::Result<Vec<T>> {
+    let starting = query.clone().filter(T::translation_starts_with("title", term));
+    let mut found = T::order_by_translation(starting, "title", false)
+        .limit(PER_GROUP)
+        .get()
+        .await?;
+    let left = PER_GROUP.saturating_sub(found.len() as u64);
+
+    if left > 0 {
+        let ids: Vec<i64> = found.iter().map(Content::key).collect();
+        found.extend(
+            query
+                .filter(matching & T::key_column().is_not_in(ids))
+                .limit(left)
+                .get()
+                .await?,
+        );
+    }
+
+    Ok(found)
+}
+
 async fn status_label(live: bool) -> String {
     t(if live { "Published" } else { "Draft" }).await
 }
@@ -51,12 +89,9 @@ async fn title_or_untitled(title: String) -> String {
 async fn pages(term: &str) -> laravel::Result<Vec<Value>> {
     let mut items = Vec::new();
 
-    for page in Page::query()
-        .filter(every_word(term, |word| Page::translation_like("title", word)))
-        .limit(PER_GROUP)
-        .get()
-        .await?
-    {
+    let matching = every_word(term, |word| Page::translation_like("title", word));
+
+    for page in closest_titles(Page::query(), matching, term).await? {
         items.push(result(
             title_or_untitled(page.translation("title").await?).await,
             status_label(page.is_live_in_locale(None).await?).await,
@@ -71,12 +106,9 @@ async fn pages(term: &str) -> laravel::Result<Vec<Value>> {
 async fn records(record_type: &RecordType, term: &str) -> laravel::Result<Vec<Value>> {
     let mut items = Vec::new();
 
-    for record in Record::query()
-        .filter(Record::record_type_id.eq(record_type.id) & matching_search(term, record_type))
-        .limit(PER_GROUP)
-        .get()
-        .await?
-    {
+    let of_type = Record::query().filter(Record::record_type_id.eq(record_type.id));
+
+    for record in closest_titles(of_type, matching_search(term, record_type), term).await? {
         items.push(result(
             title_or_untitled(record.translation("title").await?).await,
             status_label(record.is_live_in_locale(None).await?).await,
@@ -189,7 +221,11 @@ async fn messages_matching(term: &str) -> laravel::Result<Vec<Value>> {
         .map(|message| {
             result(
                 inbox::label(&message),
-                message.summary(SUMMARY_LENGTH),
+                [viewer_clock::shown(message.created_at), message.summary(SUMMARY_LENGTH)]
+                    .into_iter()
+                    .filter(|part| !part.is_empty())
+                    .collect::<Vec<_>>()
+                    .join(" · "),
                 "inbox",
                 format!("/admin/inbox/{}", message.id),
             )
@@ -538,6 +574,11 @@ pub async fn search(auth: Auth<User>, Query(query): Query<SearchQuery>) -> larav
     groups.extend(group(t("Go to").await, matching(places(&access, &record_types).await?)));
 
     if !term.is_empty() {
+        for items in groups.iter_mut().filter_map(|group| group["items"].as_array_mut()) {
+            items.sort_by_key(|item| closeness_of(item, &term));
+        }
+        groups.sort_by_key(|group| !has_exact_match(group, &term));
+
         let answers = help::matching(&term, HELP_ANSWERS)
             .await
             .into_iter()

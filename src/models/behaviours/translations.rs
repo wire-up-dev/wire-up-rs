@@ -118,12 +118,20 @@ pub trait HasTranslations: Content {
     }
 
     fn translation_like(field: &str, value: &str) -> Condition {
+        Self::translation_matches(field, format!("%{value}%"))
+    }
+
+    fn translation_starts_with(field: &str, value: &str) -> Condition {
+        Self::translation_matches(field, format!("{value}%"))
+    }
+
+    fn translation_matches(field: &str, pattern: String) -> Condition {
         let matching = Translation::query()
             .filter(
                 Translation::translatable_type.eq(Self::translatable())
                     & Translation::key.eq(field)
                     & Translation::locale.eq(localization::current_locale())
-                    & Translation::body.like(format!("%{value}%")),
+                    & Translation::body.like(pattern),
             )
             .select_column(Translation::translatable_id);
 

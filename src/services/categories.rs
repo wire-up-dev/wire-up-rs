@@ -9,7 +9,7 @@ use crate::models::behaviours::pick_translation;
 use crate::models::{Category, Translation};
 use crate::services::activity_log::{ActivityEvent, entry};
 use crate::services::field_errors;
-use crate::services::search_words::every_word;
+use crate::services::search_words::{closeness, every_word};
 
 pub type Names = BTreeMap<String, String>;
 
@@ -47,7 +47,7 @@ pub fn pick_name(rows: Option<&Vec<Translation>>, locale: &str) -> String {
 }
 
 pub async fn matching(term: &str, limit: u64) -> laravel::Result<Vec<(i64, String)>> {
-    let ids: Vec<i64> = Translation::query()
+    let mut found = Translation::query()
         .filter(
             Translation::translatable_type.eq(MorphType::of::<Category>())
                 & Translation::key.eq(NAME)
@@ -55,7 +55,9 @@ pub async fn matching(term: &str, limit: u64) -> laravel::Result<Vec<(i64, Strin
         )
         .order_by(Translation::translatable_id)
         .get()
-        .await?
+        .await?;
+    found.sort_by_key(|row| closeness(row.body.as_deref().unwrap_or_default(), term));
+    let ids: Vec<i64> = found
         .into_iter()
         .map(|row| row.translatable_id)
         .fold(Vec::new(), |mut ids, id| {

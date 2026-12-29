@@ -128,7 +128,7 @@ onBeforeUnmount(() => stopListening?.());
         @close="reset"
     >
         <Command ref="command" class="w-full" @select="open" @keydown.enter.capture="enter">
-            <CommandInput v-model="query" placeholder="Search pages, records, users, settings…" closable />
+            <CommandInput v-model="query" placeholder="Search pages, messages, orders, bookings…" closable />
             <CommandItems>
                 <template v-for="group in shown" :key="group.heading">
                     <CommandHeading>{{ group.heading }}</CommandHeading>

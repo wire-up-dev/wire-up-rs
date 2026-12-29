@@ -63,6 +63,7 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - Select several orders in the list to mark them as fulfilled or not fulfilled at once. Orders that aren't waiting to be shipped are skipped, and the message says how many.
 - A content type can't take a name that another type already has, and Add no longer lists a preset whose name is in use.
 - The "…" button at the end of each row stays in view in Pages, Inbox and Orders on tablets and in small windows.
+- The admin search lists the closest title first, moves a group with an exact match to the top, and shows when each message arrived.
 
 ## v0.3.0 — 2026-12-28
 

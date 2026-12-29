@@ -219,6 +219,7 @@ async fn search_finds_orders_and_messages_for_people_who_may_see_them(app: Appli
     let message = create!(Submission::factory() {
         name: Some("Joanna Reyes".to_owned()),
         message: Some("Do you deliver dining tables?".to_owned()),
+        created_at: "2026-12-23T14:30:00Z".parse::<laravel::time::Timestamp>().unwrap(),
     })
     .await
     .unwrap();
@@ -239,7 +240,10 @@ async fn search_finds_orders_and_messages_for_people_who_may_see_them(app: Appli
     assert_eq!(labels(group(&by_name, "Orders").unwrap()), ["YB7QK2"]);
     let messages = group(&by_name, "Inbox").unwrap();
     assert_eq!(labels(messages), ["Joanna Reyes"]);
-    assert_eq!(messages[0]["description"], "Do you deliver dining tables?");
+    assert_eq!(
+        messages[0]["description"],
+        "Dec 23, 2026, 2:30 PM · Do you deliver dining tables?"
+    );
     assert_eq!(messages[0]["url"], format!("/admin/inbox/{}", message.id));
 
     let hidden = app.get("/admin/search?q=joanna").acting_as(&writer).await.json();
@@ -270,6 +274,67 @@ async fn search_matches_words_in_any_order(app: Application) {
 
     let places = app.get("/admin/search?q=log%20activity").acting_as(&owner).await.json();
     assert_eq!(labels(group(&places, "Go to").unwrap()), ["Activity log"]);
+}
+
+#[laravel::test]
+async fn search_lists_the_closest_titles_first(app: Application) {
+    let owner = user_with("owner").await;
+    let titled = async |title: &str| {
+        let page = Page::factory().create().await.unwrap();
+        page.store_translations(&BTreeMap::from([(
+            "title".to_owned(),
+            BTreeMap::from([("en".to_owned(), title.to_owned())]),
+        )]))
+        .await
+        .unwrap();
+    };
+    for title in [
+        "Desk with a walnut lamp",
+        "The walnut desk lamp story",
+        "Lamp, desk and walnut shelf",
+        "Old lamp on a walnut desk",
+        "Desk lamp in walnut",
+        "Walnut desk lamp shades",
+        "Walnut desk lamp",
+    ] {
+        titled(title).await;
+    }
+    for name in ["Orders from the walnut desk lamp page", "Walnut desk lamp"] {
+        categories::create(&BTreeMap::from([("en".to_owned(), name.to_owned())]))
+            .await
+            .unwrap();
+    }
+    titled("Moving orders abroad").await;
+    titled("Categories of wood").await;
+
+    let found = app
+        .get("/admin/search?q=walnut%20desk%20LAMP")
+        .acting_as(&owner)
+        .await
+        .json();
+    let pages = labels(group(&found, "Pages").unwrap());
+    assert_eq!(pages.len(), 5);
+    assert_eq!(pages[..2], ["Walnut desk lamp", "Walnut desk lamp shades"]);
+    assert_eq!(
+        labels(group(&found, "Categories").unwrap()),
+        ["Walnut desk lamp", "Orders from the walnut desk lamp page"]
+    );
+
+    for number in (1..=6).rev() {
+        titled(&format!("Oak shelf {number}")).await;
+    }
+    titled("Oak shelf").await;
+    let shelves = app.get("/admin/search?q=oak%20shelf").acting_as(&owner).await.json();
+    assert_eq!(
+        labels(group(&shelves, "Pages").unwrap()),
+        ["Oak shelf", "Oak shelf 1", "Oak shelf 2", "Oak shelf 3", "Oak shelf 4"]
+    );
+
+    let places = app.get("/admin/search?q=categories").acting_as(&owner).await.json();
+    assert_eq!(places["groups"][0]["heading"], "Go to");
+    assert_eq!(places["groups"][0]["items"][0]["label"], "Categories");
+    let partly = app.get("/admin/search?q=categor").acting_as(&owner).await.json();
+    assert_eq!(partly["groups"][0]["heading"], "Pages");
 }
 
 #[laravel::test]

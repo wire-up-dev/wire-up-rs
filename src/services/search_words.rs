@@ -19,3 +19,26 @@ pub fn contained_in(text: &str, search: &str) -> bool {
 
     search.to_lowercase().split_whitespace().all(|word| text.contains(word))
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Closeness {
+    Exact,
+    StartsWith,
+    Phrase,
+    Words,
+}
+
+pub fn closeness(text: &str, search: &str) -> Closeness {
+    let text = text.trim().to_lowercase();
+    let search = search.trim().to_lowercase();
+
+    if text == search {
+        Closeness::Exact
+    } else if text.starts_with(&search) {
+        Closeness::StartsWith
+    } else if text.contains(&search) {
+        Closeness::Phrase
+    } else {
+        Closeness::Words
+    }
+}
