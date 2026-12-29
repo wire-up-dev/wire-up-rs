@@ -65,6 +65,8 @@ const { open, testing, save, test, disconnect } = useIntegration('slack', form, 
 
             <IntegrationActions
                 v-if="canEdit"
+                name="Slack"
+                effect="You won’t get Slack messages about new form submissions. You’ll need the webhook URL to connect it again."
                 :connected="state.connected"
                 test="Posts a test message to your Slack channel"
                 :testing="testing"

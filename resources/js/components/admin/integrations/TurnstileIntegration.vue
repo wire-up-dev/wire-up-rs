@@ -57,6 +57,8 @@ const { open, testing, save, test, disconnect } = useIntegration('turnstile', fo
 
             <IntegrationActions
                 v-if="canEdit"
+                name="Cloudflare Turnstile"
+                effect="Your forms and sign-in pages stop checking for bots. You’ll need the keys to connect it again."
                 :connected="state.connected"
                 test="Checks the secret key with Cloudflare"
                 :testing="testing"

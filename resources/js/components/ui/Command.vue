@@ -1,10 +1,15 @@
 <script setup lang="ts">
 import { ListboxRoot } from 'reka-ui';
+import { useTemplateRef } from 'vue';
 import { cn } from '@/lib/cn';
 
 const props = defineProps<{ class?: string }>();
 
 const emit = defineEmits<{ select: [value: string] }>();
+
+const list = useTemplateRef<{ highlightFirstItem: () => void }>('list');
+
+defineExpose({ highlightFirst: () => list.value?.highlightFirstItem() });
 
 function onSelect(value: unknown) {
     if (typeof value === 'string' && value !== '') {
@@ -15,6 +20,7 @@ function onSelect(value: unknown) {
 
 <template>
     <ListboxRoot
+        ref="list"
         :model-value="null"
         selection-behavior="replace"
         highlight-on-hover

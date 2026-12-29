@@ -13,6 +13,7 @@ const props = defineProps<{
     intro: string;
     label: string;
     placeholder: string;
+    effect: string;
     state: { connected: boolean; hint: string };
     canEdit: boolean;
 }>();
@@ -47,6 +48,8 @@ const { open, save, disconnect } = useIntegration(props.integration, form, ['key
 
             <IntegrationActions
                 v-if="canEdit"
+                :name="name"
+                :effect="effect"
                 :connected="state.connected"
                 :saving="form.processing"
                 @disconnect="disconnect"

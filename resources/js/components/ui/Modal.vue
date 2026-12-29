@@ -9,7 +9,7 @@ import {
     DialogTitle,
     VisuallyHidden,
 } from 'reka-ui';
-import { computed } from 'vue';
+import { computed, watch } from 'vue';
 import { cn } from '@/lib/cn';
 import { fields } from '@/lib/field';
 import { isModalOpen, setModalOpen } from '@/lib/modals';
@@ -35,6 +35,28 @@ const open = defineModel<boolean>('open', { default: false });
 const emit = defineEmits<{ close: []; closeAutoFocus: [event: Event] }>();
 
 const isOpen = computed(() => (props.name ? isModalOpen(props.name) : open.value));
+
+let menuButton: HTMLElement | null = null;
+
+watch(
+    isOpen,
+    (now) => {
+        if (now) {
+            const menu = document.activeElement?.closest('[role="menu"]');
+            menuButton = menu ? document.getElementById(menu.getAttribute('aria-labelledby') ?? '') : null;
+        }
+    },
+    { flush: 'sync' },
+);
+
+function returnFocus(event: Event) {
+    emit('closeAutoFocus', event);
+
+    if (!event.defaultPrevented && menuButton?.isConnected) {
+        event.preventDefault();
+        menuButton.focus();
+    }
+}
 
 function setOpen(value: boolean) {
     if (props.name) {
@@ -80,7 +102,7 @@ const flyoutPositions = {
 <template>
     <DialogRoot :open="isOpen" @update:open="setOpen">
         <DialogPortal>
-            <DialogOverlay class="fixed inset-0 z-40 bg-black/10" />
+            <DialogOverlay class="fixed inset-0 z-50 bg-black/10" />
             <DialogContent
                 :class="
                     cn(
@@ -98,7 +120,7 @@ const flyoutPositions = {
                     )
                 "
                 @open-auto-focus="focusFirst"
-                @close-auto-focus="emit('closeAutoFocus', $event)"
+                @close-auto-focus="returnFocus"
                 @pointer-down-outside="outside"
                 @interact-outside="outside"
             >

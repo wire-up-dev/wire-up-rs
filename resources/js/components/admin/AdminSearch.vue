@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { router, usePage } from '@inertiajs/vue3';
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
 import { Command, CommandHeading, CommandInput, CommandItem, CommandItems, Modal, modal } from '@/components/ui';
 import { type Appearance, applyAppearance } from '@/lib/appearance';
 import { openMediaGallery } from '@/lib/media';
@@ -12,6 +12,9 @@ const props = defineProps<{ search: SearchProvider }>();
 const page = usePage();
 const query = ref('');
 const groups = ref<SearchGroup[]>([]);
+const answered = ref<string | null>(null);
+const openFirst = ref(false);
+const command = useTemplateRef('command');
 const recent = ref<RecentItem[]>(recentItems());
 
 const shown = computed<SearchGroup[]>(() => {
@@ -35,12 +38,36 @@ async function load(term: string) {
 
     if (current === request) {
         groups.value = result;
+        answered.value = term.trim();
+        await nextTick();
+        settle();
+    }
+}
+
+function settle() {
+    const [first] = shown.value.flatMap((group) => group.items);
+
+    if (openFirst.value && first) {
+        open(first.url);
+    } else {
+        command.value?.highlightFirst();
+    }
+
+    openFirst.value = false;
+}
+
+function enter(event: KeyboardEvent) {
+    if (event.target instanceof HTMLInputElement && !event.isComposing && query.value.trim() !== answered.value) {
+        event.preventDefault();
+        event.stopPropagation();
+        openFirst.value = true;
     }
 }
 
 watch(
     query,
     (term) => {
+        openFirst.value = false;
         clearTimeout(timer);
         timer = setTimeout(() => void load(term), 250);
     },
@@ -70,6 +97,7 @@ function open(target: string) {
 }
 
 function reset() {
+    openFirst.value = false;
     query.value = '';
     recent.value = recentItems();
 }
@@ -99,7 +127,7 @@ onBeforeUnmount(() => stopListening?.());
         class="top-24 w-[calc(100vw-2rem)] max-w-xl translate-y-0 sm:w-full"
         @close="reset"
     >
-        <Command class="w-full" @select="open">
+        <Command ref="command" class="w-full" @select="open" @keydown.enter.capture="enter">
             <CommandInput v-model="query" placeholder="Search pages, records, users, settings…" closable />
             <CommandItems>
                 <template v-for="group in shown" :key="group.heading">

@@ -48,6 +48,12 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - In narrow windows, a photo's buttons in the editors move below its name instead of covering it, and the Save draft button has room for its text.
 - On a phone, the Export button stays on the same line as the search in the inbox, orders and record lists.
 - Errors copied for AI say that their times are in UTC.
+- Every dropdown can be reached with Tab and used from the keyboard: open it with Enter, Space or an arrow key, move with the arrow keys or by typing the first letters, and close it with Escape or Tab.
+- In the search box (⌘K or Ctrl K), the first result is always selected, so Enter opens it. Enter pressed before the results arrive opens the first one when they do.
+- Disconnecting an integration asks first and says what stops working, such as payments with Stripe.
+- Removing a field from a content type shows Undo. Saving without a field asks first when the type has records, because what they have in it is lost.
+- Disabling or enabling a user from the list shows a message with Undo.
+- Closing a window opened from a menu returns keyboard focus to the button of that menu, and the top bar and table headers no longer hide the item that has the focus.
 
 ## v0.3.0 — 2026-12-28
 

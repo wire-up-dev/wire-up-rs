@@ -91,6 +91,8 @@ const { open, testing, save, test, disconnect } = useIntegration('google-analyti
 
             <IntegrationActions
                 v-if="canEdit"
+                name="Google Analytics"
+                effect="Your site stops sending visits to Google Analytics, and its reports disappear from the admin."
                 :connected="state.connected"
                 :test="
                     form.google_analytics_property_id !== ''

@@ -74,6 +74,7 @@ function updateCode(): void {
                     intro="Enables searching and importing photos and videos from Pexels in the media library. Create a free key at pexels.com/api."
                     label="Pexels API key"
                     placeholder="Paste your Pexels API key…"
+                    effect="You can’t search Pexels in the media library. Photos and videos you already imported stay."
                     :state="cards.pexels"
                     :can-edit="can_edit"
                 >
@@ -96,6 +97,7 @@ function updateCode(): void {
                     intro="Uses the Google Maps Embed API for location blocks. Enable the Maps Embed API and create a key in the Google Cloud console."
                     label="Google Maps API key"
                     placeholder="Paste your Google Maps API key…"
+                    effect="Location blocks go back to the basic Google map."
                     :state="cards.google_maps"
                     :can-edit="can_edit"
                 >

@@ -7,6 +7,7 @@ import RowDetails from '@/components/admin/RowDetails.vue';
 import StatusBadge from '@/components/admin/StatusBadge.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { modal } from '@/lib/modals';
+import { toast } from '@/lib/toast';
 import {
     Avatar,
     Badge,
@@ -111,8 +112,30 @@ function invite(): void {
     });
 }
 
-function toggle(user: UserRow): void {
-    router.post(`/admin/users/${user.id}/toggle`, {}, { preserveScroll: true });
+function toggle(user: UserRow, undoing = false): void {
+    router.post(
+        `/admin/users/${user.id}/toggle`,
+        {},
+        {
+            preserveScroll: true,
+            onSuccess: ({ props: next }) => {
+                const shown = (next.users as Paginator<UserRow> | undefined)?.data.find((row) => row.id === user.id);
+
+                if (shown?.active === user.active) {
+                    return;
+                }
+
+                toast({
+                    text: user.active ? `${user.name} can no longer sign in.` : `${user.name} can sign in again.`,
+                    variant: 'success',
+                    duration: 6000,
+                    ...(undoing
+                        ? {}
+                        : { action: { label: 'Undo', run: () => toggle({ ...user, active: !user.active }, true) } }),
+                });
+            },
+        },
+    );
 }
 
 function sendInvitation(user: UserRow): void {

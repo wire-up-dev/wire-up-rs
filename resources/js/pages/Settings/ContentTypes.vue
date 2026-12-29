@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { router, useForm } from '@inertiajs/vue3';
 import { VueDraggable } from 'vue-draggable-plus';
-import { computed, reactive, ref } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 import ReorderHandle from '@/components/admin/ReorderHandle.vue';
 import EmptyState from '@/components/admin/EmptyState.vue';
 import SaveBar from '@/components/admin/SaveBar.vue';
@@ -9,6 +9,7 @@ import SettingsTabs from '@/components/admin/SettingsTabs.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { warnWhenDirty } from '@/lib/dirty';
 import { modal } from '@/lib/modals';
+import { toast } from '@/lib/toast';
 import {
     Breadcrumbs,
     BreadcrumbsItem,
@@ -255,7 +256,56 @@ function addField(type: TypeDraft, option: FieldTypeOption): void {
 }
 
 function removeField(type: TypeDraft, field: FieldDraft): void {
-    type.fields.splice(type.fields.indexOf(field), 1);
+    const position = type.fields.indexOf(field);
+    type.fields.splice(position, 1);
+
+    toast({
+        text: `${field.label || 'New field'} removed.`,
+        duration: 6000,
+        action: {
+            label: 'Undo',
+            run: () => type.fields.splice(Math.min(position, type.fields.length), 0, field),
+        },
+    });
+}
+
+const lostFields = computed(() =>
+    form.types.flatMap((type) => {
+        const saved = props.types.find((stored) => stored.id === type.id);
+
+        if (!saved || saved.record_count === 0) {
+            return [];
+        }
+
+        const kept = new Set(
+            [
+                ...type.fields,
+                ...(type.sellable ? props.sellable_fields : []),
+                ...(type.bookable ? props.bookable_fields : []),
+            ].map((field) => field.key),
+        );
+        const fields = saved.fields.filter((field) => !kept.has(field.key)).map((field) => field.label || field.key);
+
+        return fields.length ? [{ id: saved.id, name: saved.name, count: saved.record_count, fields }] : [];
+    }),
+);
+
+const lostHeading = computed(() =>
+    lostFields.value.flatMap(({ fields }) => fields).length > 1 ? 'Remove these fields?' : 'Remove this field?',
+);
+
+watch(lostFields, (lost) => {
+    if (lost.length === 0) {
+        modal('confirm-lost-fields').close();
+    }
+});
+
+function save(): void {
+    if (lostFields.value.length > 0) {
+        modal('confirm-lost-fields').show();
+    } else {
+        update();
+    }
 }
 
 const removing = ref<TypeDraft | null>(null);
@@ -328,6 +378,7 @@ function revealErrors(failed: Record<string, string>): void {
 }
 
 function update(): void {
+    modal('confirm-lost-fields').close();
     form.transform((data) => ({
         types: data.types.map(
             ({ _key: _unusedKey, record_count: _count, feed_url: _feed, linked_from: _linked, fields, ...type }) => ({
@@ -347,6 +398,9 @@ function update(): void {
         onError: revealErrors,
     });
 }
+
+const lossIn = ({ name, count, fields }: { name: string; count: number; fields: string[] }): string =>
+    `${name} has ${count === 1 ? '1 record' : `${count} records`}. Anything saved in ${new Intl.ListFormat('en').format(fields)} will be lost.`;
 
 const recordsInUse = (count: number): string =>
     count === 1
@@ -375,7 +429,7 @@ const recordsInUse = (count: number): string =>
                     >
                 </div>
 
-                <form class="grid gap-10" @submit.prevent="update">
+                <form class="grid gap-10" @submit.prevent="save">
                     <div class="grid gap-4">
                         <EmptyState
                             v-if="form.types.length === 0"
@@ -773,6 +827,18 @@ const recordsInUse = (count: number): string =>
                     <Button variant="danger" @click="removeType">Delete</Button>
                 </div>
             </template>
+        </Modal>
+
+        <Modal name="confirm-lost-fields" :heading="lostHeading" class="md:w-96">
+            <div class="grid gap-2">
+                <Text v-for="lost in lostFields" :key="lost.id ?? lost.name">{{ lossIn(lost) }}</Text>
+            </div>
+            <div class="mt-6 flex justify-end gap-2">
+                <ModalClose>
+                    <Button variant="ghost">Cancel</Button>
+                </ModalClose>
+                <Button variant="danger" @click="update">Remove and save</Button>
+            </div>
         </Modal>
     </AdminLayout>
 </template>

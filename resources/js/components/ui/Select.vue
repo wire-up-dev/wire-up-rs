@@ -9,7 +9,7 @@ import {
     ComboboxTrigger,
     ComboboxViewport,
 } from 'reka-ui';
-import { computed, provide, reactive, useAttrs } from 'vue';
+import { computed, nextTick, provide, reactive, ref, useAttrs, useTemplateRef, watch } from 'vue';
 import { cn } from '@/lib/cn';
 import { useField } from '@/lib/field';
 import Description from './Description.vue';
@@ -84,6 +84,35 @@ const selected = computed<SelectValue[]>(() => {
 
 const display = computed(() => selected.value.map((value) => labels.get(value) ?? String(value)).join(', '));
 
+const open = ref(false);
+const root = useTemplateRef<{ highlightSelected: () => Promise<void> }>('root');
+
+watch(open, (now) => {
+    if (now && !props.searchable) {
+        requestAnimationFrame(() => void focusSelected());
+    }
+});
+
+async function focusSelected() {
+    await root.value?.highlightSelected();
+    await nextTick();
+    await root.value?.highlightSelected();
+}
+
+function leaveList() {
+    document.getElementById(id)?.focus();
+    open.value = false;
+}
+
+function openList(event: KeyboardEvent) {
+    const trigger = event.currentTarget as HTMLElement;
+
+    if (trigger.dataset.state === 'closed') {
+        event.preventDefault();
+        trigger.click();
+    }
+}
+
 function clear() {
     model.value = props.multiple ? [] : null;
 }
@@ -135,7 +164,9 @@ const control = computed(() =>
 
         <ComboboxRoot
             v-else
+            ref="root"
             v-model="model as never"
+            v-model:open="open"
             :multiple="multiple"
             :disabled="disabled"
             :required="required"
@@ -148,6 +179,7 @@ const control = computed(() =>
                 <ComboboxTrigger
                     v-bind="$attrs"
                     :id="id"
+                    tabindex="0"
                     :aria-labelledby="labelledBy"
                     :aria-invalid="invalid ? 'true' : undefined"
                     :aria-describedby="describedBy"
@@ -158,6 +190,7 @@ const control = computed(() =>
                             clearable && selected.length ? 'pr-16' : 'pr-10',
                         )
                     "
+                    @keydown.down.up="openList"
                 >
                     <span v-if="selected.length" :id="`${id}-value`" class="flex-1 truncate">{{ display }}</span>
                     <span v-else :id="`${id}-value`" class="flex-1 truncate text-zinc-500 dark:text-white/68">{{
@@ -194,6 +227,7 @@ const control = computed(() =>
                     :aria-labelledby="listLabelledBy"
                     :aria-label="listLabel"
                     :side-offset="6"
+                    @keydown.tab="leaveList"
                     class="z-50 min-w-[var(--reka-popper-anchor-width)] rounded-lg border border-zinc-200 bg-white shadow-lg dark:border-white/10 dark:bg-zinc-700"
                 >
                     <div

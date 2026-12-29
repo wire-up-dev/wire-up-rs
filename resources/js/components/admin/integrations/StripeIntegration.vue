@@ -106,6 +106,8 @@ watch(
 
             <IntegrationActions
                 v-if="canEdit"
+                name="Stripe"
+                effect="Customers can’t pay on your site until you connect it again. You’ll need both keys for that."
                 :connected="state.connected"
                 :saving="form.processing"
                 @disconnect="disconnect"

@@ -103,6 +103,8 @@ const listHelp = computed(() =>
 
             <IntegrationActions
                 v-if="canEdit"
+                name="the newsletter"
+                effect="New sign-ups stay in the Inbox but are no longer added to your list. You’ll need the API key to connect it again."
                 :connected="state.connected"
                 test="Checks the key and list with the service"
                 :testing="testing"

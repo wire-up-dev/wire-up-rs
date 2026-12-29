@@ -15,7 +15,7 @@ provide('tableScrolls', props.scroll ?? false);
             :class="
                 cn(
                     '-m-1 overflow-x-auto p-1',
-                    scroll && 'max-h-[calc(100dvh-12rem)] overflow-y-auto overscroll-contain pt-0',
+                    scroll && 'max-h-[calc(100dvh-12rem)] overflow-y-auto overscroll-contain scroll-pt-12 pt-0',
                 )
             "
         >

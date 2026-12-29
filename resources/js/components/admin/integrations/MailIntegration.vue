@@ -2,7 +2,8 @@
 import { router, useForm } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import IntegrationCard from '@/components/admin/IntegrationCard.vue';
-import { Button, Heading, Icon, Input, Link, Modal, Select, Text } from '@/components/ui';
+import IntegrationActions from '@/components/admin/integrations/IntegrationActions.vue';
+import { Heading, Icon, Input, Link, Modal, Select, Text } from '@/components/ui';
 
 interface MailForm {
     provider: string;
@@ -213,18 +214,17 @@ function disconnect(): void {
                 />
             </div>
 
-            <div v-if="canEdit" class="flex items-center justify-between gap-4">
-                <Button v-if="mail.connected" variant="subtle" @click="disconnect">Disconnect</Button>
-                <span v-else />
-                <div class="flex items-center gap-2">
-                    <Button :loading="testing" :tooltip="`Sends a test message to ${mail.test_recipient}`" @click="test"
-                        >Test</Button
-                    >
-                    <Button type="submit" variant="primary" icon="check" :loading="form.processing && !testing"
-                        >Save</Button
-                    >
-                </div>
-            </div>
+            <IntegrationActions
+                v-if="canEdit"
+                name="email"
+                effect="Your site can’t send any email until you set it up again, including order and booking messages, invitations and password resets."
+                :connected="mail.connected"
+                :test="`Sends a test message to ${mail.test_recipient}`"
+                :testing="testing"
+                :saving="form.processing"
+                @disconnect="disconnect"
+                @test="test"
+            />
         </form>
     </Modal>
 </template>
