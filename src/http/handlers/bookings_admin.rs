@@ -42,6 +42,18 @@ pub struct DeleteQuery {
     from: String,
 }
 
+#[laravel::query]
+pub struct TakenQuery {
+    #[default]
+    day: String,
+    #[default]
+    service: String,
+    #[default]
+    minutes: String,
+    #[default]
+    booking: String,
+}
+
 #[laravel::input]
 #[validate(anyone)]
 pub struct AddBooking {
@@ -155,12 +167,14 @@ fn parse_time(value: &str) -> Option<i64> {
     ((0..24).contains(&hours) && (0..60).contains(&minutes)).then_some(hours * 60 + minutes)
 }
 
+fn parse_day(value: &str) -> Option<civil::Date> {
+    let value = value.trim();
+
+    value.parse().ok().filter(|_| value.len() == 10)
+}
+
 async fn start_from(errors: &mut InvalidInput, day: &str, time: &str, zone: &str) -> Option<laravel::time::Timestamp> {
-    let date = day
-        .trim()
-        .parse::<civil::Date>()
-        .ok()
-        .filter(|_| day.trim().len() == 10);
+    let date = parse_day(day);
     if date.is_none() {
         errors.add("day", t("Pick a day.").await);
     }
@@ -264,6 +278,33 @@ pub async fn index(auth: Auth<User>, Query(filters): Query<BookingFilters>) -> l
             }),
         },
     ))
+}
+
+pub async fn taken(auth: Auth<User>, Query(query): Query<TakenQuery>) -> laravel::Result<Json<Value>> {
+    authorize(&auth, "bookings.edit").await?;
+    let settings = SiteSettings::current().await?;
+    let rules = BookingSettings(&settings);
+    let moving = match query.booking.parse().ok() {
+        Some(id) => Some(find(id).await?),
+        None => None,
+    };
+    let (length, buffer) = if let Some(booking) = &moving {
+        (i64::from(booking.duration_minutes), i64::from(booking.buffer_minutes))
+    } else if let Ok(id) = query.service.parse::<i64>() {
+        let service = services().await?.into_iter().find(|record| record.id == id);
+        (service.as_ref().map_or(0, bookings::duration), rules.buffer())
+    } else {
+        (query.minutes.parse().unwrap_or_default(), rules.buffer())
+    };
+    let times = match parse_day(&query.day) {
+        Some(day) if (5..=720).contains(&length) => {
+            let ignore = moving.map(|booking| booking.id);
+            bookings::taken_times(day, length + buffer, &rules.timezone(), ignore).await?
+        }
+        _ => Vec::new(),
+    };
+
+    Ok(Json(json!({ "times": times })))
 }
 
 pub async fn store(auth: Auth<User>, form: ValidRequest<AddBooking>) -> laravel::Result<Redirect> {

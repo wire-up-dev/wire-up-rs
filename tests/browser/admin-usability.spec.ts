@@ -196,3 +196,32 @@ test('a photo keeps its name clear of its buttons in a narrow window', async ({ 
     });
     expect(room).toBeGreaterThan(8);
 });
+
+test('the password for the recovery codes is not kept after it is used', async ({ page }) => {
+    const enabled = (text: string) =>
+        text.replace(
+            /"two_factor":\{[^}]*\}/,
+            '"two_factor":{"confirmed":true,"awaiting":false,"qr_code":null,"setup_key":null,"recovery_codes":[]}',
+        );
+    let data = '';
+    await page.route('**/admin/account/security', async (route) => {
+        const response = await route.fetch();
+        const body = enabled(await response.text());
+        data = body.match(/<script data-page="app" type="application\/json">([\s\S]*?)<\/script>/)![1];
+        await route.fulfill({ response, body });
+    });
+    await page.route('**/account/two-factor/recovery-codes', (route) =>
+        route.fulfill({ body: data, contentType: 'application/json', headers: { 'X-Inertia': 'true' } }),
+    );
+    await page.goto('/admin/account/security');
+
+    const dialog = page.getByRole('dialog', { name: 'Show recovery codes' });
+    const password = dialog.getByLabel('Password', { exact: true });
+    await page.getByRole('button', { name: 'Show recovery codes' }).click();
+    await password.fill('not-a-real-password');
+    await dialog.getByRole('button', { name: 'Show codes' }).click();
+    await expect(dialog).toBeHidden();
+
+    await page.getByRole('button', { name: 'Show recovery codes' }).click();
+    await expect(password).toHaveValue('');
+});

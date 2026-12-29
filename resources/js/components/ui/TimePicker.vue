@@ -35,12 +35,13 @@ const props = withDefaults(
         min?: string;
         max?: string;
         start?: string;
+        taken?: string[];
         size?: 'base' | 'sm';
         clearable?: boolean;
         disabled?: boolean;
         class?: string;
     }>(),
-    { placeholder: 'Select a time', interval: 30, size: 'base' },
+    { placeholder: 'Select a time', interval: 30, size: 'base', taken: () => [] },
 );
 
 const model = defineModel<string | null>({ default: null });
@@ -82,7 +83,11 @@ const options = computed(() => {
         values.sort();
     }
 
-    return values.map((value) => ({ value, label: clock.timeOfDay(value) }));
+    return values.map((value) => ({
+        value,
+        label: clock.timeOfDay(value),
+        taken: props.taken.includes(value),
+    }));
 });
 
 const display = computed(() => (selected.value ? clock.timeOfDay(selected.value) : null));
@@ -91,7 +96,9 @@ function firstShown(): string | undefined {
     const now = new Date();
     const current = props.start ? minutes(props.start) : now.getHours() * 60 + now.getMinutes();
 
-    return options.value.find((option) => minutes(option.value) >= current)?.value ?? options.value.at(-1)?.value;
+    const free = options.value.filter((option) => !option.taken);
+
+    return free.find((option) => minutes(option.value) >= current)?.value ?? free.at(-1)?.value;
 }
 
 function onOpen(value: boolean) {
@@ -206,6 +213,7 @@ function clear() {
                                 :key="option.value"
                                 :value="option.value"
                                 :data-value="option.value"
+                                :disabled="option.taken"
                                 class="flex w-full items-center justify-start gap-2 rounded-lg px-1 py-1.5 text-sm text-zinc-800 outline-hidden select-none data-[disabled]:pointer-events-none data-[disabled]:text-zinc-400 data-[highlighted]:bg-zinc-100 dark:text-white dark:data-[highlighted]:bg-zinc-600"
                             >
                                 <span class="w-6 shrink-0">
@@ -214,6 +222,7 @@ function clear() {
                                     </ListboxItemIndicator>
                                 </span>
                                 <span dir="ltr" class="tabular-nums">{{ option.label }}</span>
+                                <span v-if="option.taken" class="ms-auto pe-2">Taken</span>
                             </ListboxItem>
                         </ListboxContent>
                     </ListboxRoot>

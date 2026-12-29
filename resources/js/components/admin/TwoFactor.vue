@@ -34,7 +34,10 @@ function cancel(): void {
 function disable(): void {
     disabling.post('/account/two-factor/disable', {
         ...options,
-        onSuccess: () => modal('disable-two-factor').close(),
+        onSuccess: () => {
+            disabling.reset();
+            modal('disable-two-factor').close();
+        },
         onFinish: () => disabling.reset(),
     });
 }
@@ -42,7 +45,10 @@ function disable(): void {
 function showCodes(): void {
     revealing.post('/account/two-factor/recovery-codes', {
         ...options,
-        onSuccess: () => modal('show-recovery-codes').close(),
+        onSuccess: () => {
+            revealing.reset();
+            modal('show-recovery-codes').close();
+        },
         onFinish: () => revealing.reset(),
     });
 }

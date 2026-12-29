@@ -72,7 +72,10 @@ function confirmRemoval(id: number): void {
 function remove(): void {
     removing.delete(`/user/passkeys/${removingId.value}`, {
         preserveScroll: true,
-        onSuccess: () => modal('remove-passkey').close(),
+        onSuccess: () => {
+            removing.reset();
+            modal('remove-passkey').close();
+        },
         onFinish: () => removing.reset(),
     });
 }

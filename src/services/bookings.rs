@@ -325,6 +325,48 @@ pub fn compute(
     slots.into_values().collect()
 }
 
+async fn occupied(from: Timestamp, to: Timestamp, ignore_booking_id: Option<i64>) -> laravel::Result<HashSet<i64>> {
+    let mut query = BookingClaim::query()
+        .filter(BookingClaim::starts_at.ge(from))
+        .filter(BookingClaim::starts_at.le(to));
+    if let Some(ignore) = ignore_booking_id {
+        query = query.filter(BookingClaim::booking_id.ne(ignore));
+    }
+
+    Ok(query
+        .get()
+        .await?
+        .into_iter()
+        .map(|claim| claim.starts_at.as_second())
+        .collect())
+}
+
+pub async fn taken_times(
+    day: civil::Date,
+    minutes: i64,
+    timezone: &str,
+    ignore_booking_id: Option<i64>,
+) -> laravel::Result<Vec<String>> {
+    let zone = zone(timezone);
+    let starts: Vec<(i64, Timestamp)> = (0..1440)
+        .step_by(BookingClaim::CELL_MINUTES as usize)
+        .filter_map(|minute| instant(day, minute, &zone).map(|start| (minute, start)))
+        .collect();
+    let first = starts.first().map(|(_, start)| *start).unwrap_or_default();
+    let last = starts.last().map(|(_, start)| *start).unwrap_or_default();
+    let occupied = occupied(first, last + minutes.minutes(), ignore_booking_id).await?;
+
+    Ok(starts
+        .into_iter()
+        .filter(|(_, start)| {
+            BookingClaim::cells_for(*start, minutes)
+                .iter()
+                .any(|cell| occupied.contains(&cell.as_second()))
+        })
+        .map(|(minute, _)| format!("{:02}:{:02}", minute / 60, minute % 60))
+        .collect())
+}
+
 pub async fn slots(
     duration: i64,
     from_date: &str,
@@ -344,18 +386,7 @@ pub async fn slots(
     let zone = zone(&rules.timezone);
     let range_start = instant(from.yesterday().unwrap_or(from), 0, &zone).unwrap_or_else(|| laravel::now().timestamp());
     let range_end = instant(to.checked_add(2.days()).unwrap_or(to), 0, &zone).unwrap_or(range_start);
-    let mut query = BookingClaim::query()
-        .filter(BookingClaim::starts_at.ge(range_start))
-        .filter(BookingClaim::starts_at.le(range_end));
-    if let Some(ignore) = ignore_booking_id {
-        query = query.filter(BookingClaim::booking_id.ne(ignore));
-    }
-    let occupied = query
-        .get()
-        .await?
-        .into_iter()
-        .map(|claim| claim.starts_at.as_second())
-        .collect();
+    let occupied = occupied(range_start, range_end, ignore_booking_id).await?;
 
     Ok(compute(
         &rules,

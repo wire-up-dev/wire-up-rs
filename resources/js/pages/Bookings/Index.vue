@@ -8,6 +8,7 @@ import StatusBadge from '@/components/admin/StatusBadge.vue';
 import RowDetails from '@/components/admin/RowDetails.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { modal } from '@/lib/modals';
+import { useTakenTimes } from '@/lib/taken-times';
 import {
     Badge,
     Breadcrumbs,
@@ -115,7 +116,7 @@ function statusLabel(value: string): string {
 
 const BLOCKED = 'blocked';
 
-const adding = useForm({
+const blank = {
     service: '' as string | number,
     day: '' as string | null,
     time: '',
@@ -124,7 +125,16 @@ const adding = useForm({
     email: '',
     phone: '',
     notes: '',
-});
+};
+
+const adding = useForm({ ...blank });
+
+const { times: taken, clash } = useTakenTimes(() => ({
+    day: adding.day,
+    time: adding.time,
+    service: adding.service,
+    minutes: adding.service === BLOCKED ? adding.duration : undefined,
+}));
 
 const opensAt = computed(() => {
     const [year, month, day] = (adding.day ?? '').split('-').map(Number);
@@ -134,6 +144,7 @@ const opensAt = computed(() => {
 });
 
 function openAdd(): void {
+    adding.defaults({ ...blank });
     adding.reset();
     adding.service = props.services.length === 0 ? BLOCKED : '';
     adding.clearErrors();
@@ -382,8 +393,9 @@ function destroy(): void {
                         v-model="adding.time"
                         :interval="15"
                         :start="opensAt"
+                        :taken="taken"
                         label="Time"
-                        :error="adding.errors.time"
+                        :error="clash ?? adding.errors.time"
                     />
                 </div>
 

@@ -152,6 +152,7 @@ const ROUTES: &[AdminRoute] = &[
     write("DELETE", "/admin/categories/{category}", Some("categories.delete")),
     get("/admin/bookings", Some("bookings.view")),
     write("POST", "/admin/bookings", Some("bookings.edit")),
+    get("/admin/bookings/taken", Some("bookings.edit")),
     get("/admin/bookings/{booking}", Some("bookings.view")),
     write("DELETE", "/admin/bookings/{booking}", Some("bookings.delete")),
     write("POST", "/admin/bookings/{booking}/cancel", Some("bookings.edit")),

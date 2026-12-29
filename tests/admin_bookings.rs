@@ -347,6 +347,54 @@ async fn moving_onto_taken_time_is_refused(app: Application) {
     assert_eq!(reload(&first).await.unwrap().starts_at, at("2026-11-18 10:00"));
 }
 
+async fn taken(app: &Application, user: &User, query: &str) -> Vec<String> {
+    let response = app
+        .get(format!("/admin/bookings/taken?{query}"))
+        .acting_as(user)
+        .await
+        .assert_ok()
+        .json();
+
+    serde_json::from_value(response["times"].clone()).unwrap()
+}
+
+#[laravel::test]
+async fn taken_times_follow_the_length_the_break_and_the_booking_being_moved(app: Application) {
+    app.travel_to(at("2026-11-16 08:00"));
+    open_booking_hours().await;
+    let owner = owner().await;
+    let service = bookable_service().await;
+    let morning = booking("Morning", "2026-11-18 10:00").await;
+    booking("Late", "2026-11-18 23:30").await;
+
+    let short = taken(&app, &owner, "day=2026-11-18&service=blocked&minutes=30").await;
+    assert_eq!(short.first().unwrap(), "09:35");
+    assert!(short.contains(&"10:55".to_owned()));
+    assert!(!short.contains(&"11:00".to_owned()));
+
+    let hour = taken(&app, &owner, &format!("day=2026-11-18&service={}", service.id)).await;
+    assert_eq!(hour.first().unwrap(), "09:05");
+    assert_eq!(hour.last().unwrap(), "23:55");
+    let next_day = taken(&app, &owner, &format!("day=2026-11-19&service={}", service.id)).await;
+    assert_eq!(next_day.last().unwrap(), "00:25");
+
+    let moving = taken(&app, &owner, &format!("day=2026-11-18&booking={}", morning.id)).await;
+    assert_eq!(moving.first().unwrap(), "22:35");
+
+    settings::set([("booking_buffer".to_owned(), json!(15))]).await.unwrap();
+    let with_break = taken(&app, &owner, "day=2026-11-18&service=blocked&minutes=30").await;
+    assert_eq!(with_break.first().unwrap(), "09:20");
+
+    for query in [
+        "",
+        "day=soon&service=blocked&minutes=30",
+        "day=2026-11-18&service=999",
+        "day=2026-11-18&service=blocked&minutes=x",
+    ] {
+        assert!(taken(&app, &owner, query).await.is_empty(), "{query}");
+    }
+}
+
 #[laravel::test]
 async fn the_row_menu_opens_the_move_form_and_viewers_cannot_change_anything(app: Application) {
     app.travel_to(at("2026-11-16 08:00"));

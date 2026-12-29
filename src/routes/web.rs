@@ -207,6 +207,7 @@ pub fn routes(route: &mut Router) {
             route.put("/admin/settings/menus", menus::update);
             route.get("/admin/bookings", bookings_admin::index);
             route.post("/admin/bookings", bookings_admin::store);
+            route.get("/admin/bookings/taken", bookings_admin::taken);
             route.get("/admin/bookings/{booking}", bookings_admin::show);
             route.delete("/admin/bookings/{booking}", bookings_admin::destroy);
             route.post("/admin/bookings/{booking}/cancel", bookings_admin::cancel);

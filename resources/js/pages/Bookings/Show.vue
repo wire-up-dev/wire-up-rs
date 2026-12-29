@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { listUrl } from '@/lib/lists';
 import { router, useForm } from '@inertiajs/vue3';
-import { computed, onMounted } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import BreadcrumbsMenu from '@/components/admin/BreadcrumbsMenu.vue';
 import CancelBooking from '@/components/admin/CancelBooking.vue';
 import StatusBadge from '@/components/admin/StatusBadge.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { modal } from '@/lib/modals';
+import { useTakenTimes } from '@/lib/taken-times';
 import { relativeTime } from '@/lib/time';
 import {
     Breadcrumbs,
@@ -64,10 +65,19 @@ const canCancel = computed(() => props.booking.confirmed && props.booking.upcomi
 
 const moving = useForm({ day: props.move_to.day as string | null, time: props.move_to.time });
 
+const movable = ref(false);
+
+const { times: taken, clash } = useTakenTimes(() => ({
+    day: movable.value ? moving.day : null,
+    time: moving.time,
+    booking: props.booking.id,
+}));
+
 function openMove(): void {
     moving.day = props.move_to.day;
     moving.time = props.move_to.time;
     moving.clearErrors();
+    movable.value = true;
     modal('reschedule-booking').show();
 }
 
@@ -237,7 +247,13 @@ onMounted(() => {
             <form class="space-y-6" data-move-booking @submit.prevent="move">
                 <div class="grid gap-4 sm:grid-cols-2">
                     <DatePicker v-model="moving.day" label="Day" :error="moving.errors.day" />
-                    <TimePicker v-model="moving.time" :interval="15" label="Time" :error="moving.errors.time" />
+                    <TimePicker
+                        v-model="moving.time"
+                        :interval="15"
+                        :taken="taken"
+                        label="Time"
+                        :error="clash ?? moving.errors.time"
+                    />
                 </div>
                 <Text>Times are in {{ booking.timezone }}.</Text>
                 <Text v-if="emails_customers && booking.email">The customer gets an email with the new time.</Text>
