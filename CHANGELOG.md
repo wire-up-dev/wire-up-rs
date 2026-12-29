@@ -27,6 +27,7 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - Google Analytics no longer counts shared draft links or other unpublished pages, and scripts from Custom code, such as chat widgets, don't run there or in Preview. Styles from Custom code still apply.
 - Adding or moving a booking marks the times that overlap another booking as taken, using the length of the service and your break between bookings. If you change the day or the service and your time no longer fits, it says so before you save.
 - The dialogs for showing two-factor recovery codes, turning off two-factor and removing a passkey no longer keep your password filled in after you use them. Add booking no longer opens with the details of the booking you just added.
+- An order whose payment is still processing explains that the bank hasn't confirmed it and to wait before you ship. The Mark as fulfilled button says that the customer won't get an email. An order without an address says so under Ship to.
 - In narrow windows, a photo's buttons in the editors move below its name instead of covering it, and the Save draft button has room for its text.
 - On a phone, the Export button stays on the same line as the search in the inbox, orders and record lists.
 - Errors copied for AI say that their times are in UTC.

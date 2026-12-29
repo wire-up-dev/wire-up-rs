@@ -349,6 +349,7 @@ pub async fn show(
                 "can_unfulfil": order.status == OrderStatus::Fulfilled,
                 "fulfilled": order.fulfilled_at.map(viewer_clock::shown),
                 "pending": order.status == OrderStatus::Pending,
+                "processing": order.status == OrderStatus::Processing,
                 "held_until": order.expires_at.map(viewer_clock::shown_time),
                 "can_refund": can_refund,
                 "stripe_url": order.stripe_dashboard_url(&stripe::keys(&settings).secret),

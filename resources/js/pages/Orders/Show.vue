@@ -53,6 +53,7 @@ interface Order {
     can_unfulfil: boolean;
     fulfilled: string | null;
     pending: boolean;
+    processing: boolean;
     held_until: string | null;
     can_refund: boolean;
     stripe_url: string | null;
@@ -190,6 +191,7 @@ onMounted(() => {
                         <Heading :level="2">Ship to</Heading>
                         <Text v-if="order.ship_to.name">{{ order.ship_to.name }}</Text>
                         <Text v-for="line in order.ship_to.lines" :key="line">{{ line }}</Text>
+                        <Text v-if="!order.ship_to.name && order.ship_to.lines.length === 0">No address given</Text>
                     </div>
 
                     <div v-if="order.booking" class="grid gap-1" data-order-booking>
@@ -199,14 +201,10 @@ onMounted(() => {
                         <Link v-if="order.booking.url" class="text-sm" :href="order.booking.url">View booking</Link>
                     </div>
 
-                    <Button
-                        v-if="order.can_fulfil && can.edit"
-                        variant="primary"
-                        icon="truck"
-                        class="w-full"
-                        @click="fulfil"
-                        >Mark as fulfilled</Button
-                    >
+                    <div v-if="order.can_fulfil && can.edit" class="grid gap-3">
+                        <Button variant="primary" icon="truck" class="w-full" @click="fulfil">Mark as fulfilled</Button>
+                        <Text size="sm">The customer won’t get an email about this.</Text>
+                    </div>
                     <div v-else-if="order.fulfilled" class="grid gap-3">
                         <Text size="sm">Fulfilled {{ order.fulfilled }}</Text>
                         <Button
@@ -217,6 +215,11 @@ onMounted(() => {
                             >Mark as not fulfilled</Button
                         >
                     </div>
+
+                    <Text v-if="order.processing" size="sm"
+                        >The bank hasn’t confirmed this payment yet. The status changes to Paid or Cancelled on its
+                        own.{{ order.booking ? '' : ' Wait for Paid before you ship.' }}</Text
+                    >
 
                     <template v-if="order.pending">
                         <Text size="sm"

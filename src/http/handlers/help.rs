@@ -72,7 +72,7 @@ const FAQS: [(&str, &str, &str); 25] = [
     (
         "shop",
         "How do I handle an order?",
-        "Open it from [Orders](/admin/orders). Paid orders have a Mark as fulfilled button to click once you have sent the items. If you clicked it by mistake, use Mark as not fulfilled.",
+        "Open it from [Orders](/admin/orders). Paid orders have a Mark as fulfilled button to click once you have sent the items. The customer doesn’t get an email about it. If you clicked it by mistake, use Mark as not fulfilled.",
     ),
     (
         "shop",

@@ -397,6 +397,17 @@ async fn staff_mark_paid_orders_fulfilled_but_not_booking_payments(app: Applicat
     let unpaid = create!(Order::factory() { reference: "WAIT0001" }).await.unwrap();
     let booked = paid("BOOKPAID").await;
     let booking = upcoming_booking(&booked).await;
+    let clearing = create!(Order::factory() { reference: "BANK0001", status: OrderStatus::Processing })
+        .await
+        .unwrap();
+    for (shown, processing) in [(&clearing, true), (&order, false)] {
+        app.get(format!("/admin/orders/{}", shown.id))
+            .acting_as(&owner)
+            .await
+            .assert_inertia()
+            .equals("order.processing", processing)
+            .equals("order.can_fulfil", !processing);
+    }
 
     let response = app
         .post(format!("/admin/orders/{}/fulfil", order.id))
