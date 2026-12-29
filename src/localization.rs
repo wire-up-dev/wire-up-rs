@@ -232,7 +232,7 @@ pub async fn ui_lines(locale: &str) -> UiLines {
     }
 }
 
-fn upper_first(value: &str) -> String {
+pub fn upper_first(value: &str) -> String {
     let mut characters = value.chars();
     characters
         .next()

@@ -1356,3 +1356,142 @@ fn older_zone_names_that_browsers_still_report_keep_their_offset() {
     );
     assert!(!bookings::valid_timezone("Nowhere/Else"));
 }
+
+#[laravel::test]
+async fn dates_use_the_names_and_the_order_of_each_language(_: Application) {
+    let friday: laravel::time::Timestamp = "2026-11-20T10:00:00Z".parse().unwrap();
+    let first: laravel::time::civil::Date = "2026-03-01".parse().unwrap();
+    let written = async |locale: &'static str| {
+        app::localization::with_locale(locale, async {
+            [
+                bookings::format_time(friday, "UTC", locale).await,
+                bookings::format_date(friday, "UTC", locale).await,
+                bookings::format_short_day(first).await,
+                bookings::format_month(first).await,
+            ]
+        })
+        .await
+    };
+
+    for (locale, expected) in [
+        (
+            "en",
+            [
+                "Friday 20 November 2026, 10:00 AM",
+                "November 20, 2026",
+                "Sun, March 1",
+                "March 2026",
+            ],
+        ),
+        (
+            "en-GB",
+            [
+                "Friday 20 November 2026, 10:00 AM",
+                "20 November 2026",
+                "Sun 1 March",
+                "March 2026",
+            ],
+        ),
+        (
+            "fr",
+            [
+                "vendredi 20 novembre 2026, 10:00",
+                "20 novembre 2026",
+                "dim. 1er mars",
+                "Mars 2026",
+            ],
+        ),
+        (
+            "es",
+            [
+                "viernes, 20 de noviembre de 2026, 10:00",
+                "20 de noviembre de 2026",
+                "dom, 1 de marzo",
+                "Marzo de 2026",
+            ],
+        ),
+        (
+            "de",
+            [
+                "Freitag, 20. November 2026, 10:00",
+                "20. November 2026",
+                "So, 1. März",
+                "März 2026",
+            ],
+        ),
+        (
+            "it",
+            [
+                "venerdì 20 novembre 2026, 10:00",
+                "20 novembre 2026",
+                "dom 1 marzo",
+                "Marzo 2026",
+            ],
+        ),
+        (
+            "pt-BR",
+            [
+                "sexta-feira, 20 de novembro de 2026, 10:00",
+                "20 de novembro de 2026",
+                "dom, 1 de março",
+                "Março de 2026",
+            ],
+        ),
+        (
+            "nl",
+            [
+                "vrijdag 20 november 2026, 10:00",
+                "20 november 2026",
+                "zo 1 maart",
+                "Maart 2026",
+            ],
+        ),
+        (
+            "ro",
+            [
+                "vineri, 20 noiembrie 2026, 10:00",
+                "20 noiembrie 2026",
+                "dum, 1 martie",
+                "Martie 2026",
+            ],
+        ),
+        (
+            "sv",
+            [
+                "fredag 20 november 2026, 10:00",
+                "20 november 2026",
+                "sön 1 mars",
+                "Mars 2026",
+            ],
+        ),
+        (
+            "da",
+            [
+                "fredag 20. november 2026, 10:00",
+                "20. november 2026",
+                "søn 1. marts",
+                "Marts 2026",
+            ],
+        ),
+        (
+            "no",
+            [
+                "fredag 20. november 2026, 10:00",
+                "20. november 2026",
+                "søn 1. mars",
+                "Mars 2026",
+            ],
+        ),
+        (
+            "pl",
+            [
+                "Friday 20 November 2026, 10:00",
+                "20 November 2026",
+                "Sun 1 March",
+                "March 2026",
+            ],
+        ),
+    ] {
+        assert_eq!(written(locale).await, expected, "{locale}");
+    }
+}

@@ -1963,12 +1963,9 @@ async fn record_dates_follow_the_language_of_the_page(app: Application) {
     laravel::model::update!(app::models::Locale::query().filter(app::models::Locale::code.eq("fr")) { active: true })
         .await
         .unwrap();
-    app::services::settings::set([(
-        "ui_translations".to_owned(),
-        json!({ "fr": { "July": "juillet", "Saturday": "samedi" } }),
-    )])
-    .await
-    .unwrap();
+    app::services::settings::set([("ui_translations".to_owned(), json!({ "fr": { "July": "Juil" } }))])
+        .await
+        .unwrap();
     let fields = json!([
         { "key": "starts_at", "type": "datetime", "label": { "en": "Starts" } },
         { "key": "day", "type": "date", "label": { "en": "Day" }, "placement": "main" },
@@ -1992,8 +1989,8 @@ async fn record_dates_follow_the_language_of_the_page(app: Application) {
         .assert_see("July 1, 2026");
     app.get("/fr/events/fair")
         .await
-        .assert_see("4 juillet 2026 · 16:05")
-        .assert_see("1 juillet 2026");
+        .assert_see("4 Juil 2026 · 16:05")
+        .assert_see("1er Juil 2026");
 
     let date = parse_date(&json!("2026-07-04T16:05")).unwrap();
     assert_eq!(date.long_date("en-GB").await, "4 July 2026");

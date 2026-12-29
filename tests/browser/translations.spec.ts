@@ -58,7 +58,10 @@ test('a phrase stays in place while its translation is typed', async ({ page }) 
         const language = page.getByRole('button', { name: /^Language/ });
         await language.click();
         await page.getByRole('option', { name: /French/ }).click();
+        const july = page.getByLabel('July', { exact: true });
+        await expect(july).toHaveAttribute('placeholder', 'juillet');
         await page.getByRole('switch', { name: 'Hide translated' }).click();
+        await expect(july).toHaveCount(0);
 
         const first = page.locator('main textarea').first();
         const id = await first.getAttribute('id');

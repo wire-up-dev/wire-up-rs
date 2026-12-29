@@ -60,6 +60,8 @@ async fn the_translations_page_lists_the_catalog_per_language(app: Application) 
         .equals("locales.1.code", "en")
         .equals(format!("translations.fr.{string}").as_str(), "Bonjour")
         .missing("translations.fr.Gone from the catalog")
+        .equals("built_in.fr.July", "juillet")
+        .missing("built_in.en.July")
         .equals("can_edit", false);
 
     app.put("/admin/settings/translations")

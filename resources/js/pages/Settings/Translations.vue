@@ -24,6 +24,7 @@ const props = defineProps<{
     catalog: { group: string; strings: string[] }[];
     locales: { code: string; name: string }[];
     translations: Record<string, Record<string, string>>;
+    built_in: Record<string, Record<string, string>>;
     can_edit: boolean;
 }>();
 
@@ -38,7 +39,9 @@ const drafts = reactive<Record<string, Record<string, string>>>(
 
 const localeName = computed(() => props.locales.find((option) => option.code === locale.value)?.name ?? locale.value);
 const current = computed(() => drafts[locale.value] ?? {});
-const isUntranslated = (string: string): boolean => (current.value[string] ?? '').trim() === '';
+const builtIn = computed(() => props.built_in[locale.value] ?? {});
+const isUntranslated = (string: string): boolean =>
+    (current.value[string] ?? '').trim() === '' && builtIn.value[string] === undefined;
 
 const rewording = computed(() => /^en\b/.test(locale.value));
 
@@ -52,7 +55,10 @@ function isListed(string: string): boolean {
         return false;
     }
 
-    return containsWords(`${string} ${current.value[string] ?? ''}`, search.value.trim());
+    return containsWords(
+        `${string} ${current.value[string] ?? ''} ${builtIn.value[string] ?? ''}`,
+        search.value.trim(),
+    );
 }
 
 const rows = computed(() =>
@@ -139,7 +145,8 @@ const vGrow = {
                             resize="none"
                             :readonly="!can_edit"
                             :placeholder="
-                                rewording ? 'Write your own wording here' : `Write the ${localeName} translation here`
+                                builtIn[string] ??
+                                (rewording ? 'Write your own wording here' : `Write the ${localeName} translation here`)
                             "
                             style="overflow: hidden"
                             @input="grow"

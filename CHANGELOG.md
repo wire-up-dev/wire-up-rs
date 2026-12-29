@@ -15,7 +15,7 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - The editor and the activity log use a content type's own name, such as "Edited product", instead of "record". A type whose name isn't a plural, such as Journal, says "journal entry". Entries already in the log for deleted items still say "record".
 - Screen readers name the main menu, the section tabs and each Connect button, such as "Connect Stripe".
 - Date and time fields use the admin's own calendar and time list, in your date format. Picking a day starts at 9:00, and times are offered every 15 minutes.
-- Dates on record pages, record cards and the customer account page follow the page's language, such as "4 juillet 2026 · 16:05". Month and weekday names can now be translated under Dates in Settings, Content, Translations. Booking pages and emails use them too.
+- Dates on record pages, record cards and the customer account page follow the page's language, such as "4 juillet 2026 · 16:05". Booking pages and emails do too. Month and weekday names are built in for French, Spanish, German, Italian, Portuguese, Dutch, Romanian, Swedish, Danish and Norwegian. Change them, or add another language, under Dates in Settings, Content, Translations.
 - Record cards and the admin's record lists write dates out instead of showing "2026-07-04 16:05".
 - The editors say when autosave is off because older unsaved changes are waiting for you to show or discard them.
 

@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use laravel::auth::Auth;
 use laravel::inertia::{self, Page as InertiaPage, props};
@@ -10,7 +10,7 @@ use crate::http::handlers::users::{authorize, toast};
 use crate::localization;
 use crate::models::User;
 use crate::services::site_settings::SiteSettings;
-use crate::services::{settings, ui_strings};
+use crate::services::{date_names, settings, ui_strings};
 
 #[laravel::input]
 #[validate(anyone)]
@@ -69,6 +69,10 @@ pub async fn edit(auth: Auth<User>) -> laravel::Result<InertiaPage> {
                 .map(|(code, name)| json!({ "code": code, "name": name }))
                 .collect::<Vec<_>>(),
             translations => translations,
+            built_in => locales
+                .iter()
+                .map(|(code, _)| (code.as_str(), date_names::built_in(code)))
+                .collect::<BTreeMap<_, _>>(),
             can_edit => viewer.may("settings.edit").await?,
         },
     ))

@@ -21,6 +21,7 @@ pub mod content_editor;
 pub mod content_markdown;
 pub mod countries;
 pub mod csv_export;
+pub mod date_names;
 pub mod default_content;
 pub mod default_files;
 pub mod deleted_records;

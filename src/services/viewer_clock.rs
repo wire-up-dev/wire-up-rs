@@ -6,6 +6,7 @@ use laravel::time::{Timestamp, civil};
 
 use crate::localization;
 use crate::services::bookings;
+use crate::services::date_names::MONTHS;
 use crate::services::redirects::raw_decode;
 
 pub const COOKIE_NAME: &str = "admin_timezone";
@@ -68,7 +69,7 @@ pub fn shown_day(at: Timestamp) -> String {
 }
 
 pub fn written_day(year: i32, month: u32, day: u32) -> String {
-    let month = &bookings::MONTHS[(month - 1) as usize][..3];
+    let month = &MONTHS[(month - 1) as usize][..3];
 
     if bookings::day_first(&localization::current_locale()) {
         format!("{day} {month} {year}")

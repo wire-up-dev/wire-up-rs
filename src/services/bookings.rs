@@ -9,6 +9,7 @@ use crate::localization;
 use crate::models::{
     Booking, BookingClaim, DURATION_FIELD, HasPublishing, PRICE_FIELD, Record, RecordType, is_numeric,
 };
+use crate::services::date_names::{self, MONTHS, SHORT_WEEKDAYS, WEEKDAYS};
 use crate::services::site_settings::SiteSettings;
 use crate::services::stripe;
 
@@ -17,30 +18,6 @@ pub const LOCATION_FIELD: &str = "booking_location";
 pub const HOLD_MINUTES: i64 = 35;
 
 const DEFAULT_RANGE: (&str, &str) = ("09:00", "17:00");
-pub const SHORT_WEEKDAYS: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-pub const WEEKDAYS: [&str; 7] = [
-    "Monday",
-    "Tuesday",
-    "Wednesday",
-    "Thursday",
-    "Friday",
-    "Saturday",
-    "Sunday",
-];
-pub const MONTHS: [&str; 12] = [
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
-];
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Range {
@@ -517,36 +494,47 @@ pub async fn service_location(booking: &Booking) -> laravel::Result<String> {
 }
 
 async fn weekday_name(weekday: civil::Weekday) -> String {
-    localization::t(WEEKDAYS[(weekday.to_monday_one_offset() - 1) as usize]).await
+    date_names::name(WEEKDAYS[(weekday.to_monday_one_offset() - 1) as usize]).await
 }
 
 async fn month_name(month: i8) -> String {
-    localization::t(MONTHS[(month - 1) as usize]).await
+    date_names::name(MONTHS[(month - 1) as usize]).await
 }
 
-pub async fn format_day(instant: Timestamp, timezone: &str, _locale: &str) -> String {
-    let local = instant.to_zoned_datetime(zone(timezone));
+pub async fn format_day(instant: Timestamp, timezone: &str) -> String {
+    let local = local_date(instant, timezone);
+    let locale = localization::current_locale();
+    let date = date_names::day_and_month(
+        local.day().unsigned_abs().into(),
+        &month_name(local.month()).await,
+        &locale,
+    );
 
-    format!(
-        "{} {} {} {}",
-        weekday_name(local.weekday()).await,
-        local.day(),
-        month_name(local.month()).await,
-        local.year()
+    date_names::after_weekday(
+        &weekday_name(local.weekday()).await,
+        &date_names::with_year(&date, local.year(), &locale),
+        &locale,
     )
 }
 
 pub async fn format_short_day(day: civil::Date) -> String {
-    format!(
-        "{}, {} {}",
-        localization::t(SHORT_WEEKDAYS[(day.weekday().to_monday_one_offset() - 1) as usize]).await,
-        month_name(day.month()).await,
-        day.day()
-    )
+    let locale = localization::current_locale();
+    let weekday = date_names::name(SHORT_WEEKDAYS[(day.weekday().to_monday_one_offset() - 1) as usize]).await;
+    let month = month_name(day.month()).await;
+
+    if day_first(&locale) {
+        let date = date_names::day_and_month(day.day().unsigned_abs().into(), &month, &locale);
+
+        date_names::after_weekday(&weekday, &date, &locale)
+    } else {
+        format!("{weekday}, {month} {}", day.day())
+    }
 }
 
 pub async fn format_month(day: civil::Date) -> String {
-    format!("{} {}", month_name(day.month()).await, day.year())
+    let month = localization::upper_first(&month_name(day.month()).await);
+
+    date_names::with_year(&month, day.year(), &localization::current_locale())
 }
 
 pub fn can_change(booking: &Booking, settings: &SiteSettings) -> bool {
@@ -583,10 +571,10 @@ pub fn time_of_day(hour: u32, minute: u32, locale: &str) -> String {
 }
 
 pub async fn long_date(year: i32, month: u32, day: u32, locale: &str) -> String {
-    let month = localization::t(MONTHS[(month - 1) as usize]).await;
+    let month = date_names::name(MONTHS[(month - 1) as usize]).await;
 
     if day_first(locale) {
-        format!("{day} {month} {year}")
+        date_names::with_year(&date_names::day_and_month(day, &month, locale), year, locale)
     } else {
         format!("{month} {day}, {year}")
     }
@@ -617,7 +605,7 @@ pub fn format_clock(instant: Timestamp, timezone: &str, locale: &str) -> String 
 pub async fn format_time(instant: Timestamp, timezone: &str, locale: &str) -> String {
     format!(
         "{}, {}",
-        format_day(instant, timezone, locale).await,
+        format_day(instant, timezone).await,
         format_clock(instant, timezone, locale)
     )
 }

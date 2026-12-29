@@ -4,7 +4,7 @@ use std::sync::OnceLock;
 
 use serde::Serialize;
 
-use crate::services::bookings::{MONTHS, SHORT_WEEKDAYS, WEEKDAYS};
+use crate::services::date_names;
 
 pub const AREAS: [(&str, &[&str]); 5] = [
     ("Account", &["site/account"]),
@@ -30,12 +30,7 @@ pub fn catalog() -> &'static [CatalogGroup] {
         );
         catalog.push(CatalogGroup {
             group: "Dates".to_owned(),
-            strings: MONTHS
-                .iter()
-                .chain(&WEEKDAYS)
-                .chain(&SHORT_WEEKDAYS)
-                .map(|name| (*name).to_owned())
-                .collect(),
+            strings: date_names::english().map(str::to_owned).collect(),
         });
 
         catalog

@@ -9,7 +9,7 @@ use crate::localization::{t, t_with};
 use crate::models::User;
 use crate::services::bookings::{self, BookingSettings};
 use crate::services::site_settings::SiteSettings;
-use crate::services::{settings, viewer_clock};
+use crate::services::{date_names, settings, viewer_clock};
 
 pub const INTERVALS: [i64; 9] = [5, 10, 15, 20, 30, 45, 60, 90, 120];
 pub const BUFFERS: [i64; 8] = [0, 5, 10, 15, 20, 30, 45, 60];
@@ -86,7 +86,7 @@ pub async fn edit(auth: Auth<User>) -> laravel::Result<InertiaPage> {
         })
         .collect();
     let mut weekdays = Vec::new();
-    for (index, name) in bookings::WEEKDAYS.iter().enumerate() {
+    for (index, name) in date_names::WEEKDAYS.iter().enumerate() {
         weekdays.push(json!({ "value": (index + 1).to_string(), "label": t(name).await }));
     }
     let token = rules.feed_token();
