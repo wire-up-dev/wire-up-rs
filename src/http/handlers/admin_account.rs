@@ -15,6 +15,7 @@ use crate::models::{APPEARANCES, User};
 use crate::services::access_tokens::{self, EXPIRY_DAYS, TokenAccess};
 use crate::services::impersonation;
 use crate::services::site_bundle::MEDIA_DISK;
+use crate::services::site_forms::DomainEnding;
 use crate::services::site_settings::SiteSettings;
 use crate::services::{passkeys, two_factor};
 
@@ -41,7 +42,7 @@ pub async fn profile(auth: Auth<User>) -> laravel::Result<Page> {
 pub struct Profile {
     #[validate(required.message("Enter your name."), max_length(255).message("Use :max characters or fewer."))]
     name: String,
-    #[validate(required.message("Enter your email address."), email.message("Enter a valid email address, such as name@example.com."), max_length(255).message("Use :max characters or fewer."), unique(User::email, ignore = user).message("This email address is already in use."), label = "email address")]
+    #[validate(required.message("Enter your email address."), email.message("Enter a valid email address, such as name@example.com."), DomainEnding.message("Enter a valid email address, such as name@example.com."), max_length(255).message("Use :max characters or fewer."), unique(User::email, ignore = user).message("This email address is already in use."), label = "email address")]
     email: String,
     #[validate(image.message("Choose an image file."), max_kilobytes(10240).message("Choose an image of 10 MB or less."))]
     photo: Option<UploadedFile>,

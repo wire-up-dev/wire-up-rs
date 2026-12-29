@@ -1,6 +1,20 @@
 import { router } from '@inertiajs/vue3';
 import type { InertiaForm } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { nextTick, onMounted, ref, type Ref } from 'vue';
+
+export function useLinkedDialog(key: string, open: Ref<boolean>): void {
+    onMounted(async () => {
+        const { pathname, search } = window.location;
+        if (new URLSearchParams(search).get('connect') !== key) {
+            return;
+        }
+
+        router.replace({ url: pathname, preserveScroll: true, preserveState: true });
+        await nextTick();
+        document.querySelector<HTMLElement>(`#integration-${key} button`)?.focus();
+        open.value = true;
+    });
+}
 
 export function useIntegration<T extends Record<string, unknown>>(
     key: string,

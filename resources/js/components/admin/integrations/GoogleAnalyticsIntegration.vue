@@ -2,7 +2,7 @@
 import { useForm } from '@inertiajs/vue3';
 import IntegrationCard from '@/components/admin/IntegrationCard.vue';
 import IntegrationActions from '@/components/admin/integrations/IntegrationActions.vue';
-import { useIntegration } from '@/components/admin/integrations/connect';
+import { useIntegration, useLinkedDialog } from '@/components/admin/integrations/connect';
 import { Heading, Input, Modal, Separator, Text, Textarea } from '@/components/ui';
 
 const props = defineProps<{
@@ -20,10 +20,12 @@ const form = useForm({
 const { open, testing, save, test, disconnect } = useIntegration('google-analytics', form, [
     'google_analytics_credentials',
 ]);
+useLinkedDialog('google-analytics', open);
 </script>
 
 <template>
     <IntegrationCard
+        id="integration-google-analytics"
         name="Google Analytics"
         description="Add Google Analytics tracking to your public site."
         :connected="state.connected"

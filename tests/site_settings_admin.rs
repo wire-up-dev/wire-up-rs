@@ -91,7 +91,7 @@ async fn general_settings_save_languages_and_site_options(app: Application) {
         .json(json!({
             "languages": [],
             "home_page_id": 999_999,
-            "contact_email": "not an email",
+            "contact_email": "hello@lindenoak",
             "currency": "XXX",
         }))
         .await

@@ -56,6 +56,9 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - Closing a window opened from a menu returns keyboard focus to the button of that menu, and the top bar and table headers no longer hide the item that has the focus.
 - Help answers how to schedule a page, add a video, go back to an earlier version, get back a deleted record and choose what search engines show. Its search understands questions such as "how do I change the logo" and words such as "staff", and puts the closest question first.
 - Save draft keeps an item whose required fields are still empty. They are needed when you publish, schedule or make the item private, and the message then appears under each field. Publishing several items at once skips the unfinished ones and says how many.
+- When your site can't send email yet, the Forgot password page says so and tells people to ask the administrator, instead of promising a link that never arrives.
+- "Set up email" on the dashboard and "Connect Google" on Analytics open the right window instead of the top of Integrations.
+- Email addresses for users, accounts and the site's contact address need a full domain, such as name@example.com. An address such as "tess@lindenoak" is refused.
 
 ## v0.3.0 — 2026-12-28
 

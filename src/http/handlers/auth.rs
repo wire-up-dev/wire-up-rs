@@ -14,6 +14,7 @@ use crate::models::behaviours::normalize_layout;
 use crate::models::{Role, User};
 use crate::services::activity_log::{ActivityEvent, entry};
 use crate::services::role_presets::MEMBER;
+use crate::services::site_forms::DomainEnding;
 use crate::services::site_settings::SiteSettings;
 use crate::services::site_view;
 use crate::services::{impersonation, invitations, quotes, turnstile, two_factor};
@@ -55,7 +56,7 @@ pub struct Register {
     #[validate(required.message("Enter your name."), max_length(255).message("Use :max characters or fewer."))]
     name: String,
     #[transform(lowercase)]
-    #[validate(required.message("Enter your email address."), email.message("Enter a valid email address, such as name@example.com."), max_length(255).message("Use :max characters or fewer."), unique(User::email).message("This email address is already in use."))]
+    #[validate(required.message("Enter your email address."), email.message("Enter a valid email address, such as name@example.com."), DomainEnding.message("Enter a valid email address, such as name@example.com."), max_length(255).message("Use :max characters or fewer."), unique(User::email).message("This email address is already in use."))]
     email: String,
     #[validate(required.message("Enter a password."), password, confirmed.message("The passwords don’t match."))]
     password: Password,
@@ -263,7 +264,10 @@ pub async fn show_forgot_password(auth: Auth<User>, request: Request) -> laravel
         &request,
         "auth.forgot-password",
         "Forgot password",
-        BTreeMap::new(),
+        BTreeMap::from([(
+            "can_send_email",
+            SiteSettings::current().await?.mail_configured().into(),
+        )]),
     )
     .await
 }
@@ -277,6 +281,10 @@ pub async fn send_reset_link(
     ensure_not_limited(&key, reset_attempts()).await?;
     rate_limit::hit(&key, reset_attempts()).await?;
     ensure_human(&form.turnstile, form.request()).await?;
+
+    if !SiteSettings::current().await?.mail_configured() {
+        return Ok(Redirect::back());
+    }
 
     if let Err(error) = passwords.send_reset_link(&form.email).await {
         tracing::error!(%error, "unable to send a password reset link");

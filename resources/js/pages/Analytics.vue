@@ -196,7 +196,9 @@ watch(range, (value) => {
             >
                 Google Analytics did not respond. Check the connection in Settings → Integrations.
                 <template #actions>
-                    <Button size="sm" href="/admin/settings/integrations">Open integrations</Button>
+                    <Button size="sm" href="/admin/settings/integrations?connect=google-analytics"
+                        >Open integrations</Button
+                    >
                 </template>
             </Callout>
 
@@ -210,7 +212,9 @@ watch(range, (value) => {
             >
                 Add visitors, new users, sessions, top countries and page titles to this page.
                 <template #actions>
-                    <Button href="/admin/settings/integrations" icon-trailing="arrow-right">Connect Google</Button>
+                    <Button href="/admin/settings/integrations?connect=google-analytics" icon-trailing="arrow-right"
+                        >Connect Google</Button
+                    >
                 </template>
             </Callout>
 

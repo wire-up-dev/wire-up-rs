@@ -78,3 +78,21 @@ test('the menus and the connect buttons have their own names', async ({ page }) 
     const menus = await page.locator('nav').evaluateAll((all) => all.map((nav) => nav.getAttribute('aria-label')));
     expect(menus.every(Boolean)).toBe(true);
 });
+
+test('Set up email on the dashboard opens the email window, once', async ({ page }) => {
+    await page.goto('/admin');
+    await page.getByRole('link', { name: 'Set up email' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Connect email (SMTP)' });
+    await expect(dialog).toBeVisible();
+    await expect(page).toHaveURL(/\/admin\/settings\/integrations$/);
+
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    const connect = page.getByRole('button', { name: 'Connect Email' });
+    await expect(connect).toBeFocused();
+    await expect(connect).toBeInViewport();
+
+    await page.reload();
+    await expect(connect).toBeVisible();
+    await expect(dialog).toBeHidden();
+});

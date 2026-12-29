@@ -3,6 +3,7 @@ import { router, useForm } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import IntegrationCard from '@/components/admin/IntegrationCard.vue';
 import IntegrationActions from '@/components/admin/integrations/IntegrationActions.vue';
+import { useLinkedDialog } from '@/components/admin/integrations/connect';
 import { Heading, Icon, Input, Link, Modal, Select, Text } from '@/components/ui';
 
 interface MailForm {
@@ -85,6 +86,7 @@ const props = defineProps<{
 }>();
 
 const open = ref(false);
+useLinkedDialog('mail', open);
 const testing = ref(false);
 const form = useForm<MailForm>({ ...props.mail.form });
 const hint = computed<Hint | undefined>(() => hints[form.provider]);
@@ -141,6 +143,7 @@ function disconnect(): void {
 
 <template>
     <IntegrationCard
+        id="integration-mail"
         name="Email"
         description="Send form notifications and system email through your own SMTP provider."
         :connected="mail.connected"

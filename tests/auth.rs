@@ -299,6 +299,7 @@ async fn signed_in_users_skip_the_guest_pages(app: Application) {
 
 #[laravel::test]
 async fn a_reset_link_never_reveals_whether_an_account_exists(app: Application) {
+    connect_email().await;
     let mail = mail::fake();
     let member = member().await;
 
@@ -317,6 +318,27 @@ async fn a_reset_link_never_reveals_whether_an_account_exists(app: Application) 
     }
 
     assert_eq!(mail.queued::<ResetPasswordEmail>().len(), 1);
+}
+
+#[laravel::test]
+async fn a_site_without_email_says_that_no_reset_link_can_arrive(app: Application) {
+    let mail = mail::fake();
+    let member = member().await;
+
+    app.get("/forgot-password")
+        .await
+        .assert_ok()
+        .assert_see("This site can’t send email yet")
+        .assert_dont_see("Email password reset link");
+
+    let response = app
+        .post("/forgot-password")
+        .from("/forgot-password")
+        .form([("email", member.email.as_str())])
+        .await;
+    response.assert_redirect_to("/forgot-password");
+    assert!(response.session("status").is_none());
+    assert!(mail.queued::<ResetPasswordEmail>().is_empty());
 }
 
 #[laravel::test]
@@ -350,6 +372,7 @@ async fn a_reset_link_that_cannot_be_emailed_still_answers_the_same_way(app: App
 
 #[laravel::test]
 async fn a_reset_link_sets_a_new_password(app: Application) {
+    connect_email().await;
     let mail = mail::fake();
     let member = member().await;
 
@@ -396,21 +419,21 @@ async fn an_expired_reset_link_explains_itself(app: Application) {
         .assert_invalid_messages(&[("email", RESET_LINK_INVALID)]);
 }
 
-async fn open_registration(with_mail: bool) {
-    let mut values = vec![("allow_registration".to_owned(), json!(true))];
+async fn connect_email() {
+    settings::update([
+        ("mail_host".to_owned(), json!("smtp.example.com")),
+        ("mail_username".to_owned(), json!("mailer")),
+        ("mail_password".to_owned(), json!("secret")),
+        ("mail_from_address".to_owned(), json!("site@example.com")),
+    ])
+    .await
+    .unwrap();
+}
 
-    if with_mail {
-        for (key, value) in [
-            ("mail_host", "smtp.example.com"),
-            ("mail_username", "mailer"),
-            ("mail_password", "secret"),
-            ("mail_from_address", "site@example.com"),
-        ] {
-            values.push((key.to_owned(), json!(value)));
-        }
-    }
-
-    settings::set(values).await.unwrap();
+async fn open_registration() {
+    settings::update([("allow_registration".to_owned(), json!(true))])
+        .await
+        .unwrap();
 }
 
 fn sign_up(email: &str) -> [(&str, &str); 4] {
@@ -443,7 +466,8 @@ async fn registration_stays_closed_until_the_owner_opens_it(app: Application) {
 #[laravel::test]
 async fn visitors_sign_up_as_members_and_get_a_verification_link(app: Application) {
     let mail = mail::fake();
-    open_registration(true).await;
+    open_registration().await;
+    connect_email().await;
 
     app.get("/register").await.assert_ok().assert_see("Create an account");
 
@@ -476,7 +500,7 @@ async fn visitors_sign_up_as_members_and_get_a_verification_link(app: Applicatio
 #[laravel::test]
 async fn no_verification_link_is_sent_without_a_mail_provider(app: Application) {
     let mail = mail::fake();
-    open_registration(false).await;
+    open_registration().await;
 
     app.post("/register")
         .form(sign_up("ada@example.com"))
@@ -488,7 +512,7 @@ async fn no_verification_link_is_sent_without_a_mail_provider(app: Application) 
 
 #[laravel::test]
 async fn sign_ups_are_throttled_after_five_tries_even_when_they_fail(app: Application) {
-    open_registration(false).await;
+    open_registration().await;
 
     for host in 0..5 {
         app.post("/register")
@@ -615,6 +639,7 @@ async fn an_expired_invitation_says_who_to_ask(app: Application) {
 
 #[laravel::test]
 async fn an_invitee_can_still_use_a_forgotten_password_link(app: Application) {
+    connect_email().await;
     let mail = mail::fake();
     let invitee = invitee().await;
 
@@ -723,6 +748,7 @@ async fn connect_turnstile() {
 #[laravel::test]
 async fn turnstile_protects_signing_in_signing_up_and_resetting_a_password(app: Application) {
     connect_turnstile().await;
+    connect_email().await;
     let _http = client::fake().with(turnstile::VERIFY_URL, |_: &laravel::http::client::Request| {
         client::response().json(json!({ "success": false }))
     });
@@ -844,7 +870,7 @@ async fn a_locked_email_leaves_other_accounts_free_to_sign_in(app: Application) 
 
 #[laravel::test]
 async fn reset_and_sign_up_forms_need_every_field_and_a_matching_confirmation(app: Application) {
-    open_registration(false).await;
+    open_registration().await;
     let mismatched = [
         ("password", "a-long-password"),
         ("password_confirmation", "another-password"),
@@ -910,6 +936,7 @@ async fn a_reset_for_an_unknown_email_is_refused(app: Application) {
 
 #[laravel::test]
 async fn reset_links_and_resets_pause_after_five_tries(app: Application) {
+    connect_email().await;
     let _mail = mail::fake();
     let member = member().await;
 
@@ -948,6 +975,7 @@ async fn reset_links_and_resets_pause_after_five_tries(app: Application) {
 
 #[laravel::test]
 async fn a_password_reset_signs_out_remembered_devices(app: Application) {
+    connect_email().await;
     let mail = mail::fake();
     let member = member().await;
     let remembered = app
@@ -1023,6 +1051,7 @@ async fn an_invitation_link_expires_after_a_week(app: Application) {
 
 #[laravel::test]
 async fn someone_who_has_signed_in_gets_the_usual_one_hour_reset_link(app: Application) {
+    connect_email().await;
     let mail = mail::fake();
     let mut invitee = invitee().await;
     update!(invitee {
@@ -1070,4 +1099,46 @@ async fn verification_links_send_staff_to_the_admin_work_twice_and_refuse_tamper
         app.get(&url).acting_as(user).await.assert_redirect_to(landing);
         assert!(User::find(user.id).await.unwrap().unwrap().has_verified_email());
     }
+}
+
+#[laravel::test]
+async fn an_account_needs_an_address_that_mail_can_reach(app: Application) {
+    open_registration().await;
+    let owner = user_with("owner").await;
+    let member = member().await;
+    let member_edit = format!("/admin/users/{}", member.id);
+    let role_id = owner.role_id.unwrap();
+    let message = "Enter a valid email address, such as name@example.com.";
+
+    app.post("/register")
+        .form(sign_up("tess@lindenoak"))
+        .await
+        .assert_invalid_messages(&[("email", message)]);
+    app.post("/account/details")
+        .form([("name", "Tess"), ("email", "tess@lindenoak")])
+        .acting_as(&member)
+        .await
+        .assert_invalid_messages(&[("email", message)]);
+    app.post("/admin/account")
+        .form([("name", "Tess"), ("email", "tess@lindenoak")])
+        .acting_as(&owner)
+        .await
+        .assert_invalid_messages(&[("email", message)]);
+
+    let person = |email: &str| json!({ "name": "Tess", "email": email, "role_id": role_id, "active": true });
+    app.post("/admin/users")
+        .json(person("tess@lindenoak"))
+        .acting_as(&owner)
+        .await
+        .assert_invalid_messages(&[("email", message)]);
+    app.put(member_edit)
+        .json(person("tess@lindenoak"))
+        .acting_as(&owner)
+        .await
+        .assert_invalid_messages(&[("email", message)]);
+    app.post("/admin/users")
+        .json(person("tess@mail.lindenoak.co.uk"))
+        .acting_as(&owner)
+        .await
+        .assert_valid(&[]);
 }

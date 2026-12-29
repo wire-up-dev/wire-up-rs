@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use laravel::validation::{Field as ValidatedField, RuleError, ValidationRule};
 use laravel::{context, crypt};
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -274,6 +275,23 @@ pub fn recipients(content: &Value, settings: &SiteSettings) -> Vec<String> {
 
     let from = laravel::config().mail.from.email().to_owned();
     if from.is_empty() { Vec::new() } else { vec![from] }
+}
+
+pub struct DomainEnding;
+
+impl ValidationRule for DomainEnding {
+    async fn validate(&self, field: &ValidatedField<'_>) -> Result<(), RuleError> {
+        let address = field.value.and_then(|value| value.as_str()).unwrap_or_default();
+        let incomplete = address
+            .rsplit_once('@')
+            .is_some_and(|(_, domain)| domain.split('.').filter(|label| !label.trim().is_empty()).count() < 2);
+
+        if incomplete {
+            Err(field.reject("The :attribute must end with a domain, such as example.com."))
+        } else {
+            Ok(())
+        }
+    }
 }
 
 pub fn is_email(value: &str) -> bool {

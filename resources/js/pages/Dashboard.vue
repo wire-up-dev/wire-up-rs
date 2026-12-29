@@ -253,7 +253,7 @@ function plural(count: number, one: string, many: string): string {
                 Nothing your site sends will reach anyone. Invitations, contact form notifications and password resets
                 are written to a log file instead.
                 <template #actions>
-                    <Button href="/admin/settings/integrations">Set up email</Button>
+                    <Button href="/admin/settings/integrations?connect=mail">Set up email</Button>
                 </template>
             </Callout>
 

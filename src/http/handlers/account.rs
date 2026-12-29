@@ -14,6 +14,7 @@ use crate::models::behaviours::normalize_layout;
 use crate::models::{Booking, BookingStatus, User};
 use crate::services::activity_log::{ActivityEvent, entry};
 use crate::services::bookings::{self, BookingSettings, site_url};
+use crate::services::site_forms::DomainEnding;
 use crate::services::site_settings::SiteSettings;
 use crate::services::site_view;
 use crate::services::{impersonation, passkeys, stripe, subscriptions, two_factor};
@@ -150,7 +151,7 @@ pub async fn show(
 pub struct Details {
     #[validate(required.message("Enter your name."), max_length(255).message("Use :max characters or fewer."))]
     name: String,
-    #[validate(required.message("Enter your email address."), email.message("Enter a valid email address, such as name@example.com."), max_length(255).message("Use :max characters or fewer."))]
+    #[validate(required.message("Enter your email address."), email.message("Enter a valid email address, such as name@example.com."), DomainEnding.message("Enter a valid email address, such as name@example.com."), max_length(255).message("Use :max characters or fewer."))]
     email: String,
 }
 

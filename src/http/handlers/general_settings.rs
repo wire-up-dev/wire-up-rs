@@ -14,6 +14,7 @@ use crate::models::behaviours::HasPublishing;
 use crate::models::behaviours::UNPUBLISH_AT;
 use crate::models::{Locale, Page, User};
 use crate::services::activity_log::{ActivityEvent, entry};
+use crate::services::site_forms::DomainEnding;
 use crate::services::site_settings::{CURRENCIES, SiteSettings, currency_for};
 use crate::services::{page_cache, settings};
 
@@ -37,7 +38,7 @@ async fn is_email(value: &str) -> bool {
     let input = Map::from_iter([("email".to_owned(), Value::from(value))]);
 
     Rules::new()
-        .field("email", [Rule::email()])
+        .field("email", [Rule::email(), Rule::custom(DomainEnding)])
         .validate(&input)
         .await
         .is_ok()

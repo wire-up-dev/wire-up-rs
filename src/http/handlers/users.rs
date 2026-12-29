@@ -16,6 +16,7 @@ use crate::services::impersonation;
 use crate::services::invitations::{self, SendStatus};
 use crate::services::search_words::every_word;
 use crate::services::site_bundle::MEDIA_DISK;
+use crate::services::site_forms::DomainEnding;
 use crate::services::site_settings::SiteSettings;
 use crate::services::user_guard::UserGuard;
 use crate::services::viewer_clock;
@@ -198,7 +199,7 @@ pub async fn index(auth: Auth<User>, session: Session, Query(filters): Query<Use
 pub struct NewUser {
     #[validate(required.message("Enter a name."), max_length(255).message("Use :max characters or fewer."))]
     name: String,
-    #[validate(required.message("Enter an email address."), email.message("Enter a valid email address, such as name@example.com."), max_length(255).message("Use :max characters or fewer."), unique(User::email).message("This email address is already in use."))]
+    #[validate(required.message("Enter an email address."), email.message("Enter a valid email address, such as name@example.com."), DomainEnding.message("Enter a valid email address, such as name@example.com."), max_length(255).message("Use :max characters or fewer."), unique(User::email).message("This email address is already in use."))]
     email: String,
     #[validate(required.message("Choose a role."))]
     role_id: i64,
@@ -325,7 +326,7 @@ pub async fn edit(auth: Auth<User>, session: Session, Params(id): Params<i64>) -
 pub struct UserUpdate {
     #[validate(required.message("Enter a name."), max_length(255).message("Use :max characters or fewer."))]
     name: String,
-    #[validate(required.message("Enter an email address."), email.message("Enter a valid email address, such as name@example.com."), max_length(255).message("Use :max characters or fewer."), unique(User::email, ignore = route("user")).message("This email address is already in use."))]
+    #[validate(required.message("Enter an email address."), email.message("Enter a valid email address, such as name@example.com."), DomainEnding.message("Enter a valid email address, such as name@example.com."), max_length(255).message("Use :max characters or fewer."), unique(User::email, ignore = route("user")).message("This email address is already in use."))]
     email: String,
     #[validate(required.message("Choose a role."))]
     role_id: i64,
