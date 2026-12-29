@@ -39,18 +39,23 @@ const linked = computed(() => Boolean(props.href) || props.clickable);
         :is="root"
         :href="href"
         :type="root === 'button' ? 'button' : undefined"
-        :class="['block rounded-xl text-start', linked && 'cursor-pointer']"
+        :class="['block rounded-xl text-start max-xl:last:odd:col-span-2', linked && 'cursor-pointer']"
         v-bind="href ? { prefetch: true } : {}"
         @click="clickable && $emit('click')"
     >
         <Card
             :class="[
-                'relative flex h-full items-center gap-4 overflow-hidden pb-10 sm:pb-11',
+                'relative flex h-full flex-col gap-2 overflow-hidden p-4 pb-10 sm:flex-row sm:items-center sm:gap-4 sm:p-6 sm:pb-11',
                 linked && 'transition hover:shadow-md',
             ]"
         >
-            <div :class="['relative flex size-12 shrink-0 items-center justify-center rounded-xl', tones[tone].icon]">
-                <Icon :name="icon" class="size-6" />
+            <div
+                :class="[
+                    'relative flex size-9 shrink-0 items-center justify-center rounded-xl sm:size-12',
+                    tones[tone].icon,
+                ]"
+            >
+                <Icon :name="icon" class="size-5 sm:size-6" />
                 <slot name="icon" />
             </div>
             <div class="min-w-0">

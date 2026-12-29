@@ -167,11 +167,15 @@ function plural(count: number, one: string, many: string): string {
                 <Subheading>Here's what's happening across your site.</Subheading>
             </div>
 
-            <div :class="['grid grid-cols-1 gap-4 sm:grid-cols-2', statColumns]" data-stats>
+            <div :class="['grid grid-cols-2 gap-3 sm:gap-4', statColumns]" data-stats>
                 <Deferred data="stats">
                     <template #fallback>
-                        <Card v-for="label in statLabels" :key="label" class="flex items-center gap-4 pb-10 sm:pb-11">
-                            <Skeleton class="size-12 shrink-0 rounded-xl" />
+                        <Card
+                            v-for="label in statLabels"
+                            :key="label"
+                            class="flex flex-col gap-2 p-4 pb-10 max-xl:last:odd:col-span-2 sm:flex-row sm:items-center sm:gap-4 sm:p-6 sm:pb-11"
+                        >
+                            <Skeleton class="size-9 shrink-0 rounded-xl sm:size-12" />
                             <div class="min-w-0">
                                 <Skeleton class="mb-1 h-7 w-16" />
                                 <Skeleton class="text-sm text-transparent select-none">{{ label }}</Skeleton>
@@ -230,7 +234,7 @@ function plural(count: number, one: string, many: string): string {
                             data-online
                         >
                             <template v-if="stats.online > 0" #icon>
-                                <span class="absolute top-2 right-2 flex size-2">
+                                <span class="absolute -top-0.5 -right-0.5 flex size-2 sm:top-2 sm:right-2">
                                     <span
                                         class="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75 motion-reduce:hidden"
                                     />

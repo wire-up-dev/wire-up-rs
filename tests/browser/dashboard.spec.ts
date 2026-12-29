@@ -36,6 +36,23 @@ for (const width of [390, 768, 1280]) {
     });
 }
 
+test('a phone shows the number tiles two by two', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.goto('/admin');
+    const tiles = page.locator('[data-stats] > *');
+    await expect(page.locator('[data-stats]').getByRole('link').first()).toBeVisible();
+
+    const boxes = await tiles.evaluateAll((elements) =>
+        elements.map((element) => ({
+            left: element.getBoundingClientRect().left,
+            top: element.getBoundingClientRect().top,
+        })),
+    );
+    expect(boxes[1]!.top).toBe(boxes[0]!.top);
+    expect(boxes[1]!.left).toBeGreaterThan(boxes[0]!.left);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});
+
 test('Help keeps its size when the menu is taller than the window', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 600 });
     await page.goto('/admin/settings/general');

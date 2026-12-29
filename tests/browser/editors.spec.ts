@@ -171,6 +171,24 @@ test.describe('on a phone', () => {
         await expect(preview.contentFrame().getByRole('banner')).toBeVisible();
     });
 
+    test('the status in the bottom bar opens the status settings', async ({ page }) => {
+        await createPage(page, uniqueTitle('Status'));
+        await addBlock(page, 'Divider');
+        const status = page.locator('[data-editor-actions]').getByRole('button', { name: 'Draft, change status' });
+        const settings = page.locator('[data-status-section]').getByRole('region').getByRole('button');
+        await expect(settings).toBeHidden();
+
+        for (let times = 0; times < 2; times += 1) {
+            await status.tap();
+            await expect(settings).toBeInViewport({ ratio: 1 });
+            await expect(page.locator('[data-status-section] button').first()).toBeFocused();
+        }
+
+        await settings.tap();
+        await page.getByRole('option', { name: 'Scheduled' }).tap();
+        await expect(page.getByText('Publish on')).toBeVisible();
+    });
+
     test('no tooltip stays behind after a menu closes', async ({ page }) => {
         await createPage(page, uniqueTitle('Tooltip'));
         await addBlock(page, 'Divider');

@@ -64,6 +64,7 @@ import {
     errorSummary,
     saveMode,
     savedStatus,
+    showStatus,
     statusColors,
     type StatusLabel,
 } from '@/lib/saving';
@@ -601,7 +602,10 @@ function restoreRevision(id: number): void {
                 <Card class="flex flex-col gap-6 md:sticky md:top-24">
                     <Accordion>
                         <template v-if="!record_type.admin_only">
-                            <AccordionItem :expanded="hasError('status', 'published_at', 'unpublish_at')">
+                            <AccordionItem
+                                :expanded="hasError('status', 'published_at', 'unpublish_at')"
+                                data-status-section
+                            >
                                 <AccordionHeading>
                                     <div class="flex flex-1 items-center justify-between">
                                         Status
@@ -725,6 +729,7 @@ function restoreRevision(id: number): void {
                         :edited="record.updated_at"
                         @preview="preview"
                         @publish="publish"
+                        @status="showStatus"
                     />
 
                     <div class="flex items-center gap-2">

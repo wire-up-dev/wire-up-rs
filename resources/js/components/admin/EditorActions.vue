@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import AutosaveStatus from '@/components/admin/AutosaveStatus.vue';
-import { Button, Text } from '@/components/ui';
+import { Button, Icon } from '@/components/ui';
 import type { AutosaveStatus as AutosaveState } from '@/lib/autosave';
 import { statusColors, type SaveMode, type StatusLabel } from '@/lib/saving';
 
@@ -17,7 +17,7 @@ const props = defineProps<{
     edited: string;
 }>();
 
-const emit = defineEmits<{ preview: []; publish: [] }>();
+const emit = defineEmits<{ preview: []; publish: []; status: [] }>();
 
 const labels: Record<SaveMode, string> = {
     changes: 'Publish changes',
@@ -42,9 +42,19 @@ function publish(event: MouseEvent): void {
         data-editor-actions
     >
         <div class="mb-2 flex items-baseline justify-between gap-3 md:hidden">
-            <Text v-if="status" size="sm" :class="['shrink-0 font-medium', statusColors[status.color]]">{{
-                status.label
-            }}</Text>
+            <button
+                v-if="status"
+                type="button"
+                :aria-label="`${status.label}, change status`"
+                :class="[
+                    'relative flex shrink-0 cursor-pointer touch-target items-center gap-1 text-sm font-medium',
+                    statusColors[status.color],
+                ]"
+                @click="$emit('status')"
+            >
+                {{ status.label }}
+                <Icon name="chevron-down" variant="micro" />
+            </button>
             <AutosaveStatus :status="autosave" :edited="edited" />
         </div>
         <div class="flex gap-2 md:grid md:grid-cols-2 md:gap-4">

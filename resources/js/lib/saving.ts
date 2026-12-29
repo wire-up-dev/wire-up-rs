@@ -42,6 +42,18 @@ export function saveMode(options: {
     return options.status === 'scheduled' && options.savedStatus !== 'scheduled' ? 'schedule' : 'save';
 }
 
+export function showStatus(): void {
+    const section = document.querySelector<HTMLElement>('[data-status-section]');
+    const heading = section?.querySelector('button');
+
+    if (heading?.getAttribute('aria-expanded') === 'false') {
+        heading.click();
+    }
+
+    section?.scrollIntoView({ block: 'start' });
+    heading?.focus({ preventScroll: true });
+}
+
 export function errorSummary(errors: Record<string, string>): string {
     const messages = [...new Set(Object.values(errors))];
     const more = messages.length - 1;
