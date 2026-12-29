@@ -2,7 +2,16 @@
 import { usePage } from '@inertiajs/vue3';
 import { watch } from 'vue';
 import { cn } from '@/lib/cn';
-import { dismissToast, toastFlash, toasts, type FlashToast, type ToastItem, type ToastVariant } from '@/lib/toast';
+import {
+    dismissToast,
+    pauseToast,
+    resumeToast,
+    toastFlash,
+    toasts,
+    type FlashToast,
+    type ToastItem,
+    type ToastVariant,
+} from '@/lib/toast';
 import Icon from './Icon.vue';
 import type { IconName } from './icons';
 
@@ -14,10 +23,10 @@ const props = withDefaults(
 );
 
 const positions: Record<string, string> = {
-    'top center': 'top-4 left-1/2 -translate-x-1/2 items-center',
-    'top right': 'top-4 right-4 items-end',
-    'bottom right': 'bottom-4 right-4 items-end',
-    'bottom center': 'bottom-4 left-1/2 -translate-x-1/2 items-center',
+    'top center': 'top-0 left-1/2 -translate-x-1/2 items-center',
+    'top right': 'top-0 right-4 items-end',
+    'bottom right': 'bottom-0 right-4 items-end',
+    'bottom center': 'bottom-0 left-1/2 -translate-x-1/2 items-center',
 };
 
 const icons: Record<ToastVariant, { name: IconName; class: string }> = {
@@ -35,14 +44,33 @@ function runAction(item: ToastItem) {
     item.action?.run();
     dismissToast(item.id);
 }
+
+function resumeUnlessUsed(item: ToastItem, event: MouseEvent | FocusEvent) {
+    const message = event.currentTarget as HTMLElement;
+    const next = event.relatedTarget as Node | null;
+
+    if (
+        event.type === 'focusout'
+            ? message.contains(next) || message.matches(':hover')
+            : message.matches(':focus-within')
+    ) {
+        return;
+    }
+
+    resumeToast(item);
+}
 </script>
 
 <template>
     <div
         :class="
-            cn('pointer-events-none fixed z-[60] flex w-full max-w-sm flex-col gap-2 px-4', positions[props.position])
+            cn(
+                'pointer-events-none fixed z-[60] flex max-h-dvh w-full max-w-sm flex-col gap-2 overflow-y-auto p-4',
+                positions[props.position],
+            )
         "
         aria-live="polite"
+        data-toasts
     >
         <TransitionGroup
             enter-active-class="transition duration-200 ease-out"
@@ -53,8 +81,12 @@ function runAction(item: ToastItem) {
             <div
                 v-for="item in toasts"
                 :key="item.id"
-                class="pointer-events-auto relative flex w-full items-start gap-3 overflow-hidden rounded-lg border border-zinc-200 bg-white p-4 shadow-lg dark:border-white/10 dark:bg-zinc-700"
-                role="status"
+                class="pointer-events-auto relative flex w-full shrink-0 items-start gap-3 overflow-hidden rounded-lg border border-zinc-200 bg-white p-4 shadow-lg dark:border-white/10 dark:bg-zinc-700"
+                :role="item.variant === 'danger' ? 'alert' : undefined"
+                @mouseenter="pauseToast(item)"
+                @mouseleave="resumeUnlessUsed(item, $event)"
+                @focusin="pauseToast(item)"
+                @focusout="resumeUnlessUsed(item, $event)"
             >
                 <Icon
                     :name="icons[item.variant].name"
@@ -65,7 +97,10 @@ function runAction(item: ToastItem) {
                     <div v-if="item.heading" class="text-sm font-medium text-zinc-800 dark:text-white">
                         {{ item.heading }}
                     </div>
-                    <div class="text-sm text-zinc-600 dark:text-zinc-300">{{ item.text }}</div>
+                    <div
+                        class="max-h-63 overflow-y-auto text-sm wrap-anywhere whitespace-pre-line text-zinc-600 dark:text-zinc-300"
+                        v-text="item.text"
+                    />
                 </div>
                 <button
                     v-if="item.action"
@@ -86,7 +121,10 @@ function runAction(item: ToastItem) {
                 <span
                     v-if="item.action && item.duration"
                     class="absolute inset-x-0 bottom-0 h-0.5 origin-left animate-toast-timer bg-brand/60 motion-reduce:hidden"
-                    :style="{ animationDuration: `${item.duration}ms` }"
+                    :style="{
+                        animationDuration: `${item.duration}ms`,
+                        animationPlayState: item.paused ? 'paused' : 'running',
+                    }"
                 />
             </div>
         </TransitionGroup>

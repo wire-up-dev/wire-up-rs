@@ -31,7 +31,7 @@ import {
     type MediaItem,
     type MediaKind,
 } from '@/lib/media';
-import { toast } from '@/lib/toast';
+import { clearFailures, toast } from '@/lib/toast';
 import { useClock } from '@/lib/clock';
 
 const clock = useClock();
@@ -156,6 +156,7 @@ let requestId = 0;
 async function load(more = false) {
     const id = ++requestId;
     loading.value = true;
+    clearFailures('media');
 
     try {
         const page = await getJson<LibraryPage>(libraryUrl(more ? items.value.length : 0));
@@ -170,7 +171,9 @@ async function load(more = false) {
         pexelsConfigured.value = page.pexels;
         loaded.value = true;
     } catch {
-        toast({ variant: 'danger', text: 'The media library could not be loaded.' });
+        if (id === requestId) {
+            toast({ variant: 'danger', text: 'The media library could not be loaded.', about: 'media' });
+        }
     } finally {
         if (id === requestId) {
             loading.value = false;
@@ -295,12 +298,12 @@ function insert() {
     closeMediaLibrary([...selected.value]);
 }
 
-function failUpload(name: string, reason: string) {
+function reportFailed(failed: string[]) {
     toast({
         variant: 'danger',
-        heading: 'Upload failed',
-        text: `"${name}" wasn’t uploaded. ${reason}`,
-        duration: 10000,
+        about: 'upload',
+        heading: failed.length > 1 ? `${failed.length} uploads failed` : 'Upload failed',
+        text: failed.join('\n'),
     });
 }
 
@@ -312,15 +315,15 @@ async function upload(files: FileList | File[]) {
     }
 
     uploading.value = true;
+    clearFailures('upload');
     progress.value = 0;
     const uploaded: MediaItem[] = [];
+    const failed: string[] = [];
+    const fail = (name: string, reason: string) => failed.push(`"${name}" wasn’t uploaded. ${reason}`);
 
     for (const [index, file] of list.entries()) {
         if (file.size > maxBytes.value) {
-            failUpload(
-                file.name,
-                `It is ${readableSize(file.size)}, and the limit is ${readableSize(maxBytes.value)}.`,
-            );
+            fail(file.name, `It is ${readableSize(file.size)}, and the limit is ${readableSize(maxBytes.value)}.`);
             continue;
         }
 
@@ -365,7 +368,7 @@ async function upload(files: FileList | File[]) {
 
             uploaded.push(response.media);
         } catch (error) {
-            failUpload(
+            fail(
                 file.name,
                 error instanceof ValidationFailed
                     ? (error.errors.file ?? error.message)
@@ -376,6 +379,10 @@ async function upload(files: FileList | File[]) {
 
     uploading.value = false;
     progress.value = 0;
+
+    if (failed.length > 0) {
+        reportFailed(failed);
+    }
 
     if (uploaded.length > 0) {
         for (const item of uploaded) {
@@ -461,6 +468,7 @@ function download() {
 async function confirmDelete() {
     blocked.value = [];
     checkingUsage.value = true;
+    clearFailures('media-delete');
     confirmingDelete.value = true;
 
     try {
@@ -471,7 +479,7 @@ async function confirmDelete() {
         blocked.value = response.blocked;
     } catch {
         confirmingDelete.value = false;
-        toast({ variant: 'danger', text: 'The files could not be checked.' });
+        toast({ variant: 'danger', text: 'The files could not be checked.', about: 'media-delete' });
     } finally {
         checkingUsage.value = false;
     }
@@ -479,6 +487,7 @@ async function confirmDelete() {
 
 async function destroy() {
     deleting.value = true;
+    clearFailures('media-delete');
 
     try {
         const response = await postJson<{ deleted: number[]; blocked: MediaItem[] }>('/admin/media/delete', {
@@ -502,7 +511,7 @@ async function destroy() {
 
         reload();
     } catch {
-        toast({ variant: 'danger', text: 'The files could not be deleted.' });
+        toast({ variant: 'danger', text: 'The files could not be deleted.', about: 'media-delete' });
     } finally {
         deleting.value = false;
     }

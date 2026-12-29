@@ -68,7 +68,7 @@ import {
     type StatusLabel,
 } from '@/lib/saving';
 import { relativeTime } from '@/lib/time';
-import { toast } from '@/lib/toast';
+import { clearFailures, toast } from '@/lib/toast';
 
 type Translated = Record<string, string>;
 
@@ -266,6 +266,7 @@ const previewing = ref(false);
 
 async function preview(): Promise<void> {
     previewing.value = true;
+    clearFailures('preview');
 
     try {
         const { url } = await postJson<{ url: string }>(
@@ -276,7 +277,7 @@ async function preview(): Promise<void> {
 
         previewUrl.value = `${url}?_scheme=${scheme}`;
     } catch {
-        toast({ text: 'The preview could not be opened. Try again.', variant: 'danger' });
+        toast({ text: 'The preview could not be opened. Try again.', variant: 'danger', about: 'preview' });
     } finally {
         previewing.value = false;
     }

@@ -62,6 +62,14 @@ function focusFirst(event: Event) {
     }
 }
 
+function outside(event: CustomEvent<{ originalEvent: Event }>) {
+    const target = event.detail.originalEvent.target;
+
+    if (!props.dismissible || (target instanceof Element && target.closest('[data-toasts]'))) {
+        event.preventDefault();
+    }
+}
+
 const flyoutPositions = {
     right: 'inset-y-0 right-0 h-full w-full max-w-md border-s data-[state=open]:slide-in-from-right',
     left: 'inset-y-0 left-0 h-full w-full max-w-md border-e data-[state=open]:slide-in-from-left',
@@ -91,8 +99,8 @@ const flyoutPositions = {
                 "
                 @open-auto-focus="focusFirst"
                 @close-auto-focus="emit('closeAutoFocus', $event)"
-                @pointer-down-outside="(event) => !dismissible && event.preventDefault()"
-                @interact-outside="(event) => !dismissible && event.preventDefault()"
+                @pointer-down-outside="outside"
+                @interact-outside="outside"
             >
                 <template v-if="variant !== 'bare'">
                     <div v-if="heading || description" class="mb-4 grid gap-1 pr-8">

@@ -3,7 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Button, Heading, Icon, Input, Select, Text } from '@/components/ui';
 import { getJson, postJson, ValidationFailed } from '@/lib/http';
 import { readableDuration, type MediaItem } from '@/lib/media';
-import { toast } from '@/lib/toast';
+import { clearFailures, toast } from '@/lib/toast';
 
 type PexelsKind = 'image' | 'video';
 
@@ -56,6 +56,7 @@ let requestId = 0;
 async function search(more = false) {
     const id = ++requestId;
     loading.value = true;
+    clearFailures('pexels');
     if (!more) {
         preview.value = null;
     }
@@ -73,14 +74,16 @@ async function search(more = false) {
         }
 
         if (response.error) {
-            toast({ variant: 'danger', text: response.error });
+            toast({ variant: 'danger', text: response.error, about: 'pexels' });
         }
         page.value = next;
         results.value = more ? [...results.value, ...response.results] : response.results;
         hasMore.value = response.has_more;
         loaded.value = true;
     } catch {
-        toast({ variant: 'danger', text: 'Pexels couldn’t be reached. Try again in a moment.' });
+        if (id === requestId) {
+            toast({ variant: 'danger', text: 'Pexels couldn’t be reached. Try again in a moment.', about: 'pexels' });
+        }
     } finally {
         if (id === requestId) {
             loading.value = false;
@@ -93,6 +96,7 @@ async function importPreview() {
         return;
     }
     importing.value = true;
+    clearFailures('pexels');
 
     try {
         const response = await postJson<{ media: MediaItem }>('/admin/media/pexels', {
@@ -103,6 +107,7 @@ async function importPreview() {
     } catch (error) {
         toast({
             variant: 'danger',
+            about: 'pexels',
             heading: 'Import failed',
             text:
                 error instanceof ValidationFailed

@@ -7,24 +7,48 @@ export interface ToastOptions {
     text: string;
     variant?: ToastVariant;
     duration?: number;
+    about?: string;
     action?: { label: string; run: () => void };
 }
 
 export interface ToastItem extends ToastOptions {
     id: number;
     variant: ToastVariant;
+    about: string;
+    failure: boolean;
+    paused: boolean;
 }
 
 export const toasts = reactive<ToastItem[]>([]);
 
+const timers = new Map<number, { left: number; since: number; timer: ReturnType<typeof setTimeout> }>();
+
 let nextId = 1;
 
+function startTimer(id: number, left: number): void {
+    timers.set(id, { left, since: Date.now(), timer: setTimeout(() => dismissToast(id), left) });
+}
+
 export function toast(options: ToastOptions): number {
-    const item: ToastItem = { id: nextId++, variant: 'default', duration: 5000, ...options };
+    const failure = options.variant === 'danger' && options.duration === undefined;
+    const item: ToastItem = {
+        id: nextId++,
+        variant: 'default',
+        duration: failure ? 0 : 5000,
+        about: window.location.pathname,
+        ...options,
+        failure,
+        paused: false,
+    };
+
+    if (failure) {
+        dismissWhere((other) => other.failure && other.heading === item.heading && other.text === item.text);
+    }
+
     toasts.push(item);
 
-    if (item.duration && item.duration > 0) {
-        setTimeout(() => dismissToast(item.id), item.duration);
+    if (item.duration) {
+        startTimer(item.id, item.duration);
     }
 
     return item.id;
@@ -33,9 +57,43 @@ export function toast(options: ToastOptions): number {
 export function dismissToast(id: number): void {
     const index = toasts.findIndex((item) => item.id === id);
 
+    clearTimeout(timers.get(id)?.timer);
+    timers.delete(id);
+
     if (index !== -1) {
         toasts.splice(index, 1);
     }
+}
+
+function dismissWhere(matches: (item: ToastItem) => boolean): void {
+    toasts.filter(matches).forEach((item) => dismissToast(item.id));
+}
+
+export function clearFailures(about: string = window.location.pathname): void {
+    dismissWhere((item) => item.failure && item.about === about);
+}
+
+export function pauseToast(item: ToastItem): void {
+    const running = timers.get(item.id);
+
+    if (!running || item.paused) {
+        return;
+    }
+
+    clearTimeout(running.timer);
+    running.left -= Date.now() - running.since;
+    item.paused = true;
+}
+
+export function resumeToast(item: ToastItem): void {
+    const running = timers.get(item.id);
+
+    if (!running || !item.paused) {
+        return;
+    }
+
+    item.paused = false;
+    startTimer(item.id, running.left);
 }
 
 export interface FlashToast {

@@ -36,7 +36,7 @@ import {
     type LinkedOriginal,
 } from '@/lib/blocks';
 import { fields } from '@/lib/field';
-import { toast } from '@/lib/toast';
+import { clearFailures, toast } from '@/lib/toast';
 import { containsWords } from '@/lib/words';
 
 const props = defineProps<{
@@ -135,12 +135,14 @@ function link(id: number, source: LinkedOriginal): void {
 }
 
 async function unlink(block: EditorBlock): Promise<void> {
+    clearFailures('linked-block');
+
     const response = await fetch(`/admin/blocks/${String(block.content.block)}`, {
         headers: { Accept: 'application/json' },
     });
 
     if (!response.ok) {
-        toast({ text: 'The block couldn’t be copied. Try again.', variant: 'danger' });
+        toast({ text: 'The block couldn’t be copied. Try again.', variant: 'danger', about: 'linked-block' });
 
         return;
     }

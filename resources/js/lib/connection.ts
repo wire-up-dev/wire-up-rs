@@ -2,7 +2,7 @@ import { router } from '@inertiajs/vue3';
 import type { PendingVisit } from '@inertiajs/core';
 import { ref } from 'vue';
 import { whenUnanswered } from './http';
-import { dismissToast, toast } from './toast';
+import { clearFailures, dismissToast, toast } from './toast';
 
 const SIGNED_OUT = [401, 419];
 const UNREACHABLE = [502, 503, 504];
@@ -97,7 +97,13 @@ export function watchConnection(): () => void {
         [...running.values()].find((visit) => !visit.prefetch && (visit.method !== 'get' || !visit.async));
 
     const stops = [
-        router.on('start', ({ detail: { visit } }) => void running.set(visit.id, visit)),
+        router.on('start', ({ detail: { visit } }) => {
+            running.set(visit.id, visit);
+
+            if (visit.method !== 'get') {
+                clearFailures();
+            }
+        }),
         router.on('finish', ({ detail: { visit } }) => void running.delete(visit.id)),
         router.on('networkError', (event) => {
             event.preventDefault();

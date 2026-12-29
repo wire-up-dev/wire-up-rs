@@ -3,7 +3,7 @@ import { ref, watch } from 'vue';
 import { Badge, Button, Modal, Text } from '@/components/ui';
 import { getJson } from '@/lib/http';
 import { relativeTime } from '@/lib/time';
-import { toast } from '@/lib/toast';
+import { clearFailures, toast } from '@/lib/toast';
 import { useClock } from '@/lib/clock';
 
 const clock = useClock();
@@ -22,12 +22,13 @@ watch(open, async (isOpen) => {
     }
 
     revisions.value = null;
+    clearFailures('history');
 
     try {
         revisions.value = await getJson<Revision[]>(props.url);
     } catch {
         open.value = false;
-        toast({ text: 'The history could not be loaded. Try again.', variant: 'danger' });
+        toast({ text: 'The history could not be loaded. Try again.', variant: 'danger', about: 'history' });
     }
 });
 
