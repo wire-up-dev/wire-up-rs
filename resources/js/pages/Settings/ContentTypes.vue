@@ -141,7 +141,13 @@ const fieldType = (value: string): FieldTypeOption | undefined =>
 
 const availablePresets = computed(() =>
     props.presets.filter(
-        (preset) => !form.types.some((type) => type.key === preset.key || type.slug_prefix === preset.slug_prefix),
+        (preset) =>
+            !form.types.some(
+                (type) =>
+                    type.key === preset.key ||
+                    type.slug_prefix === preset.slug_prefix ||
+                    type.name.trim().toLowerCase() === preset.name.toLowerCase(),
+            ),
     ),
 );
 

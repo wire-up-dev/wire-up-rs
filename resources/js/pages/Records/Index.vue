@@ -268,9 +268,6 @@ function deleteSelected(): void {
 function titleOf(row: RecordRow): string {
     return row.title !== '' ? row.title : 'Untitled';
 }
-
-const plainRow = 'bg-(--row) [--row:var(--color-white)] dark:[--row:var(--color-zinc-800)]';
-const selectedRow = 'bg-(--row) [--row:var(--color-zinc-50)] dark:[--row:var(--color-zinc-900)]';
 </script>
 
 <template>
@@ -404,16 +401,14 @@ const selectedRow = 'bg-(--row) [--row:var(--color-zinc-50)] dark:[--row:var(--c
                         @sort="sortBy('updated_at')"
                         >Last updated</TableColumn
                     >
-                    <TableColumn
-                        class="sticky -right-1 w-12 bg-white shadow-[inset_0_-1px_0_rgb(39_39_42/0.1)] dark:bg-zinc-800 dark:shadow-[inset_0_-1px_0_rgb(255_255_255/0.2)]"
-                    />
+                    <TableColumn class="w-12" pinned />
                 </TableColumns>
                 <TableRows>
                     <TableRow
                         v-for="row in records.data"
                         :key="row.id"
                         :tappable="selected.length === 0"
-                        :class="selected.includes(row.id) ? selectedRow : plainRow"
+                        :selected="selected.includes(row.id)"
                         @dblclick="toggleRow($event, row.id)"
                         @mousedown="$event.detail > 1 && $event.preventDefault()"
                     >
@@ -473,10 +468,7 @@ const selectedRow = 'bg-(--row) [--row:var(--color-zinc-50)] dark:[--row:var(--c
                             <PublishingDate :date="row.publishing_date" />
                         </TableCell>
                         <TableCell class="whitespace-nowrap max-md:hidden">{{ row.updated_at }}</TableCell>
-                        <TableCell
-                            align="end"
-                            class="sticky -right-1 bg-(--row) before:pointer-events-none before:absolute before:inset-y-0 before:right-full before:w-6 before:bg-linear-to-l before:from-(--row) before:to-transparent"
-                        >
+                        <TableCell align="end" pinned>
                             <Dropdown align="end">
                                 <template #trigger>
                                     <Button

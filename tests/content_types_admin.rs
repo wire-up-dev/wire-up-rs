@@ -157,7 +157,7 @@ async fn editors_save_content_types_with_friendly_errors(app: Application) {
         .from("/admin/settings/content-types")
         .json(json!({ "types": [
             kind(None, "", "Case studies", "work", vec![]),
-            kind(None, "", "Case studies", "work", vec![]),
+            kind(None, "", "Portfolio", "work", vec![]),
         ] }))
         .await
         .assert_invalid_messages(&[
@@ -229,6 +229,54 @@ async fn editors_save_content_types_with_friendly_errors(app: Application) {
             .unwrap(),
         2
     );
+}
+
+#[laravel::test]
+async fn a_content_type_name_is_used_once_but_older_repeats_can_still_be_saved(app: Application) {
+    let editor = user_with_abilities(&["settings.view", "settings.edit"]).await;
+    let save = async |types: Vec<Value>| {
+        app.put("/admin/settings/content-types")
+            .acting_as(&editor)
+            .from("/admin/settings/content-types")
+            .json(json!({ "types": types }))
+            .await
+    };
+    let products =
+        RecordType::factory().state(|kind, _| kind.name("Products".to_owned()).slug_prefix("shop".to_owned()));
+    let first = products.create().await.unwrap();
+    let kept = kind(Some(first.id), &first.key, "Products", "shop", vec![]);
+
+    save(vec![
+        kept.clone(),
+        kind(None, "", " products ", "products", vec![]),
+        kind(None, "", "Events", "events", vec![]),
+        kind(None, "", "Events", "happenings", vec![]),
+    ])
+    .await
+    .assert_invalid_messages(&[
+        ("types.1.name", "You already have a content type called “products”."),
+        ("types.3.name", "You already have a content type called “Events”."),
+    ]);
+    save(vec![kind(None, "", "Products", "products", vec![])])
+        .await
+        .assert_invalid_messages(&[("types.0.name", "You already have a content type called “Products”.")]);
+    assert_eq!(types().await.len(), 1);
+
+    let mut second = RecordType::factory().create().await.unwrap();
+    update!(second {
+        name: "Products".to_owned(),
+        slug_prefix: "goods".to_owned()
+    })
+    .await
+    .unwrap();
+    let repeat = |name: &str| kind(Some(second.id), &second.key, name, "goods", vec![]);
+    save(vec![kept.clone(), repeat("Products")])
+        .await
+        .assert_session_present("toast");
+    save(vec![kept, repeat("Goods")]).await.assert_session_present("toast");
+    save(vec![repeat("Products")])
+        .await
+        .assert_invalid_messages(&[("types.0.name", "You already have a content type called “Products”.")]);
 }
 
 #[laravel::test]
@@ -371,7 +419,7 @@ async fn saving_content_types_again_logs_only_real_changes(app: Application) {
             .assert_redirect_to("/admin/settings/content-types");
     };
 
-    let mut happenings = kind(None, "", "Events", "happenings", vec![]);
+    let mut happenings = kind(None, "", "Events!", "happenings", vec![]);
     happenings["translations"] = json!({ "fr": "Événements" });
     let mut sessions = kind(None, "", "Sessions", "sessions", vec![]);
     sessions["bookable"] = json!(true);

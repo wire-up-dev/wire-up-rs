@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { cn } from '@/lib/cn';
 
-const props = defineProps<{ tappable?: boolean; class?: string }>();
+const props = defineProps<{ tappable?: boolean; selected?: boolean; class?: string }>();
 
 function openLink(event: MouseEvent): void {
     const touch = (event as PointerEvent).pointerType === 'touch' || matchMedia('(pointer: coarse)').matches;
@@ -19,7 +19,18 @@ function openLink(event: MouseEvent): void {
 </script>
 
 <template>
-    <tr :class="cn(props.class)" @click="openLink">
+    <tr
+        :class="
+            cn(
+                'bg-(--row)',
+                selected
+                    ? '[--row:var(--color-zinc-50)] dark:[--row:var(--color-zinc-900)]'
+                    : '[--row:var(--color-white)] dark:[--row:var(--color-zinc-800)]',
+                props.class,
+            )
+        "
+        @click="openLink"
+    >
         <slot />
     </tr>
 </template>

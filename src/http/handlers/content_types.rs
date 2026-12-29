@@ -196,6 +196,39 @@ fn is_field_key(key: &str) -> bool {
         && bytes.all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_')
 }
 
+fn same_name(name: &str) -> String {
+    name.trim().to_lowercase()
+}
+
+async fn repeated_names(types: &[Value]) -> laravel::Result<BTreeSet<usize>> {
+    let submitted: BTreeMap<i64, String> = types
+        .iter()
+        .filter_map(|kind| Some((kind.get("id")?.as_i64()?, same_name(text(kind, "name")))))
+        .collect();
+    let mut taken = BTreeSet::new();
+    let mut unchanged = BTreeSet::new();
+
+    for stored in RecordType::query().get().await? {
+        let name = same_name(&stored.name);
+
+        if submitted.get(&stored.id).is_none_or(|new_name| *new_name == name) {
+            unchanged.insert(stored.id);
+            taken.insert(name);
+        }
+    }
+
+    Ok(types
+        .iter()
+        .enumerate()
+        .filter(|(_, kind)| {
+            let id = kind.get("id").and_then(Value::as_i64);
+
+            !id.is_some_and(|id| unchanged.contains(&id)) && !taken.insert(same_name(text(kind, "name")))
+        })
+        .map(|(index, _)| index)
+        .collect())
+}
+
 async fn check(types: &[Value], locales: &[String]) -> laravel::Result<InvalidInput> {
     let mut errors = InvalidInput::new();
     let link_targets: BTreeSet<&str> = types
@@ -204,6 +237,7 @@ async fn check(types: &[Value], locales: &[String]) -> laravel::Result<InvalidIn
         .filter(|key| !key.is_empty())
         .collect();
     let mut prefix_errors = BTreeSet::new();
+    let repeated = repeated_names(types).await?;
 
     for (index, kind) in types.iter().enumerate() {
         let base = format!("types.{index}");
@@ -214,6 +248,11 @@ async fn check(types: &[Value], locales: &[String]) -> laravel::Result<InvalidIn
             errors.add(format!("{base}.name"), localization::t("Enter a name.").await);
         } else if name.chars().count() > 255 {
             errors.add(format!("{base}.name"), field_errors::too_long("name", 255).await);
+        } else if repeated.contains(&index) {
+            errors.add(
+                format!("{base}.name"),
+                localization::t_with("You already have a content type called “:name”.", &[("name", name)]).await,
+            );
         }
 
         if let Some(translations) = kind.get("translations").and_then(Value::as_object) {

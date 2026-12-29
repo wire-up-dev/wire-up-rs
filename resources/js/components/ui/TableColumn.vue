@@ -8,6 +8,7 @@ const props = withDefaults(
         sortable?: boolean;
         sorted?: boolean;
         direction?: 'asc' | 'desc';
+        pinned?: boolean;
         class?: string;
     }>(),
     { align: 'start', direction: 'asc' },
@@ -25,6 +26,8 @@ const aligns = { start: 'text-left', center: 'text-center', end: 'text-right' };
             cn(
                 'py-3 pr-3 pl-3 text-sm font-medium text-zinc-800 first:pl-0 last:pr-0 dark:text-white',
                 aligns[align],
+                pinned &&
+                    'sticky -right-1 bg-white shadow-[inset_0_-1px_0_rgb(39_39_42/0.1)] dark:bg-zinc-800 dark:shadow-[inset_0_-1px_0_rgb(255_255_255/0.2)]',
                 props.class,
             )
         "

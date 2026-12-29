@@ -193,7 +193,7 @@ function cancel(): void {
                 <MenuItem icon="arrow-uturn-left" @select="bulk('unfulfil')">Mark as not fulfilled</MenuItem>
             </BulkBar>
 
-            <Table :paginate="orders">
+            <Table :paginate="orders" scroll>
                 <TableColumns>
                     <TableColumn v-if="can.edit" class="w-11 ps-3!">
                         <Checkbox v-model="all" :indeterminate="some" aria-label="Select all" />
@@ -218,21 +218,21 @@ function cancel(): void {
                         >Total</TableColumn
                     >
                     <TableColumn
-                        class="whitespace-nowrap max-md:hidden"
+                        class="whitespace-nowrap max-xl:min-w-30 max-md:hidden"
                         sortable
                         :sorted="filters.sort === 'created_at'"
                         :direction="filters.direction"
                         @sort="sortBy('created_at')"
                         >Placed on</TableColumn
                     >
-                    <TableColumn class="w-12" />
+                    <TableColumn class="w-12" pinned />
                 </TableColumns>
                 <TableRows>
                     <TableRow
                         v-for="row in orders.data"
                         :key="row.id"
                         :tappable="selected.length === 0"
-                        :class="selected.includes(row.id) ? 'bg-zinc-50 dark:bg-zinc-900' : undefined"
+                        :selected="selected.includes(row.id)"
                         data-order-row
                         @dblclick="toggleSelected($event, row.id)"
                         @mousedown="$event.detail > 1 && $event.preventDefault()"
@@ -283,8 +283,8 @@ function cancel(): void {
                         <TableCell align="end" class="align-top whitespace-nowrap tabular-nums md:align-middle">{{
                             row.total
                         }}</TableCell>
-                        <TableCell class="whitespace-nowrap max-md:hidden">{{ row.placed }}</TableCell>
-                        <TableCell align="end">
+                        <TableCell class="max-md:hidden xl:whitespace-nowrap">{{ row.placed }}</TableCell>
+                        <TableCell align="end" pinned>
                             <Dropdown align="end">
                                 <template #trigger>
                                     <Button

@@ -252,7 +252,7 @@ function deleteSelected(): void {
                         <Checkbox v-model="all" :indeterminate="some" aria-label="Select all" />
                     </TableColumn>
                     <TableColumn
-                        class="w-full md:min-w-56"
+                        class="w-full md:min-w-42"
                         sortable
                         :sorted="filters.sort === 'title'"
                         :direction="filters.direction"
@@ -269,14 +269,14 @@ function deleteSelected(): void {
                         @sort="sortBy('updated_at')"
                         >Last updated</TableColumn
                     >
-                    <TableColumn class="w-12" />
+                    <TableColumn class="w-12" pinned />
                 </TableColumns>
                 <TableRows>
                     <TableRow
                         v-for="row in pages.data"
                         :key="row.id"
                         :tappable="selected.length === 0"
-                        :class="selected.includes(row.id) ? 'bg-zinc-50 dark:bg-zinc-900' : undefined"
+                        :selected="selected.includes(row.id)"
                         @dblclick="bulkEnabled && toggleRow($event, row.id)"
                         @mousedown="$event.detail > 1 && $event.preventDefault()"
                     >
@@ -293,7 +293,7 @@ function deleteSelected(): void {
                                         row.title
                                     }}</Text>
                                 </a>
-                                <Badge v-if="row.is_home" size="sm" class="md:mr-6">Homepage</Badge>
+                                <Badge v-if="row.is_home" size="sm" class="xl:mr-6">Homepage</Badge>
                             </div>
                             <RowDetails>
                                 <StatusBadge :color="row.status.color">{{ row.status.label }}</StatusBadge>
@@ -313,7 +313,7 @@ function deleteSelected(): void {
                             <PublishingDate :date="row.publishing_date" />
                         </TableCell>
                         <TableCell class="whitespace-nowrap max-md:hidden">{{ row.updated_at }}</TableCell>
-                        <TableCell align="end">
+                        <TableCell align="end" pinned>
                             <Dropdown align="end">
                                 <template #trigger>
                                     <Button

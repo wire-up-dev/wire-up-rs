@@ -221,7 +221,7 @@ function destroy(): void {
                         >Name</TableColumn
                     >
                     <TableColumn
-                        class="w-1/2 min-w-48 max-md:hidden"
+                        class="w-1/2 min-w-40 max-md:hidden"
                         sortable
                         :sorted="filters.sort === 'email'"
                         :direction="filters.direction"
@@ -237,14 +237,14 @@ function destroy(): void {
                         @sort="sortBy('created_at')"
                         >Added on</TableColumn
                     >
-                    <TableColumn class="w-12" />
+                    <TableColumn class="w-12" pinned />
                 </TableColumns>
                 <TableRows>
                     <TableRow
                         v-for="row in submissions.data"
                         :key="row.id"
                         :tappable="selected.length === 0"
-                        :class="selected.includes(row.id) ? 'bg-zinc-50 dark:bg-zinc-900' : undefined"
+                        :selected="selected.includes(row.id)"
                         @dblclick="toggleRow($event, row.id)"
                         @mousedown="$event.detail > 1 && $event.preventDefault()"
                     >
@@ -293,7 +293,7 @@ function destroy(): void {
                         }}</TableCell>
                         <TableCell class="whitespace-nowrap max-md:hidden">{{ row.form_name ?? '—' }}</TableCell>
                         <TableCell class="whitespace-nowrap max-md:hidden">{{ row.created_at }}</TableCell>
-                        <TableCell align="end">
+                        <TableCell align="end" pinned>
                             <Dropdown align="end">
                                 <template #trigger>
                                     <Button

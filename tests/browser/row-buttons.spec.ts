@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { createContentType } from './support';
+import { createContentType, createPage, uniqueTitle } from './support';
 
 const rowButton = /^(Settings for|Remove|Delete|Design options for|Place of) /;
 
@@ -54,3 +54,46 @@ for (const name of ['roles', 'bookings']) {
         expect(await unclearButtons(page)).toEqual([]);
     });
 }
+
+test('the row menu stays in view in narrow windows', async ({ page }) => {
+    await createPage(page, uniqueTitle('Narrow'));
+    for (const path of ['pages', 'inbox', 'orders']) {
+        for (const width of [768, 1024]) {
+            await page.setViewportSize({ width, height: 800 });
+            await page.goto(`/admin/${path}`);
+            const head = page.locator('main thead th').last();
+            await expect(head).toHaveCSS('position', 'sticky');
+            const edge = await head.evaluate(
+                (cell) =>
+                    cell.closest('table')!.parentElement!.getBoundingClientRect().right -
+                    cell.getBoundingClientRect().right,
+            );
+            expect(edge, `${path} at ${width}`).toBeGreaterThanOrEqual(-1);
+        }
+    }
+
+    await page.goto('/admin/pages');
+    const menu = page.locator('main tbody tr').first().locator('button[aria-label^="Actions for"]');
+    await expect(menu).toBeInViewport({ ratio: 1 });
+});
+
+test('a content type name that is already in use is refused', async ({ page }) => {
+    const name = `Workshops${Date.now().toString(36)}`;
+    await createContentType(page, name);
+    await page.goto('/admin/settings/content-types');
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Custom type' }).click();
+    const fields = page.locator('[data-reorder-list] > div').last();
+    await fields.getByLabel('Name', { exact: true }).fill(name.toLowerCase());
+    await fields.getByLabel('URL prefix', { exact: true }).fill(`other-${Date.now().toString(36)}`);
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(
+        page.getByText(`You already have a content type called “${name.toLowerCase()}”.`).first(),
+    ).toBeVisible();
+
+    await fields.getByLabel('Name', { exact: true }).fill(`${name} two`);
+    const saved = page.waitForResponse((response) => response.request().method() === 'PUT');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await saved;
+    await expect(page.getByText(/^You already have a content type/)).toHaveCount(0);
+});

@@ -43,15 +43,18 @@ export async function createPage(page: Page, title: string): Promise<string> {
 export async function createContentType(page: Page, name: string, fields: unknown[] = []): Promise<string> {
     const key = `${name.toLowerCase()}${Date.now().toString(36)}`;
     await page.goto('/admin/settings/content-types');
-    const { types } = (await pageProps(page)) as { types: unknown[] };
+    const { types } = (await pageProps(page)) as { types: { key: string; name: string }[] };
+    const older = types.map((type) => (type.name === name ? { ...type, name: `${name} ${type.key}` } : type));
     const token = (await page.context().cookies()).find((cookie) => cookie.name === 'XSRF-TOKEN');
     const type = { key, name, slug_prefix: key, has_detail_page: true, fields };
     const saved = await page.request.put('/admin/settings/content-types', {
         headers: { 'X-XSRF-TOKEN': decodeURIComponent(token!.value) },
-        data: { types: [...types, type] },
+        data: { types: [...older, type] },
         maxRedirects: 0,
     });
     expect(saved.status()).toBeLessThan(400);
+    const stored = (await pageProps(page)) as { types: { key: string }[] };
+    expect(stored.types.map((type) => type.key)).toContain(key);
 
     return key;
 }
