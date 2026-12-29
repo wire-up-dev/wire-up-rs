@@ -412,9 +412,12 @@ async fn previews_render_unsaved_changes_in_the_site_layout(app: Application) {
     update!(Locale::query().filter(Locale::code.eq("fr")) { active: true })
         .await
         .unwrap();
-    settings::set([("google_analytics_id".to_owned(), json!("G-TEST123"))])
-        .await
-        .unwrap();
+    settings::set([
+        ("google_analytics_id".to_owned(), json!("G-TEST123")),
+        ("body_scripts".to_owned(), json!("<script>chatWidget()</script>")),
+    ])
+    .await
+    .unwrap();
     let editor = user_with("editor").await;
     let page = titled("About").await;
     let url = open_preview(
@@ -444,6 +447,7 @@ async fn previews_render_unsaved_changes_in_the_site_layout(app: Application) {
         .assert_see("Bonjour tout le monde")
         .assert_see("Brouillon")
         .assert_dont_see("G-TEST123")
+        .assert_dont_see("chatWidget")
         .assert_dont_see_html("<header");
 
     assert_eq!(page.translation("title").await.unwrap(), "About");

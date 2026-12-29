@@ -332,6 +332,10 @@ async fn render(
     auth: Auth<User>,
     request: Request,
 ) -> laravel::Result<Response> {
+    if notice.is_some() || draft.is_some() {
+        previews::without_tracking().await?;
+    }
+
     let origin = request.origin();
     let current = current_request(&auth, &request).await?;
     let site_request = site_request(&request, &current);
@@ -598,6 +602,10 @@ async fn render_record(
     auth: Auth<User>,
     request: Request,
 ) -> laravel::Result<Response> {
+    if notice.is_some() || draft.is_some() {
+        previews::without_tracking().await?;
+    }
+
     let origin = request.origin();
     let current = current_request(&auth, &request).await?;
     let site_request = site_request(&request, &current);

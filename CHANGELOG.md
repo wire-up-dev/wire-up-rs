@@ -24,6 +24,7 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - A new site loads Instrument Sans, the font the design starts with. Until a font was chosen, visitors saw a plain system font instead.
 - When you preview something unpublished, the banner names it, such as "This product is not published".
 - In narrow windows, optional dates in the editors are no longer cut off.
+- Google Analytics no longer counts shared draft links or other unpublished pages, and scripts from Custom code, such as chat widgets, don't run there or in Preview. Styles from Custom code still apply.
 - In narrow windows, a photo's buttons in the editors move below its name instead of covering it, and the Save draft button has room for its text.
 - On a phone, the Export button stays on the same line as the search in the inbox, orders and record lists.
 - Errors copied for AI say that their times are in UTC.

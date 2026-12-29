@@ -2,6 +2,7 @@ use laravel::cache;
 use laravel::prelude::*;
 use laravel::time::Timestamp;
 use laravel::url::temporary_signed_route;
+use lol_html::{RewriteStrSettings, element, rewrite_str};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
@@ -111,8 +112,35 @@ pub fn show_design(mut design: SettingsMap) {
     settings::preview(design);
 }
 
-pub fn without_analytics() {
-    settings::preview(SettingsMap::from([("google_analytics_id".to_owned(), Value::from(""))]));
+pub async fn without_tracking() -> laravel::Result<()> {
+    let site = SiteSettings::current().await?;
+
+    settings::preview(SettingsMap::from([
+        ("google_analytics_id".to_owned(), Value::from("")),
+        (
+            "head_scripts".to_owned(),
+            Value::from(without_scripts(&site.head_scripts())),
+        ),
+        (
+            "body_scripts".to_owned(),
+            Value::from(without_scripts(&site.body_scripts())),
+        ),
+    ]));
+
+    Ok(())
+}
+
+fn without_scripts(code: &str) -> String {
+    let settings = RewriteStrSettings::new().append_element_content_handler(element!(
+        "script, noscript, iframe, object, embed",
+        |element| {
+            element.remove();
+
+            Ok(())
+        }
+    ));
+
+    rewrite_str(code, settings).unwrap_or_default()
 }
 
 fn sample_text(text: &str) -> Value {

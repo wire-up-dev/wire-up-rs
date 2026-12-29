@@ -439,3 +439,53 @@ async fn a_wrong_admin_address_keeps_staff_in_the_admin(app: Application) {
         .assert_not_found()
         .assert_see_html("<header");
 }
+
+#[laravel::test]
+async fn unpublished_content_is_shown_without_tracking(app: Application) {
+    let home = page("Home", ContentStatus::Published, json!({})).await;
+    let draft = page("Sale", ContentStatus::Draft, json!({})).await;
+    let projects = record_type("projects", true).await;
+    let bridge = record(&projects, "Bridge", ContentStatus::Draft, json!({})).await;
+    let staff = staff().await;
+    settings::set([
+        ("home_page_id".to_owned(), json!(home.id)),
+        ("google_analytics_id".to_owned(), json!("G-TEST123")),
+        (
+            "head_scripts".to_owned(),
+            json!("<style>.sale{color:red}</style><script>trackHead()</script>"),
+        ),
+        (
+            "body_scripts".to_owned(),
+            json!("<noscript><img src=\"/pixel\"></noscript><script>chatWidget()</script>"),
+        ),
+    ])
+    .await
+    .unwrap();
+    let tracking = ["googletagmanager.com", "trackHead()", "chatWidget()", "/pixel"];
+
+    for url in ["/sale", "/projects/bridge"] {
+        let response = app.get(url).acting_as(&staff).await;
+        for code in tracking {
+            response.assert_dont_see_html(code);
+        }
+        response.assert_ok().assert_see_html("<style>.sale{color:red}</style>");
+    }
+
+    for url in [
+        page_preview_url(&draft, None).await.unwrap(),
+        record_preview_url(&bridge, None).await.unwrap(),
+        draft_preview_url("page", draft.id, "en").await.unwrap(),
+        draft_preview_url("record", bridge.id, "en").await.unwrap(),
+    ] {
+        let response = app.get(path_of(&url)).await;
+        for code in tracking {
+            response.assert_dont_see_html(code);
+        }
+        response.assert_ok().assert_see_html("<style>.sale{color:red}</style>");
+    }
+
+    let live = app.get("/").acting_as(&staff).await;
+    for code in tracking {
+        live.assert_see_html(code);
+    }
+}
