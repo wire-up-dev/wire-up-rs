@@ -1,3 +1,5 @@
+import { watch } from 'vue';
+
 export type SaveMode = 'changes' | 'publish' | 'schedule' | 'save';
 
 export interface StatusLabel {
@@ -45,4 +47,33 @@ export function errorSummary(errors: Record<string, string>): string {
     const more = messages.length - 1;
 
     return more > 0 ? `${messages[0]} ${more} more to fix.` : (messages[0] ?? 'This couldn’t be saved. Try again.');
+}
+
+interface FormErrors {
+    errors: Partial<Record<string, string>>;
+    clearErrors: (...fields: never[]) => unknown;
+}
+
+function valueAt(values: unknown, path: string): unknown {
+    return path
+        .split('.')
+        .reduce<unknown>((value, key) => (value as Record<string, unknown> | null | undefined)?.[key], values);
+}
+
+export function clearErrorsOnChange(form: FormErrors, values: () => Record<string, unknown>): void {
+    watch(
+        () => {
+            const failed = Object.keys(form.errors);
+            const current = failed.length > 0 ? values() : {};
+
+            return new Map(failed.map((key) => [key, JSON.stringify(valueAt(current, key))]));
+        },
+        (now, before) => {
+            const changed = [...now.keys()].filter((key) => before.has(key) && before.get(key) !== now.get(key));
+
+            if (changed.length > 0) {
+                form.clearErrors(...(changed as never[]));
+            }
+        },
+    );
 }

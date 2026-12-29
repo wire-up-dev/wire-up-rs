@@ -49,7 +49,15 @@ import type { SavedDraft } from '@/lib/drafts';
 import { postJson } from '@/lib/http';
 import { layoutPayload, mediaPayload, ogImageCrops, type LocalizedMedia } from '@/lib/media';
 import type { BlockTypeOption, EditorBlock, LinkedBlocks } from '@/lib/blocks';
-import { ENDED, errorSummary, saveMode, savedStatus, statusColors, type StatusLabel } from '@/lib/saving';
+import {
+    clearErrorsOnChange,
+    ENDED,
+    errorSummary,
+    saveMode,
+    savedStatus,
+    statusColors,
+    type StatusLabel,
+} from '@/lib/saving';
 import { relativeTime } from '@/lib/time';
 import { toast } from '@/lib/toast';
 
@@ -103,6 +111,8 @@ const form = useForm<EditorForm>(clone(props.form));
 const blocks = ref<EditorBlock[]>(clone(props.blocks));
 const savedBlocks = ref(JSON.stringify(props.blocks));
 const blocksChanged = computed(() => JSON.stringify(blocks.value) !== savedBlocks.value);
+
+clearErrorsOnChange(form, () => ({ ...form.data(), blocks: blocks.value }));
 
 const locale = ref(props.locale);
 const changedElsewhere = ref(false);

@@ -7,6 +7,7 @@ import {
     createPage,
     labelledField,
     saveSettings,
+    translatedField,
     uniqueTitle,
 } from './support';
 
@@ -196,4 +197,49 @@ test.describe('on a phone', () => {
             expect(gap).toBeGreaterThanOrEqual(0);
         }
     });
+});
+
+test('changing a field clears its own error and leaves the others', async ({ page }) => {
+    const key = await createContentType(page, 'Furniture', [
+        { key: 'material', type: 'text', label: 'Material', placement: 'main', required: true },
+        { key: 'width', type: 'number', label: 'Width', placement: 'main', required: true },
+    ]);
+    await page.goto(`/admin/records/${key}`);
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Title').fill('Bench');
+    await dialog.getByRole('button', { name: 'Create' }).click();
+    await expect(page).toHaveURL(/\/edit$/);
+
+    const errors = page.locator('main [data-field-error]');
+    const publish = page.getByRole('button', { name: 'Publish', exact: true });
+    await publish.click();
+    await expect(errors).toHaveCount(2);
+
+    await page.getByLabel('Material').fill('Oak');
+    await expect(errors).toHaveCount(1);
+    await expect(errors).toContainText('Width');
+    await expect(page.getByLabel('Material')).not.toHaveAttribute('aria-invalid', 'true');
+
+    await page.getByLabel('Material').fill('');
+    await publish.click();
+    await expect(errors).toHaveCount(2);
+
+    await page.getByLabel('Material').fill('Oak');
+    await page.getByLabel('Width').fill('120');
+    await expect(errors).toHaveCount(0);
+    await publish.click();
+    await expect(page.getByRole('button', { name: 'Publish changes' })).toBeVisible();
+});
+
+test('changing the title of a page clears its error', async ({ page }) => {
+    await createPage(page, uniqueTitle('Heading'));
+    const title = translatedField(page, 'Title').getByRole('textbox');
+    const errors = page.locator('main [data-field-error]');
+
+    await title.fill('');
+    await page.getByRole('button', { name: 'Publish', exact: true }).click();
+    await expect(errors.first()).toBeVisible();
+    await title.fill('Heading again');
+    await expect(errors).toHaveCount(0);
 });
