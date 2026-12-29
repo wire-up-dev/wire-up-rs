@@ -330,6 +330,10 @@ async fn search_finds_help_answers_and_links_to_them(app: Application) {
         ("refund", "How do I refund an order?"),
         ("change logo", "Can I use my own logo and favicon?"),
         ("how do I refund an order?", "How do I refund an order?"),
+        ("schedule", "How do I schedule a page to go live or come down?"),
+        ("add staff", "How do I invite a team member?"),
+        ("where is the SEO", "How do I choose what search engines show?"),
+        ("video", "How do I add a video?"),
     ] {
         let found = app
             .get(format!(

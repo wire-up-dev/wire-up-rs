@@ -456,7 +456,8 @@ async fn check(
         invalid!(version => localization::t(CHANGED_ELSEWHERE).await);
     }
 
-    let checked_type = if saving == Saving::Live {
+    let stays_draft = !record_type.admin_only && form.status.as_deref() == Some("draft");
+    let checked_type = if saving == Saving::Live && !stays_draft {
         record_type.clone()
     } else {
         record_editor::without_required(record_type)
@@ -778,11 +779,37 @@ pub async fn bulk(
     let text = match form.action.as_str() {
         "publish" => {
             let mut count = 0;
+            let mut unfinished = 0;
             for mut record in records {
-                if record.computed_status() != PublishingStatus::Published {
+                if record.computed_status() == PublishingStatus::Published {
+                    continue;
+                }
+                if record_editor::is_unfinished(&record_type, &record).await? {
+                    unfinished += 1;
+                } else {
                     content_actions::set_status(&mut record, PublishingStatus::Published).await?;
                     count += 1;
                 }
+            }
+            if unfinished > 0 {
+                let published = counted(count, "", ":count item published.", ":count items published.", "").await;
+                let skipped = counted(
+                    unfinished,
+                    "",
+                    ":count unfinished item was skipped. Open it and click Publish to see what’s missing.",
+                    ":count unfinished items were skipped. Open each one and click Publish to see what’s missing.",
+                    "",
+                )
+                .await;
+
+                return Ok(Redirect::back().with(
+                    "toast",
+                    toast(
+                        format!("{published} {skipped}").trim().to_owned(),
+                        "warning",
+                        Some(10_000),
+                    ),
+                ));
             }
             counted(
                 count,

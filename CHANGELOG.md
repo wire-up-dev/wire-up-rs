@@ -54,6 +54,8 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - Removing a field from a content type shows Undo. Saving without a field asks first when the type has records, because what they have in it is lost.
 - Disabling or enabling a user from the list shows a message with Undo.
 - Closing a window opened from a menu returns keyboard focus to the button of that menu, and the top bar and table headers no longer hide the item that has the focus.
+- Help answers how to schedule a page, add a video, go back to an earlier version, get back a deleted record and choose what search engines show. Its search understands questions such as "how do I change the logo" and words such as "staff", and puts the closest question first.
+- Save draft keeps an item whose required fields are still empty. They are needed when you publish, schedule or make the item private, and the message then appears under each field. Publishing several items at once skips the unfinished ones and says how many.
 
 ## v0.3.0 — 2026-12-28
 

@@ -2,10 +2,10 @@ use laravel::validation::InvalidInput;
 use serde_json::{Map, Value, json};
 
 use crate::localization::{self, OLDER_REQUIRED};
-use crate::models::behaviours::strip_tags;
+use crate::models::behaviours::{HasPublishing, strip_tags};
 use crate::models::{DURATION_FIELD, Field, FieldType, Record, RecordType, field_key, field_type};
 use crate::services::content_editor::ContentForm;
-use crate::services::editor_media::MediaRole;
+use crate::services::editor_media::{self, MediaRole};
 use crate::services::field_errors;
 use crate::services::record_view::is_email;
 
@@ -80,6 +80,19 @@ pub fn without_required(record_type: &RecordType) -> RecordType {
     ));
 
     relaxed
+}
+
+pub async fn is_unfinished(record_type: &RecordType, record: &Record) -> laravel::Result<bool> {
+    let locales = localization::active_locale_codes().await?;
+    let published = record.published_locales();
+    let roles = media_roles(record_type, &locales, &published);
+    let data = editor_data(record_type, record.data.as_ref(), &locales);
+    let media = editor_media::editor_media(record, &roles).await?;
+    let mut errors = InvalidInput::new();
+    check_data(&mut errors, record_type, &data, &published, &locales).await?;
+    editor_media::check_media(&mut errors, Some(&media), &roles).await;
+
+    Ok(!errors.is_empty())
 }
 
 pub fn media_roles(record_type: &RecordType, locales: &[String], published_locales: &[String]) -> Vec<MediaRole> {

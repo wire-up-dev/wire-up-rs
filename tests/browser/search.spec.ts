@@ -54,3 +54,19 @@ test('the help search matches words in any order', async ({ page }) => {
     await search.fill(`${words} zzzz`);
     await expect(page.getByText('No results found')).toBeVisible();
 });
+
+test('the help search answers everyday questions with the closest one first', async ({ page }) => {
+    await page.goto('/admin/help');
+    const questions = page.locator('main [data-state] button');
+    const search = page.getByLabel('Search for answers');
+    for (const [words, question] of [
+        ['how do i change the logo', 'Can I use my own logo and favicon?'],
+        ['schedule', 'How do I schedule a page to go live or come down?'],
+        ['staff', 'How do I invite a team member?'],
+        ['SEO?', 'How do I choose what search engines show?'],
+        ['video', 'How do I add a video?'],
+    ] as const) {
+        await search.fill(words);
+        await expect(questions.first()).toHaveText(question);
+    }
+});

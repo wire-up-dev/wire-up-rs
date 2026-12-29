@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { ACCOUNT_TABS, useAdmin } from '@/lib/admin';
-import { containsWords } from '@/lib/words';
+import { containsWords, tellingWords } from '@/lib/words';
 import {
     Accordion,
     AccordionContent,
@@ -22,9 +22,9 @@ import {
 import type { IconName } from '@/components/ui/icons';
 
 type Category = { key: string; label: string; icon: IconName };
-type Faq = { key: string; category: string; question: string; answer: string };
+type Faq = { key: string; category: string; question: string; answer: string; keywords: string };
 
-const props = defineProps<{ categories: Category[]; faqs: Faq[]; topic: string; open: string }>();
+const props = defineProps<{ categories: Category[]; faqs: Faq[]; filler: string[]; topic: string; open: string }>();
 
 onMounted(() => {
     if (props.open) {
@@ -75,13 +75,17 @@ const topic = ref(props.topic);
 const categoryByKey = computed(() => new Map(props.categories.map((category) => [category.key, category])));
 
 const results = computed(() => {
-    const term = search.value.trim();
+    const term = tellingWords(search.value, props.filler);
+    const rank = ({ question, keywords, text }: (typeof answers.value)[number]): number =>
+        [question, `${question} ${keywords}`, `${question} ${keywords} ${text}`].findIndex((words) =>
+            containsWords(words, term),
+        );
 
-    return answers.value.filter(
-        (faq) =>
-            (topic.value === 'all' || faq.category === topic.value) &&
-            containsWords(`${faq.question} ${faq.text}`, term),
-    );
+    return answers.value
+        .filter((faq) => topic.value === 'all' || faq.category === topic.value)
+        .map((faq) => ({ ...faq, rank: rank(faq) }))
+        .filter((faq) => faq.rank !== -1)
+        .sort((first, second) => first.rank - second.rank);
 });
 </script>
 

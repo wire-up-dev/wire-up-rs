@@ -12,3 +12,10 @@ export function containsWords(text: string, search: string): boolean {
         .split(/\s+/)
         .every((word) => haystack.includes(word));
 }
+
+export function tellingWords(search: string, filler: string[]): string {
+    const words = search.split(/[\s?!.,]+/).filter(Boolean);
+    const telling = words.filter((word) => !filler.includes(word.toLowerCase()));
+
+    return (telling.length ? telling : words).join(' ');
+}

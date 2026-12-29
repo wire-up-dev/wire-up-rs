@@ -129,7 +129,13 @@ const selected = computed({
         :error="error"
         @switch-locale="$emit('switchLocale')"
     >
-        <Textarea v-if="field.type === 'textarea'" :key="path" v-model="text" :rows="4" :required="field.required" />
+        <Textarea
+            v-if="field.type === 'textarea'"
+            :key="path"
+            v-model="text"
+            :rows="4"
+            :aria-required="field.required || undefined"
+        />
 
         <Editor v-else-if="field.type === 'rich-text'" :key="path" v-model="text" min-height="min-h-25" />
 
@@ -141,7 +147,7 @@ const selected = computed({
             :step="field.minutes ? 5 : 'any'"
             :min="field.minutes ? 5 : undefined"
             :suffix="field.minutes ? 'min' : undefined"
-            :required="field.required"
+            :aria-required="field.required || undefined"
         />
 
         <Input
@@ -150,7 +156,7 @@ const selected = computed({
             v-model="text"
             inputmode="decimal"
             :prefix="currency.symbol"
-            :required="field.required"
+            :aria-required="field.required || undefined"
         />
 
         <Input
@@ -160,7 +166,7 @@ const selected = computed({
             type="url"
             icon="link"
             openable
-            :required="field.required"
+            :aria-required="field.required || undefined"
         />
 
         <Input
@@ -168,7 +174,7 @@ const selected = computed({
             v-model="text"
             type="email"
             icon="envelope"
-            :required="field.required"
+            :aria-required="field.required || undefined"
         />
 
         <ColorPicker v-else-if="field.type === 'color'" v-model="color" clearable />
@@ -229,7 +235,7 @@ const selected = computed({
             >
         </template>
 
-        <Input v-else :key="path" v-model="text" :required="field.required" />
+        <Input v-else :key="path" v-model="text" :aria-required="field.required || undefined" />
 
         <Description v-if="field.help">{{ field.help }}</Description>
     </TranslatedField>

@@ -232,6 +232,31 @@ test('changing a field clears its own error and leaves the others', async ({ pag
     await expect(page.getByRole('button', { name: 'Publish changes' })).toBeVisible();
 });
 
+test('an unfinished item is saved as a draft and says what is missing when published', async ({ page }) => {
+    const key = await createContentType(page, 'Tables', [
+        { key: 'material', type: 'text', label: 'Material', placement: 'main', required: true },
+        { key: 'finish', type: 'text', label: 'Finish', placement: 'main' },
+    ]);
+    await page.goto(`/admin/records/${key}`);
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Title').fill('Side table');
+    await dialog.getByRole('button', { name: 'Create' }).click();
+    await expect(page).toHaveURL(/\/edit$/);
+
+    const record = new URL(page.url()).pathname.replace(/\/edit$/, '');
+    const errors = page.locator('main [data-field-error]');
+    await expect(page.getByLabel('Material')).toHaveAttribute('aria-required', 'true');
+    await page.getByLabel('Finish').fill('Oiled');
+    await saveSettings(page, record, page.getByRole('button', { name: 'Save draft' }));
+    await expect(errors).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByLabel('Finish')).toHaveValue('Oiled');
+
+    await page.getByRole('button', { name: 'Publish', exact: true }).click();
+    await expect(errors).toHaveText('Enter a value for Material.');
+});
+
 test('changing the title of a page clears its error', async ({ page }) => {
     await createPage(page, uniqueTitle('Heading'));
     const title = translatedField(page, 'Title').getByRole('textbox');

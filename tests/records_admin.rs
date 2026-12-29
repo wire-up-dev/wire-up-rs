@@ -512,8 +512,11 @@ async fn an_empty_field_says_what_its_kind_needs(app: Application) {
     let editor = user_with("editor").await;
     let fair = record(&events, "Fair", json!({})).await;
 
+    let mut form = editor_form(&fair, json!({ "starts": "", "accent": "", "size": "" })).await;
+    form["status"] = json!("published");
+    form["published_locales"] = json!(["en"]);
     app.put(format!("/admin/records/events/{}", fair.id))
-        .json(editor_form(&fair, json!({ "starts": "", "accent": "", "size": "" })).await)
+        .json(form)
         .acting_as(&editor)
         .await
         .assert_invalid_messages(&[
@@ -521,6 +524,103 @@ async fn an_empty_field_says_what_its_kind_needs(app: Application) {
             ("data.accent", "Pick a color for Accent."),
             ("data.size", "Choose an option for Size."),
         ]);
+}
+
+#[laravel::test]
+async fn an_unfinished_item_can_be_kept_as_a_draft_but_not_published(app: Application) {
+    let fields = json!([
+        { "key": "material", "type": "text", "required": true, "label": { "en": "Material" } },
+        { "key": "photo", "type": "photo", "required": true, "label": { "en": "Photo" } },
+        { "key": "width", "type": "number", "label": { "en": "Width" } },
+    ]);
+    let furniture = record_type("furniture", false, fields.clone()).await;
+    let suppliers = record_type("suppliers", true, fields).await;
+    let editor = user_with("editor").await;
+    let mut bench = record(&furniture, "Bench", json!({})).await;
+    content_actions::set_status(&mut bench, PublishingStatus::Draft)
+        .await
+        .unwrap();
+    let supplier = record(&suppliers, "Oak & Co", json!({})).await;
+    let url = format!("/admin/records/furniture/{}", bench.id);
+    let empty = json!({ "material": "", "width": "120" });
+    let save = async |url: String, record: &Record, data: Value, status: &str| {
+        let mut form = editor_form(record, data).await;
+        form["status"] = json!(status);
+        form["published_locales"] = json!(["en"]);
+        form["published_at"] = json!((status == "scheduled").then(|| (laravel::now() + 48.hours()).to_string()));
+        form["media"] = json!({ "photo": { "en": [] } });
+
+        app.put(url).json(form).acting_as(&editor).await
+    };
+
+    save(url.clone(), &bench, json!({ "width": "wide" }), "draft")
+        .await
+        .assert_invalid(&["data.width"]);
+    save(url.clone(), &bench, empty.clone(), "draft")
+        .await
+        .assert_valid(&[]);
+    let bench = Record::find(bench.id).await.unwrap().unwrap();
+    assert_eq!(bench.status, ContentStatus::Draft);
+    assert_eq!(bench.data.as_ref().unwrap()["width"], json!(120));
+
+    for status in ["published", "scheduled", "private"] {
+        save(url.clone(), &bench, empty.clone(), status)
+            .await
+            .assert_invalid(&["data.material", "media.photo.en"]);
+    }
+    save(
+        format!("/admin/records/suppliers/{}", supplier.id),
+        &supplier,
+        empty,
+        "draft",
+    )
+    .await
+    .assert_invalid(&["data.material", "media.photo.en"]);
+}
+
+#[laravel::test]
+async fn bulk_publishing_leaves_unfinished_items_as_drafts(app: Application) {
+    let fields = json!([{ "key": "material", "type": "text", "required": true, "label": { "en": "Material" } }]);
+    let furniture = record_type("furniture", false, fields).await;
+    let editor = user_with("editor").await;
+    let mut ids = Vec::new();
+    for (title, data) in [
+        ("Bench", json!({ "material": "Oak" })),
+        ("Stool", json!({ "material": "" })),
+        ("Shelf", json!({})),
+    ] {
+        let mut item = record(&furniture, title, data).await;
+        content_actions::set_status(&mut item, PublishingStatus::Draft)
+            .await
+            .unwrap();
+        ids.push(item.id);
+    }
+    let publish = async |ids: &[i64]| {
+        let response = app
+            .post("/admin/records/furniture/bulk")
+            .json(json!({ "action": "publish", "ids": ids }))
+            .acting_as(&editor)
+            .await;
+
+        toast(&response)
+    };
+
+    assert_eq!(
+        publish(&ids).await,
+        "1 item published. 2 unfinished items were skipped. Open each one and click Publish to see what’s missing."
+    );
+    assert_eq!(
+        publish(&ids[..2]).await,
+        "1 unfinished item was skipped. Open it and click Publish to see what’s missing."
+    );
+    let mut statuses = Vec::new();
+    for id in ids {
+        statuses.push(Record::find(id).await.unwrap().unwrap().status);
+    }
+    assert_eq!(
+        statuses,
+        [ContentStatus::Published, ContentStatus::Draft, ContentStatus::Draft]
+    );
 }
 
 #[laravel::test]
@@ -545,6 +645,7 @@ async fn saving_reports_invalid_field_values_by_name(app: Application) {
         }),
     )
     .await;
+    form["status"] = json!("published");
     form["published_locales"] = json!(["en"]);
     form["stock"] = json!("-1");
 
@@ -783,6 +884,7 @@ async fn saving_a_record_reports_list_relationship_and_value_errors(app: Applica
         }),
     )
     .await;
+    form["status"] = json!("published");
     form["published_locales"] = json!(["en"]);
     form["stock"] = json!("1.5");
     form["media"] = json!({ "cover": { "en": [] } });

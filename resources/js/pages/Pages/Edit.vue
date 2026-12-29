@@ -345,7 +345,7 @@ function restoreRevision(id: number): void {
             <BreadcrumbsMenu :title="page.title" :parent="{ label: 'Pages', href: '/admin/pages' }" />
         </template>
 
-        <form class="grid grid-cols-1 items-stretch gap-10 md:grid-cols-5" @submit.prevent="submit">
+        <form class="grid grid-cols-1 items-stretch gap-10 md:grid-cols-5" novalidate @submit.prevent="submit">
             <div class="grid min-w-0 grid-cols-1 content-start gap-6 md:col-span-3">
                 <ContentChanged
                     v-model:open="changedElsewhere"
