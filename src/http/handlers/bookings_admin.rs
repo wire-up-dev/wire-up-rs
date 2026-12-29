@@ -180,7 +180,7 @@ async fn start_from(errors: &mut InvalidInput, day: &str, time: &str, zone: &str
     }
     let minute = parse_time(time);
     if minute.is_none() {
-        errors.add("time", t("Enter the time as hours and minutes, like 14:30.").await);
+        errors.add("time", t("Pick a time.").await);
     }
 
     bookings::instant(date?, minute?, &bookings::zone(zone))

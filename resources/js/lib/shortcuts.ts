@@ -10,6 +10,10 @@ export interface Shortcut {
     run: () => void;
 }
 
+export function commandKey(key: string): string {
+    return /Mac|iPhone|iPad/.test(navigator.platform) ? `⌘${key}` : `Ctrl ${key}`;
+}
+
 const DESTINATIONS: [string, string, string][] = [
     ['d', '/admin', 'Go to the dashboard'],
     ['a', '/admin/analytics', 'Go to Analytics'],
@@ -68,7 +72,7 @@ export function useShortcuts(admin: Ref<AdminShell | null | undefined>) {
             );
 
         return [
-            { keys: ['⌘S'], label: 'Save', run: save },
+            { keys: [commandKey('S')], label: 'Save', run: save },
             ...list,
             { keys: ['g', 'm'], label: 'Open the media library', run: openMediaGallery },
             { keys: ['/'], label: 'Search', run: () => modal('admin-search').show() },

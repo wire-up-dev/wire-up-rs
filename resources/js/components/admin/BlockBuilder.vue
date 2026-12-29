@@ -35,6 +35,8 @@ import {
     type LinkedBlocks,
     type LinkedOriginal,
 } from '@/lib/blocks';
+import { announce } from '@/lib/announce';
+import { cn } from '@/lib/cn';
 import { fields } from '@/lib/field';
 import { clearFailures, toast } from '@/lib/toast';
 import { containsWords } from '@/lib/words';
@@ -77,7 +79,10 @@ const typeGroups = computed(() => {
             (type) => type.value !== 'linked' && containsWords(`${type.label} ${type.description}`, needle),
         );
 
-        return found.length > 0 ? [{ label: null, types: found }] : [];
+        const named = found.filter((type) => containsWords(type.label, needle));
+        const sorted = [...named, ...found.filter((type) => !named.includes(type))];
+
+        return sorted.length > 0 ? [{ label: null, types: sorted }] : [];
     }
 
     return blockGroups(props.blockTypes);
@@ -212,6 +217,24 @@ function showAdded(event: Event): void {
 
 function addBlock(type: BlockTypeOption): void {
     insert(type.value, duplicatedContent(type.default_content));
+}
+
+const searching = ref(false);
+const firstMatch = computed(() => (search.value.trim() === '' ? null : (typeGroups.value[0]?.types[0] ?? null)));
+
+watch(firstMatch, (type) => {
+    if (type) {
+        announce(`Press Enter to add ${type.label}`);
+    }
+});
+
+function addFirstMatch(event: KeyboardEvent): void {
+    if (event.isComposing || event.repeat || !firstMatch.value) {
+        return;
+    }
+
+    event.preventDefault();
+    addBlock(firstMatch.value);
 }
 
 function duplicate(block: EditorBlock): void {
@@ -438,6 +461,9 @@ function error(index: number): string | undefined {
                             icon="magnifying-glass"
                             clearable
                             placeholder="Search blocks…"
+                            @focus="searching = true"
+                            @blur="searching = false"
+                            @keydown.enter="addFirstMatch"
                         />
                     </div>
                     <div
@@ -451,7 +477,15 @@ function error(index: number): string | undefined {
                                 v-for="type in group.types"
                                 :key="type.value"
                                 type="button"
-                                class="flex h-fit flex-col gap-2 rounded-lg border border-zinc-200 p-4 text-left transition hover:border-zinc-300 hover:bg-zinc-50 dark:border-white/10 dark:hover:border-white/20 dark:hover:bg-white/5"
+                                :class="
+                                    cn(
+                                        'flex h-fit flex-col gap-2 rounded-lg border border-zinc-200 p-4 text-left transition hover:border-zinc-300 hover:bg-zinc-50 dark:border-white/10 dark:hover:border-white/20 dark:hover:bg-white/5',
+                                        searching &&
+                                            type === firstMatch &&
+                                            'border-zinc-800 bg-zinc-50 hover:border-zinc-800 dark:border-white/70 dark:bg-white/5 dark:hover:border-white/70',
+                                    )
+                                "
+                                :data-first-match="(searching && type === firstMatch) || undefined"
                                 @click="addBlock(type)"
                             >
                                 <Icon :name="blockIcon(type.icon)" class="size-6 text-zinc-400" />

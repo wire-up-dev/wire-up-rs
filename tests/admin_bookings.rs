@@ -245,7 +245,7 @@ async fn staff_add_bookings_or_block_time_without_overlapping(app: Application) 
         .json(json!({ "service": "blocked", "day": "2026-11-18", "time": "7pm", "duration": 30 }))
         .acting_as(&owner)
         .await
-        .assert_invalid_messages(&[("time", "Enter the time as hours and minutes, like 14:30.")]);
+        .assert_invalid_messages(&[("time", "Pick a time.")]);
     app.post("/admin/bookings")
         .json(json!({ "service": "blocked", "day": "", "time": "21:00", "duration": 33, "email": "nope" }))
         .acting_as(&owner)
@@ -304,7 +304,7 @@ async fn staff_cancel_and_move_a_booking_from_its_page(app: Application) {
         .json(json!({ "day": "2026-11-18", "time": "6am" }))
         .acting_as(&owner)
         .await
-        .assert_invalid_messages(&[("time", "Enter the time as hours and minutes, like 14:30.")]);
+        .assert_invalid_messages(&[("time", "Pick a time.")]);
     let moved = app
         .post(format!("{url}/move"))
         .json(json!({ "day": "2026-11-18", "time": "21:00" }))
@@ -828,7 +828,7 @@ async fn adding_a_booking_checks_the_service_length_and_details(app: Application
         .await
         .assert_invalid_messages(&[
             ("service", "Select a service."),
-            ("time", "Enter the time as hours and minutes, like 14:30."),
+            ("time", "Pick a time."),
             ("name", "The name must not be longer than 120 characters."),
             ("email", "The email must not be longer than 255 characters."),
             ("phone", "The phone must not be longer than 40 characters."),

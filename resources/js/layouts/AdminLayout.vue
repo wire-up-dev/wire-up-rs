@@ -29,6 +29,7 @@ import {
 } from '@/components/ui';
 import { isCurrent, useAdmin, type AdminNavGroup, type AdminNavItem } from '@/lib/admin';
 import { openMediaGallery } from '@/lib/media';
+import { commandKey } from '@/lib/shortcuts';
 import { sidebar } from '@/lib/sidebar';
 
 const props = defineProps<{ title?: string }>();
@@ -165,7 +166,7 @@ function logout() {
                         >
                         <span
                             class="absolute inset-y-0 end-0 hidden items-center pe-4 text-xs text-zinc-600 lg:flex dark:text-white/70"
-                            >⌘K</span
+                            >{{ commandKey('K') }}</span
                         >
                     </button>
                 </ModalTrigger>

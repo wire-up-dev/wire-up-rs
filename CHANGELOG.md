@@ -35,6 +35,9 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - Send or resend an invitation from a user's row menu in the Users list.
 - When you type a category or tag that doesn't exist yet, the list offers to add it. Typing the name of an existing category picks that one instead of creating a second one.
 - Lists with fixed choices, such as languages, shipping countries and role permissions, no longer accept text that isn't one of the choices.
+- In "Add a block", Enter adds the first match for your search, which is outlined. Blocks with the search word in their name come first.
+- Keyboard shortcuts show Ctrl instead of ⌘ on Windows and Linux.
+- Adding or moving a booking without a time says "Pick a time."
 - In narrow windows, a photo's buttons in the editors move below its name instead of covering it, and the Save draft button has room for its text.
 - On a phone, the Export button stays on the same line as the search in the inbox, orders and record lists.
 - Errors copied for AI say that their times are in UTC.
