@@ -117,7 +117,7 @@ const FAQS: [(&str, &str, &str); 25] = [
     (
         "users",
         "How do roles and permissions work?",
-        "Each user has a role, and roles define what they can see and do. Manage them under [Settings → Team → User Roles](/admin/settings/roles). For example, an editor can work on content while only administrators change settings.",
+        "Each user has a role, and roles define what they can see and do. Manage them under [Settings → Team → Roles](/admin/settings/roles). For example, an editor can work on content while only administrators change settings.",
     ),
     (
         "settings",

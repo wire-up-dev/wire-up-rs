@@ -102,7 +102,7 @@ onBeforeUnmount(() => {
     <div class="sr-only" aria-live="polite" data-announcement>{{ announcement }}</div>
     <ToastGroup />
     <AdminSearch :search="search" />
-    <KeyboardShortcuts :shortcuts="shortcuts" />
+    <KeyboardShortcuts :shortcuts="shortcuts" :single-keys="admin?.user.single_key_shortcuts ?? true" />
     <DropToUpload />
     <MediaLibrary />
     <RecordLibrary />

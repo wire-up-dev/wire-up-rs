@@ -301,6 +301,7 @@ pub fn routes(route: &mut Router) {
             route.get(SECURITY_PATH, admin_account::security);
             route.get("/admin/account/appearance", admin_account::show_appearance);
             route.put("/admin/account/appearance", admin_account::update_appearance);
+            route.put("/admin/account/shortcuts", admin_account::update_shortcuts);
             route.get("/admin/users", users::index);
             route.post("/admin/users", users::store).precognitive();
             route.get("/admin/users/{user}/edit", users::edit);

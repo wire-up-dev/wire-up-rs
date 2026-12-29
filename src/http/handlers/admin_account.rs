@@ -178,22 +178,39 @@ pub struct Appearance {
     appearance: String,
 }
 
-pub async fn update_appearance(auth: Auth<User>, form: ValidRequest<Appearance>) -> laravel::Result<Redirect> {
-    let mut user = signed_in(&auth).await?;
+#[laravel::input]
+#[validate(anyone)]
+pub struct Shortcuts {
+    #[validate(required)]
+    single_key_shortcuts: bool,
+}
 
-    if !APPEARANCES.contains(&form.appearance.as_str()) {
-        invalid!(appearance => localization::t("The selected theme is invalid.").await);
-    }
-
+async fn remember(mut user: User, key: &str, value: Value) -> laravel::Result<Redirect> {
     let mut metadata = match user.metadata.clone() {
         Some(Value::Object(map)) => map,
         _ => serde_json::Map::new(),
     };
-    metadata.insert("appearance".to_owned(), Value::from(form.appearance.clone()));
+    metadata.insert(key.to_owned(), value);
     update!(user {
         metadata: Some(Value::Object(metadata))
     })
     .await?;
 
     Ok(Redirect::back())
+}
+
+pub async fn update_shortcuts(auth: Auth<User>, form: ValidRequest<Shortcuts>) -> laravel::Result<Redirect> {
+    let user = signed_in(&auth).await?;
+
+    remember(user, "single_key_shortcuts", Value::from(form.single_key_shortcuts)).await
+}
+
+pub async fn update_appearance(auth: Auth<User>, form: ValidRequest<Appearance>) -> laravel::Result<Redirect> {
+    let user = signed_in(&auth).await?;
+
+    if !APPEARANCES.contains(&form.appearance.as_str()) {
+        invalid!(appearance => localization::t("The selected theme is invalid.").await);
+    }
+
+    remember(user, "appearance", Value::from(form.appearance.clone())).await
 }

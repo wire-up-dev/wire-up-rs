@@ -39,6 +39,9 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - Keyboard shortcuts show Ctrl instead of ⌘ on Windows and Linux.
 - Adding or moving a booking without a time says "Pick a time."
 - Deleting a page, a record or a category says which one was deleted, and every settings screen says "Settings saved." after saving.
+- Recent activity on the dashboard shows repeated changes as one row, such as "Edited product 3 times".
+- Single-key shortcuts such as N, G and / can be turned off under Account → Appearance.
+- Settings screens have the same name everywhere: "Integrations" instead of "App Integrations", and "Roles" instead of "User Roles".
 - On a phone, the current tab in Settings scrolls into view, and opening the media library closes the menu.
 - In narrow windows, a photo's buttons in the editors move below its name instead of covering it, and the Save draft button has room for its text.
 - On a phone, the Export button stays on the same line as the search in the inbox, orders and record lists.

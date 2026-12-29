@@ -318,7 +318,7 @@ async fn the_settings_menu_hides_sections_and_tabs_a_role_cannot_use(app: Applic
                 .map(|section| labels(section["tabs"].as_array().unwrap()))
                 .unwrap_or_default();
             keys == ["site", "design", "content", "integrations", "system"]
-                && integrations == ["App Integrations", "Webhooks"]
+                && integrations == ["Integrations", "Webhooks"]
         });
 }
 
@@ -416,4 +416,38 @@ async fn the_sidebar_puts_content_first_then_customers_then_management(app: Appl
     );
     let for_author = menu(app.get("/admin").acting_as(&author).await);
     assert!(for_author.iter().all(|(group, _)| group != "manage"), "{for_author:?}");
+}
+
+#[laravel::test]
+async fn the_team_section_takes_the_name_of_its_only_tab(app: Application) {
+    for (abilities, label) in [
+        (vec!["roles.view"], "Roles"),
+        (vec!["activity.view"], "Activity log"),
+        (vec!["roles.view", "activity.view"], "Team"),
+    ] {
+        let role = create!(Role {
+            key: format!("team-{}", abilities.concat()),
+            name: "Team",
+            abilities: Json(
+                ["settings.view"]
+                    .into_iter()
+                    .chain(abilities)
+                    .map(str::to_owned)
+                    .collect()
+            ),
+        })
+        .await
+        .unwrap();
+        let user = create!(User::factory().role(&role) {}).await.unwrap();
+
+        app.get("/admin")
+            .acting_as(&user)
+            .await
+            .assert_inertia()
+            .satisfies::<Vec<Value>>("admin.settings", |sections| {
+                sections
+                    .iter()
+                    .any(|section| section["key"] == "team" && section["label"] == label)
+            });
+    }
 }

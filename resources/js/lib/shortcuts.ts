@@ -47,7 +47,18 @@ function save(): void {
 }
 
 export function useShortcuts(admin: Ref<AdminShell | null | undefined>) {
+    const singleKeys = computed(() => admin.value?.user.single_key_shortcuts ?? true);
+    const search = () => modal('admin-search').show();
     const shortcuts = computed<Shortcut[]>(() => {
+        const always: Shortcut[] = [
+            { keys: [commandKey('S')], label: 'Save', run: save },
+            { keys: [commandKey('K')], label: 'Search', run: search },
+        ];
+
+        if (!singleKeys.value) {
+            return always;
+        }
+
         const hrefs = new Set((admin.value?.items ?? []).map((item) => item.href));
         const list: Shortcut[] = DESTINATIONS.filter(([, href]) => hrefs.has(href)).map(([key, href, label]) => ({
             keys: ['g', key],
@@ -72,10 +83,10 @@ export function useShortcuts(admin: Ref<AdminShell | null | undefined>) {
             );
 
         return [
-            { keys: [commandKey('S')], label: 'Save', run: save },
+            ...always,
+            { keys: ['/'], label: 'Search', run: search },
             ...list,
             { keys: ['g', 'm'], label: 'Open the media library', run: openMediaGallery },
-            { keys: ['/'], label: 'Search', run: () => modal('admin-search').show() },
             {
                 keys: ['n'],
                 label: 'Add new on this page',

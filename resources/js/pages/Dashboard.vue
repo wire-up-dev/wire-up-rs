@@ -43,6 +43,7 @@ interface ActivityRow {
     subject: string | null;
     subject_url: string | null;
     created_at: string;
+    times: number;
 }
 
 interface Edit {
@@ -105,6 +106,10 @@ usePoll(30_000, { only: ['stats', 'online_users', 'health', 'tasks_stopped'] });
 const activityRows = computed(() =>
     props.shows.activity_log ? (props.activity as ActivityRow[] | undefined) : undefined,
 );
+function happened(row: ActivityRow): string {
+    return row.times > 1 ? `${row.label} ${row.times} times` : row.label;
+}
+
 const editRows = computed(() => (props.shows.activity_log ? undefined : (props.activity as Edit[] | undefined)));
 
 const hasWarnings = computed(() => {
@@ -405,12 +410,12 @@ function plural(count: number, one: string, many: string): string {
                                                     class="after:absolute after:inset-0 hover:underline pointer-coarse:after:-inset-y-1"
                                                     >{{ row.subject }}</InertiaLink
                                                 >
-                                                <template v-else>{{ row.subject ?? row.label }}</template>
+                                                <template v-else>{{ row.subject ?? happened(row) }}</template>
                                             </Heading>
                                             <Text size="sm" variant="subtle" class="truncate">
                                                 {{
                                                     [
-                                                        row.subject ? row.label : null,
+                                                        row.subject ? happened(row) : null,
                                                         row.actor,
                                                         relativeTime(row.created_at),
                                                     ]

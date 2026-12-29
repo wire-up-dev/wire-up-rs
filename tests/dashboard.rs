@@ -603,6 +603,69 @@ async fn the_activity_panel_lists_the_latest_events_without_sign_ins(app: Applic
 }
 
 #[laravel::test]
+async fn repeated_activity_shares_a_row_until_something_else_happens(app: Application) {
+    let owner = user_with("owner").await;
+    let editor = user_with("editor").await;
+    let lines = [
+        (&owner, "record.updated", 1),
+        (&owner, "record.updated", 2),
+        (&owner, "record.updated", 2),
+        (&editor, "record.updated", 2),
+        (&owner, "record.updated", 2),
+        (&owner, "record.updated", 2),
+        (&owner, "record.published", 2),
+    ];
+    let log = async |lines: &[(&User, &str, i64)]| {
+        for (user, event, subject) in lines {
+            create!(Activity {
+                user_id: Some(user.id),
+                source: "editor",
+                event: *event,
+                subject_type: Some("record"),
+                subject_id: Some(*subject),
+                subject_label: Some("Chair"),
+                created_at: laravel::now(),
+            })
+            .await
+            .unwrap();
+        }
+    };
+    let rows = async || -> Vec<(String, i64, i64)> {
+        visit(&app, &owner).await["activity"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|row| {
+                (
+                    row["event"].as_str().unwrap().to_owned(),
+                    row["subject_id"].as_i64().unwrap(),
+                    row["times"].as_i64().unwrap(),
+                )
+            })
+            .collect()
+    };
+
+    log(&lines).await;
+    let row = |event: &str, subject, times| (event.to_owned(), subject, times);
+    assert_eq!(
+        rows().await,
+        [
+            row("record.published", 2, 1),
+            row("record.updated", 2, 2),
+            row("record.updated", 2, 1),
+            row("record.updated", 2, 2),
+            row("record.updated", 1, 1),
+        ]
+    );
+
+    let many: Vec<(&User, &str, i64)> = (10..20).map(|subject| (&owner, "record.updated", subject)).collect();
+    log(&many).await;
+    let latest = rows().await;
+    assert_eq!(latest.len(), 8);
+    assert_eq!(latest[0], row("record.updated", 19, 1));
+}
+
+#[laravel::test]
 async fn messages_appear_once_a_page_has_a_form(app: Application) {
     let owner = user_with("owner").await;
 

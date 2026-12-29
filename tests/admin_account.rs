@@ -145,6 +145,35 @@ async fn staff_pick_a_theme(app: Application) {
 }
 
 #[laravel::test]
+async fn staff_turn_single_key_shortcuts_off_and_keep_their_theme(app: Application) {
+    let owner = owner().await;
+    app.get("/admin")
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .equals("admin.user.single_key_shortcuts", true);
+
+    app.put("/admin/account/appearance")
+        .acting_as(&owner)
+        .form([("appearance", "dark")])
+        .await;
+    app.put("/admin/account/shortcuts")
+        .acting_as(&fresh(&owner).await)
+        .from("/admin/account/appearance")
+        .json(json!({ "single_key_shortcuts": false }))
+        .await
+        .assert_redirect_to("/admin/account/appearance");
+
+    let updated = fresh(&owner).await;
+    assert_eq!(updated.appearance(), "dark");
+    app.get("/admin")
+        .acting_as(&updated)
+        .await
+        .assert_inertia()
+        .equals("admin.user.single_key_shortcuts", false);
+}
+
+#[laravel::test]
 async fn two_factor_turned_on_from_the_admin_returns_to_security(app: Application) {
     let owner = owner().await;
 

@@ -42,7 +42,13 @@ export interface AdminSettingsSection {
 }
 
 export interface AdminShell {
-    user: { name: string; email: string; photo_url: string | null; appearance: Appearance };
+    user: {
+        name: string;
+        email: string;
+        photo_url: string | null;
+        appearance: Appearance;
+        single_key_shortcuts: boolean;
+    };
     items: AdminNavItem[];
     settings: AdminSettingsSection[];
     update_available: boolean;

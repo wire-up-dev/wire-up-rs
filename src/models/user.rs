@@ -63,6 +63,14 @@ impl User {
             .unwrap_or("system")
     }
 
+    pub fn single_key_shortcuts(&self) -> bool {
+        self.metadata
+            .as_ref()
+            .and_then(|metadata| metadata.get("single_key_shortcuts"))
+            .and_then(serde_json::Value::as_bool)
+            .unwrap_or(true)
+    }
+
     pub async fn assigned_role(&self) -> laravel::Result<Option<Role>> {
         let Some(role_id) = self.role_id else {
             return Ok(None);

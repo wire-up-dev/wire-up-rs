@@ -45,7 +45,7 @@ pub async fn orders_in_use() -> laravel::Result<bool> {
 pub async fn settings_sections(access: &Access) -> laravel::Result<Vec<Section>> {
     let mut team = Vec::new();
     if access.can("roles.view") {
-        team.push((t("User Roles").await, "/admin/settings/roles"));
+        team.push((t("Roles").await, "/admin/settings/roles"));
     }
     if access.can("activity.view") {
         team.push((t("Activity log").await, "/admin/settings/activity"));
@@ -69,7 +69,7 @@ pub async fn settings_sections(access: &Access) -> laravel::Result<Vec<Section>>
     };
 
     let mut integrations = vec![
-        (t("App Integrations").await, "/admin/settings/integrations"),
+        (t("Integrations").await, "/admin/settings/integrations"),
         (t("Webhooks").await, "/admin/settings/webhooks"),
     ];
     if stripe::configured(&SiteSettings::current().await?) {
@@ -115,7 +115,10 @@ pub async fn settings_sections(access: &Access) -> laravel::Result<Vec<Section>>
         },
         Section {
             key: "team",
-            label: t("Team").await,
+            label: match team.as_slice() {
+                [(only, _)] => only.clone(),
+                _ => t("Team").await,
+            },
             tabs: team,
         },
         Section {
@@ -241,7 +244,7 @@ pub async fn navigation(user: &User, photo_url: Option<String>) -> laravel::Resu
         .map(|favicon| favicon.url());
 
     Ok(json!({
-        "user": { "name": user.name, "email": user.email, "photo_url": photo_url, "appearance": user.appearance() },
+        "user": { "name": user.name, "email": user.email, "photo_url": photo_url, "appearance": user.appearance(), "single_key_shortcuts": user.single_key_shortcuts() },
         "favicon": favicon,
         "items": items,
         "settings": settings,

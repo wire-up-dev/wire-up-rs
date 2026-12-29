@@ -52,7 +52,7 @@ async fn help_links_open_and_name_the_place_the_way_the_sidebar_does(app: Applic
             let name = tab["label"].as_str().unwrap();
             names.insert(
                 href,
-                if name == label || name == "App Integrations" {
+                if name == label {
                     format!("Settings → {label}")
                 } else {
                     format!("Settings → {label} → {name}")

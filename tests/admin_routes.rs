@@ -59,6 +59,7 @@ const ROUTES: &[AdminRoute] = &[
     get("/admin/account/security", STAFF),
     get("/admin/account/appearance", STAFF),
     write("PUT", "/admin/account/appearance", STAFF),
+    write("PUT", "/admin/account/shortcuts", STAFF),
     write("POST", "/admin/account/tokens", Some("mcp.use")),
     write("DELETE", "/admin/account/tokens/{token}", STAFF),
     get("/admin/users", Some("users.view")),
@@ -321,6 +322,7 @@ fn body(route: &AdminRoute, role_id: i64) -> Value {
         "/admin/account/tokens" => json!({ "name": "Laptop", "access": "read", "days": 30, "password": "password" }),
         "/admin/account" => json!({ "name": "Nia", "email": "nia@example.com" }),
         "/admin/account/appearance" => json!({ "appearance": "dark" }),
+        "/admin/account/shortcuts" => json!({ "single_key_shortcuts": false }),
         "/admin/categories" => json!({ "name": "News" }),
         "/admin/redirects" | "/admin/redirects/{redirect}" => {
             json!({ "from": "/old", "to": "/new", "status_code": 301 })

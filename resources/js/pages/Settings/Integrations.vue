@@ -53,11 +53,11 @@ function updateCode(): void {
 </script>
 
 <template>
-    <AdminLayout title="App Integrations">
+    <AdminLayout title="Integrations">
         <template #header>
             <Breadcrumbs>
                 <BreadcrumbsItem href="/admin/settings/general">Settings</BreadcrumbsItem>
-                <BreadcrumbsItem>App Integrations</BreadcrumbsItem>
+                <BreadcrumbsItem>Integrations</BreadcrumbsItem>
             </Breadcrumbs>
         </template>
 

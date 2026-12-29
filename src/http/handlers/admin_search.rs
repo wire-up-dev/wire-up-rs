@@ -419,7 +419,7 @@ async fn places(access: &Access, record_types: &[RecordType]) -> laravel::Result
             t("Appearance").await,
             &account,
             "swatch",
-            "dark light theme mode",
+            "dark light theme mode keyboard shortcuts",
             "/admin/account/appearance",
             true,
         ),

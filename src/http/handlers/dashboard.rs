@@ -27,6 +27,7 @@ use crate::services::{shop, stripe, system_health, viewer_clock, visitor_counter
 
 const LIST_SIZE: u64 = 5;
 const ACTIVITY_SIZE: u64 = 8;
+const ACTIVITY_LOOK_BACK: u64 = 100;
 const ONLINE_MINUTES: i64 = 15;
 
 const PAID: [OrderStatus; 3] = [OrderStatus::Paid, OrderStatus::Fulfilled, OrderStatus::Refunded];
@@ -184,15 +185,44 @@ async fn recent_edits(viewer: &User) -> laravel::Result<Vec<Value>> {
         .collect())
 }
 
+fn repeats(first: &Activity, next: &Activity) -> bool {
+    first.event == next.event
+        && first.subject_type == next.subject_type
+        && first.subject_id == next.subject_id
+        && first.subject_label == next.subject_label
+        && first.user_id == next.user_id
+        && first.impersonator_id == next.impersonator_id
+        && first.source == next.source
+}
+
 async fn latest_activity(viewer: &User) -> laravel::Result<Value> {
     let activities = Activity::query()
         .filter(Activity::event.is_not_in(ActivityArea::SignIns.events()))
         .order_by(Activity::id.desc())
-        .limit(ACTIVITY_SIZE)
+        .limit(ACTIVITY_LOOK_BACK)
         .get()
         .await?;
+    let mut latest: Vec<Activity> = Vec::new();
+    let mut times: Vec<usize> = Vec::new();
+    for activity in activities {
+        if let (Some(last), Some(count)) = (latest.last(), times.last_mut())
+            && repeats(last, &activity)
+        {
+            *count += 1;
+        } else if latest.len() == ACTIVITY_SIZE as usize {
+            break;
+        } else {
+            latest.push(activity);
+            times.push(1);
+        }
+    }
 
-    Ok(serde_json::to_value(activity_log::rows(viewer, &activities).await?)?)
+    let mut rows = serde_json::to_value(activity_log::rows(viewer, &latest).await?)?;
+    for (row, count) in rows.as_array_mut().into_iter().flatten().zip(times) {
+        row["times"] = json!(count);
+    }
+
+    Ok(rows)
 }
 
 async fn latest_messages() -> laravel::Result<Vec<Value>> {

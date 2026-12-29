@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { Modal } from '@/components/ui';
+import { Link as InertiaLink } from '@inertiajs/vue3';
+import { Modal, Text } from '@/components/ui';
+import { modal } from '@/lib/modals';
 import type { Shortcut } from '@/lib/shortcuts';
 
-defineProps<{ shortcuts: Shortcut[] }>();
+defineProps<{ shortcuts: Shortcut[]; singleKeys: boolean }>();
 </script>
 
 <template>
@@ -25,5 +27,11 @@ defineProps<{ shortcuts: Shortcut[] }>();
                 </span>
             </li>
         </ul>
+        <Text size="sm" variant="subtle" class="mt-4">
+            {{ singleKeys ? 'Turn off single-key shortcuts in' : 'Single-key shortcuts are off. Turn them on in' }}
+            <InertiaLink href="/admin/account/appearance" class="underline" @click="modal('shortcuts').close()"
+                >Account → Appearance</InertiaLink
+            >.
+        </Text>
     </Modal>
 </template>
