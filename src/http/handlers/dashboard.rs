@@ -90,7 +90,7 @@ async fn content_stats(viewer: &User) -> laravel::Result<Vec<Value>> {
             "name": t("Pages").await,
             "icon": "document",
             "total": Page::query().count().await?,
-            "published": null,
+            "published": Page::query().filter(live::<Page>()).count().await?,
             "url": "/admin/pages",
         }));
     }
@@ -338,19 +338,7 @@ async fn trends(can_inbox: bool, shows_to_ship: bool, zone: TimeZone) -> laravel
         .filter(Page::status.eq(ContentStatus::Published) & Page::published_at.ge(from) & Page::published_at.lt(until))
         .get()
         .await?;
-    let records = Record::query()
-        .filter(
-            Record::status.eq(ContentStatus::Published)
-                & Record::published_at.ge(from)
-                & Record::published_at.lt(until),
-        )
-        .get()
-        .await?;
-    let published = pages
-        .iter()
-        .filter_map(|page| page.published_at)
-        .chain(records.iter().filter_map(|record| record.published_at))
-        .map(|at| (at, 1_u64));
+    let published = pages.iter().filter_map(|page| page.published_at).map(|at| (at, 1_u64));
 
     let messages = if can_inbox {
         let rows = Submission::query()
@@ -395,8 +383,7 @@ async fn trends(can_inbox: bool, shows_to_ship: bool, zone: TimeZone) -> laravel
 }
 
 async fn stats(viewer: User, can_inbox: bool, shows_to_ship: bool, zone: TimeZone) -> laravel::Result<Value> {
-    let published =
-        Record::query().filter(live::<Record>()).count().await? + Page::query().filter(live::<Page>()).count().await?;
+    let published = Page::query().filter(live::<Page>()).count().await?;
     let (to_ship, media) = if shows_to_ship {
         (Some(Order::awaiting_fulfilment_count().await?), None)
     } else {

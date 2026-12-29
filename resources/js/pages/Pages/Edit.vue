@@ -300,6 +300,9 @@ const mode = computed(() =>
         savedStatus: props.form.status,
     }),
 );
+const nothingToPublish = computed(
+    () => mode.value === 'changes' && !dirty() && !props.draft && !props.restored_from && !props.kept?.shown,
+);
 const keepWith = computed(() => {
     if (publishing.value) {
         return 'Save draft or Publish changes';
@@ -595,6 +598,7 @@ function restoreRevision(id: number): void {
                         :previewing="previewing"
                         :preview="true"
                         :draft="form.status === 'draft'"
+                        :idle="nothingToPublish"
                         :back="listUrl('/admin/pages')"
                         :status="savedStatus(statuses, props.form.status, can_draft)"
                         :autosave="shownAutosave"

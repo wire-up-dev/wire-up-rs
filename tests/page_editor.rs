@@ -222,6 +222,35 @@ async fn saving_updates_the_page_and_records_a_revision(app: Application) {
 }
 
 #[laravel::test]
+async fn publishing_an_unchanged_page_says_there_is_nothing_new(app: Application) {
+    let editor = user_with("editor").await;
+    let page = titled("About").await;
+    let publish = async |changes: Value| {
+        let page = Page::find(page.id).await.unwrap().unwrap();
+        let mut form = with(form(&page).await, json!({ "status": "published" }));
+        form = with(form, changes);
+        let response = app
+            .put(format!("/admin/pages/{}", page.id))
+            .json(form)
+            .acting_as(&editor)
+            .await;
+
+        toast(&response)
+    };
+    let nothing_new = ("There are no changes to publish.".to_owned(), "warning".to_owned());
+    let ends = (laravel::now().timestamp() + 48.hours()).to_string();
+
+    assert_eq!(publish(json!({})).await, saved("Published."));
+    assert_eq!(publish(json!({})).await, nothing_new);
+    assert_eq!(
+        publish(json!({ "unpublish_at": ends })).await,
+        saved("Changes published.")
+    );
+    assert_eq!(publish(json!({ "unpublish_at": ends })).await, nothing_new);
+    assert_eq!(events().await, vec!["page.published"]);
+}
+
+#[laravel::test]
 async fn renaming_a_live_page_redirects_its_old_address(app: Application) {
     let editor = user_with("editor").await;
     let mut page = titled("About").await;

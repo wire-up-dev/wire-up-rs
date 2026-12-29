@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use laravel::auth::Auth;
 use laravel::db::{Builder, Condition};
 use laravel::http::Download;
@@ -11,7 +13,7 @@ use crate::http::handlers::content_list::{counted, sort_direction};
 use crate::http::handlers::pages::{BulkAction, PER_PAGE};
 use crate::http::handlers::users::{authorize, toast};
 use crate::localization::{t, t_with};
-use crate::models::{BookingStatus, Order, OrderStatus, Record, User};
+use crate::models::{BookingStatus, Order, OrderItem, OrderStatus, Record, RecordType, User};
 use crate::services::bookings::BookingSettings;
 use crate::services::search_words::every_word;
 use crate::services::site_settings::{SiteSettings, currency_for};
@@ -166,6 +168,24 @@ async fn has_tracked_stock(order: &Order) -> laravel::Result<bool> {
         .await
 }
 
+async fn item_urls(items: &[OrderItem], viewer: &User) -> laravel::Result<HashMap<i64, String>> {
+    let ids: Vec<i64> = items.iter().filter_map(|item| item.record_id).collect();
+    let records = Record::query().filter(Record::id.is_in(ids)).get().await?;
+    let mut urls = HashMap::new();
+    for record_type in RecordType::query().get().await? {
+        if viewer.may(&format!("records.{}.edit", record_type.key)).await? {
+            for record in records.iter().filter(|record| record.record_type_id == record_type.id) {
+                urls.insert(
+                    record.id,
+                    format!("/admin/records/{}/{}/edit", record_type.key, record.id),
+                );
+            }
+        }
+    }
+
+    Ok(urls)
+}
+
 fn remaining(order: &Order) -> String {
     shop::decimal_amount(order.total_amount - order.refunded_amount, &order.currency)
 }
@@ -290,15 +310,16 @@ pub async fn show(
     let currency = order.currency.as_str();
     let money = |amount: i64| shop::format_minor(amount, currency);
 
-    let items: Vec<Value> = order
-        .line_items()
-        .await?
+    let lines = order.line_items().await?;
+    let urls = item_urls(&lines, &viewer).await?;
+    let items: Vec<Value> = lines
         .iter()
         .map(|item| {
             json!({
                 "id": item.id,
                 "name": item.name,
                 "sku": item.sku.clone().filter(|sku| !sku.is_empty()),
+                "url": item.record_id.and_then(|id| urls.get(&id)),
                 "quantity": item.quantity,
                 "amount": money(item.line_amount),
             })

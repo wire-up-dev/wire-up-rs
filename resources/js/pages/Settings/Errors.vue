@@ -372,7 +372,7 @@ async function copyForAi(): Promise<void> {
             </div>
         </Modal>
 
-        <Modal name="bulk-delete" heading="Delete the selected errors?" class="min-w-88">
+        <Modal name="bulk-delete" heading="Delete the selected errors?">
             <Text>They are removed from the log. If one happens again it is logged as new.</Text>
             <div class="mt-6 flex gap-3">
                 <Spacer />
@@ -383,7 +383,7 @@ async function copyForAi(): Promise<void> {
             </div>
         </Modal>
 
-        <Modal name="delete-error" heading="Delete error" class="min-w-88">
+        <Modal name="delete-error" heading="Delete error">
             <Text>It is removed from the log. If it happens again it is logged as new.</Text>
             <div class="mt-6 flex gap-3">
                 <Spacer />

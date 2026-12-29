@@ -688,6 +688,31 @@ async fn saving_leaves_stock_alone_unless_the_editor_changed_it(app: Application
     assert_eq!(Record::find(chair.id).await.unwrap().unwrap().stock, Some(3));
 }
 
+#[laravel::test]
+async fn publishing_a_live_record_says_whether_anything_changed(app: Application) {
+    let shop = shop_type().await;
+    let editor = user_with("editor").await;
+    let chair = record(&shop, "Chair", json!({})).await;
+
+    for (stock, message) in [
+        ("", "Changes published."),
+        ("", "There are no changes to publish."),
+        ("4", "Changes published."),
+    ] {
+        let chair = Record::find(chair.id).await.unwrap().unwrap();
+        let mut form = with_stock(editor_form(&chair, json!({ "subtitle": { "en": "Oak" } })).await, stock);
+        form["status"] = json!("published");
+        form["published_locales"] = json!(["en"]);
+        let response = app
+            .put(format!("/admin/records/shop/{}", chair.id))
+            .json(form)
+            .acting_as(&editor)
+            .await;
+
+        assert_eq!(toast(&response), message);
+    }
+}
+
 async fn open_record_preview(app: &Application, editor: &User, record: &Record, changes: Value) -> String {
     let mut form = editor_form(record, json!({})).await;
     for (key, value) in changes.as_object().unwrap() {

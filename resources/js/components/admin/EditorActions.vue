@@ -11,6 +11,7 @@ const props = defineProps<{
     previewing: boolean;
     preview: boolean;
     draft: boolean;
+    idle: boolean;
     back: string;
     status?: StatusLabel;
     autosave: AutosaveState;
@@ -70,7 +71,7 @@ function publish(event: MouseEvent): void {
             >
             <Button
                 :type="twoWays ? 'button' : 'submit'"
-                variant="primary"
+                :variant="idle ? 'filled' : 'primary'"
                 icon="check"
                 :loading="saving"
                 :data-save="twoWays ? undefined : ''"

@@ -4,7 +4,7 @@ import { signedOut } from '@/lib/connection';
 </script>
 
 <template>
-    <Modal v-model:open="signedOut" heading="You’re signed out" class="min-w-88 md:max-w-md">
+    <Modal v-model:open="signedOut" heading="You’re signed out" class="md:max-w-md">
         <Text
             >This wasn’t saved, but your changes are still on this page. Use a new tab to sign in, then try again
             here.</Text

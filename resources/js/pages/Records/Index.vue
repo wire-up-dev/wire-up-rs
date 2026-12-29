@@ -12,6 +12,7 @@ import RowDetails from '@/components/admin/RowDetails.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { modal } from '@/lib/modals';
 import { useSelection } from '@/lib/selection';
+import { clearErrorsOnChange } from '@/lib/saving';
 import {
     Breadcrumbs,
     BreadcrumbsItem,
@@ -194,12 +195,14 @@ function exportCsv(): void {
 }
 
 const creating = useForm({ title: '' });
+clearErrorsOnChange(creating, () => creating.data());
 
 function create(): void {
     creating.post(base.value);
 }
 
 const duplicating = useForm({ title: '' });
+clearErrorsOnChange(duplicating, () => duplicating.data());
 const duplicateId = ref<number | null>(null);
 
 function duplicate(row: RecordRow): void {
@@ -327,25 +330,20 @@ function titleOf(row: RecordRow): string {
                     }}</FilterChip>
                 </template>
 
-                <Input
-                    v-if="!deleted"
-                    v-model="search"
-                    :aria-label="`Search ${record_type.name.toLowerCase()}`"
-                    icon="magnifying-glass"
-                    size="sm"
-                    placeholder="Search..."
-                    clearable
-                    class="ms-auto min-w-28 flex-1 sm:w-52 sm:flex-none"
-                />
-                <Button
-                    v-if="!deleted"
-                    size="sm"
-                    icon="arrow-down-tray"
-                    icon-variant="outline"
-                    class="shrink-0"
-                    @click="exportCsv"
-                    ><span class="max-sm:sr-only">Export</span></Button
-                >
+                <div v-if="!deleted" class="ms-auto flex gap-3 max-sm:w-full">
+                    <Input
+                        v-model="search"
+                        :aria-label="`Search ${record_type.name.toLowerCase()}`"
+                        icon="magnifying-glass"
+                        size="sm"
+                        placeholder="Search..."
+                        clearable
+                        class="min-w-0 flex-1 sm:w-52 sm:flex-none"
+                    />
+                    <Button size="sm" icon="arrow-down-tray" icon-variant="outline" class="shrink-0" @click="exportCsv"
+                        ><span class="max-sm:sr-only">Export</span></Button
+                    >
+                </div>
             </div>
 
             <BulkBar v-else :count="selected.length" @clear="clear">
@@ -567,7 +565,7 @@ function titleOf(row: RecordRow): string {
             </form>
         </Modal>
 
-        <Modal v-if="can.delete" name="bulk-delete" heading="Delete the selected items?" class="min-w-88">
+        <Modal v-if="can.delete" name="bulk-delete" heading="Delete the selected items?">
             <Text>You can restore them for 30 days.</Text>
             <div class="mt-6 flex gap-3">
                 <Spacer />
@@ -578,7 +576,7 @@ function titleOf(row: RecordRow): string {
             </div>
         </Modal>
 
-        <Modal name="confirm-delete" :heading="`Delete ${record_type.item_name}`" class="min-w-88">
+        <Modal name="confirm-delete" :heading="`Delete ${record_type.item_name}`">
             <Text>Delete “{{ deleting ? titleOf(deleting) : '' }}”? You can restore it for 30 days.</Text>
             <div class="mt-6 flex gap-3">
                 <Spacer />

@@ -232,12 +232,7 @@ onMounted(() => {
             </div>
         </div>
 
-        <Modal
-            v-if="!canCancel && booking.can_delete && can.delete"
-            name="delete-booking"
-            heading="Delete booking"
-            class="min-w-88"
-        >
+        <Modal v-if="!canCancel && booking.can_delete && can.delete" name="delete-booking" heading="Delete booking">
             <Text>Are you sure you want to delete this booking? This cannot be undone.</Text>
             <div class="mt-6 flex gap-3">
                 <Spacer />

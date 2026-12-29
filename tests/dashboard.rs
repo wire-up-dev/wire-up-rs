@@ -102,7 +102,7 @@ async fn the_dashboard_counts_live_content_and_lists_each_content_type(app: Appl
     Page::factory().published().create().await.unwrap();
 
     let dashboard = visit(&app, &user_with("owner").await).await;
-    assert_eq!(dashboard["stats"]["published"], 2);
+    assert_eq!(dashboard["stats"]["published"], 1);
     let stat = dashboard["content"]
         .as_array()
         .unwrap()
@@ -116,7 +116,7 @@ async fn the_dashboard_counts_live_content_and_lists_each_content_type(app: Appl
             .as_array()
             .unwrap()
             .iter()
-            .any(|stat| stat["key"] == "pages")
+            .any(|stat| stat["key"] == "pages" && stat["published"] == 1)
     );
 }
 

@@ -6,6 +6,7 @@ import StatusBadge from '@/components/admin/StatusBadge.vue';
 import RowDetails from '@/components/admin/RowDetails.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { modal } from '@/lib/modals';
+import { clearErrorsOnChange } from '@/lib/saving';
 import {
     Badge,
     Breadcrumbs,
@@ -99,6 +100,7 @@ watch(
 
 const editingId = ref<number | null>(null);
 const form = useForm({ from: '', to: '', status_code: 301 });
+clearErrorsOnChange(form, () => form.data());
 
 function openForm(id: number | null, from: string, to: string, statusCode: number): void {
     editingId.value = id;
@@ -412,7 +414,7 @@ const summaryClean = computed(() => summary.value?.skipped.length === 0);
                 </form>
             </Modal>
 
-            <Modal name="delete-redirect" heading="Delete redirect" class="min-w-88">
+            <Modal name="delete-redirect" heading="Delete redirect">
                 <Text>Visitors following the old address will see the not found page instead.</Text>
                 <div class="mt-6 flex gap-3">
                     <Spacer />

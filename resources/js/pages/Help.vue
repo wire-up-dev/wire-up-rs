@@ -106,7 +106,6 @@ const results = computed(() => {
             <div class="space-y-4">
                 <Input
                     v-model="search"
-                    type="search"
                     icon="magnifying-glass"
                     aria-label="Search for answers"
                     placeholder="Search for answers…"

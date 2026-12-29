@@ -18,7 +18,7 @@ const CATEGORIES: [(&str, &str, &str); 7] = [
     ("settings", "Settings", "cog-6-tooth"),
 ];
 
-const FAQS: [(&str, &str, &str, &str); 30] = [
+const FAQS: [(&str, &str, &str, &str); 31] = [
     (
         "getting-started",
         "Where do I start after setting up my site?",
@@ -30,6 +30,12 @@ const FAQS: [(&str, &str, &str, &str); 30] = [
         "How do I preview my site while I work?",
         "Click the logo at the top of the sidebar to open the live site in a new tab. Individual pages and records also have a Preview action while editing, so you can review unpublished changes privately before going live.",
         "view look check see live share link",
+    ),
+    (
+        "content",
+        "How do I add a page?",
+        "Go to [Pages](/admin/pages), click Add, enter a title and click Create. Build the page with Add block, then click Publish. To put it in your site’s menu, add it in [Settings → Design → Menus](/admin/settings/menus). Products, posts and other content types have an Add button in their own list.",
+        "create new make build another start record product post",
     ),
     (
         "content",

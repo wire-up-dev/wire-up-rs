@@ -7,7 +7,7 @@ defineEmits<{ confirm: [] }>();
 </script>
 
 <template>
-    <Modal name="cancel-order" :heading="`Cancel order ${reference}?`" class="min-w-88">
+    <Modal name="cancel-order" :heading="`Cancel order ${reference}?`">
         <Text>The customer can no longer pay for it, and its items go back on sale.</Text>
         <div class="mt-6 flex gap-3">
             <Spacer />

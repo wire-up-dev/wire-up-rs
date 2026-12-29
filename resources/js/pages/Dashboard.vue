@@ -81,7 +81,7 @@ const props = defineProps<{
         trends: Record<'published' | 'online', TrendPoint[]> &
             Record<'unread' | 'orders' | 'media', TrendPoint[] | null>;
     };
-    content?: { key: string; name: string; icon: IconName; total: number; published: number | null; url: string }[];
+    content?: { key: string; name: string; icon: IconName; total: number; published: number; url: string }[];
     activity?: ActivityRow[] | Edit[];
     messages?:
         | { id: number; sender: string; summary: string; unread: boolean; created_at: string; url: string }[]
@@ -133,7 +133,7 @@ const scheduler = computed(() => {
 
 const statColumns = computed(() => (props.shows.unread ? 'xl:grid-cols-4' : 'xl:grid-cols-3'));
 const statLabels = computed(() => [
-    'Published items',
+    'Published pages',
     ...(props.shows.unread ? ['Unread messages'] : []),
     props.shows.orders ? 'Orders to ship' : 'Media files',
     'People on the site now',
@@ -187,7 +187,7 @@ function plural(count: number, one: string, many: string): string {
                             icon="document-check"
                             tone="sky"
                             :value="stats.published"
-                            label="Published items"
+                            label="Published pages"
                             trend="Published"
                             :points="stats.trends.published"
                             :href="can_pages ? '/admin/pages?status=published' : undefined"
@@ -366,9 +366,8 @@ function plural(count: number, one: string, many: string): string {
                                     <div class="min-w-0 flex-1">
                                         <Heading class="truncate">{{ stat.name }}</Heading>
                                         <Text size="sm" variant="subtle">
-                                            <template v-if="stat.published !== null"
-                                                >{{ number.format(stat.published) }} live · </template
-                                            >{{ number.format(stat.total) }} total
+                                            {{ number.format(stat.published) }} live ·
+                                            {{ number.format(stat.total) }} total
                                         </Text>
                                     </div>
                                 </InertiaLink>

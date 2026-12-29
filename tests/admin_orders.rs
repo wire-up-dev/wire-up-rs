@@ -285,6 +285,39 @@ async fn staff_list_filter_search_and_sort_orders(app: Application) {
 }
 
 #[laravel::test]
+async fn items_on_an_order_link_to_the_product_for_staff_who_can_edit_it(app: Application) {
+    let shop = RecordType::factory()
+        .state(|record_type, _| record_type.key("shop").sellable(true))
+        .create()
+        .await
+        .unwrap();
+    let lamp = Record::factory()
+        .state(move |record, _| record.record_type_id(shop.id))
+        .create()
+        .await
+        .unwrap();
+    let order = paid("LINK0001").await;
+    for record_id in [Some(lamp.id), Some(lamp.id + 1), None] {
+        create!(OrderItem::factory() { order_id: order.id, record_id })
+            .await
+            .unwrap();
+    }
+
+    let address = format!("/admin/records/shop/{}/edit", lamp.id);
+    for (viewer, url) in [
+        (owner().await, json!(address)),
+        (user_with(&["orders.view"]).await, Value::Null),
+    ] {
+        let response = app.get(format!("/admin/orders/{}", order.id)).acting_as(&viewer).await;
+        response
+            .assert_inertia()
+            .equals("order.items.0.url", url)
+            .equals("order.items.1.url", Value::Null)
+            .equals("order.items.2.url", Value::Null);
+    }
+}
+
+#[laravel::test]
 async fn the_to_ship_filter_lists_paid_orders_that_are_not_bookings(app: Application) {
     let owner = owner().await;
     paid("SHIP0001").await;

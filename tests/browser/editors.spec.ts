@@ -6,6 +6,7 @@ import {
     pageProps,
     createPage,
     labelledField,
+    publishPage,
     saveSettings,
     translatedField,
     uniqueTitle,
@@ -160,6 +161,14 @@ test('the keyboard adds a booking, starting at the first opening hour', async ({
 test.describe('on a phone', () => {
     test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
+    test('a page preview opens at the width of a phone', async ({ page }) => {
+        await createPage(page, uniqueTitle('Small preview'));
+        await page.getByRole('button', { name: 'Preview', exact: true }).tap();
+        await expect(page.locator('iframe[title="Page preview"]')).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Mobile', exact: true })).toHaveAttribute('data-active', 'true');
+        await expect(page.locator('iframe[title="Page preview"]')).toBeInViewport({ ratio: 1 });
+    });
+
     test('Design shows its preview from the save bar', async ({ page }) => {
         await page.route('https://fonts.googleapis.com/**', (route) => route.abort());
         await page.goto('/admin/settings/design');
@@ -273,6 +282,22 @@ test('an unfinished item is saved as a draft and says what is missing when publi
 
     await page.getByRole('button', { name: 'Publish', exact: true }).click();
     await expect(errors).toHaveText('Enter a value for Material.');
+});
+
+test('Publish changes stays quiet until something changes', async ({ page }) => {
+    await createPage(page, uniqueTitle('Idle'));
+    await publishPage(page);
+    const publish = page.getByRole('button', { name: 'Publish changes', exact: true });
+    const colour = () => publish.evaluate((button) => getComputedStyle(button).backgroundColor);
+    const quiet = await colour();
+    await publish.click();
+    await expect(page.getByText('There are no changes to publish.')).toBeVisible();
+
+    await translatedField(page, 'Title').getByRole('textbox').fill('Busy');
+    await expect.poll(colour).not.toBe(quiet);
+    await publish.click();
+    await expect(page.getByText('Changes published.')).toBeVisible();
+    await expect.poll(colour).toBe(quiet);
 });
 
 test('changing the title of a page clears its error', async ({ page }) => {

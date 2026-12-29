@@ -21,7 +21,7 @@ defineEmits<{ confirm: [] }>();
 </script>
 
 <template>
-    <Modal name="cancel-booking" heading="Cancel this booking?" class="min-w-88">
+    <Modal name="cancel-booking" heading="Cancel this booking?">
         <Text>{{ outcome }}</Text>
         <Text v-if="refundable" class="mt-2">The payment isn’t refunded automatically. Refund it from the order.</Text>
         <div class="mt-6 flex gap-3">

@@ -5,6 +5,7 @@ import EmptyState from '@/components/admin/EmptyState.vue';
 import RowDetails from '@/components/admin/RowDetails.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { modal } from '@/lib/modals';
+import { clearErrorsOnChange } from '@/lib/saving';
 import {
     Breadcrumbs,
     BreadcrumbsItem,
@@ -62,6 +63,7 @@ function sortBy(column: string): void {
 }
 
 const form = useForm({ name: '' });
+clearErrorsOnChange(form, () => form.data());
 
 function create(): void {
     form.post('/admin/categories');
@@ -211,7 +213,7 @@ function destroy(): void {
             </form>
         </Modal>
 
-        <Modal name="confirm-delete" heading="Delete category" class="min-w-88">
+        <Modal name="confirm-delete" heading="Delete category">
             <Text>Delete “{{ deleting?.name }}”? {{ deletingUsed }}This can’t be undone.</Text>
             <div class="mt-6 flex gap-3">
                 <Spacer />

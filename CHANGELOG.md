@@ -8,6 +8,10 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - Limits on repeated attempts count each IPv6 /64 network as one visitor, so changing addresses within it no longer gives more tries. This covers signing in with a password or passkey, password resets, registration, forms, bookings, checkout, access tokens, and new image sizes and share images.
 - On a phone, the bar at the bottom of the page and record editors shows the status and whether your changes are autosaved. Tap the status to change it or to schedule the page. Its buttons also fit narrow phones.
 - On a phone, the numbers on the dashboard sit two by two, so warnings are higher on the screen.
+- On the narrowest phones, confirmation dialogs and the opening hours under Availability fit the screen. The search in record lists has more room, and Preview opens at the width of a phone.
+- "Publish changes" stands out only when there is something to publish, and otherwise says there are no changes.
+- "Published pages" on the dashboard counts pages only, like the list it opens. The Content box also shows how many pages are live.
+- Items on an order link to their product.
 - On a phone, a long title in the header is shortened to fit and no longer runs under the search button.
 - Dates look the same on every admin screen, for example “Dec 23, 2026”, and follow the site’s main language: sites in other languages, or in British English, show the day first. Bookings, passkeys, access tokens and date pickers used formats of their own.
 - The text of the Cancel booking button stays inside the button on tablets and small windows.
@@ -29,7 +33,7 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - Adding or moving a booking marks the times that overlap another booking as taken, using the length of the service and your break between bookings. If you change the day or the service and your time no longer fits, it says so before you save.
 - The dialogs for showing two-factor recovery codes, turning off two-factor and removing a passkey no longer keep your password filled in after you use them. Add booking no longer opens with the details of the booking you just added.
 - An order whose payment is still processing explains that the bank hasn't confirmed it and to wait before you ship. The Mark as fulfilled button says that the customer won't get an email. An order without an address says so under Ship to.
-- In the page and record editors, a field's error goes away as soon as you change that field. The others stay until you fix them.
+- In the page and record editors, a field's error goes away as soon as you change that field. The others stay until you fix them. The boxes for adding or editing pages, records, categories, redirects, webhooks and bookings work the same way.
 - Error messages in the corner stay until you close them or try again. Other messages still go away on their own, but wait while your mouse or keyboard focus is on them. Files that fail to upload together are listed in one message.
 - The "Take down on" calendar starts at the first day you can use: tomorrow, or the day after the publish date.
 - Deleting a category says how many items use it.
@@ -55,7 +59,7 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - Removing a field from a content type shows Undo. Saving without a field asks first when the type has records, because what they have in it is lost.
 - Disabling or enabling a user from the list shows a message with Undo.
 - Closing a window opened from a menu returns keyboard focus to the button of that menu, and the top bar and table headers no longer hide the item that has the focus.
-- Help answers how to schedule a page, add a video, go back to an earlier version, get back a deleted record and choose what search engines show. Its search understands questions such as "how do I change the logo" and words such as "staff", and puts the closest question first.
+- Help answers how to add a page, schedule it, add a video, go back to an earlier version, get back a deleted record and choose what search engines show. Its search understands questions such as "how do I change the logo" and words such as "staff", and puts the closest question first.
 - Save draft keeps an item whose required fields are still empty. They are needed when you publish, schedule or make the item private, and the message then appears under each field. Publishing several items at once skips the unfinished ones and says how many.
 - When your site can't send email yet, the Forgot password page says so and tells people to ask the administrator, instead of promising a link that never arrives.
 - "Set up email" on the dashboard and "Connect Google" on Analytics open the right window instead of the top of Integrations.

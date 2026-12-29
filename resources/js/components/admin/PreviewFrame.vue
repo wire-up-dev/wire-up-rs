@@ -16,10 +16,10 @@ const emit = defineEmits<{ close: []; share: [] }>();
 const devices = [
     { key: 'desktop', label: 'Desktop', icon: 'computer-desktop', width: '100%' },
     { key: 'tablet', label: 'Tablet', icon: 'device-tablet', width: '768px' },
-    { key: 'mobile', label: 'Mobile', icon: 'device-phone-mobile', width: '375px' },
+    { key: 'mobile', label: 'Mobile', icon: 'device-phone-mobile', width: 'min(375px, 100%)' },
 ] as const;
 
-const device = ref<(typeof devices)[number]>(devices[0]);
+const device = ref<(typeof devices)[number]>(window.matchMedia('(width < 48rem)').matches ? devices[2] : devices[0]);
 const copied = ref(false);
 
 function share(): void {

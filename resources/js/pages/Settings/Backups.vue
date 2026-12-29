@@ -543,7 +543,7 @@ function destroy(): void {
             </section>
         </div>
 
-        <Modal name="delete-backup" heading="Delete backup" class="min-w-88">
+        <Modal name="delete-backup" heading="Delete backup">
             <Text>Are you sure you want to delete this backup? This cannot be undone.</Text>
             <div class="mt-6 flex gap-3">
                 <Spacer />

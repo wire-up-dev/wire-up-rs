@@ -8,6 +8,7 @@ import AdminLayout from '@/layouts/AdminLayout.vue';
 import { getJson } from '@/lib/http';
 import { modal } from '@/lib/modals';
 import { relativeTime } from '@/lib/time';
+import { clearErrorsOnChange } from '@/lib/saving';
 import {
     Badge,
     Breadcrumbs,
@@ -75,6 +76,7 @@ const form = useForm<{ name: string; url: string; events: string[]; active: bool
     events: [],
     active: true,
 });
+clearErrorsOnChange(form, () => form.data());
 
 function add(): void {
     editing.value = null;
@@ -385,7 +387,7 @@ function destroy(): void {
                 </div>
             </Modal>
 
-            <Modal name="delete-webhook" heading="Delete webhook" class="min-w-88">
+            <Modal name="delete-webhook" heading="Delete webhook">
                 <Text>Nothing more will be sent to this address.</Text>
                 <div class="mt-6 flex gap-3">
                     <Spacer />

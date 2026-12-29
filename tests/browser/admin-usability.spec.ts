@@ -18,7 +18,10 @@ test('a dialog starts in its first field and Enter submits it', async ({ page })
     await page.goto('/admin/pages');
     await page.getByRole('button', { name: 'Add', exact: true }).click();
     await expect(page.getByRole('dialog').getByLabel('Title')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByText('Enter a title.')).toBeVisible();
     await page.keyboard.type(title);
+    await expect(page.getByText('Enter a title.')).toBeHidden();
     await page.keyboard.press('Enter');
 
     await expect(page).toHaveURL(/\/admin\/pages\/\d+\/edit/);
@@ -112,9 +115,36 @@ test.describe('on a phone', () => {
             await page.goto(`/admin/${path}`);
             const top = async (locator: Locator) => Math.round((await locator.boundingBox())!.y);
             const button = page.getByRole('button', { name: 'Export', exact: true });
+            const search = page.getByRole('textbox', { name: /^Search / });
             await expect(button).toBeVisible();
-            expect(await top(button)).toBe(await top(page.getByRole('button', { name: 'Filter', exact: true })));
+            expect(await top(button)).toBe(await top(search));
+            expect((await search.boundingBox())!.width).toBeGreaterThan(120);
         }
+    });
+});
+
+test.describe('on the narrowest phones', () => {
+    test.use({ viewport: { width: 320, height: 640 } });
+
+    test('a delete dialog and the opening hours fit the screen', async ({ page }) => {
+        const title = uniqueTitle('Slim');
+        await createPage(page, title);
+        await page.goto('/admin/pages');
+        await page.getByRole('row').filter({ hasText: title }).getByRole('button').last().click();
+        await page.getByRole('menuitem', { name: 'Delete' }).click();
+        await expect(page.getByRole('dialog', { name: 'Delete page' })).toBeInViewport({ ratio: 1 });
+
+        await page.goto('/admin/settings/bookings');
+        const start = page.getByRole('button', { name: /^Monday, start/ });
+        if (!(await start.isVisible())) {
+            await page.locator('[data-weekday="1"]').getByRole('button', { name: /hours/ }).click();
+        }
+        await expect(start).toBeInViewport({ ratio: 1 });
+        await expect(page.getByRole('button', { name: /^Monday, end/ })).toBeInViewport({ ratio: 1 });
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+        expect(await start.locator('.truncate').evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
+            true,
+        );
     });
 });
 

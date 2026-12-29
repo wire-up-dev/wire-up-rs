@@ -340,7 +340,7 @@ function destroy(): void {
             />
         </div>
 
-        <Modal v-if="can.delete" name="bulk-delete" heading="Delete the selected messages?" class="min-w-88">
+        <Modal v-if="can.delete" name="bulk-delete" heading="Delete the selected messages?">
             <Text>This cannot be undone.</Text>
             <div class="mt-6 flex gap-3">
                 <Spacer />
@@ -351,7 +351,7 @@ function destroy(): void {
             </div>
         </Modal>
 
-        <Modal v-if="can.delete" name="delete-submission" heading="Delete message" class="min-w-88">
+        <Modal v-if="can.delete" name="delete-submission" heading="Delete message">
             <Text>Are you sure you want to delete this message? This cannot be undone.</Text>
             <div class="mt-6 flex gap-3">
                 <Spacer />

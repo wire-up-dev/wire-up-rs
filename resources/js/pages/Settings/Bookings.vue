@@ -155,7 +155,7 @@ function newFeedLink(): void {
                     :data-weekday="weekday.value"
                 >
                     <Text variant="strong" class="w-28 pt-2">{{ weekday.label }}</Text>
-                    <div class="flex-1 space-y-2">
+                    <div class="flex-1 space-y-2 max-sm:min-w-0 max-sm:basis-full">
                         <div
                             v-for="(range, index) in form.hours[weekday.value] ?? []"
                             :key="index"
@@ -170,7 +170,7 @@ function newFeedLink(): void {
                                     :aria-label="`${weekday.label}, start`"
                                     :aria-invalid="error(`hours.${weekday.value}.${index}.start`) ? 'true' : undefined"
                                     :aria-describedby="`hours-${weekday.value}-${index}-start`"
-                                    class="w-36 min-w-0"
+                                    class="w-36 min-w-0 max-[23rem]:[&_button>svg:first-child]:hidden"
                                 />
                                 <span class="pt-1.5">–</span>
                                 <TimePicker
@@ -182,7 +182,7 @@ function newFeedLink(): void {
                                     :aria-label="`${weekday.label}, end`"
                                     :aria-invalid="error(`hours.${weekday.value}.${index}.end`) ? 'true' : undefined"
                                     :aria-describedby="`hours-${weekday.value}-${index}-end`"
-                                    class="w-36 min-w-0"
+                                    class="w-36 min-w-0 max-[23rem]:[&_button>svg:first-child]:hidden"
                                 />
                                 <Button
                                     size="sm"

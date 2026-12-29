@@ -36,7 +36,7 @@ interface Order {
     status: { value: string; label: string; color: string };
     oversold: boolean;
     placed: string;
-    items: { id: number; name: string; sku: string | null; quantity: number; amount: string }[];
+    items: { id: number; name: string; sku: string | null; url: string | null; quantity: number; amount: string }[];
     subtotal: string;
     shipping: string | null;
     shipping_method: string | null;
@@ -142,7 +142,8 @@ onMounted(() => {
                         <TableRows>
                             <TableRow v-for="item in order.items" :key="item.id" data-order-item>
                                 <TableCell>
-                                    {{ item.name }}
+                                    <Link v-if="item.url" :href="item.url">{{ item.name }}</Link>
+                                    <template v-else>{{ item.name }}</template>
                                     <Text v-if="item.sku" size="sm" variant="subtle">{{ item.sku }}</Text>
                                 </TableCell>
                                 <TableCell align="end" class="tabular-nums">{{ item.quantity }}</TableCell>

@@ -9,6 +9,7 @@ import RowDetails from '@/components/admin/RowDetails.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { modal } from '@/lib/modals';
 import { useTakenTimes } from '@/lib/taken-times';
+import { clearErrorsOnChange } from '@/lib/saving';
 import {
     Badge,
     Breadcrumbs,
@@ -128,6 +129,7 @@ const blank = {
 };
 
 const adding = useForm({ ...blank });
+clearErrorsOnChange(adding, () => adding.data());
 
 const { times: taken, clash } = useTakenTimes(() => ({
     day: adding.day,
@@ -362,7 +364,7 @@ function destroy(): void {
             @confirm="cancel"
         />
 
-        <Modal v-if="can.delete" name="delete-booking" heading="Delete booking" class="min-w-88">
+        <Modal v-if="can.delete" name="delete-booking" heading="Delete booking">
             <Text>Delete this booking? This cannot be undone.</Text>
             <div class="mt-6 flex gap-3">
                 <Spacer />

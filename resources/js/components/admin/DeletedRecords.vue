@@ -92,7 +92,7 @@ function purge(): void {
         </Table>
         <EmptyState v-else icon="trash" heading="Nothing deleted" text="Deleted items stay here for 30 days." />
 
-        <Modal name="confirm-purge" heading="Delete for good?" class="min-w-88">
+        <Modal name="confirm-purge" heading="Delete for good?">
             <Text>
                 "<span class="text-black dark:text-white">{{ removing ? titleOf(removing) : '' }}</span>" can’t be
                 restored after this.

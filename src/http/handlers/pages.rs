@@ -337,8 +337,9 @@ pub async fn update(
     } = check(&page, &form, &editor, Saving::Live).await?;
 
     let before = page.computed_status();
+    let settings = (page.published_locales(), page.unpublish_at());
 
-    db::transaction(async |_| {
+    let changed = db::transaction(async |_| {
         page.record_baseline_revision().await?;
         let previous_paths = redirects::live_paths(&page).await?;
         let (status, published_at) = page.publication_attributes(checked.status, checked.published_at);
@@ -359,14 +360,15 @@ pub async fn update(
         content_editor::sync_categories(&page, &checked).await?;
         editor_media::sync_media(&page, &media).await?;
         let revised = page.record_revision().await?;
-        page.discard_draft().await?;
+        let drafted = page.discard_draft().await?;
+        content_actions::content_saved(&page, before, revised).await?;
 
-        content_actions::content_saved(&page, before, revised).await
+        Ok(revised || drafted || settings != (page.published_locales(), page.unpublish_at()))
     })
     .await?;
     autosave::saved(&page, editor.id, form.version.as_deref()).await?;
 
-    let mut toast = content_editor::saved_toast(&page, before, form.locale.as_deref()).await?;
+    let mut toast = content_editor::saved_toast(&page, before, changed, form.locale.as_deref()).await?;
     if SiteSettings::current().await?.home_page_id().await? == Some(page.id) {
         toast["link"] = content_editor::view_link("/").await;
     }

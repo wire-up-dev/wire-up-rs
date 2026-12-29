@@ -531,8 +531,9 @@ pub async fn update(
     let stock_changed = record_type.sellable && stock != loaded_stock;
 
     let before = record.computed_status();
+    let settings = (record.published_locales(), record.unpublish_at());
 
-    db::transaction(async |_| {
+    let changed = db::transaction(async |_| {
         record.record_baseline_revision().await?;
         let previous_paths = redirects::live_paths(&record).await?;
         let (status, published_at) = record.publication_attributes(checked.status, checked.published_at);
@@ -557,9 +558,10 @@ pub async fn update(
         content_editor::sync_categories(&record, &checked).await?;
         editor_media::sync_media(&record, &media).await?;
         let revised = record.record_revision().await?;
-        record.discard_draft().await?;
+        let drafted = record.discard_draft().await?;
+        content_actions::content_saved(&record, before, revised).await?;
 
-        content_actions::content_saved(&record, before, revised).await
+        Ok(revised || drafted || settings != (record.published_locales(), record.unpublish_at()) || stock_changed)
     })
     .await?;
     autosave::saved(&record, editor.id, form.version.as_deref()).await?;
@@ -568,7 +570,7 @@ pub async fn update(
         editor_media::make_documents_private(&record).await?;
         toast(localization::t(content_editor::CHANGES_SAVED).await, "success", None)
     } else {
-        content_editor::saved_toast(&record, before, form.locale.as_deref()).await?
+        content_editor::saved_toast(&record, before, changed, form.locale.as_deref()).await?
     };
 
     Ok(

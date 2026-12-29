@@ -11,6 +11,7 @@ import RowDetails from '@/components/admin/RowDetails.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { modal } from '@/lib/modals';
 import { useSelection } from '@/lib/selection';
+import { clearErrorsOnChange } from '@/lib/saving';
 import {
     Badge,
     Breadcrumbs,
@@ -116,12 +117,14 @@ function sortBy(column: string): void {
 const { selected, all, some, clear, toggleRow } = useSelection(() => props.pages.data.map((row) => row.id));
 
 const creating = useForm({ title: '' });
+clearErrorsOnChange(creating, () => creating.data());
 
 function create(): void {
     creating.post('/admin/pages');
 }
 
 const duplicating = useForm({ title: '' });
+clearErrorsOnChange(duplicating, () => duplicating.data());
 const duplicateId = ref<number | null>(null);
 
 function duplicate(row: PageRow): void {
@@ -412,7 +415,7 @@ function deleteSelected(): void {
             </form>
         </Modal>
 
-        <Modal v-if="can.delete" name="bulk-delete" heading="Delete the selected pages?" class="min-w-88">
+        <Modal v-if="can.delete" name="bulk-delete" heading="Delete the selected pages?">
             <Text>This can’t be undone.</Text>
             <div class="mt-6 flex gap-3">
                 <Spacer />
@@ -423,7 +426,7 @@ function deleteSelected(): void {
             </div>
         </Modal>
 
-        <Modal name="confirm-delete" heading="Delete page" class="min-w-88">
+        <Modal name="confirm-delete" heading="Delete page">
             <Text>Delete “{{ deleting?.title }}”? This can’t be undone.</Text>
             <div class="mt-6 flex gap-3">
                 <Spacer />

@@ -22,6 +22,7 @@ pub const CHANGED_ELSEWHERE: &str = "This was changed after you opened it. Reloa
 pub const DRAFT_KEPT: &str = "Draft saved. Visitors can’t see it yet.";
 pub const PUBLISHED: &str = "Published.";
 pub const CHANGES_PUBLISHED: &str = "Changes published.";
+pub const NOTHING_TO_PUBLISH: &str = "There are no changes to publish.";
 pub const SCHEDULED: &str = "Scheduled.";
 pub const UNPUBLISHED: &str = "Unpublished. Visitors can’t see it.";
 pub const CHANGES_SAVED: &str = "Changes saved.";
@@ -652,10 +653,12 @@ pub async fn view_link(path: &str) -> Value {
 pub async fn saved_toast<C: HasPublishing + redirects::Movable>(
     content: &C,
     before: PublishingStatus,
+    changed: bool,
     locale: Option<&str>,
 ) -> laravel::Result<Value> {
     let after = content.computed_status();
     let text = match (before, after) {
+        (PublishingStatus::Published, PublishingStatus::Published) if !changed => NOTHING_TO_PUBLISH,
         (PublishingStatus::Published, PublishingStatus::Published) => CHANGES_PUBLISHED,
         (_, PublishingStatus::Published) => PUBLISHED,
         (PublishingStatus::Draft, PublishingStatus::Draft) => DRAFT_KEPT,
@@ -663,7 +666,12 @@ pub async fn saved_toast<C: HasPublishing + redirects::Movable>(
         (_, PublishingStatus::Draft | PublishingStatus::Private) if before.is_public() => UNPUBLISHED,
         _ => CHANGES_SAVED,
     };
-    let mut toast = toast(localization::t(text).await, "success", None);
+    let variant = if text == NOTHING_TO_PUBLISH {
+        "warning"
+    } else {
+        "success"
+    };
+    let mut toast = toast(localization::t(text).await, variant, None);
     let paths = redirects::live_paths(content).await?;
     let path = locale
         .and_then(|locale| paths.get(locale))
