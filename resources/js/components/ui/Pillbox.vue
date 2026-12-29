@@ -4,6 +4,7 @@ import {
     ComboboxContent,
     ComboboxEmpty,
     ComboboxInput,
+    ComboboxItem,
     ComboboxPortal,
     ComboboxRoot,
     ComboboxTrigger,
@@ -14,7 +15,7 @@ import {
     TagsInputItemText,
     TagsInputRoot,
 } from 'reka-ui';
-import { computed, provide, reactive, ref, useAttrs } from 'vue';
+import { computed, provide, reactive, ref, useAttrs, watch } from 'vue';
 import { cn } from '@/lib/cn';
 import { useField } from '@/lib/field';
 import Description from './Description.vue';
@@ -36,6 +37,7 @@ const props = withDefaults(
         placeholder?: string;
         empty?: string;
         max?: number;
+        creatable?: boolean;
         disabled?: boolean;
         class?: string;
     }>(),
@@ -64,6 +66,32 @@ provide(selectRegistryKey, {
 function display(value: SelectValue): string {
     return labels.get(value) ?? String(value);
 }
+
+function known(text: string): SelectValue | undefined {
+    return [...labels.keys(), ...model.value].find((value) => display(value).toLowerCase() === text.toLowerCase());
+}
+
+const typed = computed(() => search.value.trim());
+const addable = computed(() => props.creatable && typed.value !== '' && known(typed.value) === undefined);
+
+watch(
+    () => model.value.length,
+    (now, before) => {
+        if (now > before) {
+            search.value = '';
+        }
+    },
+);
+
+function toValue(text: string): SelectValue {
+    return known(text.trim()) ?? text.trim();
+}
+
+function keepToList(event: KeyboardEvent): void {
+    if (!props.creatable && typed.value !== '') {
+        event.preventDefault();
+    }
+}
 </script>
 
 <template>
@@ -87,7 +115,8 @@ function display(value: SelectValue): string {
                     :max="max"
                     :disabled="disabled"
                     :add-on-blur="false"
-                    @add-tag="search = ''"
+                    :delimiter="creatable ? ',' : ''"
+                    :convert-value="toValue as never"
                     :class="
                         cn(
                             'flex min-h-10 w-full cursor-text items-center rounded-lg border border-zinc-200 border-b-zinc-300/80 bg-white py-[calc(0.5rem-1px)] ps-[calc(0.5rem-1px)] pe-3 text-base shadow-xs sm:text-sm dark:border-white/10 dark:bg-white/10',
@@ -118,6 +147,7 @@ function display(value: SelectValue): string {
                                 :aria-describedby="describedBy"
                                 :id="id"
                                 :placeholder="model.length ? '' : placeholder"
+                                @keydown.enter="keepToList"
                                 class="ms-1 h-6 min-w-12 flex-1 bg-transparent text-zinc-800 placeholder:text-zinc-500 dark:placeholder:text-white/68 focus:outline-hidden dark:text-white"
                             />
                         </ComboboxInput>
@@ -142,7 +172,17 @@ function display(value: SelectValue): string {
                 >
                     <ComboboxViewport class="max-h-80 overflow-y-auto p-[.3125rem]">
                         <slot />
+                        <ComboboxItem
+                            v-if="addable"
+                            :key="typed"
+                            :value="typed"
+                            class="relative flex cursor-default items-center gap-2 rounded-md py-1.5 pr-2 pl-8 text-sm text-zinc-800 outline-hidden select-none data-[highlighted]:bg-zinc-800/5 pointer-coarse:py-2.5 dark:text-white dark:data-[highlighted]:bg-white/10"
+                        >
+                            <Icon name="plus" variant="micro" class="absolute left-2" />
+                            <span class="truncate">Add “{{ typed }}”</span>
+                        </ComboboxItem>
                         <ComboboxEmpty
+                            v-else
                             class="block w-full rounded-md px-2 py-1.5 text-start text-sm font-medium text-zinc-500 dark:text-zinc-300"
                             >{{ empty }}</ComboboxEmpty
                         >

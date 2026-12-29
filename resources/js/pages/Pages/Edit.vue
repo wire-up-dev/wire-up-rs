@@ -574,6 +574,7 @@ function restoreRevision(id: number): void {
                                     variant="combobox"
                                     aria-label="Categories"
                                     placeholder="Add a category…"
+                                    :creatable="can.create_categories"
                                     :error="form.errors.categories"
                                 >
                                     <PillboxOption v-for="option in categories" :key="option.id" :value="option.id">{{

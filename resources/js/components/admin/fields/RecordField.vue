@@ -205,7 +205,13 @@ const selected = computed({
             <PillboxOption v-for="option in field.options" :key="option" :value="option">{{ option }}</PillboxOption>
         </Pillbox>
 
-        <Pillbox v-else-if="field.type === 'tags'" v-model="list" variant="combobox" placeholder="Type a tag…">
+        <Pillbox
+            v-else-if="field.type === 'tags'"
+            v-model="list"
+            variant="combobox"
+            creatable
+            placeholder="Type a tag…"
+        >
             <PillboxOption v-for="tag in list" :key="tag" :value="tag">{{ tag }}</PillboxOption>
         </Pillbox>
 

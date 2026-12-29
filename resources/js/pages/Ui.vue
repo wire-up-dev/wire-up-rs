@@ -421,6 +421,7 @@ function toggleDark() {
                         variant="combobox"
                         label="Tags"
                         placeholder="Type a tag…"
+                        creatable
                         description="Pick an existing tag or type a new one and press Enter."
                     >
                         <PillboxOption

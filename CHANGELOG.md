@@ -33,6 +33,8 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - The "Take down on" calendar starts at the first day you can use: tomorrow, or the day after the publish date.
 - Deleting a category says how many items use it.
 - Send or resend an invitation from a user's row menu in the Users list.
+- When you type a category or tag that doesn't exist yet, the list offers to add it. Typing the name of an existing category picks that one instead of creating a second one.
+- Lists with fixed choices, such as languages, shipping countries and role permissions, no longer accept text that isn't one of the choices.
 - In narrow windows, a photo's buttons in the editors move below its name instead of covering it, and the Save draft button has room for its text.
 - On a phone, the Export button stays on the same line as the search in the inbox, orders and record lists.
 - Errors copied for AI say that their times are in UTC.
