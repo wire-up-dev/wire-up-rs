@@ -187,7 +187,13 @@ async fn slug_taken<C: HasSlugs>(content: &C, slug: &str, locale: &str, base_pat
         .await
 }
 
-async fn check_title(errors: &mut InvalidInput, field: String, title: &str, live: bool) {
+pub async fn check_description(errors: &mut InvalidInput, field: String, description: &str) {
+    if description.chars().count() > 160 {
+        errors.add(field, field_errors::too_long("description", 160).await);
+    }
+}
+
+pub async fn check_title(errors: &mut InvalidInput, field: String, title: &str, live: bool) {
     let length = title.chars().count();
 
     if title.is_empty() {
@@ -366,12 +372,7 @@ pub async fn check_with<C: HasSlugs + HasPublishing>(
 
         check_title(&mut errors, format!("title.{locale}"), &title, live).await;
 
-        if description.chars().count() > 160 {
-            errors.add(
-                format!("description.{locale}"),
-                field_errors::too_long("description", 160).await,
-            );
-        }
+        check_description(&mut errors, format!("description.{locale}"), &description).await;
 
         check_slug(&mut errors, content, locale, &slug, live, rules.base_path).await?;
 
