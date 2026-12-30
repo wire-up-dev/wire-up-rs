@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 use crate::blocks::BlockType;
 use crate::models::Media;
@@ -109,6 +109,60 @@ impl Lookup {
 
         kinds.contains(&media.r#type.as_str()).then_some(media)
     }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Unusable {
+    pub reference: String,
+    pub problem: String,
+}
+
+fn reference(item: &Value) -> String {
+    let named = ["id", "source"].iter().find_map(|key| {
+        item.get(*key)
+            .filter(|value| !value.is_null())
+            .map(|value| json!({ *key: value }))
+    });
+
+    named.unwrap_or_else(|| item.clone()).to_string()
+}
+
+pub async fn unusable(block_type: BlockType, content: &Value) -> laravel::Result<Vec<Unusable>> {
+    let slots = slots(block_type, content);
+    let given = |slot: &Slot| match content.pointer(&slot.pointer) {
+        None | Some(Value::Null) => Vec::new(),
+        Some(Value::Array(items)) => items.iter().collect(),
+        Some(item) => vec![item],
+    };
+    let lookup = Lookup::load(slots.iter().flat_map(given).filter_map(Value::as_object)).await?;
+    let mut unusable = Vec::new();
+
+    for slot in &slots {
+        let field = slot.pointer[1..].replace('/', ".");
+        let items = given(slot);
+
+        if items.len() > GALLERY_MAX {
+            unusable.push(Unusable {
+                reference: field.clone(),
+                problem: format!("{field}: use at most {GALLERY_MAX} files, not {}.", items.len()),
+            });
+        }
+        for item in items {
+            let found = item.as_object().and_then(|item| lookup.find(item, slot.kinds));
+            if found.is_none() {
+                let reference = reference(item);
+                unusable.push(Unusable {
+                    problem: format!(
+                        "{field}: there is no {} {reference} in the media library.",
+                        slot.kinds.join(" or ")
+                    ),
+                    reference,
+                });
+            }
+        }
+    }
+
+    Ok(unusable)
 }
 
 async fn rewrite<'a>(

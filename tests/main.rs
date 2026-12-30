@@ -17,6 +17,7 @@ mod autosave;
 mod backups;
 mod behaviours;
 mod block_builder;
+mod block_changes;
 mod block_media;
 mod block_rendering;
 mod blocks;
