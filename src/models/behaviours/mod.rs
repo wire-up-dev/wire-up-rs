@@ -16,7 +16,7 @@ use serde_json::Value;
 pub use blocks::{BlockEntry, BlockInput, HasBlocks};
 pub use categories::HasCategories;
 pub use layout::{PageLayout, normalize_layout, sanitize_custom_css};
-pub use media::{HasMedia, ImageRequest, MediaItemInput, crop_string, image_format_for};
+pub use media::{HasMedia, ImageRequest, MediaItemInput, crop_string, image_format_for, media_in};
 pub use publishing::{HasPublishing, PublishingStatus, UNPUBLISH_AT, unpublish_text, with_unpublish_at};
 pub use revisions::{
     DELETED_SOURCE, DRAFT_SOURCE, HasRevisions, REVISIONS_KEPT, RevisionSource, normalize_snapshot, snapshot_hash,

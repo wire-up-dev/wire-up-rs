@@ -13,6 +13,7 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - When you edit another language, each text field shows the text in your main language above it.
 - The page and record editors count the texts that are missing in each language, under Languages. Click the count to go to the next one.
 - The site shows the text in your main language where a translation was cleared, or where a record's field has no translation yet. Those places used to be blank.
+- Pages in another language use the share image and record photos from your main language until you choose others. Before, the photos were missing.
 - On a phone, pages and records have a Sort menu, so products can be sorted by price or date there too.
 - Choosing a page for a new menu item fills in its label.
 - Connected services in Settings → Integrations say Connected next to their name and have a Manage button.

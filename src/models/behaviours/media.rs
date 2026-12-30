@@ -107,6 +107,17 @@ fn pivot_value(value: Option<&Value>) -> Option<Value> {
         .cloned()
 }
 
+pub fn media_in(items: Vec<Mediable>, locale: &str) -> Vec<Mediable> {
+    let default = localization::default_locale();
+    let language = if items.iter().any(|item| item.locale == locale) {
+        locale
+    } else {
+        &default
+    };
+
+    items.into_iter().filter(|item| item.locale == language).collect()
+}
+
 pub trait HasMedia: Content {
     fn mediable_owner(&self) -> Condition {
         Mediable::mediable_type.eq(Self::media_owner()) & Mediable::mediable_id.eq(self.key())
@@ -123,16 +134,14 @@ pub trait HasMedia: Content {
 
     fn all_media(&self, media_type: &str, role: &str) -> impl Future<Output = laravel::Result<Vec<Mediable>>> + Send {
         async move {
-            let locale = localization::current_locale();
-
-            Ok(self
+            let items = self
                 .mediable_rows()
                 .await?
                 .into_iter()
-                .filter(|item| {
-                    item.media.r#type == media_type && item.role.as_deref() == Some(role) && item.locale == locale
-                })
-                .collect())
+                .filter(|item| item.media.r#type == media_type && item.role.as_deref() == Some(role))
+                .collect();
+
+            Ok(media_in(items, &localization::current_locale()))
         }
     }
 

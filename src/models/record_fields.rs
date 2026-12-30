@@ -2,7 +2,7 @@ use laravel::str::Str;
 use serde_json::Value;
 
 use crate::localization;
-use crate::models::behaviours::strip_tags;
+use crate::models::behaviours::{media_in, strip_tags};
 use crate::models::{
     Field, FieldType, HasMedia, HasPublishing, HasSlugs, HasTranslations, Mediable, Record, RecordType, field_key,
     field_type, is_translatable,
@@ -206,10 +206,11 @@ pub fn field_media_in(rows: Vec<Mediable>, key: &str, translatable: bool) -> Vec
     } else {
         localization::default_locale()
     };
-    let mut items: Vec<Mediable> = rows
+    let shown = rows
         .into_iter()
-        .filter(|item| !item.media.is_private && item.role.as_deref() == Some(key) && item.locale == locale)
+        .filter(|item| !item.media.is_private && item.role.as_deref() == Some(key))
         .collect();
+    let mut items = media_in(shown, &locale);
     items.sort_by_key(|item| item.position);
 
     items

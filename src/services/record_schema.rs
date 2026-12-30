@@ -146,8 +146,8 @@ impl RecordSchema<'_> {
     }
 
     pub async fn images(&self, record: &Record) -> laravel::Result<Vec<String>> {
-        let mut items = record.field_media("photo", false).await?;
-        items.extend(record.field_media("gallery", false).await?);
+        let mut items = record.field_media("photo", true).await?;
+        items.extend(record.field_media("gallery", true).await?);
 
         let mut urls: Vec<String> = items
             .iter()

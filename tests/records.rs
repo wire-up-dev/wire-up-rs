@@ -1660,6 +1660,7 @@ async fn french_guide(data: Value, texts: Value) -> Record {
             { "key": "overview", "type": "rich-text", "translatable": true, "placement": "main" },
             { "key": "tagline", "type": "text", "translatable": true, "placement": "main", "searchable": true },
             { "key": "level", "type": "text", "translatable": true, "placement": "sidebar" },
+            { "key": "photo", "type": "photo", "translatable": true, "placement": "main" },
         ]),
     )
     .await;
@@ -1736,6 +1737,59 @@ async fn a_translated_title_and_description_come_before_texts_in_the_main_langua
         .assert_ok()
         .assert_see("Entretien du chêne")
         .assert_dont_see("Oil it twice a year.");
+}
+
+async fn attach_in(locale: &str, record: &Record, role: &str, source: &str) {
+    let media = media("image", source, None, None).await;
+    let (locale, role) = (locale.to_owned(), role.to_owned());
+    Mediable::factory()
+        .for_(Mediable::mediable, record)
+        .for_(Mediable::media, &media)
+        .state(move |item, _| {
+            item.role(role.clone()).locale(locale.clone()).crop(Some(
+                json!({ "desktop": { "crop_w": 1200, "crop_h": 630, "crop_x": 0, "crop_y": 0 } }),
+            ))
+        })
+        .create()
+        .await
+        .unwrap();
+}
+
+fn share_image(html: &str) -> &str {
+    html.split(r#"property="og:image" content=""#)
+        .nth(1)
+        .and_then(|rest| rest.split('"').next())
+        .unwrap_or_default()
+}
+
+#[laravel::test]
+async fn images_without_a_translation_come_from_the_main_language(app: Application) {
+    let guide = french_guide(
+        json!({}),
+        json!({ "title": { "en": "Oak", "fr": "Chêne" }, "description": { "en": "", "fr": "" } }),
+    )
+    .await;
+    attach_in("en", &guide, "photo", "media/oak.jpg").await;
+    attach_in("en", &guide, "og_image", "media/oak-share.jpg").await;
+    let slug = in_french(guide.slug()).await;
+    let address = format!("/fr/guides/{slug}");
+
+    let page = html(&app, &address).await;
+    assert!(page.contains("media/oak.jpg"));
+    assert!(share_image(&page).contains("media/oak-share.jpg"));
+
+    attach_in("fr", &guide, "photo", "media/chene.jpg").await;
+    attach_in("fr", &guide, "og_image", "media/chene-share.jpg").await;
+    app::services::page_cache::flush().await.unwrap();
+
+    let page = html(&app, &address).await;
+    assert!(page.contains("media/chene.jpg"));
+    assert!(!page.contains("media/oak.jpg"));
+    assert!(share_image(&page).contains("media/chene-share.jpg"));
+
+    let page = html(&app, "/guides/oak").await;
+    assert!(page.contains("media/oak.jpg"));
+    assert!(!page.contains("media/chene.jpg"));
 }
 
 #[laravel::test]
