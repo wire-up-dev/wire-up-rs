@@ -156,15 +156,24 @@ fn groups(items: &[MenuItem]) -> Vec<MenuGroup> {
     group_menu_items(&values)
 }
 
-pub async fn languages(language_urls: &BTreeMap<String, String>, request: &CurrentRequest) -> Vec<Language> {
+pub async fn languages(
+    settings: &SiteSettings,
+    language_urls: &BTreeMap<String, String>,
+    request: &CurrentRequest,
+) -> laravel::Result<Vec<Language>> {
     let current = localization::current_locale();
     let mut languages = Vec::new();
 
     for locale in localization::active_locales().await.iter() {
         let url = match language_urls.get(&locale.code) {
             Some(url) => url.clone(),
-            None if language_urls.is_empty() => localization::localized_url(&request.full_url, &locale.code).await,
-            None => localization::localized_url("/", &locale.code).await,
+            None if language_urls.is_empty() || locale.code == current => {
+                localization::localized_url(&request.full_url, &locale.code).await
+            }
+            None if settings.has_home_page_in(&locale.code).await? => {
+                localization::localized_url("/", &locale.code).await
+            }
+            None => continue,
         };
 
         languages.push(Language {
@@ -180,7 +189,7 @@ pub async fn languages(language_urls: &BTreeMap<String, String>, request: &Curre
         });
     }
 
-    languages
+    Ok(languages)
 }
 
 pub async fn header(
@@ -199,6 +208,7 @@ pub async fn header(
         .collect();
     let logos = settings.logos_for_surface("logo_header", "header_bg");
     let (logo_box, logo_dark_box) = logo_sizes(&logos).await?;
+    let languages = languages(settings, language_urls, request).await?;
     let cart = if shop::is_open(settings).await? {
         Some(CartLink {
             url: localization::url("/cart").await,
@@ -217,7 +227,7 @@ pub async fn header(
         logo_height: settings.header_logo_height(),
         nav_size: setting_string(settings, "header_nav_size", theme::DEFAULT_HEADER_NAV_SIZE),
         nav_hover: setting_string(settings, "header_nav_hover", theme::DEFAULT_HEADER_NAV_HOVER),
-        show_mobile_menu: !items.is_empty() || localization::active_locales().await.len() > 1 || cart.is_some(),
+        show_mobile_menu: !items.is_empty() || languages.len() > 1 || cart.is_some(),
         items,
         links,
         buttons,
@@ -226,7 +236,7 @@ pub async fn header(
         logo_dark_box,
         logo: logos.light.map(|logo| logo.url()),
         logo_dark: logos.dark.map(|logo| logo.url()),
-        languages: languages(language_urls, request).await,
+        languages,
         theme_toggle: settings.theme_toggle_enabled(),
         cart,
     })

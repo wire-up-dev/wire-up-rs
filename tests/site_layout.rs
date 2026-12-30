@@ -523,6 +523,10 @@ async fn left_sidebars_backgrounds_credits_and_language_names(app: Application) 
         .assert_see("Menu")
         .assert_see_html("background-attachment:fixed")
         .assert_see_html(r#"href="https://acme.example""#)
+        .assert_see("French");
+    app.get("/cart")
+        .await
+        .assert_ok()
         .assert_see("French")
         .assert_see_html(r#"hreflang="zz""#);
 }
@@ -725,6 +729,48 @@ async fn links_home_use_the_main_language_when_the_homepage_has_no_translation(a
     }
     app.get("/fr/login").acting_as(&member).await.assert_redirect_to("/");
     app.post("/fr/logout").acting_as(&member).await.assert_redirect_to("/");
+}
+
+#[laravel::test]
+async fn the_language_menu_leaves_out_languages_with_nothing_to_show(app: Application) {
+    french_site().await;
+    page("Home", json!({})).await;
+    let mut about = page("About", json!({})).await;
+    update!(about {
+        metadata: Some(json!({ "published_locales": ["en"] }))
+    })
+    .await
+    .unwrap();
+    let french = r#"hreflang="fr" class"#;
+    let menu = r#"data-dialog-open="site-menu""#;
+
+    home_in(&["en"]).await;
+    for address in ["/", "/about"] {
+        app.get(address)
+            .await
+            .assert_ok()
+            .assert_dont_see_html(french)
+            .assert_dont_see_html("<details data-dropdown")
+            .assert_dont_see_html(menu);
+    }
+    app.get("/cart")
+        .await
+        .assert_ok()
+        .assert_see_html(r#"href="http://localhost/fr/cart" hreflang="fr" class"#);
+
+    home_in(&["en", "fr"]).await;
+    app.get("/about")
+        .await
+        .assert_ok()
+        .assert_see_html(r#"href="/fr" hreflang="fr" class"#)
+        .assert_see_html(menu);
+
+    home_in(&["fr"]).await;
+    app.get("/fr")
+        .await
+        .assert_ok()
+        .assert_see_html(r#"<html lang="fr""#)
+        .assert_dont_see_html(r#"hreflang="en" class"#);
 }
 
 #[laravel::test]

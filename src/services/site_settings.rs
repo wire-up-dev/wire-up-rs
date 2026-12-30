@@ -828,12 +828,16 @@ impl SiteSettings {
         if url == "/" {
             return Ok(url);
         }
-        let reachable = match self.home_page(true).await? {
-            Some(home) => home.is_live_in_locale(None).await?,
-            None => true,
-        };
+        let reachable = self.has_home_page_in(&localization::current_locale()).await?;
 
         Ok(if reachable { url } else { "/".to_owned() })
+    }
+
+    pub async fn has_home_page_in(&self, locale: &str) -> laravel::Result<bool> {
+        match self.home_page(true).await? {
+            Some(home) => home.is_live_in_locale(Some(locale)).await,
+            None => Ok(true),
+        }
     }
 
     fn stored_image(&self, key: &str) -> Option<(&str, Option<&Value>)> {
