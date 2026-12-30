@@ -1,11 +1,13 @@
 use std::collections::BTreeMap;
 
+use app::localization;
 use app::models::{
-    Booking, BookingStatus, HasSlugs, HasTranslations, Record, RecordType, Role, Subscription, SubscriptionItem, User,
+    Booking, BookingStatus, HasSlugs, HasTranslations, Locale, Record, RecordType, Role, Subscription,
+    SubscriptionItem, User,
 };
 use app::services::{image_service, settings, stripe, subscriptions};
 use laravel::http::client::{self, HttpFake, Request};
-use laravel::model::create;
+use laravel::model::{create, update};
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel::time::{Timestamp, ToSpan};
@@ -233,6 +235,42 @@ async fn subscribing_opens_stripe_checkout_for_a_recurring_price(app: Applicatio
             .contains("subscription_session={CHECKOUT_SESSION_ID}")
     );
     assert!(params.get("automatic_tax[enabled]").is_none());
+}
+
+#[laravel::test]
+async fn subscribing_and_managing_billing_open_in_the_visitors_language(app: Application) {
+    connect_stripe().await;
+    update!(Locale::query().filter(Locale::code.eq("fr")) { active: true })
+        .await
+        .unwrap();
+    localization::flush_locales().await;
+    let mut routes = subscription_checkout();
+    routes.push((
+        "POST",
+        "/v1/billing_portal/sessions",
+        200,
+        json!({ "id": "bps_1", "url": "https://billing.stripe.com/p/session/1" }),
+    ));
+    let http = fake_stripe(routes);
+    let (mut record, _) = subscription_record("Monthly").await;
+    update!(record {
+        metadata: Some(json!({ "published_locales": ["en", "fr"] }))
+    })
+    .await
+    .unwrap();
+    let user = member(Some("cus_ada")).await;
+
+    app.post(format!("/fr/subscribe/{}", record.id))
+        .acting_as(&user)
+        .await
+        .assert_redirect_to("https://checkout.stripe.com/c/pay/cs_sub");
+    app.post("/fr/account/billing")
+        .acting_as(&user)
+        .await
+        .assert_redirect_to("https://billing.stripe.com/p/session/1");
+
+    assert_eq!(sent(&http, "POST", "/v1/checkout/sessions")[0]["locale"], "fr");
+    assert_eq!(sent(&http, "POST", "/v1/billing_portal/sessions")[0]["locale"], "fr");
 }
 
 #[laravel::test]

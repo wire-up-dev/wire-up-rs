@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use app::localization;
 use app::models::behaviours::{BlockInput, HasBlocks};
 use app::models::{
     Block, Booking, BookingActor, BookingClaim, BookingStatus, HasSlugs, HasTranslations, Order, OrderStatus, Page,
@@ -274,6 +275,7 @@ async fn a_paid_service_holds_the_time_and_sends_the_visitor_to_stripe(app: Appl
     let params = &sent(&http, "POST", "/v1/checkout/sessions")[0];
     assert_eq!(params["line_items[0][price_data][unit_amount]"], "5000");
     assert_eq!(params["metadata[booking_reference]"], booking.reference.as_str());
+    assert_eq!(params["locale"], "en");
     assert!(
         params["success_url"]
             .as_str()
@@ -599,13 +601,16 @@ async fn a_checkout_for_a_hold_follows_the_shops_tax_settings(app: Application) 
 
     let url = booking_actions::start_checkout(&booking, None).await.unwrap();
     set(json!({ "shop_prices_include_tax": false })).await;
-    booking_actions::start_checkout(&booking, None).await.unwrap();
+    localization::with_locale("fr", booking_actions::start_checkout(&booking, None))
+        .await
+        .unwrap();
 
     assert_eq!(url, "https://checkout.stripe.com/c/pay/cs_tax");
     assert_eq!(order_of(&booking).await.stripe_session_id.as_deref(), Some("cs_tax"));
     let sessions = sent(&http, "POST", "/v1/checkout/sessions");
     assert_eq!(sessions[0]["line_items[0][price_data][tax_behavior]"], "inclusive");
     assert_eq!(sessions[1]["line_items[0][price_data][tax_behavior]"], "exclusive");
+    assert_eq!(sessions[1]["locale"], "fr");
     assert_eq!(sessions[0]["automatic_tax[enabled]"], "true");
     assert!(sessions[0].get("customer_email").is_none());
     assert!(sessions[0].get("expires_at").is_none());

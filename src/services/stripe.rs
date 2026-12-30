@@ -4,6 +4,7 @@ use laravel::http::client::{self, PendingRequest};
 use laravel::time::ToSpan;
 use serde_json::{Value, json};
 
+use crate::localization;
 use crate::models::Order;
 use crate::services::image_service;
 use crate::services::orders;
@@ -14,6 +15,12 @@ pub const API: &str = "https://api.stripe.com";
 pub const API_VERSION: &str = "2026-08-26.dahlia";
 pub const WEBHOOK_PATH: &str = "/stripe/webhook";
 pub const SIGNATURE_TOLERANCE_SECONDS: i64 = 300;
+
+pub const PAGE_LANGUAGES: [&str; 40] = [
+    "bg", "cs", "da", "de", "el", "en", "en-GB", "es", "es-419", "et", "fi", "fil", "fr", "fr-CA", "hr", "hu", "id",
+    "it", "ja", "ko", "lt", "lv", "ms", "mt", "nb", "nl", "pl", "pt", "pt-BR", "ro", "ru", "sk", "sl", "sv", "th",
+    "tr", "vi", "zh", "zh-HK", "zh-TW",
+];
 
 pub const WEBHOOK_EVENTS: [&str; 12] = [
     "checkout.session.completed",
@@ -66,6 +73,19 @@ pub fn configured(settings: &SiteSettings) -> bool {
 
 pub fn is_live_key(key: &str) -> bool {
     key.contains("_live_")
+}
+
+pub fn page_language() -> String {
+    let locale = localization::current_locale();
+    if locale == "no" {
+        return "nb".to_owned();
+    }
+
+    if PAGE_LANGUAGES.contains(&locale.as_str()) {
+        locale
+    } else {
+        "auto".to_owned()
+    }
 }
 
 pub fn webhook_url() -> String {

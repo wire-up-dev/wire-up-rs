@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
 use app::jobs::{DeliverWebhook, PostOrderToSlack};
+use app::localization;
 use app::models::{
     Activity, ContentStatus, HasSlugs, HasTranslations, Locale, Order, OrderItem, OrderStatus, Page, Record,
     RecordType, User, Webhook, WebhookDelivery,
@@ -486,6 +487,7 @@ async fn checkout_opens_stripe_and_reserves_the_stock(app: Application) {
 
     let params = &sent(&http, "POST", "/v1/checkout/sessions")[0];
     assert_eq!(params["mode"], "payment");
+    assert_eq!(params["locale"], "en");
     assert_eq!(params["line_items[0][quantity]"], "2");
     assert_eq!(params["line_items[0][price_data][unit_amount]"], "1250");
     assert_eq!(params["line_items[0][price_data][currency]"], "usd");
@@ -510,6 +512,29 @@ async fn checkout_opens_stripe_and_reserves_the_stock(app: Application) {
     ] {
         assert!(params.get(missing).is_none(), "{missing}");
     }
+}
+
+#[laravel::test]
+async fn checkout_opens_stripe_in_the_visitors_language(app: Application) {
+    connect_stripe().await;
+    update!(Locale::query().filter(Locale::code.eq("fr")) { active: true })
+        .await
+        .unwrap();
+    localization::flush_locales().await;
+    let http = fake_stripe(vec![created_session()]);
+    let mut record = lamp("12.50", Some(5)).await;
+    update!(record {
+        metadata: Some(json!({ "published_locales": ["en", "fr"] }))
+    })
+    .await
+    .unwrap();
+
+    app.post("/fr/checkout")
+        .with_session(cart(&[(&record, 1)]))
+        .await
+        .assert_redirect_to("https://checkout.stripe.com/c/pay/cs_test_new");
+
+    assert_eq!(sent(&http, "POST", "/v1/checkout/sessions")[0]["locale"], "fr");
 }
 
 #[laravel::test]

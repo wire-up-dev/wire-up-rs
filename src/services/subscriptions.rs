@@ -100,7 +100,7 @@ pub async fn start_checkout(user: &User, record: &Record, record_type: &RecordTy
         },
         "success_url": localization::url(&format!("{}/account?subscription_session={{CHECKOUT_SESSION_ID}}", site_url())).await,
         "cancel_url": format!("{}{}", site_url(), record.url(record_type).await?),
-        "locale": "auto",
+        "locale": stripe::page_language(),
     });
     if calculates_tax {
         params["automatic_tax"] = json!({ "enabled": true });
@@ -373,7 +373,7 @@ pub async fn billing_portal_url(user: &User, return_url: &str) -> laravel::Resul
         &stripe::secret_key().await?,
         "POST",
         "/v1/billing_portal/sessions",
-        &json!({ "customer": customer, "return_url": return_url }),
+        &json!({ "customer": customer, "return_url": return_url, "locale": stripe::page_language() }),
     )
     .await?;
 

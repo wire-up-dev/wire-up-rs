@@ -23,6 +23,7 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - Signing in, signing up, resetting a password and changing account details keep the language the visitor was using. Before, a site with several languages switched back to the main one.
 - The logo, breadcrumbs and other links to the homepage keep the visitor's language. When the homepage isn't published in that language, they lead to the one in your main language.
 - The language menu leaves out a language when neither the page nor the homepage is published in it. Before, choosing it led to "page not found".
+- Stripe's payment and billing pages open in the language the visitor is using on your site, when Stripe supports it. Before, they followed the visitor's browser.
 - Your main language comes first in the editors, lists and the site's language menu.
 - Numbers in the admin look the same in every browser.
 - On a phone, pages and records have a Sort menu, so products can be sorted by price or date there too.

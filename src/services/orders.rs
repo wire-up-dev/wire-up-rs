@@ -187,7 +187,7 @@ async fn session_params(
         "client_reference_id": order.id.to_string(),
         "metadata": { "order_id": order.id.to_string(), "order_reference": order.reference },
         "expires_at": order.expires_at.map(|expires| expires.as_second()),
-        "locale": "auto",
+        "locale": stripe::page_language(),
     });
     if let Some(user) = user {
         params["customer_email"] = json!(user.email);

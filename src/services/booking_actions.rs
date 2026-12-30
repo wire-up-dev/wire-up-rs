@@ -249,7 +249,7 @@ pub async fn start_checkout(booking: &Booking, session: Option<&Session>) -> lar
             "order_reference": order.reference,
             "booking_reference": booking.reference,
         },
-        "locale": "auto",
+        "locale": stripe::page_language(),
     });
     if let Some(email) = &booking.email {
         params["customer_email"] = json!(email);

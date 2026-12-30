@@ -1,3 +1,4 @@
+use app::localization;
 use app::models::{Role, User};
 use app::services::site_settings::SiteSettings;
 use app::services::{image_service, settings, stripe};
@@ -642,5 +643,19 @@ async fn a_webhook_endpoint_stripe_no_longer_has_counts_as_removed(_app: Applica
             removed,
             "status {status}"
         );
+    }
+}
+
+#[laravel::test]
+async fn stripe_pages_follow_the_site_language_when_stripe_supports_it(_app: Application) {
+    for (locale, expected) in [
+        ("fr", "fr"),
+        ("fr-CA", "fr-CA"),
+        ("no", "nb"),
+        ("uk", "auto"),
+        ("ar", "auto"),
+    ] {
+        let language = localization::with_locale(locale, async { stripe::page_language() }).await;
+        assert_eq!(language, expected, "{locale}");
     }
 }
