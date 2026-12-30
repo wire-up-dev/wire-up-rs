@@ -9,12 +9,12 @@ use crate::services::search_words::contained_in;
 use crate::services::text_slug::slug;
 
 const CATEGORIES: [(&str, &str, &str); 7] = [
-    ("getting-started", "Getting Started", "rocket-launch"),
+    ("getting-started", "Getting started", "rocket-launch"),
     ("content", "Content", "document-text"),
-    ("messages", "Inbox & Email", "inbox"),
-    ("shop", "Shop & Bookings", "shopping-bag"),
+    ("messages", "Inbox & email", "inbox"),
+    ("shop", "Shop & bookings", "shopping-bag"),
     ("design", "Design", "swatch"),
-    ("users", "Users & Roles", "user-group"),
+    ("users", "Users & roles", "user-group"),
     ("settings", "Settings", "cog-6-tooth"),
 ];
 
@@ -82,7 +82,7 @@ const FAQS: [(&str, &str, &str, &str); 31] = [
     (
         "content",
         "How do I choose what search engines show?",
-        "Open the page and find SEO Settings. The Description is what search results can show under the title, and the Share image appears when someone posts a link to the page. You can also ask search engines to leave a page out. For the whole site, use [Settings → Site → Identity](/admin/settings/identity).",
+        "Open the page and find SEO settings. The Description is what search results can show under the title, and the Share image appears when someone posts a link to the page. You can also ask search engines to leave a page out. For the whole site, use [Settings → Site → Identity](/admin/settings/identity).",
         "seo google bing ranking meta noindex sitemap facebook social preview",
     ),
     (
@@ -106,7 +106,7 @@ const FAQS: [(&str, &str, &str, &str); 31] = [
     (
         "messages",
         "Where do contact form messages go?",
-        "Every message is saved in the [Inbox](/admin/inbox). Open one to read it, reply from your own email app, mark it as replied, or delete it. If Reply does nothing, copy the email address with the button beside it. Messages are also emailed to the communication email in [Settings → Site → General](/admin/settings/general), or to the addresses set in the Contact Form block.",
+        "Every message is saved in the [Inbox](/admin/inbox). Open one to read it, reply from your own email app, mark it as replied, or delete it. If Reply does nothing, copy the email address with the button beside it. Messages are also emailed to the communication email in [Settings → Site → General](/admin/settings/general), or to the addresses set in the Contact form block.",
         "enquiries inquiries submissions leads notifications emails",
     ),
     (
@@ -130,13 +130,13 @@ const FAQS: [(&str, &str, &str, &str); 31] = [
     (
         "shop",
         "How do I start selling products?",
-        "Connect Stripe under [Settings → Integrations](/admin/settings/integrations). Then open [Settings → Content → Content Types](/admin/settings/content-types) and turn on Sell these records for the type that holds your products. Shipping and tax are under [Settings → Integrations → Shop](/admin/settings/shop).",
+        "Connect Stripe under [Settings → Integrations](/admin/settings/integrations). Then open [Settings → Content → Content types](/admin/settings/content-types) and turn on Sell these records for the type that holds your products. Shipping and tax are under [Settings → Integrations → Shop](/admin/settings/shop).",
         "shop store payments prices checkout stripe tax ecommerce",
     ),
     (
         "shop",
         "How do I take bookings?",
-        "In [Settings → Content → Content Types](/admin/settings/content-types), turn on Take bookings for the type that holds your services. Set your weekly hours under [Settings → Availability](/admin/settings/bookings), then add the Booking block to a page. New bookings show up under [Bookings](/admin/bookings).",
+        "In [Settings → Content → Content types](/admin/settings/content-types), turn on Take bookings for the type that holds your services. Set your weekly hours under [Settings → Availability](/admin/settings/bookings), then add the Booking block to a page. New bookings show up under [Bookings](/admin/bookings).",
         "appointments calendar schedule opening hours availability reservations services",
     ),
     (

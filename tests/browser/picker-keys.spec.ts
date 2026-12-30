@@ -16,14 +16,14 @@ test('Enter in the block search adds the outlined first match', async ({ page })
 
     await search.fill('image');
     await expect(dialog.getByRole('button', { name: /^Hero/ })).toBeVisible();
-    await expect(first).toContainText('Text + Image');
+    await expect(first).toContainText('Text + image');
 
     await search.fill('text');
-    await expect(first).toContainText('Rich Text');
+    await expect(first).toContainText('Rich text');
     await search.press('Enter');
     await expect(dialog).toBeHidden();
     await expect(blockCards(page)).toHaveCount(1);
-    await expect(blockCards(page)).toContainText('Rich Text');
+    await expect(blockCards(page)).toContainText('Rich text');
 });
 
 for (const [platform, search, save] of [

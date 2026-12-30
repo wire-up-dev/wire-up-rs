@@ -32,7 +32,7 @@ test('a draft of a live page is saved, shared, discarded and published', async (
     const editor = await createPage(page, uniqueTitle('Drafted'));
     await expect(page.getByRole('button', { name: 'Publish', exact: true })).toBeVisible();
 
-    await addBlock(page, 'Rich Text');
+    await addBlock(page, 'Rich text');
     await body(page).fill('Live words');
     const address = await publishPage(page);
     const visitor = await (await browser.newContext({ storageState: { cookies: [], origins: [] } })).newPage();

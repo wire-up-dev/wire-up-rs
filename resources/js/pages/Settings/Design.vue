@@ -209,7 +209,7 @@ watch(open, (now, last) => {
                             <Select
                                 v-model="form.theme"
                                 variant="listbox"
-                                label="Theme Colors"
+                                label="Theme colors"
                                 description="Choose from pre-designed color schemes or create your own custom palette."
                                 :error="form.errors.theme"
                             >

@@ -49,7 +49,7 @@ test('the open-in-a-new-tab arrow waits for a web address, including one already
 test('a rich text block offers alignment only when it is narrow', async ({ page }) => {
     const errors = collectErrors(page);
     await createPage(page, uniqueTitle('Narrow text'));
-    await addBlock(page, 'Rich Text');
+    await addBlock(page, 'Rich text');
     const block = blockCards(page).first();
 
     await expect(block.getByRole('radio', { name: 'Center' })).toHaveCount(0);

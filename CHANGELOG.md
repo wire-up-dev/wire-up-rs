@@ -7,6 +7,9 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - The activity log leaves out sign-ins and sign-outs, so changes are easier to find. Failed sign-ins still show. Choose "All with sign-ins" in its filter to see everything.
 - On a phone, every dialog keeps a margin on both sides, and the language button in translated fields and the filter chips are easier to tap.
 - Translations explains codes such as ":date" and says when your text is missing one.
+- Names in the admin are written the same way everywhere, such as "SEO settings", "Theme colors" and "Rich text". The grey color for menu badges is called "Gray" instead of "Zinc".
+- The outline that shows where you are when you use the keyboard is no longer cut off on the section tabs and in Recent activity.
+- An empty list of webhooks shows one Add webhook button instead of two.
 
 ## v0.4.0 — 2026-12-29
 

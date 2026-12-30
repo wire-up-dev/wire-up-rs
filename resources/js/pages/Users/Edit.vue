@@ -166,7 +166,7 @@ function impersonate(): void {
                             v-model="form.password_confirmation"
                             type="password"
                             viewable
-                            label="Confirm Password"
+                            label="Confirm password"
                             @blur="checkPassword"
                         />
                     </div>

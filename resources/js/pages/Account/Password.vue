@@ -41,7 +41,7 @@ function update(): void {
             <Input
                 v-model="form.password_confirmation"
                 type="password"
-                label="Confirm Password"
+                label="Confirm password"
                 required
                 autocomplete="new-password"
                 viewable

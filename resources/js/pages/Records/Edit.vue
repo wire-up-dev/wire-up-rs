@@ -538,13 +538,13 @@ function restoreRevision(id: number): void {
 
                 <template v-if="!record_type.admin_only">
                     <EditorSection
-                        heading="SEO Settings"
+                        heading="SEO settings"
                         :description="`Manage how this ${record_type.item_name} appears in search results.`"
                         :fields="['slugs', 'description', 'media.og_image', 'noindex']"
                         :errors="form.errors"
                     >
                         <TranslatedField
-                            label="Web Address"
+                            label="Web address"
                             :locale="locale"
                             :multi-locale="multiLocale"
                             :error="form.errors[`slugs.${locale}`]"

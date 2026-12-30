@@ -200,7 +200,13 @@ function destroy(): void {
                     >Send form messages, newsletter sign-ups and orders to another app the moment they happen — Zapier,
                     Make, n8n or your own CRM.</Text
                 >
-                <Button v-if="can_edit" variant="primary" size="sm" icon="plus" icon-variant="outline" @click="add"
+                <Button
+                    v-if="can_edit && webhooks.length > 0"
+                    variant="primary"
+                    size="sm"
+                    icon="plus"
+                    icon-variant="outline"
+                    @click="add"
                     >Add webhook</Button
                 >
             </div>

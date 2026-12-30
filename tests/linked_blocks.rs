@@ -276,7 +276,7 @@ async fn the_editor_names_the_original_and_the_pages_that_show_it(app: Applicati
         .equals(
             &format!("linked_blocks.originals.{}", original.id),
             json!({
-                "label": "Rich Text",
+                "label": "Rich text",
                 "summary": "Our offer",
                 "page": "Home",
                 "edit_url": format!("/admin/pages/{}/edit", home.id),

@@ -18,7 +18,7 @@ test('sharing a draft from the preview saves it first, so the link shows the lat
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
 
     await createPage(page, uniqueTitle('Shared draft'));
-    await addBlock(page, 'Rich Text');
+    await addBlock(page, 'Rich text');
     const body = translatedField(blockCards(page).first(), 'Text').locator('[contenteditable="true"]');
     await body.fill('Before the share');
     await savePage(page);

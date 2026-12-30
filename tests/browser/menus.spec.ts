@@ -10,13 +10,13 @@ test('a new menu item asks for a page instead of picking one', async ({ page }) 
     await page.goto('/admin/settings/menus');
 
     const header = page.locator('section').filter({ hasText: 'Header menu' });
-    const before = await labelledField(header, 'Select Page').count();
+    const before = await labelledField(header, 'Select page').count();
 
     await header.getByRole('button', { name: 'Add item' }).click();
 
-    const picker = labelledField(header, 'Select Page')
+    const picker = labelledField(header, 'Select page')
         .nth(before)
-        .getByRole('button', { name: /^Select Page/ });
+        .getByRole('button', { name: /^Select page/ });
     await expect(picker).toBeVisible();
     await expect(picker).toHaveText('Choose a page...');
     await expect(picker).not.toContainText(title);

@@ -120,7 +120,7 @@ export async function publishPage(page: Page): Promise<string> {
     await savedBy(page, page.getByRole('button', { name: 'Publish', exact: true }));
     await expect(page.getByRole('button', { name: /^Status/ })).toContainText('Published');
 
-    const slug = await translatedField(page, 'Web Address').locator('input').inputValue();
+    const slug = await translatedField(page, 'Web address').locator('input').inputValue();
     expect(slug).not.toBe('');
 
     return `/${slug}`;

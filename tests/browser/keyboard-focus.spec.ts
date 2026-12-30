@@ -29,7 +29,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
 
         test('the focus outline stands out everywhere in the page editor', async ({ page }) => {
             await createPage(page, uniqueTitle('Outline'));
-            await addBlock(page, 'Contact Form');
+            await addBlock(page, 'Contact form');
             await page.getByRole('heading', { level: 3 }).getByRole('button').first().focus();
 
             const contrasts = await page.evaluate(() => {
@@ -82,4 +82,22 @@ test('the options of an open list are there for a screen reader', async ({ page 
             .first(),
     ).toBeVisible();
     await expect(page.getByRole('listbox')).toHaveCount(1);
+});
+
+test('the focus outline of a section tab is not cut off', async ({ page }) => {
+    await page.goto('/admin/settings/webhooks');
+    const tabs = page.getByRole('navigation', { name: 'Section' });
+    await tabs.getByRole('link').first().focus();
+    const row = (await tabs.boundingBox())!;
+    const tab = (await tabs.getByRole('link').first().boundingBox())!;
+
+    expect(tab.y - row.y).toBeGreaterThanOrEqual(4);
+    expect(tab.x - row.x).toBeGreaterThanOrEqual(4);
+    expect(row.y + row.height - tab.y - tab.height).toBeGreaterThanOrEqual(4);
+});
+
+test('an empty webhook list has one Add webhook button', async ({ page }) => {
+    await page.goto('/admin/settings/webhooks');
+    await expect(page.getByText('No webhooks yet')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Add webhook' })).toHaveCount(1);
 });

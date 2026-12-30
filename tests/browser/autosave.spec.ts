@@ -37,7 +37,7 @@ test('typed changes come back after leaving without saving', async ({ page }) =>
     page.on('request', (request) => request.url().endsWith('/autosave') && sent.push(request.method()));
 
     const editor = await createPage(page, uniqueTitle('Autosaved'));
-    await addBlock(page, 'Rich Text');
+    await addBlock(page, 'Rich text');
     await body(page).fill('Live words');
     const address = await publishPage(page);
     await expect(status).toContainText('Last edited');
@@ -88,7 +88,7 @@ test('typed changes come back after leaving without saving', async ({ page }) =>
 test('changes from before another save wait until they are opened', async ({ page, context }) => {
     const notice = page.locator('[data-kept-notice]');
     const editor = await createPage(page, uniqueTitle('Conflict'));
-    await addBlock(page, 'Rich Text');
+    await addBlock(page, 'Rich text');
     await body(page).fill('First words');
     await savePage(page);
 
@@ -121,7 +121,7 @@ test('changes from before another save wait until they are opened', async ({ pag
 test('the editor says when autosave stops working and catches up', async ({ page }) => {
     const status = page.locator('[data-autosave-status]:visible');
     await createPage(page, uniqueTitle('Offline'));
-    await addBlock(page, 'Rich Text');
+    await addBlock(page, 'Rich text');
 
     await page.route('**/autosave', (route) => route.abort());
     await body(page).fill('Offline words');
@@ -140,7 +140,7 @@ test('the editor says when autosave stops working and catches up', async ({ page
 test('a phone shows the status and the autosave state beside the buttons', async ({ page }) => {
     const bar = page.locator('[data-editor-actions]');
     await createPage(page, uniqueTitle('Pocket'));
-    await addBlock(page, 'Rich Text');
+    await addBlock(page, 'Rich text');
     await publishPage(page);
     await page.setViewportSize({ width: 320, height: 600 });
     await expect(bar).toContainText('Published');

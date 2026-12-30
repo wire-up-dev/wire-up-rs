@@ -16,7 +16,7 @@ async function headings(page: Page): Promise<{ level: number; text: string }[]> 
 const pages: Record<string, string[]> = {
     '': ['Recent activity'],
     analytics: ['Analytics', 'Top pages'],
-    help: ['Help & Support'],
+    help: ['Help & support'],
     account: ['Delete account'],
     'account/security': ['Two-factor authentication', 'Passkeys'],
     'settings/bookings': ['Weekly hours', 'Closed days', 'Calendar feed'],
@@ -47,9 +47,9 @@ for (const [path, titles] of Object.entries(pages)) {
 
 test('blocks and sidebar sections are headings in the page editor', async ({ page }) => {
     await createPage(page, uniqueTitle('Headings'));
-    await addBlock(page, 'Rich Text');
+    await addBlock(page, 'Rich text');
 
-    await expect(page.getByRole('heading', { level: 3, name: 'Rich Text' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 3, name: 'Rich text' })).toBeVisible();
     await expect(page.getByRole('heading', { level: 2, name: /^Status/ })).toBeVisible();
-    await expect(page.getByRole('heading', { level: 3, name: 'Rich Text' }).getByRole('button')).toHaveCount(1);
+    await expect(page.getByRole('heading', { level: 3, name: 'Rich text' }).getByRole('button')).toHaveCount(1);
 });

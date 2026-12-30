@@ -99,7 +99,7 @@ pub async fn settings_sections(access: &Access) -> laravel::Result<Vec<Section>>
             key: "content",
             label: t("Content").await,
             tabs: vec![
-                (t("Content Types").await, "/admin/settings/content-types"),
+                (t("Content types").await, "/admin/settings/content-types"),
                 (t("Translations").await, "/admin/settings/translations"),
             ],
         },

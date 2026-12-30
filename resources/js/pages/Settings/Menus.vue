@@ -174,7 +174,7 @@ function removeMenu(menu: Menu): void {
 }
 
 const itemTitle = (item: MenuItem): string =>
-    item.label !== '' ? item.label : item.type === 'account' ? 'Account' : 'New Item';
+    item.label !== '' ? item.label : item.type === 'account' ? 'Account' : 'New item';
 
 const lucideIcons = 'https://lucide.dev/icons';
 const urlPlaceholder = 'https://example.com, /about, or #contact';
@@ -288,7 +288,7 @@ function update(): void {
                                     <Input
                                         v-model="menu.name"
                                         size="sm"
-                                        placeholder="e.g. Main Menu"
+                                        placeholder="e.g. Main menu"
                                         class="max-w-xs"
                                         :error="menuError(menu, 'name')"
                                     />
@@ -400,7 +400,7 @@ function update(): void {
 
                                     <Select v-model="item.type" label="Type" :error="errorFor(menu, position, 'type')">
                                         <SelectOption value="page">Page</SelectOption>
-                                        <SelectOption value="link">Custom Link</SelectOption>
+                                        <SelectOption value="link">Custom link</SelectOption>
                                         <SelectOption value="account">Account</SelectOption>
                                         <SelectOption v-if="!menu.builtin || menu.key === 'footer'" value="heading"
                                             >Group heading</SelectOption
@@ -439,8 +439,8 @@ function update(): void {
                                             label="Target"
                                             :error="errorFor(menu, position, 'target')"
                                         >
-                                            <SelectOption value="_self">Same Window</SelectOption>
-                                            <SelectOption value="_blank">New Window</SelectOption>
+                                            <SelectOption value="_self">Same window</SelectOption>
+                                            <SelectOption value="_blank">New window</SelectOption>
                                         </Select>
 
                                         <div
@@ -472,7 +472,7 @@ function update(): void {
                                             v-if="item.type === 'page'"
                                             v-model="item.page_id"
                                             variant="listbox"
-                                            label="Select Page"
+                                            label="Select page"
                                             placeholder="Choose a page..."
                                             searchable
                                             class="sm:col-span-2"
@@ -537,7 +537,11 @@ function update(): void {
                                                     v-for="color in badge_colors"
                                                     :key="color"
                                                     :value="color"
-                                                    :label="color.charAt(0).toUpperCase() + color.slice(1)"
+                                                    :label="
+                                                        color === 'zinc'
+                                                            ? 'Gray'
+                                                            : color.charAt(0).toUpperCase() + color.slice(1)
+                                                    "
                                                 />
                                             </Select>
                                         </div>

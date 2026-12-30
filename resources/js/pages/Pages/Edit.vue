@@ -415,13 +415,13 @@ function restoreRevision(id: number): void {
                 <Separator />
 
                 <EditorSection
-                    heading="SEO Settings"
+                    heading="SEO settings"
                     description="Manage how this page appears in search results."
                     :fields="['slugs', 'description', 'media.og_image', 'noindex']"
                     :errors="form.errors"
                 >
                     <TranslatedField
-                        label="Web Address"
+                        label="Web address"
                         :locale="locale"
                         :multi-locale="multiLocale"
                         :note="page.is_home ? 'Served at /. Its URL redirects here.' : undefined"

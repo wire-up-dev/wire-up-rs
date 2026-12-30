@@ -11,7 +11,7 @@ for (const [device, viewport] of [
         test('a new block shows from its start with its first field focused', async ({ page }) => {
             await createPage(page, uniqueTitle('Blocks'));
 
-            for (const label of ['Hero', 'Accordion', 'Contact Form']) {
+            for (const label of ['Hero', 'Accordion', 'Contact form']) {
                 await addBlock(page, label);
                 const card = blockCards(page).last();
                 const header = card.locator('[data-block-handle]');

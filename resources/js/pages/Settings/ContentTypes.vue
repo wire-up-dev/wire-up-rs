@@ -415,11 +415,11 @@ const recordsInUse = (count: number): string =>
 </script>
 
 <template>
-    <AdminLayout title="Content Types">
+    <AdminLayout title="Content types">
         <template #header>
             <Breadcrumbs>
                 <BreadcrumbsItem href="/admin/settings/general">Settings</BreadcrumbsItem>
-                <BreadcrumbsItem>Content Types</BreadcrumbsItem>
+                <BreadcrumbsItem>Content types</BreadcrumbsItem>
             </Breadcrumbs>
         </template>
 

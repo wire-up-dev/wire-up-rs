@@ -31,7 +31,7 @@ watch(() => props.url, showCurrent, { flush: 'post' });
 </script>
 
 <template>
-    <nav ref="row" aria-label="Section" class="mb-8 flex gap-1 overflow-x-auto">
+    <nav ref="row" aria-label="Section" class="-mx-1 -mt-1 mb-7 flex gap-1 overflow-x-auto p-1">
         <Link
             v-for="tab in tabs"
             :key="tab.href"

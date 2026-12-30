@@ -232,7 +232,7 @@ async fn blocks_can_be_copied_from_pages_and_records_staff_can_view(app: Applica
     app.get(format!("/admin/block-sources/page/{}", source.id))
         .acting_as(&editor)
         .await
-        .assert_json_path("blocks.0.label", "Rich Text")
+        .assert_json_path("blocks.0.label", "Rich text")
         .assert_json_path("blocks.0.summary", "Hello there");
 
     let block_id = source.block_entries().await.unwrap()[0].id;

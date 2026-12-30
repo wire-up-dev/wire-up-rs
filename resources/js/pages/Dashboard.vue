@@ -410,7 +410,7 @@ function plural(count: number, one: string, many: string): string {
                                                     v-if="row.subject_url"
                                                     :href="row.subject_url"
                                                     prefetch
-                                                    class="after:absolute after:inset-0 hover:underline pointer-coarse:after:-inset-y-1"
+                                                    class="after:absolute after:inset-0 after:rounded-sm hover:underline focus-visible:outline-none focus-visible:after:outline-default pointer-coarse:after:-inset-y-1"
                                                     >{{ row.subject }}</InertiaLink
                                                 >
                                                 <template v-else>{{ row.subject ?? happened(row) }}</template>

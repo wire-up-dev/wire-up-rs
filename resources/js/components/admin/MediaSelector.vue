@@ -65,7 +65,7 @@ const attachLabel = computed(() => {
         document: ['File', 'Files'],
     };
 
-    return kind ? `Attach ${nouns[kind][props.multiple ? 1 : 0]}` : 'Attach Media';
+    return kind ? `Attach ${nouns[kind][props.multiple ? 1 : 0]}` : 'Attach media';
 });
 const removeName = computed(() =>
     removing.value === null ? null : (items.value[removing.value]?.filename ?? 'this item'),

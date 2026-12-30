@@ -44,7 +44,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
 
 test('a field on the site shows that it is focused', async ({ page }) => {
     await createPage(page, uniqueTitle('Contact'));
-    await addBlock(page, 'Contact Form');
+    await addBlock(page, 'Contact form');
     await page.goto(await publishPage(page));
 
     const field = page.locator('input.wire-field').first();

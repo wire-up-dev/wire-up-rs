@@ -28,7 +28,7 @@ test('a new block keeps its id when the page is saved twice', async ({ page }) =
     const errors = collectErrors(page);
 
     await createPage(page, uniqueTitle('Twice saved'));
-    await addBlock(page, 'Rich Text');
+    await addBlock(page, 'Rich text');
     await expect(blockCards(page)).toHaveCount(1);
 
     const first = (await savePage(page)).blocks as SentBlock[];
@@ -50,7 +50,7 @@ test('a duplicated block gets fresh ids and edits to it leave the original alone
     const errors = collectErrors(page);
 
     await createPage(page, uniqueTitle('Duplicated block'));
-    await addBlock(page, 'Contact Form');
+    await addBlock(page, 'Contact form');
 
     const original = blockCards(page).nth(0);
     await original.getByRole('button', { name: 'Add field' }).click();
@@ -120,7 +120,7 @@ test('published blocks are spaced by the default block gap', async ({ page }) =>
 
     await createPage(page, uniqueTitle('Block spacing'));
     for (const text of ['First section', 'Second section']) {
-        await addBlock(page, 'Rich Text');
+        await addBlock(page, 'Rich text');
         await translatedField(blockCards(page).last(), 'Text').locator('[contenteditable="true"]').fill(text);
     }
     const path = await publishPage(page);

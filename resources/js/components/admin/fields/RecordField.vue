@@ -231,7 +231,7 @@ const selected = computed({
                 :exclude="recordId"
             />
             <Text v-else variant="subtle"
-                >Choose which content type this field links to under Settings → Content → Content Types.</Text
+                >Choose which content type this field links to under Settings → Content → Content types.</Text
             >
         </template>
 

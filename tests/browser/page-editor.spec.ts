@@ -23,12 +23,12 @@ test('block headers take their title from the heading, never the body', async ({
     const errors = collectErrors(page);
 
     await createPage(page, uniqueTitle('Block titles'));
-    await addBlock(page, 'Text + Image');
+    await addBlock(page, 'Text + image');
     const textImage = blockCards(page).nth(0);
-    await expect(header(textImage)).toHaveText('Text + Image');
+    await expect(header(textImage)).toHaveText('Text + image');
 
     await writeSource(translatedField(textImage, 'Text'), '<p>Body should be ignored</p>');
-    await expect(header(textImage)).toHaveText('Text + Image');
+    await expect(header(textImage)).toHaveText('Text + image');
 
     await writeSource(translatedField(textImage, 'Heading'), '<p>The <strong>heading</strong> wins</p>');
     await expect(header(textImage)).toHaveText('The heading wins');
@@ -52,7 +52,7 @@ test('every editor in a block offers links and badges, and a badge keeps its col
     const errors = collectErrors(page);
 
     await createPage(page, uniqueTitle('Toolbars'));
-    await addBlock(page, 'Text + Image');
+    await addBlock(page, 'Text + image');
     const block = blockCards(page).first();
 
     const toolbars = block.getByRole('toolbar');

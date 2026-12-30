@@ -27,7 +27,7 @@ test('a linked block follows its original until it is unlinked', async ({ page }
     const about = uniqueTitle('Linking');
 
     const homeEditor = await createPage(page, home);
-    await addBlock(page, 'Rich Text');
+    await addBlock(page, 'Rich text');
     const heading = translatedField(blockCards(page).nth(0), 'Heading').getByRole('textbox');
     await heading.fill('First offer');
     await publishPage(page);
@@ -36,7 +36,7 @@ test('a linked block follows its original until it is unlinked', async ({ page }
     await linkFrom(page, home);
     const linked = blockCards(page).nth(0);
     await expect(linked.getByText('First offer', { exact: true })).toBeVisible();
-    await expect(linked.getByText(`Rich Text from ${home}`)).toBeVisible();
+    await expect(linked.getByText(`Rich text from ${home}`)).toBeVisible();
     const address = await publishPage(page);
 
     await page.goto(address);

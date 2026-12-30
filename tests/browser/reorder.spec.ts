@@ -78,7 +78,7 @@ test('menu items move with the arrow keys', async ({ page }) => {
 
 test('items and form fields inside a block move with the arrow keys', async ({ page }) => {
     await createPage(page, uniqueTitle('Reorder'));
-    await addBlock(page, 'Contact Form');
+    await addBlock(page, 'Contact form');
     const form = blockCards(page).first();
     const before = await names(handles(form));
 

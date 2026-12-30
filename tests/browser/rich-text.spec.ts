@@ -16,7 +16,7 @@ test('a rich text block opens without script errors', async ({ page }) => {
     const errors = collectErrors(page);
 
     await createPage(page, uniqueTitle('Rich text opens'));
-    await addBlock(page, 'Rich Text');
+    await addBlock(page, 'Rich text');
 
     const block = blockCards(page).first();
     const body = translatedField(block, 'Text');
@@ -33,7 +33,7 @@ test('edits made in the source view are kept after switching back and saving', a
     const errors = collectErrors(page);
 
     await createPage(page, uniqueTitle('Source view'));
-    await addBlock(page, 'Rich Text');
+    await addBlock(page, 'Rich text');
 
     const body = translatedField(blockCards(page).first(), 'Text');
     await body.locator('[contenteditable="true"]').fill('Before the source edit');
@@ -66,7 +66,7 @@ test('source view edits are kept when saving straight from the source view', asy
     const errors = collectErrors(page);
 
     await createPage(page, uniqueTitle('Source save'));
-    await addBlock(page, 'Rich Text');
+    await addBlock(page, 'Rich text');
 
     const body = translatedField(blockCards(page).first(), 'Text');
     await body.getByRole('button', { name: 'View source' }).click();
@@ -84,7 +84,7 @@ test('editing a word keeps formatting the toolbar has no button for', async ({ p
     const errors = collectErrors(page);
 
     await createPage(page, uniqueTitle('Kept formatting'));
-    await addBlock(page, 'Rich Text');
+    await addBlock(page, 'Rich text');
 
     const rest = [
         '<p><code>Laravel 13</code> <strong><code>Vue 3</code></strong> <a href="/docs"><code>docs</code></a></p>',
@@ -118,7 +118,7 @@ test('a new link opens in a new tab, and changing an address keeps how a link op
     const errors = collectErrors(page);
 
     await createPage(page, uniqueTitle('Links'));
-    await addBlock(page, 'Rich Text');
+    await addBlock(page, 'Rich text');
 
     const body = translatedField(blockCards(page).first(), 'Text');
     await body.getByRole('button', { name: 'View source' }).click();

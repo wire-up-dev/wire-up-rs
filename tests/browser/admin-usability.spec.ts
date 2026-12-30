@@ -45,12 +45,12 @@ test('Enter saves a draft and only Publish makes it live', async ({ page }) => {
 
 test('a failed save opens the closed section and focuses the field', async ({ page }) => {
     await createPage(page, uniqueTitle('Broken'));
-    await page.getByRole('button', { name: 'SEO Settings' }).click();
-    const address = translatedField(page, 'Web Address').getByRole('textbox');
+    await page.getByRole('button', { name: 'SEO settings' }).click();
+    const address = translatedField(page, 'Web address').getByRole('textbox');
     await address.fill('My New Café');
     await expect(address).toHaveValue('my-new-cafe');
     await address.fill('');
-    await page.getByRole('button', { name: 'SEO Settings' }).click();
+    await page.getByRole('button', { name: 'SEO settings' }).click();
     await expect(address).toBeHidden();
 
     await page.keyboard.press('ControlOrMeta+s');
@@ -60,7 +60,7 @@ test('a failed save opens the closed section and focuses the field', async ({ pa
 
 test('blocks move without dragging', async ({ page }) => {
     await createPage(page, uniqueTitle('Moving'));
-    await addBlock(page, 'Rich Text');
+    await addBlock(page, 'Rich text');
     await addBlock(page, 'Spacer');
     await savePage(page);
     const before = (await storedBlocks(page)).map((block) => block.type);

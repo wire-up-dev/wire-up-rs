@@ -99,7 +99,7 @@ const results = computed(() => {
 
         <div class="mx-auto max-w-4xl space-y-8">
             <div>
-                <Heading size="xl" :level="2">Help & Support</Heading>
+                <Heading size="xl" :level="2">Help & support</Heading>
                 <Subheading>Find answers to common questions about running your site.</Subheading>
             </div>
 
@@ -118,7 +118,7 @@ const results = computed(() => {
                         :variant="topic === 'all' ? 'primary' : 'filled'"
                         :aria-pressed="topic === 'all'"
                         @click="topic = 'all'"
-                        >All Topics</Button
+                        >All topics</Button
                     >
                     <Button
                         v-for="category in categories"
