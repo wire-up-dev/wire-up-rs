@@ -6,6 +6,7 @@ import LanguageButton from '@/components/admin/LanguageButton.vue';
 import { Field, FieldError, Label, Text } from '@/components/ui';
 import { provideField } from '@/lib/field';
 import { languageName, plainText } from '@/lib/languages';
+import { isMissing } from '@/lib/missing-texts';
 
 const props = defineProps<{
     label: string;
@@ -27,11 +28,13 @@ const original = computed(() => {
     return text === '' ? null : { language: languageName(source), locale: source, text };
 });
 
+const untranslated = computed(() => isMissing(props.texts, page.props.default_locale, props.locale));
+
 const { id, labelId, errorId } = provideField(() => props.error);
 </script>
 
 <template>
-    <Field>
+    <Field :data-untranslated="untranslated || undefined">
         <div class="flex items-center gap-3">
             <Label :id="labelId" :for="id" :badge="badge">{{ label }}</Label>
             <LanguageButton v-if="multiLocale" :locale="locale" inset="top bottom" @change="$emit('switchLocale')" />

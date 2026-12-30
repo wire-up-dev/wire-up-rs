@@ -212,6 +212,7 @@ function title(token: string): string {
                             type="button"
                             class="group relative flex min-w-0 grow touch-target-y items-center gap-2 rounded-md text-left"
                             :aria-expanded="isOpen(token)"
+                            :data-item-toggle="token"
                             @click="toggle(token)"
                         >
                             <Heading class="truncate">{{ title(token) }}</Heading>

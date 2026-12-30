@@ -72,6 +72,7 @@ function remove(index: number): void {
                         type="button"
                         class="group relative flex min-w-0 grow touch-target-y items-center gap-2 rounded-md text-left"
                         :aria-expanded="open.has(key(item, index))"
+                        :data-item-toggle="key(item, index)"
                         @click="toggle(item, index)"
                     >
                         <Heading class="truncate">{{ title(item) || `${noun} ${index + 1}` }}</Heading>

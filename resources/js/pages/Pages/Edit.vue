@@ -11,6 +11,7 @@ import type { BlockOptions } from '@/components/admin/blocks/fields';
 import LayoutFields, { type LayoutForm } from '@/components/admin/LayoutFields.vue';
 import EditorActions from '@/components/admin/EditorActions.vue';
 import EditorSection from '@/components/admin/EditorSection.vue';
+import LanguagesSection from '@/components/admin/LanguagesSection.vue';
 import DraftNotice from '@/components/admin/DraftNotice.vue';
 import KeptNotice from '@/components/admin/KeptNotice.vue';
 import MediaSelector from '@/components/admin/MediaSelector.vue';
@@ -29,7 +30,6 @@ import {
     Button,
     Callout,
     Card,
-    Checkbox,
     Description,
     Heading,
     Input,
@@ -45,6 +45,7 @@ import {
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { AUTOSAVED, useAutosave, type KeptChanges } from '@/lib/autosave';
 import { UNSAVED_CHANGES, warnWhenDirty } from '@/lib/dirty';
+import { blockGroups, plainGroup } from '@/lib/missing-texts';
 import type { SavedDraft } from '@/lib/drafts';
 import { postJson } from '@/lib/http';
 import { layoutPayload, mediaPayload, ogImageCrops, type LocalizedMedia } from '@/lib/media';
@@ -131,6 +132,14 @@ const canEnd = computed(
 const pathPrefix = computed(
     () => `${props.app_url}/${locale.value === props.default_locale ? '' : `${locale.value}/`}`,
 );
+
+const builder = ref<InstanceType<typeof BlockBuilder> | null>(null);
+const seo = ref<InstanceType<typeof EditorSection> | null>(null);
+const textGroups = computed(() => [
+    plainGroup('top', [form.title]),
+    ...blockGroups(blocks.value, props.default_locale, (block) => builder.value?.reveal(block)),
+    plainGroup('seo', [form.description], () => seo.value?.show()),
+]);
 
 watch(locale, (code) => {
     const url = new URL(window.location.href);
@@ -399,6 +408,7 @@ function restoreRevision(id: number): void {
 
                     <div class="mt-4">
                         <BlockBuilder
+                            ref="builder"
                             v-model="blocks"
                             :block-types="block_types"
                             :locale="locale"
@@ -416,6 +426,8 @@ function restoreRevision(id: number): void {
                 <Separator />
 
                 <EditorSection
+                    ref="seo"
+                    data-text-group="seo"
                     heading="SEO settings"
                     description="Manage how this page appears in search results."
                     :fields="['slugs', 'description', 'media.og_image', 'noindex']"
@@ -540,33 +552,15 @@ function restoreRevision(id: number): void {
                             </AccordionContent>
                         </AccordionItem>
 
-                        <AccordionItem v-if="multiLocale" :expanded="hasError('published_locales')">
-                            <AccordionHeading>
-                                <div class="flex flex-1 items-center justify-between">
-                                    Languages
-                                    <Text>{{ form.published_locales.length }} Live</Text>
-                                </div>
-                            </AccordionHeading>
-                            <AccordionContent class="mt-3 flex max-h-40 flex-col gap-3 overflow-y-auto">
-                                <Checkbox
-                                    v-for="option in locales"
-                                    :key="option.code"
-                                    v-model="form.published_locales"
-                                    :value="option.code"
-                                    :label="option.name"
-                                    :disabled="
-                                        form.published_locales.length === 1 &&
-                                        form.published_locales.includes(option.code)
-                                    "
-                                />
-                                <Text
-                                    v-if="form.errors.published_locales"
-                                    size="sm"
-                                    class="text-red-700 dark:text-red-300"
-                                    >{{ form.errors.published_locales }}</Text
-                                >
-                            </AccordionContent>
-                        </AccordionItem>
+                        <LanguagesSection
+                            v-if="multiLocale"
+                            v-model="form.published_locales"
+                            v-model:locale="locale"
+                            :locales="locales"
+                            :default-locale="default_locale"
+                            :groups="textGroups"
+                            :error="form.errors.published_locales"
+                        />
 
                         <AccordionItem :expanded="hasError('categories', 'new_categories')">
                             <AccordionHeading>

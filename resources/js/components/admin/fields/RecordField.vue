@@ -18,7 +18,14 @@ import {
     Text,
     Textarea,
 } from '@/components/ui';
-import type { Currency, EditorField, FieldData, FieldScalar, FieldValue } from './types';
+import {
+    isTranslatedText,
+    type Currency,
+    type EditorField,
+    type FieldData,
+    type FieldScalar,
+    type FieldValue,
+} from './types';
 
 const props = defineProps<{
     field: EditorField;
@@ -35,8 +42,6 @@ defineEmits<{ switchLocale: [] }>();
 const path = computed(() =>
     props.field.translatable ? `data.${props.field.key}.${props.locale}` : `data.${props.field.key}`,
 );
-
-const isText = computed(() => props.field.translatable && ['text', 'textarea', 'rich-text'].includes(props.field.type));
 
 const error = computed(() => props.errors[path.value]);
 
@@ -129,7 +134,7 @@ const selected = computed({
         :locale="locale"
         :multi-locale="multiLocale && field.translatable"
         :error="error"
-        :texts="isText ? data[field.key] : undefined"
+        :texts="isTranslatedText(field) ? data[field.key] : undefined"
         @switch-locale="$emit('switchLocale')"
     >
         <Textarea

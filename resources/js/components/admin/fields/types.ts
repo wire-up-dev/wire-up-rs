@@ -13,6 +13,9 @@ export type EditorField = {
     minutes: boolean;
 };
 
+export const isTranslatedText = (field: EditorField): boolean =>
+    field.translatable && ['text', 'textarea', 'rich-text'].includes(field.type);
+
 export type Currency = { symbol: string; decimals: number };
 
 export type FieldScalar = string | number | boolean | null;

@@ -12,6 +12,8 @@ const props = defineProps<{
 const id = useId();
 const open = ref(false);
 
+defineExpose({ show: () => (open.value = true) });
+
 watch(
     () => props.errors,
     (errors) => {

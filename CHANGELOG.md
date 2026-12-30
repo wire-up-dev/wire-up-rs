@@ -11,6 +11,7 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - The outline that shows where you are when you use the keyboard is no longer cut off on the section tabs and in Recent activity.
 - An empty list of webhooks shows one Add webhook button instead of two.
 - When you edit another language, each text field shows the text in your main language above it.
+- The page and record editors count the texts that are missing in each language, under Languages. Click the count to go to the next one.
 - On a phone, pages and records have a Sort menu, so products can be sorted by price or date there too.
 - Choosing a page for a new menu item fills in its label.
 - Connected services in Settings → Integrations say Connected next to their name and have a Manage button.

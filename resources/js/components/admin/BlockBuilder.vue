@@ -287,6 +287,8 @@ function remove(block: EditorBlock): void {
     });
 }
 
+defineExpose({ reveal: (block: EditorBlock) => open.add(key(block)) });
+
 function error(index: number): string | undefined {
     return props.errors[`blocks.${index}.type`];
 }
@@ -304,6 +306,7 @@ function error(index: number): string | undefined {
             <Card
                 v-for="(block, index) in blocks"
                 :id="`block-${key(block)}`"
+                :data-text-group="`block-${key(block)}`"
                 :key="key(block)"
                 class="scroll-mt-20 overflow-hidden p-0!"
             >
