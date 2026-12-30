@@ -202,13 +202,6 @@ fn upper_first(text: &str) -> String {
         .unwrap_or_default()
 }
 
-pub fn fallback_locale() -> String {
-    std::env::var("APP_FALLBACK_LOCALE")
-        .ok()
-        .filter(|code| !code.is_empty())
-        .unwrap_or_else(|| "en".to_owned())
-}
-
 pub fn normalize_menu_display(display: Option<&Value>) -> MenuDisplay {
     let display = display.and_then(Value::as_object);
     let field = |key: &str| display.and_then(|display| display.get(key));
@@ -422,7 +415,7 @@ impl SiteSettings {
             return String::new();
         };
 
-        [localization::current_locale(), fallback_locale()]
+        [localization::current_locale(), localization::default_locale()]
             .iter()
             .find_map(|locale| non_empty(values.get(locale)))
             .or_else(|| values.values().find_map(|text| non_empty(Some(text))))

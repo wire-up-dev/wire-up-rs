@@ -16,6 +16,7 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - Pages and records with no web address in a language no longer get one like "-1" when you save them. To remove one you already have, clear the web address and save.
 - The site shows the text in your main language where a translation was cleared, or where a record's field has no translation yet. Those places used to be blank.
 - Pages in another language use the share image and record photos from your main language until you choose others. Before, the photos were missing. The editors show which image is used.
+- A language without its own menu shows the menu from your main language, also when that isn't English. Before, those pages had no menu. The site title and description follow the same rule.
 - On a phone, pages and records have a Sort menu, so products can be sorted by price or date there too.
 - Choosing a page for a new menu item fills in its label.
 - Connected services in Settings → Integrations say Connected next to their name and have a Manage button.

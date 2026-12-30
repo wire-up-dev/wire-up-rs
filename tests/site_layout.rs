@@ -163,6 +163,49 @@ async fn menus_fall_back_to_the_default_locale_and_list_languages(app: Applicati
 }
 
 #[laravel::test]
+async fn other_languages_fall_back_to_a_main_language_that_is_not_english(app: Application) {
+    if localization::default_locale() != "fr" {
+        let run = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "site_layout::other_languages_fall_back_to_a_main_language_that_is_not_english",
+            ])
+            .env("APP_LOCALE", "fr")
+            .env("DATABASE_URL", "sqlite::memory:")
+            .output()
+            .unwrap();
+        let output = String::from_utf8_lossy(&run.stdout);
+        assert!(run.status.success() && output.contains("1 passed"), "{output}");
+
+        return;
+    }
+
+    update!(Locale::query().filter(Locale::code.is_in(["en", "nl"])) { active: true })
+        .await
+        .unwrap();
+    localization::flush_locales().await;
+    let mut home = page("Home", json!({})).await;
+    update!(home {
+        metadata: json!({ "published_locales": ["en", "fr", "nl"] })
+    })
+    .await
+    .unwrap();
+    configure(json!({
+        "title": { "en": "Linden", "fr": "Tilleul" },
+        "menus": [{ "key": "header", "items": { "fr": [{ "type": "link", "label": "Nous joindre", "url": "/contact" }] } }],
+    }))
+    .await;
+
+    app.get("/en").await.assert_ok().assert_see("Nous joindre");
+    app.get("/nl")
+        .await
+        .assert_ok()
+        .assert_see("Nous joindre")
+        .assert_see("Tilleul")
+        .assert_dont_see("Linden");
+}
+
+#[laravel::test]
 async fn the_footer_renders_groups_social_links_and_credit(app: Application) {
     page("Home", json!({})).await;
     configure(json!({

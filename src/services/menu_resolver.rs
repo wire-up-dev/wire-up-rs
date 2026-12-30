@@ -5,7 +5,7 @@ use serde_json::Value;
 
 use crate::localization;
 use crate::models::{HasPublishing, HasSlugs, Page};
-use crate::services::site_settings::{AUTH_LINK_PREFIX, MenuDisplay, SiteSettings, fallback_locale};
+use crate::services::site_settings::{AUTH_LINK_PREFIX, MenuDisplay, SiteSettings};
 
 pub const MENU_ICONS: [&str; 68] = [
     "home",
@@ -320,12 +320,7 @@ fn locale_menu_items(menus: &Value) -> Vec<Value> {
         return items;
     }
 
-    let fallback = fallback_locale();
-    if locale != fallback {
-        return items_for(&fallback).unwrap_or_default();
-    }
-
-    Vec::new()
+    items_for(&localization::default_locale()).unwrap_or_default()
 }
 
 async fn menu_page_urls(items: &[Value]) -> laravel::Result<BTreeMap<i64, String>> {
