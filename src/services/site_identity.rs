@@ -3,6 +3,7 @@ use serde_json::{Map, Value, json};
 
 use crate::localization::{self, t, t_with};
 use crate::services::site_settings::SiteSettings;
+use crate::services::text_slug;
 use crate::services::{editor_media, settings};
 
 #[laravel::input]
@@ -36,7 +37,7 @@ async fn check_title(errors: &mut InvalidInput, code: &str, title: &str) {
 
     if title.is_empty() {
         errors.add(&field, t("Enter a title for the selected language.").await);
-    } else if title.chars().count() < 3 {
+    } else if text_slug::is_short_title(title) {
         errors.add(&field, t_with("Use at least :min characters.", &[("min", "3")]).await);
     } else if title.chars().count() > 120 {
         errors.add(&field, t_with("Use :max characters or fewer.", &[("max", "120")]).await);

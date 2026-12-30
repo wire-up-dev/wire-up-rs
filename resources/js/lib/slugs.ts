@@ -22,8 +22,16 @@ export const slugCharacters = (text: string): string =>
         .replace(/[^a-z0-9-]/g, '')
         .replace(/-{2,}/g, '-');
 
+const hasOtherLetters = (text: string): boolean =>
+    /[^a-zæœßøđðłþı]/u.test(
+        text
+            .normalize('NFKD')
+            .toLowerCase()
+            .replace(/[^\p{L}]/gu, ''),
+    );
+
 export const slugFromTitle = (title: string): string =>
-    slugCharacters(title.replace(/['’]/g, '')).replace(/^-|-$/g, '').slice(0, 255);
+    hasOtherLetters(title) ? '' : slugCharacters(title.replace(/['’]/g, '')).replace(/^-|-$/g, '').slice(0, 255);
 
 interface Addressed {
     title: Record<string, string>;

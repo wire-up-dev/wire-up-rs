@@ -16,7 +16,7 @@ use crate::services::admin_shell::Access;
 use crate::services::field_errors;
 use crate::services::site_settings::SiteSettings;
 use crate::services::structured_data;
-use crate::services::{block_editor, editor_media, linked_blocks, redirects};
+use crate::services::{block_editor, editor_media, linked_blocks, redirects, text_slug};
 
 pub const CHANGED_ELSEWHERE: &str = "This was changed after you opened it. Reload to see the latest version.";
 pub const DRAFT_KEPT: &str = "Draft saved. Visitors can’t see it yet.";
@@ -200,11 +200,27 @@ pub async fn check_title(errors: &mut InvalidInput, field: String, title: &str, 
         if live {
             errors.add(field, localization::t("Enter a title.").await);
         }
-    } else if live && length < 3 {
+    } else if live && text_slug::is_short_title(title) {
         errors.add(field, localization::t("Use at least 3 characters.").await);
     } else if length > 255 {
         errors.add(field, field_errors::too_long("title", 255).await);
     }
+}
+
+async fn slug_from_title<C: HasSlugs>(
+    content: &C,
+    title: &str,
+    locale: &str,
+    base_path: &str,
+) -> laravel::Result<String> {
+    let words: String = text_slug::slug(title).chars().take(240).collect();
+    let words = words.trim_matches('-');
+
+    if words.len() < 3 || !content.slug_in(locale).await?.is_empty() {
+        return Ok(String::new());
+    }
+
+    content.resolve_unique_slug(words, locale, base_path).await
 }
 
 async fn check_slug<C: HasSlugs>(
@@ -368,7 +384,10 @@ pub async fn check_with<C: HasSlugs + HasPublishing>(
         let live = live && form.published_locales.contains(locale);
         let title = filled(&form.title, locale);
         let description = filled(&form.description, locale);
-        let slug = filled(&form.slugs, locale);
+        let mut slug = filled(&form.slugs, locale);
+        if live && slug.is_empty() {
+            slug = slug_from_title(content, &title, locale, rules.base_path).await?;
+        }
 
         check_title(&mut errors, format!("title.{locale}"), &title, live).await;
 

@@ -89,6 +89,7 @@ mod stripe;
 mod subscriptions;
 mod svg_sanitizer;
 mod theme;
+mod translated_addresses;
 mod translations_admin;
 mod two_factor;
 mod ui;

@@ -115,6 +115,15 @@ pub trait HasSlugs: HasTranslations {
         base_path: &str,
     ) -> impl Future<Output = laravel::Result<()>> + Send {
         async move {
+            if base_slug.is_empty() {
+                Slug::query()
+                    .filter(self.slug_owner() & Slug::locale.eq(locale))
+                    .delete()
+                    .await?;
+
+                return Ok(());
+            }
+
             let mut attempt = 1;
 
             loop {

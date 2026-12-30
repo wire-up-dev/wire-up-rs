@@ -118,7 +118,7 @@ const blocksChanged = computed(() => JSON.stringify(blocks.value) !== savedBlock
 clearErrorsOnChange(form, () => ({ ...form.data(), blocks: blocks.value }));
 
 const locale = ref(props.locale);
-const setTitle = useAddressFromTitle(form, (code) => Boolean(props.form.slugs[code]));
+const setTitle = useAddressFromTitle(form, (code) => props.page.is_home || Boolean(props.form.slugs[code]));
 const changedElsewhere = ref(false);
 const stale = ref(false);
 

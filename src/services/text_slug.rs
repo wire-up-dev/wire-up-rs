@@ -17,3 +17,7 @@ pub fn slug_with(text: &str, separator: &str) -> String {
 
     words.as_str().ascii().slug_with(separator)
 }
+
+pub fn is_short_title(title: &str) -> bool {
+    title.chars().count() < 3 && slug(title).len() < 3
+}

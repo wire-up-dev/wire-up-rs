@@ -20,6 +20,8 @@ test('a translated title fills in its web address until you write your own', asy
         await expect(slug).toHaveValue('');
         await title.fill('Cœur d’été');
         await expect(slug).toHaveValue('coeur-dete');
+        await title.fill('Доставка 2026');
+        await expect(slug).toHaveValue('');
         await title.fill(`Livraison à Noël ${saved}`);
         await expect(slug).toHaveValue(`livraison-a-noel-${saved}`);
 
