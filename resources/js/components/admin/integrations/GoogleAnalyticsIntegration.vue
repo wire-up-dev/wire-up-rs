@@ -40,10 +40,14 @@ useLinkedDialog('google-analytics', open);
         </template>
     </IntegrationCard>
 
-    <Modal label="Connect Google Analytics" v-model:open="open" class="w-full md:max-w-lg">
+    <Modal
+        :label="state.connected ? 'Google Analytics' : 'Connect Google Analytics'"
+        v-model:open="open"
+        class="w-full md:max-w-lg"
+    >
         <form class="space-y-6" @submit.prevent="save">
             <div>
-                <Heading size="lg">Connect Google Analytics</Heading>
+                <Heading size="lg">{{ state.connected ? 'Google Analytics' : 'Connect Google Analytics' }}</Heading>
                 <Text class="mt-2"
                     >Adds the Google Analytics tracking snippet to your public site. Find this ID in your GA4 property’s
                     data stream settings.</Text

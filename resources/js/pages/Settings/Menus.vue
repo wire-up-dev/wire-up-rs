@@ -1,14 +1,14 @@
 <script setup lang="ts">
-import { useForm } from '@inertiajs/vue3';
+import { useForm, usePage } from '@inertiajs/vue3';
 import { VueDraggable } from 'vue-draggable-plus';
-import { computed, ref } from 'vue';
+import { computed, nextTick, ref } from 'vue';
+import LanguageButton from '@/components/admin/LanguageButton.vue';
 import ReorderHandle from '@/components/admin/ReorderHandle.vue';
 import SaveBar from '@/components/admin/SaveBar.vue';
 import SettingsTabs from '@/components/admin/SettingsTabs.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { warnWhenDirty } from '@/lib/dirty';
 import {
-    Badge,
     Breadcrumbs,
     BreadcrumbsItem,
     Button,
@@ -23,7 +23,6 @@ import {
     SelectOption,
     Switch,
     Text,
-    Tooltip,
 } from '@/components/ui';
 import type { IconName } from '@/components/ui/icons';
 import { toast } from '@/lib/toast';
@@ -95,6 +94,7 @@ const saved = ref(contents());
 
 warnWhenDirty(() => !form.processing && contents() !== saved.value);
 
+const shared = usePage<{ default_locale: string }>();
 const locale = ref(props.locale);
 const multiLocale = computed(() => props.locales.length > 1);
 
@@ -147,10 +147,18 @@ function addMenu(): void {
     });
 }
 
+function focusItem(menu: Menu, item: MenuItem | undefined): void {
+    void nextTick(() => {
+        const target = item ? `item-${item._key}` : `add-item-${menu.key}`;
+        document.getElementById(target)?.focus();
+    });
+}
+
 function removeItem(menu: Menu, item: MenuItem): void {
     const items = menu.items[locale.value] ?? [];
     const index = items.indexOf(item);
     items.splice(index, 1);
+    focusItem(menu, items[index] ?? items.at(-1));
 
     toast({
         text: `${itemTitle(item)} removed.`,
@@ -165,12 +173,27 @@ function removeMenu(menu: Menu): void {
     }
     const index = indexOf(menu);
     form.menus.splice(index, 1);
+    void nextTick(() => document.getElementById('add-menu')?.focus());
 
     toast({
         text: `${menu.name !== '' ? menu.name : 'Menu'} deleted.`,
         duration: 6000,
         action: { label: 'Undo', run: () => form.menus.splice(Math.min(index, form.menus.length), 0, menu) },
     });
+}
+
+const pageTitle = (id: MenuItem['page_id']): string =>
+    props.pages.find((page) => page.id === id)?.title ??
+    props.auth_pages.find((option) => option.value === String(id))?.label ??
+    '';
+
+function choosePage(item: MenuItem, id: unknown): void {
+    const labelled = item.label !== '' && item.label !== pageTitle(item.page_id);
+    item.page_id = id as MenuItem['page_id'];
+
+    if (!labelled && locale.value === shared.props.default_locale) {
+        item.label = pageTitle(item.page_id);
+    }
 }
 
 const itemTitle = (item: MenuItem): string =>
@@ -255,11 +278,7 @@ function update(): void {
                     <section>
                         <div v-if="menu === customMenus[0]" class="mb-6 flex items-center gap-3">
                             <Label>Custom menus</Label>
-                            <Tooltip v-if="multiLocale" content="Change language">
-                                <Badge as="button" size="sm" class="py-0.5! text-xs" @click.prevent="switchLocale">{{
-                                    locale.toUpperCase()
-                                }}</Badge>
-                            </Tooltip>
+                            <LanguageButton v-if="multiLocale" :locale="locale" @change="switchLocale" />
                         </div>
 
                         <div
@@ -272,15 +291,7 @@ function update(): void {
                         >
                             <div v-if="menu.builtin" class="flex items-center gap-3">
                                 <Label>{{ menu.key === 'header' ? 'Header menu' : 'Footer menu' }}</Label>
-                                <Tooltip v-if="multiLocale" content="Change language">
-                                    <Badge
-                                        as="button"
-                                        size="sm"
-                                        class="py-0.5! text-xs"
-                                        @click.prevent="switchLocale"
-                                        >{{ locale.toUpperCase() }}</Badge
-                                    >
-                                </Tooltip>
+                                <LanguageButton v-if="multiLocale" :locale="locale" @change="switchLocale" />
                             </div>
                             <template v-else>
                                 <Label>Name:</Label>
@@ -360,6 +371,8 @@ function update(): void {
                                     />
                                     <button
                                         type="button"
+                                        :id="`item-${item._key}`"
+                                        :aria-expanded="item.open"
                                         class="relative min-w-0 flex-1 touch-target-y text-left"
                                         @click="item.open = !item.open"
                                     >
@@ -470,13 +483,14 @@ function update(): void {
                                         />
                                         <Select
                                             v-if="item.type === 'page'"
-                                            v-model="item.page_id"
+                                            :model-value="item.page_id"
                                             variant="listbox"
                                             label="Select page"
                                             placeholder="Choose a page..."
                                             searchable
                                             class="sm:col-span-2"
                                             :error="errorFor(menu, position, 'page_id')"
+                                            @update:model-value="choosePage(item, $event)"
                                         >
                                             <SelectOption
                                                 v-for="page in pages"
@@ -554,7 +568,14 @@ function update(): void {
                         <FieldError :message="menuError(menu, `items.${locale}`)" class="mt-2" />
 
                         <div class="mt-6 flex flex-wrap items-center gap-3">
-                            <Button type="button" size="sm" icon="plus" @click="addItem(menu)">Add item</Button>
+                            <Button
+                                :id="`add-item-${menu.key}`"
+                                type="button"
+                                size="sm"
+                                icon="plus"
+                                @click="addItem(menu)"
+                                >Add item</Button
+                            >
                             <Button
                                 v-if="!menu.builtin"
                                 type="button"
@@ -573,7 +594,9 @@ function update(): void {
                         <Label>Custom menus</Label>
                         <Text class="mt-4">No custom menus yet. Add your first one below.</Text>
                     </template>
-                    <Button type="button" size="sm" icon="plus" class="mt-6" @click="addMenu">Add menu</Button>
+                    <Button id="add-menu" type="button" size="sm" icon="plus" class="mt-6" @click="addMenu"
+                        >Add menu</Button
+                    >
                 </div>
 
                 <SaveBar v-if="can_edit" sticky :loading="form.processing" />

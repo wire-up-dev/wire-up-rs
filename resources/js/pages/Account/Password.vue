@@ -18,12 +18,12 @@ function update(): void {
 
 <template>
     <AccountLayout title="Password">
-        <form class="space-y-8" @submit.prevent="update">
+        <form class="space-y-8" novalidate @submit.prevent="update">
             <Input
                 v-model="form.current_password"
                 type="password"
                 label="Current password"
-                required
+                aria-required="true"
                 autocomplete="current-password"
                 viewable
                 :error="form.errors.current_password"
@@ -32,7 +32,7 @@ function update(): void {
                 v-model="form.password"
                 type="password"
                 label="New password"
-                required
+                aria-required="true"
                 autocomplete="new-password"
                 viewable
                 :error="form.errors.password"
@@ -42,7 +42,7 @@ function update(): void {
                 v-model="form.password_confirmation"
                 type="password"
                 label="Confirm password"
-                required
+                aria-required="true"
                 autocomplete="new-password"
                 viewable
                 @blur="checkPassword"

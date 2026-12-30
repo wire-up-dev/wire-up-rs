@@ -10,6 +10,12 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - Names in the admin are written the same way everywhere, such as "SEO settings", "Theme colors" and "Rich text". The grey color for menu badges is called "Gray" instead of "Zinc".
 - The outline that shows where you are when you use the keyboard is no longer cut off on the section tabs and in Recent activity.
 - An empty list of webhooks shows one Add webhook button instead of two.
+- When you edit another language, each text field shows the text in your main language above it.
+- On a phone, pages and records have a Sort menu, so products can be sorted by price or date there too.
+- Choosing a page for a new menu item fills in its label.
+- Connected services in Settings → Integrations say Connected next to their name and have a Manage button.
+- Moving a booking says why the customer won't get an email.
+- Screen readers announce the language of a field, the search fields, and whether the sidebar is open. After you remove a menu item, the keyboard stays in the menu.
 
 ## v0.4.0 — 2026-12-29
 

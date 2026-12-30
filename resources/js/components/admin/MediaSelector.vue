@@ -3,8 +3,8 @@ import { VueDraggable } from 'vue-draggable-plus';
 import { computed, ref } from 'vue';
 import ReorderHandle from '@/components/admin/ReorderHandle.vue';
 import MediaCropper from '@/components/admin/MediaCropper.vue';
+import LanguageButton from '@/components/admin/LanguageButton.vue';
 import {
-    Badge,
     Button,
     Card,
     Description,
@@ -17,7 +17,6 @@ import {
     Spacer,
     Subheading,
     Text,
-    Tooltip,
 } from '@/components/ui';
 import {
     defaultCrops,
@@ -165,11 +164,7 @@ function remove(): void {
         <div class="mb-3 flex flex-col md:flex-row md:items-center md:justify-between">
             <div class="flex items-center gap-3">
                 <Label v-if="label">{{ label }}</Label>
-                <Tooltip v-if="locale" content="Change language">
-                    <Badge as="button" size="sm" class="py-0.5! text-xs" @click="emit('change-locale')">{{
-                        locale.toUpperCase()
-                    }}</Badge>
-                </Tooltip>
+                <LanguageButton v-if="locale" :locale="locale" @change="emit('change-locale')" />
             </div>
             <Subheading v-if="note">{{ note }}</Subheading>
         </div>

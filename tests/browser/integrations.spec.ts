@@ -62,10 +62,10 @@ test('the email form says what each provider needs', async ({ page }) => {
 
 test('the menus and the connect buttons have their own names', async ({ page }) => {
     await page.goto('/admin/settings/integrations');
-    await expect(page.getByRole('button', { name: /^Connect(ed)?:? / }).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: /^(Connect|Manage) / }).first()).toBeVisible();
     const connect = await page
         .getByRole('button')
-        .filter({ hasText: /^\s*Connect(ed)?\s*$/ })
+        .filter({ hasText: /^\s*(Connect|Manage)\s*$/ })
         .evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label')));
     expect(connect).toContain('Connect Stripe');
     expect(connect.every(Boolean)).toBe(true);

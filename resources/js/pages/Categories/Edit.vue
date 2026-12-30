@@ -63,6 +63,7 @@ const lastEdited = computed(() => relativeTime(props.category.updated_at));
                             :locale="locale"
                             :multi-locale="multiLocale"
                             :error="form.errors[`name.${locale}` as keyof typeof form.errors]"
+                            :texts="form.name"
                             @switch-locale="switchLocale"
                         >
                             <Input :key="`name-${locale}`" v-model="form.name[locale]" />

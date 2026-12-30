@@ -99,6 +99,7 @@ function update(): void {
                     :locale="locale"
                     :multi-locale="multiLocale"
                     :error="form.errors[`title.${locale}` as keyof IdentityForm]"
+                    :texts="form.title"
                     @switch-locale="switchLocale"
                 >
                     <Input :key="`title-${locale}`" v-model="form.title[locale]" />
@@ -109,6 +110,7 @@ function update(): void {
                     :locale="locale"
                     :multi-locale="multiLocale"
                     :error="form.errors[`description.${locale}` as keyof IdentityForm]"
+                    :texts="form.description"
                     @switch-locale="switchLocale"
                 >
                     <Textarea :key="`description-${locale}`" v-model="form.description[locale]" :rows="3" />

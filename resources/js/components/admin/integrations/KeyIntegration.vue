@@ -29,10 +29,10 @@ const { open, save, disconnect } = useIntegration(props.integration, form, ['key
         </template>
     </IntegrationCard>
 
-    <Modal :label="heading" v-model:open="open" class="w-full md:max-w-lg">
+    <Modal :label="state.connected ? name : heading" v-model:open="open" class="w-full md:max-w-lg">
         <form class="space-y-6" @submit.prevent="save">
             <div>
-                <Heading size="lg">{{ heading }}</Heading>
+                <Heading size="lg">{{ state.connected ? name : heading }}</Heading>
                 <Text class="mt-2">{{ intro }}</Text>
             </div>
 

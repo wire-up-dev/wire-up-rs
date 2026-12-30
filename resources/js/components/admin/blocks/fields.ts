@@ -29,7 +29,7 @@ function isObject(value: unknown): value is Record<string, unknown> {
     return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-function lookup(target: Record<string, unknown>, path: string): unknown {
+export function fieldValue(target: Record<string, unknown>, path: string): unknown {
     return path.split('.').reduce<unknown>((value, key) => (isObject(value) ? value[key] : undefined), target);
 }
 
@@ -40,7 +40,7 @@ export function translatedText(value: unknown, locale: string): string {
 }
 
 export function fieldText(target: Record<string, unknown>, path: string, locale: string): string {
-    return translatedText(lookup(target, path), locale);
+    return translatedText(fieldValue(target, path), locale);
 }
 
 export function setFieldValue(target: Record<string, unknown>, field: string, value: unknown): void {

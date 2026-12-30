@@ -58,10 +58,10 @@ watch(
         </template>
     </IntegrationCard>
 
-    <Modal label="Connect Stripe" v-model:open="open" class="w-full md:max-w-lg">
+    <Modal :label="state.connected ? 'Stripe' : 'Connect Stripe'" v-model:open="open" class="w-full md:max-w-lg">
         <form class="space-y-6" data-stripe-form @submit.prevent="save">
             <div>
-                <Heading size="lg">Connect Stripe</Heading>
+                <Heading size="lg">{{ state.connected ? 'Stripe' : 'Connect Stripe' }}</Heading>
                 <Text class="mt-2">Find both keys in your Stripe dashboard under Developers → API keys.</Text>
             </div>
 

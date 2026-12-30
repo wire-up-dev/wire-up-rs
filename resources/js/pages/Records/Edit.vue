@@ -442,6 +442,7 @@ function restoreRevision(id: number): void {
                     :locale="locale"
                     :multi-locale="multiLocale"
                     :error="form.errors[`title.${locale}`]"
+                    :texts="form.title"
                     @switch-locale="switchLocale"
                 >
                     <Input :key="`title-${locale}`" v-model="form.title[locale]" />
@@ -563,6 +564,7 @@ function restoreRevision(id: number): void {
                             :locale="locale"
                             :multi-locale="multiLocale"
                             :error="form.errors[`description.${locale}`]"
+                            :texts="form.description"
                             @switch-locale="switchLocale"
                         >
                             <Textarea :key="`description-${locale}`" v-model="form.description[locale]" :rows="3" />

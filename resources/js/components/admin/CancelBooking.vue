@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { Button, Modal, ModalClose, Spacer, Text } from '@/components/ui';
+import { noEmailReason } from '@/lib/contact';
 
 const props = defineProps<{ name?: string | null; email?: string | null; emails: boolean; refundable: boolean }>();
 
@@ -12,9 +13,7 @@ const outcome = computed(() => {
         return 'The time becomes free again.';
     }
 
-    const reason = props.email ? 'no email provider is set up' : 'the booking has no email address';
-
-    return `${props.name ?? 'The customer'} won’t get an email, because ${reason}. Let them know yourself.`;
+    return `${props.name ?? 'The customer'} won’t get an email, because ${noEmailReason(props.email)}. Let them know yourself.`;
 });
 
 defineEmits<{ confirm: [] }>();

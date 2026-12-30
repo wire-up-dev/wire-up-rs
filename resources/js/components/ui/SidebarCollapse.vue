@@ -22,6 +22,7 @@ function toggle() {
             <button
                 type="button"
                 :aria-label="label"
+                :aria-expanded="sidebar.mobileOpen || !sidebar.collapsed"
                 class="relative inline-flex size-10 items-center justify-center rounded-lg text-zinc-500 hover:bg-zinc-800/5 hover:text-zinc-800 group-data-[collapsed]/sidebar:lg:cursor-e-resize dark:text-zinc-400 dark:hover:bg-white/15 dark:hover:text-white rtl:rotate-180"
                 @click="toggle"
             >

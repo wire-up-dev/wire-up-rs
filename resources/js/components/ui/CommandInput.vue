@@ -3,7 +3,10 @@ import { ListboxFilter } from 'reka-ui';
 import Icon from './Icon.vue';
 import ModalClose from './ModalClose.vue';
 
-withDefaults(defineProps<{ placeholder?: string; closable?: boolean; autofocus?: boolean }>(), { autofocus: true });
+withDefaults(defineProps<{ label?: string; placeholder?: string; closable?: boolean; autofocus?: boolean }>(), {
+    label: 'Search',
+    autofocus: true,
+});
 
 const model = defineModel<string>({ default: '' });
 </script>
@@ -15,6 +18,7 @@ const model = defineModel<string>({ default: '' });
             v-model="model"
             :auto-focus="autofocus"
             :placeholder="placeholder"
+            :aria-label="label"
             class="h-12 w-full bg-transparent text-base text-zinc-800 placeholder:text-zinc-500 dark:placeholder:text-white/68 focus:outline-hidden sm:text-sm dark:text-white"
         />
         <ModalClose v-if="closable">

@@ -151,7 +151,7 @@ test.describe('dialogs and small buttons on a phone', () => {
         await addFrench(page);
         try {
             await page.goto('/admin/settings/identity');
-            const button = page.getByRole('button', { name: 'EN', exact: true }).first();
+            const button = page.getByRole('button', { name: /^EN, / }).first();
             expect(await tappableHeight(button)).toBeGreaterThanOrEqual(36);
         } finally {
             await removeFrench(page);

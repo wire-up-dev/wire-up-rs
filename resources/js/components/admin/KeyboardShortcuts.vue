@@ -18,7 +18,7 @@ defineProps<{ shortcuts: Shortcut[]; singleKeys: boolean }>();
                 <span>{{ shortcut.label }}</span>
                 <span class="flex items-center gap-1">
                     <template v-for="(key, index) in shortcut.keys" :key="key">
-                        <span v-if="index > 0" class="text-xs text-zinc-400">then</span>
+                        <span v-if="index > 0" class="text-xs text-zinc-500 dark:text-zinc-400">then</span>
                         <kbd
                             class="inline-flex min-w-6 items-center justify-center rounded-md border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 font-sans text-xs font-medium text-zinc-700 shadow-xs dark:border-white/10 dark:bg-white/5 dark:text-zinc-200"
                             >{{ key }}</kbd

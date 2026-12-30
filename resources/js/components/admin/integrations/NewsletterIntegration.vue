@@ -63,10 +63,14 @@ const listHelp = computed(() =>
         </template>
     </IntegrationCard>
 
-    <Modal label="Connect a newsletter" v-model:open="open" class="w-full md:max-w-lg">
+    <Modal
+        :label="state.connected ? 'Newsletter' : 'Connect a newsletter'"
+        v-model:open="open"
+        class="w-full md:max-w-lg"
+    >
         <form class="space-y-6" @submit.prevent="save">
             <div>
-                <Heading size="lg">Connect a newsletter</Heading>
+                <Heading size="lg">{{ state.connected ? 'Newsletter' : 'Connect a newsletter' }}</Heading>
                 <Text class="mt-2">Sign-ups stay in the Inbox and are added to your list too.</Text>
             </div>
 

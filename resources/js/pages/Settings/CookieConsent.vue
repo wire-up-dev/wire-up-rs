@@ -95,6 +95,7 @@ function update(): void {
                     :locale="locale"
                     :multi-locale="multiLocale"
                     :error="errorFor('message')"
+                    :texts="form.message"
                     @switch-locale="switchLocale"
                 >
                     <Editor
@@ -113,6 +114,7 @@ function update(): void {
                         :locale="locale"
                         :multi-locale="multiLocale"
                         :error="errorFor(option.field)"
+                        :texts="form[option.field]"
                         @switch-locale="switchLocale"
                     >
                         <Input

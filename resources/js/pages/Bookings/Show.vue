@@ -6,7 +6,7 @@ import BreadcrumbsMenu from '@/components/admin/BreadcrumbsMenu.vue';
 import CancelBooking from '@/components/admin/CancelBooking.vue';
 import StatusBadge from '@/components/admin/StatusBadge.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
-import { emailLink, phoneLink } from '@/lib/contact';
+import { emailLink, phoneLink, noEmailReason } from '@/lib/contact';
 import { modal } from '@/lib/modals';
 import { useTakenTimes } from '@/lib/taken-times';
 import { relativeTime } from '@/lib/time';
@@ -267,7 +267,8 @@ onMounted(() => {
                 <Text>Times are in {{ booking.timezone }}.</Text>
                 <Text v-if="emails_customers && booking.email">The customer gets an email with the new time.</Text>
                 <Text v-else-if="booking.name"
-                    >{{ booking.name }} won’t get an email about the new time. Let them know yourself.</Text
+                    >{{ booking.name }} won’t get an email about the new time, because
+                    {{ noEmailReason(booking.email) }}. Let them know yourself.</Text
                 >
                 <div class="flex gap-2">
                     <Spacer />

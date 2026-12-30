@@ -39,6 +39,7 @@ impl inertia::Middleware for HandleInertiaRequests {
             status => request.session().ok().and_then(|session| session.get::<String>("status")),
             toast => request.session().ok().and_then(flash_toast),
             admin => admin(request).await?,
+            default_locale => localization::default_locale(),
             twelve_hour => bookings::twelve_hour(&localization::current_locale()),
             day_first => bookings::day_first(&localization::current_locale()),
         })

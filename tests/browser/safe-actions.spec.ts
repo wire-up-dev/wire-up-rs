@@ -51,11 +51,12 @@ test('disconnecting an integration asks first and says what stops', async ({ pag
         .getByLabel('Slack webhook URL')
         .fill(['https://hooks.slack.com', 'services', 'T000', 'B000', 'browser'].join('/'));
     await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
-    const connected = page.getByRole('button', { name: /^Connected:? Slack|^Slack.*connected/i });
+    const connected = page.getByRole('button', { name: 'Manage Slack' });
     await expect(connected).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
 
     await connected.click();
+    await expect(page.getByRole('dialog', { name: 'Slack', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Disconnect' }).click();
     const question = page.getByRole('dialog', { name: 'Disconnect Slack?' });
     await expect(question).toContainText('You won’t get Slack messages about new form submissions.');

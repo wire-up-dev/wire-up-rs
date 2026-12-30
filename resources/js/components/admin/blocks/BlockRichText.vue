@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import TranslatedField from '@/components/admin/TranslatedField.vue';
 import { Editor } from '@/components/ui';
-import { fieldText, setFieldText } from './fields';
+import { fieldText, fieldValue, setFieldText } from './fields';
 
 const props = defineProps<{
     target: Record<string, unknown>;
@@ -25,7 +25,13 @@ const value = computed({
 </script>
 
 <template>
-    <TranslatedField :label="label" :locale="locale" :multi-locale="multiLocale" @switch-locale="$emit('switchLocale')">
+    <TranslatedField
+        :label="label"
+        :locale="locale"
+        :multi-locale="multiLocale"
+        :texts="fieldValue(target, field)"
+        @switch-locale="$emit('switchLocale')"
+    >
         <Editor
             :key="`${field}-${locale}`"
             v-model="value"

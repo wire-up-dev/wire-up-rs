@@ -154,10 +154,14 @@ function disconnect(): void {
         </template>
     </IntegrationCard>
 
-    <Modal label="Connect email (SMTP)" v-model:open="open" class="w-full md:max-w-lg">
+    <Modal
+        :label="mail.connected ? 'Email (SMTP)' : 'Connect email (SMTP)'"
+        v-model:open="open"
+        class="w-full md:max-w-lg"
+    >
         <form class="space-y-6" @submit.prevent="save">
             <div>
-                <Heading size="lg">Connect email (SMTP)</Heading>
+                <Heading size="lg">{{ mail.connected ? 'Email (SMTP)' : 'Connect email (SMTP)' }}</Heading>
                 <Text class="mt-2"
                     >Pick a provider or choose Custom SMTP, then add your credentials. Form notifications and system
                     email will send from your account.</Text

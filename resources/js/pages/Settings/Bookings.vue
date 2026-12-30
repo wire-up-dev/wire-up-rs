@@ -132,7 +132,7 @@ function newFeedLink(): void {
 
         <SettingsTabs />
 
-        <form class="max-w-2xl space-y-10" @submit.prevent="update">
+        <form novalidate class="max-w-2xl space-y-10" @submit.prevent="update">
             <Select
                 v-model="form.timezone"
                 variant="listbox"

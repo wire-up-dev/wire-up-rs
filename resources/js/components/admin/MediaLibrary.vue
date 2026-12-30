@@ -674,7 +674,8 @@ onBeforeUnmount(() => {
                     />
                     <div class="flex flex-col gap-1">
                         <div class="text-sm font-medium text-zinc-800 dark:text-white">
-                            Drop files or click to browse
+                            <span class="pointer-coarse:hidden">Drop files or click to browse</span>
+                            <span class="hidden pointer-coarse:inline">Choose files</span>
                         </div>
                         <div class="relative text-xs text-zinc-500 dark:text-white/70">
                             <div v-if="uploading" class="absolute inset-x-0 top-0 flex items-center gap-3">
@@ -767,7 +768,7 @@ onBeforeUnmount(() => {
                         :text="
                             usage === 'unused' || search !== '' || typeFilter !== ''
                                 ? undefined
-                                : 'Drop files anywhere to upload.'
+                                : 'Files you upload appear here.'
                         "
                     />
 
@@ -917,7 +918,7 @@ onBeforeUnmount(() => {
                                         class="rounded-md border border-zinc-200 px-1.5 py-0.5 font-mono text-xs dark:border-zinc-700"
                                         >Shift</kbd
                                     >
-                                    <span class="text-zinc-400">+</span>
+                                    <span class="text-zinc-500 dark:text-zinc-400">+</span>
                                     <kbd
                                         class="rounded-md border border-zinc-200 px-1.5 py-0.5 font-mono text-xs dark:border-zinc-700"
                                         >Click</kbd

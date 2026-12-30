@@ -8,3 +8,6 @@ export function phoneLink(phone: string): string | undefined {
 
     return digits.length < 3 ? undefined : `tel:${number.trim().startsWith('+') ? '+' : ''}${digits}`;
 }
+
+export const noEmailReason = (email: string | null | undefined): string =>
+    email ? 'no email provider is set up' : 'the booking has no email address';

@@ -24,10 +24,16 @@ const { open, testing, save, test, disconnect } = useIntegration('turnstile', fo
         </template>
     </IntegrationCard>
 
-    <Modal label="Connect Cloudflare Turnstile" v-model:open="open" class="w-full md:max-w-lg">
+    <Modal
+        :label="state.connected ? 'Cloudflare Turnstile' : 'Connect Cloudflare Turnstile'"
+        v-model:open="open"
+        class="w-full md:max-w-lg"
+    >
         <form class="space-y-6" @submit.prevent="save">
             <div>
-                <Heading size="lg">Connect Cloudflare Turnstile</Heading>
+                <Heading size="lg">{{
+                    state.connected ? 'Cloudflare Turnstile' : 'Connect Cloudflare Turnstile'
+                }}</Heading>
                 <Text class="mt-2"
                     >Checks that a person, not a bot, is sending the contact, newsletter, sign-in, sign-up and password
                     reset forms. Add this site in the

@@ -104,6 +104,7 @@ const flyoutPositions = {
         <DialogPortal>
             <DialogOverlay class="fixed inset-0 z-50 bg-black/10" />
             <DialogContent
+                v-bind="description && variant !== 'bare' ? {} : { 'aria-describedby': undefined }"
                 :class="
                     cn(
                         'fixed z-50 focus:outline-hidden',

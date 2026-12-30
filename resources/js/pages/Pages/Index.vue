@@ -6,6 +6,7 @@ import BulkBar from '@/components/admin/BulkBar.vue';
 import EmptyState from '@/components/admin/EmptyState.vue';
 import LanguageCodes, { type LocaleOption } from '@/components/admin/LanguageCodes.vue';
 import PublishingDate, { type PublishingDay } from '@/components/admin/PublishingDate.vue';
+import SortMenu from '@/components/admin/SortMenu.vue';
 import StatusBadge from '@/components/admin/StatusBadge.vue';
 import RowDetails from '@/components/admin/RowDetails.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
@@ -113,6 +114,11 @@ function sortBy(column: string): void {
     const direction = props.filters.sort === column && props.filters.direction === 'asc' ? 'desc' : 'asc';
     visit({ sort: column, direction });
 }
+
+const sortOptions = computed(() => [
+    { value: 'title', label: 'Title' },
+    { value: 'updated_at', label: 'Last updated' },
+]);
 
 const { selected, all, some, clear, toggleRow } = useSelection(() => props.pages.data.map((row) => row.id));
 
@@ -222,6 +228,12 @@ function deleteSelected(): void {
                         </template>
                     </Menu>
                 </Dropdown>
+                <SortMenu
+                    :options="sortOptions"
+                    :sort="filters.sort"
+                    :direction="filters.direction"
+                    @sort="(sort, direction) => visit({ sort, direction })"
+                />
                 <FilterChip v-if="statusLabel" @click="status = ''">{{ statusLabel }}</FilterChip>
 
                 <Input
