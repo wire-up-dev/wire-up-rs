@@ -25,7 +25,7 @@
 {%- endmacro %}
 {% macro confirm_dialog(id, action, heading, text, submit_label, variant="primary") -%}
 <dialog id="{{ id }}"{% if old("_dialog") == id %} data-dialog-autoopen{% endif %} class="m-auto w-full max-w-md rounded-(--wire-radius) bg-(--wire-card-bg) p-6 text-(--wire-card-text) shadow-xl backdrop:bg-black/40">
-    <form method="POST" action="{{ action }}" class="flex flex-col gap-6">
+    <form method="POST" action="{{ local_url(action) }}" class="flex flex-col gap-6">
         {{ csrf_field() }}
         <input type="hidden" name="_dialog" value="{{ id }}">
         {{ caller() if caller is defined }}
@@ -48,7 +48,7 @@
             <h1 class="text-2xl font-medium text-(--wire-heading)">{{ t("My account") }}</h1>
             <p class="mt-1 text-sm opacity-80">{{ t("Signed in as :email", email=user.email) }}</p>
         </div>
-        {{ logout_form("/logout", t("Log out"), "inline-flex h-10 items-center gap-2 rounded-(--wire-radius) px-4 text-sm font-medium hover:bg-zinc-800/5 dark:hover:bg-white/10") }}
+        {{ logout_form(local_url("/logout"), t("Log out"), "inline-flex h-10 items-center gap-2 rounded-(--wire-radius) px-4 text-sm font-medium hover:bg-zinc-800/5 dark:hover:bg-white/10") }}
     </div>
 
     {% if session("status") %}
@@ -60,7 +60,7 @@
 
     <hr class="border-zinc-800/10 dark:border-white/10">
 
-    <form method="POST" action="/account/details" class="flex flex-col gap-6">
+    <form method="POST" action="{{ local_url("/account/details") }}" class="flex flex-col gap-6">
         {{ csrf_field() }}
         <h2 class="text-lg font-medium">{{ t("Details") }}</h2>
         {{ input("name", t("Full name"), value=(old("name") if not old("_dialog") else none) or user.name, autocomplete="name") }}
@@ -75,11 +75,11 @@
         </div>
         <div>{{ button(t("Save")) }}</div>
     </form>
-    <form id="resend-verification" method="POST" action="/account/verification" hidden>{{ csrf_field() }}</form>
+    <form id="resend-verification" method="POST" action="{{ local_url("/account/verification") }}" hidden>{{ csrf_field() }}</form>
 
     <hr class="border-zinc-800/10 dark:border-white/10">
 
-    <form method="POST" action="/account/password" class="flex flex-col gap-6">
+    <form method="POST" action="{{ local_url("/account/password") }}" class="flex flex-col gap-6">
         {{ csrf_field() }}
         <h2 class="text-lg font-medium">{{ t("Password") }}</h2>
         {{ input("current_password", t("Current password"), type="password", autocomplete="current-password") }}
@@ -109,7 +109,7 @@
             <p class="text-sm">{{ t("Scan this with your authenticator app, then enter the code it shows.") }}</p>
             <div data-two-factor-qr class="inline-flex self-start rounded-(--wire-radius) bg-white p-3">{{ two_factor.qr_code|safe }}</div>
             {{ input("setup_key", t("Setup key"), value=two_factor.setup_key, readonly=true, required=false, description=t("Enter this by hand if you cannot scan the code.")) }}
-            <form method="POST" action="/account/two-factor/confirm" class="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <form method="POST" action="{{ local_url("/account/two-factor/confirm") }}" class="flex flex-col gap-3 sm:flex-row sm:items-end">
                 {{ csrf_field() }}
                 <div class="sm:max-w-48">{{ input("code", t("Code from your app"), inputmode="numeric", autocomplete="one-time-code") }}</div>
                 <div class="flex gap-3">
@@ -117,10 +117,10 @@
                     {{ button(t("Cancel"), variant="ghost", attrs='form="cancel-two-factor"') }}
                 </div>
             </form>
-            <form id="cancel-two-factor" method="POST" action="/account/two-factor/cancel" hidden>{{ csrf_field() }}</form>
+            <form id="cancel-two-factor" method="POST" action="{{ local_url("/account/two-factor/cancel") }}" hidden>{{ csrf_field() }}</form>
         </div>
         {% else %}
-        <form method="POST" action="/account/two-factor">
+        <form method="POST" action="{{ local_url("/account/two-factor") }}">
             {{ csrf_field() }}
             {{ button(t("Turn on two-factor authentication")) }}
         </form>
@@ -134,7 +134,7 @@
                 {% for code in two_factor.recovery_codes %}<div>{{ code }}</div>{% endfor %}
             </div>
             {% if two_factor.confirmed %}
-            <form method="POST" action="/account/two-factor/recovery-codes/regenerate" class="mt-4">
+            <form method="POST" action="{{ local_url("/account/two-factor/recovery-codes/regenerate") }}" class="mt-4">
                 {{ csrf_field() }}
                 {{ button(t("Generate new codes"), variant="ghost") }}
             </form>
@@ -175,7 +175,7 @@
         {% if error("credential") %}<p role="alert" class="text-sm font-medium text-red-700 dark:text-red-300">{{ error_text(error("credential")) }}</p>{% endif %}
 
         <dialog id="add-passkey" class="m-auto w-full max-w-md rounded-(--wire-radius) bg-(--wire-card-bg) p-6 text-(--wire-card-text) shadow-xl backdrop:bg-black/40">
-            <form method="POST" action="/user/passkeys" data-passkey-add class="flex flex-col gap-6">
+            <form method="POST" action="{{ local_url("/user/passkeys") }}" data-passkey-add class="flex flex-col gap-6">
                 {{ csrf_field() }}
                 <input type="hidden" name="credential">
                 <input type="hidden" name="_dialog" value="add-passkey">
@@ -226,7 +226,7 @@
         </div>
         {% endfor %}
         {% if subscriptions %}
-        <form method="POST" action="/account/billing">
+        <form method="POST" action="{{ local_url("/account/billing") }}">
             {{ csrf_field() }}
             {{ button(t("Manage billing"), variant="secondary") }}
         </form>

@@ -46,9 +46,32 @@ pub async fn set_locale(request: Request, next: Next) -> Response {
 
 #[middleware]
 pub async fn share_locale(request: Request, next: Next) -> Response {
-    localization::use_locale(&localization::current_locale()).await;
+    let locale = localization::current_locale();
+    localization::use_locale(&locale).await;
+    if locale == localization::default_locale() {
+        return next.run(request).await;
+    }
 
-    next.run(request).await
+    let page = request.full_url();
+    let session = request.session().ok().cloned();
+    let mut response = next.run(request).await;
+    let login = response
+        .headers()
+        .get("location")
+        .and_then(|target| target.to_str().ok())
+        .filter(|target| localization::url_path(target) == "/login")
+        .map(str::to_owned);
+
+    if let Some(login) = login {
+        if let Some(session) = session
+            && session.get::<String>("url.intended").as_deref() == Some(page.as_str())
+        {
+            session.put("url.intended", localization::url(&page).await);
+        }
+        response = response.with_header("location", localization::url(&login).await);
+    }
+
+    response
 }
 
 fn is_write(method: &Method) -> bool {

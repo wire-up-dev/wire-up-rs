@@ -48,6 +48,7 @@ pub fn configure() -> ApplicationBuilder {
             views.minijinja(move |environment| {
                 environment.add_global("app_name", app_name.clone());
                 environment.add_function("t", localization::template_t);
+                environment.add_function("local_url", |path: String| localization::template_local_url(&path));
                 environment.add_function("error_text", localization::template_error_text);
                 environment.add_function("icon", crate::icons::template_icon);
                 crate::blocks::template::register(environment);

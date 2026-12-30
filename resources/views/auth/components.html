@@ -1,5 +1,5 @@
 {% macro home_link(class="flex flex-col items-center gap-2 font-medium", logo_class="h-9") -%}
-<a href="/" class="{{ class }}">
+<a href="{{ local_url("/") }}" class="{{ class }}">
     <div class="{{ logo_class }}">{% include "auth.logo" %}</div>
     <span class="sr-only">{{ site.site_name }}</span>
 </a>
@@ -37,7 +37,7 @@
 {%- endmacro %}
 
 {% macro link(url, label, class="") -%}
-<a href="{{ url }}" class="font-medium text-zinc-800 underline decoration-zinc-800/20 underline-offset-[6px] hover:decoration-current dark:text-white dark:decoration-white/20 {{ class }}">{{ label }}</a>
+<a href="{{ local_url(url) }}" class="font-medium text-zinc-800 underline decoration-zinc-800/20 underline-offset-[6px] hover:decoration-current dark:text-white dark:decoration-white/20 {{ class }}">{{ label }}</a>
 {%- endmacro %}
 
 {% macro status() -%}

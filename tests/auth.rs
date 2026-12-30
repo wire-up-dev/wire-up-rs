@@ -432,6 +432,13 @@ async fn connect_email() {
     .unwrap();
 }
 
+async fn with_french() {
+    update!(Locale::query().filter(Locale::code.eq("fr")) { active: true })
+        .await
+        .unwrap();
+    localization::flush_locales().await;
+}
+
 async fn open_registration() {
     settings::update([("allow_registration".to_owned(), json!(true))])
         .await
@@ -1148,10 +1155,7 @@ async fn an_account_needs_an_address_that_mail_can_reach(app: Application) {
 #[laravel::test]
 async fn account_emails_and_errors_use_the_site_name_and_the_visitors_language(app: Application) {
     connect_email().await;
-    update!(Locale::query().filter(Locale::code.eq("fr")) { active: true })
-        .await
-        .unwrap();
-    localization::flush_locales().await;
+    with_french().await;
     settings::update([
         ("title".to_owned(), json!({ "en": "Linden & Oak" })),
         (
@@ -1183,6 +1187,7 @@ async fn account_emails_and_errors_use_the_site_name_and_the_visitors_language(a
     );
     assert!(html.contains("Tous droits réservés."), "{html}");
     let token = sent[0].mailable().token.clone();
+    assert!(sent[0].mailable().url.contains("/fr/reset-password/"));
 
     for (password, confirmation, error) in [
         ("", "", "Enter a new password."),
@@ -1203,4 +1208,78 @@ async fn account_emails_and_errors_use_the_site_name_and_the_visitors_language(a
             .assert_ok()
             .assert_see(error);
     }
+}
+
+#[laravel::test]
+async fn sign_in_pages_keep_the_visitors_language(app: Application) {
+    with_french().await;
+    open_registration().await;
+    connect_email().await;
+    let member = member().await;
+
+    app.get("/fr/login")
+        .await
+        .assert_ok()
+        .assert_see_html(r#"<form method="POST" action="/fr/login""#)
+        .assert_see_html(r#"action="/fr/passkeys/sign-in""#)
+        .assert_see_html(r#"href="/fr/forgot-password""#)
+        .assert_see_html(r#"href="/fr/register""#)
+        .assert_see_html(r#"<a href="/fr""#);
+    app.get("/login")
+        .await
+        .assert_ok()
+        .assert_see_html(r#"<form method="POST" action="/login""#)
+        .assert_see_html(r#"<a href="/""#);
+    app.get("/fr/account")
+        .acting_as(&member)
+        .await
+        .assert_ok()
+        .assert_see_html(r#"action="/fr/account/details""#)
+        .assert_see_html(r#"action="/fr/account/delete""#)
+        .assert_see_html(r#"action="/fr/logout""#);
+
+    app.post("/fr/login")
+        .form(credentials(&member, "password"))
+        .await
+        .assert_redirect_to("/fr");
+    app.get("/fr/login").acting_as(&member).await.assert_redirect_to("/fr");
+    app.post("/fr/logout")
+        .acting_as(&member)
+        .await
+        .assert_redirect_to("/fr");
+
+    let mail = mail::fake();
+    app.post("/fr/register")
+        .form(sign_up("camille@example.com"))
+        .await
+        .assert_redirect_to("/fr");
+    let user = User::query()
+        .filter(User::email.eq("camille@example.com"))
+        .first()
+        .await
+        .unwrap()
+        .unwrap();
+    let url = mail.queued::<EmailConfirmation>()[0].mailable().url.clone();
+    assert!(url.contains("/fr/verify-email/"), "{url}");
+    app.get(url).acting_as(&user).await.assert_redirect_to("/fr?verified=1");
+}
+
+#[laravel::test]
+async fn a_signed_out_visitor_returns_to_the_same_page_in_their_language(app: Application) {
+    with_french().await;
+    let member = member().await;
+
+    let guest = app.get("/fr/account").await;
+    guest.assert_redirect_to("/fr/login");
+    guest.assert_session_has("url.intended", "http://localhost/fr/account");
+
+    app.post("/fr/login")
+        .with_session(json!({ "url.intended": "http://localhost/fr/account" }))
+        .form(credentials(&member, "password"))
+        .await
+        .assert_redirect_to("http://localhost/fr/account");
+    app.get("/fr/two-factor-challenge")
+        .await
+        .assert_redirect_to("/fr/login");
+    app.get("/account").await.assert_redirect_to("/login");
 }

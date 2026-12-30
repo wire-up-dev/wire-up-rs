@@ -3,7 +3,7 @@
 {% block form %}
 {{ heading(t("Log in to your account")) }}
 {{ status() }}
-<form method="POST" action="/login" class="flex flex-col gap-6">
+<form method="POST" action="{{ local_url("/login") }}" class="flex flex-col gap-6">
     {{ csrf_field() }}
     {{ field("email", t("Email address"), type="email", value=old("email"), placeholder="email@example.com", autocomplete="email webauthn", autofocus=not page.preview) }}
     <div class="relative">
@@ -23,7 +23,7 @@
         <span class="shrink-0 text-sm font-medium text-zinc-500 dark:text-zinc-300">{{ t("or") }}</span>
         <div class="h-px grow bg-zinc-800/15 dark:bg-white/20"></div>
     </div>
-    <form method="POST" action="/passkeys/sign-in" data-passkey-form>
+    <form method="POST" action="{{ local_url("/passkeys/sign-in") }}" data-passkey-form>
         {{ csrf_field() }}
         <input type="hidden" name="credential">
         <input type="hidden" name="remember" value="1" disabled>

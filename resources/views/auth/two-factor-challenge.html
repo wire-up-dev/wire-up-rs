@@ -6,7 +6,7 @@
 {% else %}
 {{ heading(t("Enter your authentication code"), t("Open your authenticator app and enter the code it shows for this site.")) }}
 {% endif %}
-<form method="POST" action="/two-factor-challenge" class="flex flex-col gap-6">
+<form method="POST" action="{{ local_url("/two-factor-challenge") }}" class="flex flex-col gap-6">
     {{ csrf_field() }}
     {% if page.recovery %}
     {{ field("recovery_code", t("Recovery code"), autocomplete="one-time-code", autofocus=true) }}

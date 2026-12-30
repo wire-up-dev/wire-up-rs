@@ -339,7 +339,7 @@ pub async fn manage_billing(auth: Auth<User>, session: Session) -> laravel::Resu
         return Ok(refusal.into_response());
     }
 
-    match subscriptions::billing_portal_url(&user, &format!("{}{PATH}", site_url())).await {
+    match subscriptions::billing_portal_url(&user, &localization::url(&format!("{}{PATH}", site_url())).await).await {
         Ok(url) => Ok(Redirect::to(url).into_response()),
         Err(error) if stripe::is_stripe_error(&error) => {
             laravel::report(error);
@@ -372,5 +372,5 @@ pub async fn destroy(
     auth.logout().await?;
     User::query().filter(User::id.eq(user.id)).delete().await?;
 
-    Ok(inertia::location("/")?.into_response())
+    Ok(inertia::location(localization::url("/").await)?.into_response())
 }

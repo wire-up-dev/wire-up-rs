@@ -87,7 +87,7 @@ pub async fn sign_in(
     session.put(PASSKEY_SESSION_KEY, true);
     entry(ActivityEvent::SignedIn).by(Some(user.id)).record().await;
 
-    signed_in_redirect(&user).await
+    signed_in_redirect(&user, &session).await
 }
 
 pub async fn registration_options(

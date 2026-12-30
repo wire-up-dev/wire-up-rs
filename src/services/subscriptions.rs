@@ -4,7 +4,7 @@ use laravel::time::Timestamp;
 use laravel::validation::InvalidInput;
 use serde_json::{Value, json};
 
-use crate::localization::{current_locale, t, t_with};
+use crate::localization::{self, current_locale, t, t_with};
 use crate::models::{Record, RecordType, Subscription, SubscriptionItem, User};
 use crate::services::bookings::{self, BookingSettings, site_url};
 use crate::services::shop::{self, MONTHLY};
@@ -98,7 +98,7 @@ pub async fn start_checkout(user: &User, record: &Record, record_type: &RecordTy
         "subscription_data": {
             "metadata": { "record_id": record.id.to_string(), "name": kind, "type": kind },
         },
-        "success_url": format!("{}/account?subscription_session={{CHECKOUT_SESSION_ID}}", site_url()),
+        "success_url": localization::url(&format!("{}/account?subscription_session={{CHECKOUT_SESSION_ID}}", site_url())).await,
         "cancel_url": format!("{}{}", site_url(), record.url(record_type).await?),
         "locale": "auto",
     });

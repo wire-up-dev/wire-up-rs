@@ -137,12 +137,19 @@ pub(crate) async fn ensure_field_not_limited(key: &str, limit: Limit, field: &st
     Ok(())
 }
 
-pub(crate) async fn signed_in_redirect(user: &User) -> laravel::Result<Redirect> {
+async fn intended_or_home(session: &Session) -> Redirect {
+    match session.pull::<String>("url.intended") {
+        Some(url) => Redirect::to(url),
+        None => Redirect::to(localization::url("/").await),
+    }
+}
+
+pub(crate) async fn signed_in_redirect(user: &User, session: &Session) -> laravel::Result<Redirect> {
     if user.can_access_admin().await? {
         return Ok(Redirect::intended(dashboard::show, ()));
     }
 
-    Ok(Redirect::intended(site::home, ()))
+    Ok(intended_or_home(session).await)
 }
 
 async fn auth_page(
@@ -235,13 +242,13 @@ pub async fn login(auth: Auth<User>, login: ValidRequest<Login>) -> laravel::Res
         session.put(CHALLENGED_USER, user.id);
         session.put(CHALLENGE_REMEMBER, login.remember);
 
-        return Ok(Redirect::to("/two-factor-challenge"));
+        return Ok(Redirect::to(localization::url("/two-factor-challenge").await));
     }
 
     auth.login(&user).remember(login.remember).await?;
     entry(ActivityEvent::SignedIn).by(Some(user.id)).record().await;
 
-    signed_in_redirect(&user).await
+    signed_in_redirect(&user, login.request().session()?).await
 }
 
 pub async fn logout(auth: Auth<User>, session: Session) -> laravel::Result<Response> {
@@ -256,7 +263,7 @@ pub async fn logout(auth: Auth<User>, session: Session) -> laravel::Result<Respo
 
     auth.logout().await?;
 
-    Ok(inertia::location(if returns_to_login { "/login" } else { "/" })?.into_response())
+    Ok(inertia::location(localization::url(if returns_to_login { "/login" } else { "/" }).await)?.into_response())
 }
 
 pub async fn show_forgot_password(auth: Auth<User>, request: Request) -> laravel::Result<Response> {
@@ -390,18 +397,20 @@ pub async fn register(
         account_emails::send_confirmation(&verification, &user).await?;
     }
 
-    Ok(Redirect::intended(site::home, ()))
+    Ok(intended_or_home(form.request().session()?).await)
 }
 
 #[laravel::auth::page(verify_email)]
 pub async fn verify_email(verification: EmailVerification<User>, session: Session) -> laravel::Result<Redirect> {
     let user = verification.verify().await?;
-    let fallback = if user.can_access_admin().await? { "/admin" } else { "/" };
+    let fallback = if user.can_access_admin().await? {
+        "/admin?verified=1".to_owned()
+    } else {
+        localization::url("/?verified=1").await
+    };
     let intended = session.pull::<String>("url.intended");
 
-    Ok(Redirect::to(
-        intended.unwrap_or_else(|| format!("{fallback}?verified=1")),
-    ))
+    Ok(Redirect::to(intended.unwrap_or(fallback)))
 }
 
 async fn challenged_user(session: &Session) -> laravel::Result<Option<User>> {
@@ -463,7 +472,7 @@ pub async fn two_factor_challenge(
     auth.login(&user).remember(remember).await?;
     entry(ActivityEvent::SignedIn).by(Some(user.id)).record().await;
 
-    signed_in_redirect(&user).await
+    signed_in_redirect(&user, &session).await
 }
 
 pub async fn stop_impersonating(auth: Auth<User>, session: Session) -> laravel::Result<Redirect> {
@@ -471,6 +480,6 @@ pub async fn stop_impersonating(auth: Auth<User>, session: Session) -> laravel::
         Some(member) if impersonation::active(&session) => {
             Ok(Redirect::to(impersonation::stop(&auth, &session, &member).await?))
         }
-        _ => Ok(Redirect::to("/account")),
+        _ => Ok(Redirect::to(localization::url("/account").await)),
     }
 }

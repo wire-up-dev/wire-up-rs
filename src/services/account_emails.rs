@@ -4,7 +4,7 @@ use laravel::view::{data, view};
 use serde::{Deserialize, Serialize};
 
 use crate::http::handlers::auth;
-use crate::localization::{phrase, t, t_with};
+use crate::localization::{self, phrase, t, t_with};
 use crate::models::User;
 use crate::services::mail_frame::{self, MailFrame};
 use crate::services::site_settings::SiteSettings;
@@ -84,6 +84,7 @@ pub async fn send_reset_link(passwords: &Passwords<User>, email: &str) -> larave
     passwords
         .send_reset_link_with(email, async |user, token| {
             let url = laravel::url::route(auth::show_reset_password, [("token", token.as_str()), ("email", email)])?;
+            let url = localization::url(&url).await;
 
             mail::to(&user).queue(PasswordResetEmail { url, token, letter }).await
         })
@@ -98,7 +99,7 @@ pub async fn send_confirmation(verification: &EmailVerification<User>, user: &Us
         phrase("This link expires in :minutes minutes. If you didn't create an account, you can ignore this email."),
     )
     .await?;
-    let url = verification.url(user)?;
+    let url = localization::url(&verification.url(user)?).await;
 
     mail::to(user).queue(EmailConfirmation { url, letter }).await
 }

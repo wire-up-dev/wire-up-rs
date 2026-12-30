@@ -202,6 +202,10 @@ fn split_url(url: &str) -> (&str, &str, &str) {
     (&url[..path_start], &rest[..path_end], &rest[path_end..])
 }
 
+pub fn url_path(url: &str) -> &str {
+    split_url(url).1
+}
+
 pub fn first_segment(path: &str) -> &str {
     path.trim_start_matches('/').split('/').next().unwrap_or_default()
 }
@@ -221,15 +225,23 @@ pub async fn localized_url(url: &str, locale: &str) -> String {
         format!("/{}", path.trim_start_matches('/'))
     };
 
-    let path = if locale == default_locale() {
-        path
-    } else {
-        format!("/{locale}{}", path.trim_end_matches('/'))
-            .trim_end_matches('/')
-            .to_owned()
-    };
+    format!("{origin}{}{suffix}", prefixed(&path, locale))
+}
 
-    format!("{origin}{}{suffix}", if path.is_empty() { "/" } else { &path })
+fn prefixed(path: &str, locale: &str) -> String {
+    let path = path.trim_end_matches('/');
+
+    match (locale == default_locale(), path) {
+        (true, "") => "/".to_owned(),
+        (true, _) => path.to_owned(),
+        (false, _) => format!("/{locale}{path}"),
+    }
+}
+
+pub fn template_local_url(path: &str) -> String {
+    let (_, path, suffix) = split_url(path);
+
+    format!("{}{suffix}", prefixed(path, &current_locale()))
 }
 
 pub async fn url(path: &str) -> String {
