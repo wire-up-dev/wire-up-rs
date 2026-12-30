@@ -3,6 +3,7 @@ use laravel::http::UploadedFile;
 use laravel::model::{create, update};
 use laravel::process::Process;
 use laravel::storage::{self, Bytes};
+use laravel::validation::invalid;
 use md5::{Digest, Md5};
 use std::path::{Path, PathBuf};
 
@@ -13,7 +14,7 @@ use crate::models::Media;
 use crate::services::activity_log::{ActivityEvent, entry};
 use crate::services::site_bundle::media_disk;
 use crate::services::text_slug;
-use crate::services::{image_service, media_usage, svg_sanitizer};
+use crate::services::{field_errors, image_service, media_usage, svg_sanitizer};
 
 pub const IMAGE_MAX_KILOBYTES: u64 = 10_240;
 pub const VIDEO_MAX_KILOBYTES: u64 = 307_200;
@@ -621,6 +622,27 @@ pub async fn set_privacy(mut media: Media, private: bool) -> laravel::Result<()>
         .await;
 
     Ok(())
+}
+
+pub async fn change(mut media: Media, alt_text: Option<&str>, private: Option<bool>) -> laravel::Result<Media> {
+    let id = media.id;
+
+    if let Some(alt_text) = alt_text {
+        let alt_text = alt_text.trim().to_owned();
+        if alt_text.chars().count() > 255 {
+            invalid!(alt_text => field_errors::too_long("description", 255).await);
+        }
+
+        update!(media {
+            alt_text: Some(alt_text)
+        })
+        .await?;
+    }
+    if let Some(private) = private {
+        set_privacy(media, private).await?;
+    }
+
+    Media::find(id).await?.ok_or_else(|| laravel::abort(404))
 }
 
 pub fn readable_size(bytes: u64) -> String {

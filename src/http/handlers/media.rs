@@ -3,7 +3,6 @@ use std::io::Write;
 
 use laravel::auth::Auth;
 use laravel::http::{File, UploadedFile};
-use laravel::model::update;
 use laravel::prelude::*;
 use laravel::storage;
 use laravel::stream::TryStreamExt;
@@ -14,7 +13,6 @@ use zip::write::SimpleFileOptions;
 
 use crate::localization;
 use crate::models::{Media, User};
-use crate::services::field_errors;
 use crate::services::media_store::{self, IncomingFile, MediaKind, UploadDetails, UploadError};
 use crate::services::search_words::every_word;
 use crate::services::site_bundle::media_disk;
@@ -222,19 +220,13 @@ pub async fn update(
     form: ValidRequest<MediaChanges>,
 ) -> laravel::Result<Json<Value>> {
     staff(&auth).await?;
-    let mut media = Media::find(id).await?.ok_or_else(|| laravel::abort(404))?;
-    let alt_text = form.alt_text.as_deref().unwrap_or_default().trim().to_owned();
-
-    if alt_text.chars().count() > 255 {
-        invalid!(alt_text => field_errors::too_long("description", 255).await);
-    }
-
-    update!(media {
-        alt_text: Some(alt_text)
-    })
-    .await?;
-    media_store::set_privacy(media, form.private).await?;
     let media = Media::find(id).await?.ok_or_else(|| laravel::abort(404))?;
+    let media = media_store::change(
+        media,
+        Some(form.alt_text.as_deref().unwrap_or_default()),
+        Some(form.private),
+    )
+    .await?;
 
     Ok(Json(json!({ "media": media_store::media_json(&media) })))
 }

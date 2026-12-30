@@ -30,3 +30,11 @@ pub async fn too_long(attribute: &str, max: usize) -> String {
     )
     .await
 }
+
+pub fn is_web_url(value: &str) -> bool {
+    let lower = value.to_ascii_lowercase();
+    let rest = lower.strip_prefix("https://").or_else(|| lower.strip_prefix("http://"));
+
+    rest.is_some_and(|rest| !rest.split(['/', '?', '#']).next().unwrap_or_default().is_empty())
+        && !value.chars().any(char::is_whitespace)
+}

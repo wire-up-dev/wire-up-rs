@@ -381,6 +381,25 @@ pub async fn stored_background(input: &Value) -> laravel::Result<Value> {
     Ok(stored_item(&media, input.get("crop"), None))
 }
 
+pub async fn checked_image(
+    errors: &mut InvalidInput,
+    field: &str,
+    missing: &str,
+    input: Option<&Value>,
+) -> laravel::Result<Value> {
+    let Some(id) = input.and_then(|input| input.get("id")).and_then(Value::as_i64) else {
+        return Ok(Value::Null);
+    };
+
+    if Media::find(id).await?.filter(|media| media.r#type == "image").is_none() {
+        errors.add(field, localization::t(missing).await);
+
+        return Ok(Value::Null);
+    }
+
+    stored_background(input.unwrap_or(&Value::Null)).await
+}
+
 pub async fn editor_background(stored: Option<&Value>) -> laravel::Result<Value> {
     let Some(stored) = stored.filter(|stored| stored.is_object()) else {
         return Ok(Value::Null);

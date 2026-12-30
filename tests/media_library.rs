@@ -4,7 +4,7 @@ use app::models::behaviours::BlockInput;
 use app::models::{
     Activity, Block, HasBlocks, HasSlugs, HasTranslations, Media, Mediable, Page, Record, Role, Setting, User,
 };
-use app::services::{image_service, media_usage};
+use app::services::{image_service, media_store, media_usage};
 use laravel::model::create;
 use laravel::storage;
 use laravel::testing::prelude::*;
@@ -507,4 +507,25 @@ async fn a_changed_image_description_shows_on_the_site_right_away(app: Applicati
     describe(&"x".repeat(256))
         .await
         .assert_invalid_messages(&[("alt_text", "Use 255 characters or fewer.")]);
+}
+
+#[laravel::test]
+async fn a_media_change_keeps_what_it_is_not_given(_app: Application) {
+    let media = Media::factory()
+        .state(|media, _| media.alt_text(Some("A red door".to_owned())))
+        .create()
+        .await
+        .unwrap();
+
+    let media = media_store::change(media, None, Some(false)).await.unwrap();
+    assert_eq!(media.alt_text.as_deref(), Some("A red door"));
+
+    let media = media_store::change(media, Some(" A blue door "), None).await.unwrap();
+    assert_eq!(media.alt_text.as_deref(), Some("A blue door"));
+    assert!(!media.is_private);
+
+    let id = media.id;
+    assert!(media_store::change(media, Some(&"a".repeat(256)), None).await.is_err());
+    let media = Media::find(id).await.unwrap().unwrap();
+    assert_eq!(media.alt_text.as_deref(), Some("A blue door"));
 }

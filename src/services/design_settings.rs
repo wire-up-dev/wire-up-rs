@@ -2,7 +2,7 @@ use laravel::validation::InvalidInput;
 use serde_json::{Map, Value, json};
 
 use crate::localization::{t, t_with};
-use crate::models::Media;
+use crate::services::field_errors::is_web_url;
 use crate::services::site_settings::SiteSettings;
 use crate::services::{editor_media, settings, site_fonts};
 use crate::theme::{self, Choice, Palette};
@@ -247,14 +247,6 @@ fn is_font_name(value: &str) -> bool {
         .all(|character| character.is_ascii_alphanumeric() || character == ' ')
 }
 
-fn is_web_url(value: &str) -> bool {
-    let lower = value.to_ascii_lowercase();
-    let rest = lower.strip_prefix("https://").or_else(|| lower.strip_prefix("http://"));
-
-    rest.is_some_and(|rest| !rest.split(['/', '?', '#']).next().unwrap_or_default().is_empty())
-        && !value.chars().any(char::is_whitespace)
-}
-
 async fn check_palette(errors: &mut InvalidInput, input: &Map<String, Value>, field: &str) -> Map<String, Value> {
     let colors = input.get(field).and_then(Value::as_object);
     let mut palette = Map::new();
@@ -313,25 +305,6 @@ async fn check_font(errors: &mut InvalidInput, input: &Map<String, Value>, slot:
     }
 
     name
-}
-
-async fn stored_image(
-    errors: &mut InvalidInput,
-    field: &str,
-    missing: &str,
-    input: Option<&Value>,
-) -> laravel::Result<Value> {
-    let Some(id) = input.and_then(|input| input.get("id")).and_then(Value::as_i64) else {
-        return Ok(Value::Null);
-    };
-
-    if Media::find(id).await?.filter(|media| media.r#type == "image").is_none() {
-        errors.add(field, t(missing).await);
-
-        return Ok(Value::Null);
-    }
-
-    editor_media::stored_background(input.unwrap_or(&Value::Null)).await
 }
 
 async fn checked_values(
@@ -422,7 +395,7 @@ async fn checked_values(
     }
 
     for (field, missing) in IMAGES {
-        let image = stored_image(&mut errors, field, missing, input.get(field)).await?;
+        let image = editor_media::checked_image(&mut errors, field, missing, input.get(field)).await?;
         values.push((field.to_owned(), image));
     }
 
