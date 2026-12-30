@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { VueDraggable } from 'vue-draggable-plus';
+import { usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import ReorderHandle from '@/components/admin/ReorderHandle.vue';
 import MediaCropper from '@/components/admin/MediaCropper.vue';
@@ -28,6 +29,7 @@ import {
     type MediaKind,
     type MediaValue,
 } from '@/lib/media';
+import { languageName } from '@/lib/languages';
 
 const props = withDefaults(
     defineProps<{
@@ -42,6 +44,7 @@ const props = withDefaults(
         private?: boolean;
         crops?: Record<string, CropVariant>;
         locale?: string;
+        localized?: Record<string, MediaValue[]>;
     }>(),
     { types: () => [], max: 30, crops: () => defaultCrops },
 );
@@ -49,6 +52,16 @@ const props = withDefaults(
 const emit = defineEmits<{ 'change-locale': [] }>();
 
 const items = defineModel<MediaValue[]>({ required: true });
+
+const page = usePage<{ default_locale: string }>();
+const inherited = computed(() => {
+    const source = page.props.default_locale;
+    const shown = (props.localized?.[source] ?? []).filter((item) => props.private || !item.is_private);
+
+    return props.locale && props.locale !== source && shown.length > 0
+        ? { language: languageName(source), items: shown }
+        : null;
+});
 
 const cropping = ref<{ index: number; item: MediaValue } | null>(null);
 const removing = ref<number | null>(null);
@@ -171,8 +184,24 @@ function remove(): void {
 
         <Card size="sm">
             <div v-if="items.length === 0" class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-                <Button variant="filled" @click="open()">{{ attachLabel }}</Button>
-                <div class="grow space-y-1">
+                <Button variant="filled" class="shrink-0" @click="open()">{{ attachLabel }}</Button>
+                <div v-if="inherited" class="flex min-w-0 grow items-center gap-3" data-inherited-media>
+                    <img
+                        v-if="inherited.items[0]?.preview_url"
+                        :src="inherited.items[0].preview_url"
+                        alt=""
+                        class="size-14 shrink-0 rounded-lg border border-zinc-200 object-cover dark:border-white/10"
+                    />
+                    <div class="min-w-0 space-y-1">
+                        <Heading>From {{ inherited.language }}</Heading>
+                        <Subheading class="truncate">{{
+                            inherited.items.length === 1
+                                ? (inherited.items[0]?.filename ?? 'Untitled media')
+                                : `${inherited.items.length} items`
+                        }}</Subheading>
+                    </div>
+                </div>
+                <div v-else class="grow space-y-1">
                     <Heading>No media selected</Heading>
                     <Subheading>{{
                         multiple
