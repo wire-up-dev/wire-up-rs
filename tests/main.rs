@@ -25,6 +25,7 @@ mod booking_site;
 mod bookings;
 mod bot_block;
 mod categories_admin;
+mod content_saving;
 mod content_types_admin;
 mod dashboard;
 mod deleted_records;

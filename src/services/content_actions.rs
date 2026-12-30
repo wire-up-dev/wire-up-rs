@@ -9,7 +9,8 @@ use crate::models::behaviours::{
 use crate::models::{Block, ContentStatus, Mediable, Page, Record, RecordType, field_key};
 use crate::services::activity_log::{ActivityEvent, entry};
 use crate::services::deleted_records::{self, IncomingLink};
-use serde_json::{Value, json};
+use crate::services::editor_media::make_documents_private;
+use serde_json::{Map, Value, json};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Change {
@@ -33,12 +34,35 @@ pub trait ManagedContent: HasRevisions + HasPublishing {
         async { Ok(json!({})) }
     }
 
+    fn save_row(
+        &mut self,
+        status: ContentStatus,
+        published_at: Option<Timestamp>,
+        metadata: Option<Value>,
+    ) -> impl Future<Output = laravel::Result<()>> + Send;
+
     fn save_publication(
         &mut self,
         status: ContentStatus,
         published_at: Option<Timestamp>,
         unpublish_at: Option<Timestamp>,
-    ) -> impl Future<Output = laravel::Result<()>> + Send;
+    ) -> impl Future<Output = laravel::Result<()>> + Send {
+        let metadata = with_unpublish_at(self.metadata(), unpublish_at);
+
+        self.save_row(status, published_at, metadata)
+    }
+
+    fn save_details(
+        &mut self,
+        _data: Option<Map<String, Value>>,
+        _stock: Option<Option<u32>>,
+    ) -> impl Future<Output = laravel::Result<()>> + Send {
+        async { Ok(()) }
+    }
+
+    fn after_save(&self) -> impl Future<Output = laravel::Result<()>> + Send {
+        async { Ok(()) }
+    }
 
     fn remove(self) -> impl Future<Output = laravel::Result<()>> + Send;
 }
@@ -60,14 +84,13 @@ impl ManagedContent for Page {
         }
     }
 
-    async fn save_publication(
+    async fn save_row(
         &mut self,
         status: ContentStatus,
         published_at: Option<Timestamp>,
-        unpublish_at: Option<Timestamp>,
+        metadata: Option<Value>,
     ) -> laravel::Result<()> {
         let page = self;
-        let metadata = with_unpublish_at(page.metadata.as_ref(), unpublish_at);
         update!(page {
             status,
             published_at,
@@ -107,14 +130,13 @@ impl ManagedContent for Record {
         Ok(json!({ "type": record_type.key }))
     }
 
-    async fn save_publication(
+    async fn save_row(
         &mut self,
         status: ContentStatus,
         published_at: Option<Timestamp>,
-        unpublish_at: Option<Timestamp>,
+        metadata: Option<Value>,
     ) -> laravel::Result<()> {
         let record = self;
-        let metadata = with_unpublish_at(record.metadata.as_ref(), unpublish_at);
         update!(record {
             status,
             published_at,
@@ -122,6 +144,34 @@ impl ManagedContent for Record {
             updated_at: laravel::now(),
         })
         .await?;
+
+        Ok(())
+    }
+
+    async fn save_details(
+        &mut self,
+        data: Option<Map<String, Value>>,
+        stock: Option<Option<u32>>,
+    ) -> laravel::Result<()> {
+        let record = self;
+        if let Some(data) = data {
+            update!(record {
+                data: Some(Value::Object(data)),
+            })
+            .await?;
+        }
+        if let Some(stock) = stock {
+            update!(record { stock }).await?;
+        }
+
+        Ok(())
+    }
+
+    async fn after_save(&self) -> laravel::Result<()> {
+        let record_type = RecordType::query().find_or_fail(self.record_type_id).await?;
+        if record_type.admin_only {
+            make_documents_private(self).await?;
+        }
 
         Ok(())
     }

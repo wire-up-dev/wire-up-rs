@@ -8,15 +8,15 @@ use sha2::{Digest, Sha256};
 use crate::http::handlers::users::toast;
 use crate::localization;
 use crate::models::behaviours::{
-    BlockInput, Content, HasCategories, HasPublishing, HasRevisions, HasSlugs, PageLayout, PublishingStatus,
-    RESERVED_PAGE_SLUGS, TranslatedTexts, UNPUBLISH_AT, normalize_layout, truthy, unpublish_text,
+    BlockInput, Content, HasPublishing, HasRevisions, HasSlugs, PageLayout, PublishingStatus, RESERVED_PAGE_SLUGS,
+    TranslatedTexts, UNPUBLISH_AT, normalize_layout, truthy, unpublish_text,
 };
 use crate::models::{Category, Slug};
 use crate::services::admin_shell::Access;
 use crate::services::field_errors;
 use crate::services::site_settings::SiteSettings;
 use crate::services::structured_data;
-use crate::services::{block_editor, categories, editor_media, linked_blocks, redirects};
+use crate::services::{block_editor, editor_media, linked_blocks, redirects};
 
 pub const CHANGED_ELSEWHERE: &str = "This was changed after you opened it. Reload to see the latest version.";
 pub const DRAFT_KEPT: &str = "Draft saved. Visitors can’t see it yet.";
@@ -532,18 +532,6 @@ pub fn metadata<C: Content>(content: &C, form: &ContentForm, checked: &CheckedCo
     }
 
     Value::Object(metadata)
-}
-
-pub async fn sync_categories<C: HasCategories>(content: &C, checked: &CheckedContent) -> laravel::Result<()> {
-    let mut ids = checked.categories.clone();
-
-    for name in &checked.new_categories {
-        let category = categories::create(&BTreeMap::from([(checked.locale.clone(), name.clone())])).await?;
-        ids.push(category.id);
-    }
-
-    content.detach_categories().await?;
-    content.attach_categories(&ids).await
 }
 
 pub async fn menu_options() -> laravel::Result<Vec<Value>> {

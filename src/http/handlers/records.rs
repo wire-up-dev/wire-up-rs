@@ -1,11 +1,9 @@
 use std::collections::BTreeMap;
 
 use laravel::auth::Auth;
-use laravel::db;
 use laravel::db::{Builder, Condition};
 use laravel::http::Download;
 use laravel::inertia::{self, Page as InertiaPage, props};
-use laravel::model::update;
 use laravel::prelude::*;
 use laravel::validation::{InvalidInput, ValidRequest, invalid};
 use serde_json::{Value, json};
@@ -19,7 +17,7 @@ use crate::http::handlers::site;
 use crate::http::handlers::users::{authorize, toast};
 use crate::localization;
 use crate::models::behaviours::{
-    DELETED_SOURCE, HasBlocks, HasCategories, HasPublishing, HasRevisions, HasSlugs, HasTranslations, PublishingStatus,
+    DELETED_SOURCE, HasCategories, HasPublishing, HasRevisions, HasSlugs, HasTranslations, PublishingStatus,
 };
 use crate::models::{
     ContentStatus, Field, FieldType, Record, RecordType, User, field_key, field_type, is_translatable,
@@ -30,14 +28,13 @@ use crate::services::block_sources::title_of;
 use crate::services::content_actions::{self, status_json};
 use crate::services::content_drafts::{self, DRAFT_DISCARDED, DraftInput, NOT_PUBLISHED};
 use crate::services::content_editor::{self, CHANGED_ELSEWHERE, ContentForm, EditorRules, Saving};
+use crate::services::content_saving::{self, ContentChanges};
 use crate::services::media_urls::media_image_url;
 use crate::services::previews::{self, RecordDraft};
 use crate::services::role_presets::DEVELOPER;
 use crate::services::site_search_query::matching_search;
 use crate::services::site_settings::SiteSettings;
-use crate::services::{
-    block_editor, deleted_records, editor_media, linked_blocks, record_editor, redirects, revision_history,
-};
+use crate::services::{block_editor, deleted_records, editor_media, linked_blocks, record_editor, revision_history};
 use crate::services::{csv_export, record_field_text, viewer_clock};
 
 #[laravel::query]
@@ -517,60 +514,22 @@ pub async fn update(
     let editor = authorize(&auth, &ability(&record_type, "edit")).await?;
     let mut record = record_of(&record_type, id).await?;
     let (input, stock) = check(&record_type, &record, &mut form, &editor, Saving::Live).await?;
-    let DraftInput {
-        checked,
-        media,
-        metadata,
-        data,
-    } = input;
     let loaded_stock = form
         .loaded_stock
         .as_ref()
         .and_then(Value::as_u64)
         .map(|stock| stock as u32);
-    let stock_changed = record_type.sellable && stock != loaded_stock;
-
-    let before = record.computed_status();
-    let settings = (record.published_locales(), record.unpublish_at());
-
-    let changed = db::transaction(async |_| {
-        record.record_baseline_revision().await?;
-        let previous_paths = redirects::live_paths(&record).await?;
-        let (status, published_at) = record.publication_attributes(checked.status, checked.published_at);
-
-        update!(record {
-            status,
-            published_at,
-            metadata: Some(metadata),
-            data: data.map(Value::Object),
-            updated_at: laravel::now(),
-        })
-        .await?;
-        if stock_changed {
-            update!(record { stock }).await?;
-        }
-        record.update_translations(&checked.texts).await?;
-        record.update_slugs(&checked.slugs).await?;
-        redirects::redirect_moved_content(&record, &previous_paths).await?;
-        if let Some(blocks) = &checked.blocks {
-            record.update_blocks(blocks).await?;
-        }
-        content_editor::sync_categories(&record, &checked).await?;
-        editor_media::sync_media(&record, &media).await?;
-        let revised = record.record_revision().await?;
-        let drafted = record.discard_draft().await?;
-        content_actions::content_saved(&record, before, revised).await?;
-
-        Ok(revised || drafted || settings != (record.published_locales(), record.unpublish_at()) || stock_changed)
-    })
-    .await?;
+    let mut changes = ContentChanges::from(input);
+    if record_type.sellable && stock != loaded_stock {
+        changes.stock = Some(stock);
+    }
+    let saved = content_saving::save(&mut record, changes).await?;
     autosave::saved(&record, editor.id, form.version.as_deref()).await?;
 
     let toast = if record_type.admin_only {
-        editor_media::make_documents_private(&record).await?;
         toast(localization::t(content_editor::CHANGES_SAVED).await, "success", None)
     } else {
-        content_editor::saved_toast(&record, before, changed, form.locale.as_deref()).await?
+        content_editor::saved_toast(&record, saved.before, saved.changed, form.locale.as_deref()).await?
     };
 
     Ok(

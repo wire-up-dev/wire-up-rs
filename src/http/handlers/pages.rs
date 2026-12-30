@@ -1,7 +1,5 @@
 use laravel::auth::Auth;
-use laravel::db;
 use laravel::inertia::{self, Page as InertiaPage, props};
-use laravel::model::update;
 use laravel::prelude::*;
 use laravel::validation::{InvalidInput, ValidRequest, invalid};
 use serde_json::{Value, json};
@@ -13,7 +11,7 @@ use crate::http::handlers::content_list::{
 use crate::http::handlers::site;
 use crate::http::handlers::users::{authorize, toast};
 use crate::localization;
-use crate::models::behaviours::{HasBlocks, HasPublishing, HasRevisions, HasSlugs, HasTranslations, PublishingStatus};
+use crate::models::behaviours::{HasPublishing, HasRevisions, HasSlugs, HasTranslations, PublishingStatus};
 use crate::models::{ContentStatus, Page, User};
 use crate::services::admin_shell::Access;
 use crate::services::autosave::{self, CHANGES_DISCARDED};
@@ -27,7 +25,7 @@ use crate::services::previews::{self, PageDraft};
 use crate::services::role_presets::DEVELOPER;
 use crate::services::search_words::every_word;
 use crate::services::site_settings::SiteSettings;
-use crate::services::{linked_blocks, redirects, revision_history, viewer_clock};
+use crate::services::{content_saving, linked_blocks, revision_history, viewer_clock};
 
 pub const PER_PAGE: u64 = 20;
 pub const HOME_PAGE_KEPT: &str =
@@ -329,46 +327,11 @@ pub async fn update(
 ) -> laravel::Result<Redirect> {
     let editor = authorize(&auth, "pages.edit").await?;
     let mut page = Page::find(id).await?.ok_or_else(|| laravel::abort(404))?;
-    let DraftInput {
-        checked,
-        media,
-        metadata,
-        ..
-    } = check(&page, &form, &editor, Saving::Live).await?;
-
-    let before = page.computed_status();
-    let settings = (page.published_locales(), page.unpublish_at());
-
-    let changed = db::transaction(async |_| {
-        page.record_baseline_revision().await?;
-        let previous_paths = redirects::live_paths(&page).await?;
-        let (status, published_at) = page.publication_attributes(checked.status, checked.published_at);
-
-        update!(page {
-            status,
-            published_at,
-            metadata: Some(metadata),
-            updated_at: laravel::now(),
-        })
-        .await?;
-        page.update_translations(&checked.texts).await?;
-        page.update_slugs(&checked.slugs).await?;
-        redirects::redirect_moved_content(&page, &previous_paths).await?;
-        if let Some(blocks) = &checked.blocks {
-            page.update_blocks(blocks).await?;
-        }
-        content_editor::sync_categories(&page, &checked).await?;
-        editor_media::sync_media(&page, &media).await?;
-        let revised = page.record_revision().await?;
-        let drafted = page.discard_draft().await?;
-        content_actions::content_saved(&page, before, revised).await?;
-
-        Ok(revised || drafted || settings != (page.published_locales(), page.unpublish_at()))
-    })
-    .await?;
+    let input = check(&page, &form, &editor, Saving::Live).await?;
+    let saved = content_saving::save(&mut page, input.into()).await?;
     autosave::saved(&page, editor.id, form.version.as_deref()).await?;
 
-    let mut toast = content_editor::saved_toast(&page, before, changed, form.locale.as_deref()).await?;
+    let mut toast = content_editor::saved_toast(&page, saved.before, saved.changed, form.locale.as_deref()).await?;
     if SiteSettings::current().await?.home_page_id().await? == Some(page.id) {
         toast["link"] = content_editor::view_link("/").await;
     }
