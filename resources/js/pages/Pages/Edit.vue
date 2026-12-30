@@ -47,6 +47,7 @@ import { AUTOSAVED, useAutosave, type KeptChanges } from '@/lib/autosave';
 import { UNSAVED_CHANGES, warnWhenDirty } from '@/lib/dirty';
 import { blockGroups, plainGroup } from '@/lib/missing-texts';
 import type { SavedDraft } from '@/lib/drafts';
+import { useAddressFromTitle } from '@/lib/slugs';
 import { postJson } from '@/lib/http';
 import { layoutPayload, mediaPayload, ogImageCrops, type LocalizedMedia } from '@/lib/media';
 import type { BlockTypeOption, EditorBlock, LinkedBlocks } from '@/lib/blocks';
@@ -117,6 +118,7 @@ const blocksChanged = computed(() => JSON.stringify(blocks.value) !== savedBlock
 clearErrorsOnChange(form, () => ({ ...form.data(), blocks: blocks.value }));
 
 const locale = ref(props.locale);
+const setTitle = useAddressFromTitle(form, (code) => Boolean(props.form.slugs[code]));
 const changedElsewhere = ref(false);
 const stale = ref(false);
 
@@ -396,7 +398,11 @@ function restoreRevision(id: number): void {
                     :texts="form.title"
                     @switch-locale="switchLocale"
                 >
-                    <Input :key="`title-${locale}`" v-model="form.title[locale]" />
+                    <Input
+                        :key="`title-${locale}`"
+                        :model-value="form.title[locale]"
+                        @update:model-value="setTitle(locale, String($event ?? ''))"
+                    />
                 </TranslatedField>
 
                 <fieldset class="grid min-w-0 grid-cols-1 gap-2 pb-6">

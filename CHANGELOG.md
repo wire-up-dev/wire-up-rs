@@ -12,6 +12,7 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - An empty list of webhooks shows one Add webhook button instead of two.
 - When you edit another language, each text field shows the text in your main language above it.
 - The page and record editors count the texts that are missing in each language, under Languages. Click the count to go to the next one.
+- Translating a title fills in the web address in that language, unless it already has one. The homepage can now be published in a language you add later.
 - The site shows the text in your main language where a translation was cleared, or where a record's field has no translation yet. Those places used to be blank.
 - Pages in another language use the share image and record photos from your main language until you choose others. Before, the photos were missing. The editors show which image is used.
 - On a phone, pages and records have a Sort menu, so products can be sorted by price or date there too.

@@ -2,6 +2,7 @@
 import { Icon } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { useField } from '@/lib/field';
+import { slugCharacters } from '@/lib/slugs';
 
 const props = defineProps<{
     prefix: string;
@@ -15,13 +16,7 @@ const { id, invalid, describedBy } = useField(() => props.error);
 
 function sanitize(event: Event): void {
     const input = event.target as HTMLInputElement;
-    const value = input.value
-        .normalize('NFKD')
-        .replace(/\p{M}/gu, '')
-        .toLowerCase()
-        .replace(/[\s_]+/g, '-')
-        .replace(/[^a-z0-9-]/g, '')
-        .replace(/-{2,}/g, '-');
+    const value = slugCharacters(input.value);
 
     input.value = value;
     model.value = value;
