@@ -163,8 +163,7 @@ const results = computed(() => {
                                 <template v-for="(part, index) in faq.parts" :key="index"
                                     ><Link v-if="part.href && reachable.has(part.href)" :href="part.href">{{
                                         part.text
-                                    }}</Link
-                                    ><template v-else>{{ part.text }}</template></template
+                                    }}</Link><template v-else>{{ part.text }}</template></template
                                 >
                             </Text>
                         </div>
