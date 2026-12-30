@@ -33,11 +33,9 @@ pub struct FormField {
 }
 
 pub fn localized(content: &Value, path: &str) -> String {
-    let map = path.split('.').try_fold(content, |value, segment| value.get(segment));
-    let pick = |locale: String| map.and_then(|map| map.get(locale)).filter(|value| !value.is_null());
-
-    pick(localization::current_locale())
-        .or_else(|| pick(localization::default_locale()))
+    path.split('.')
+        .try_fold(content, |value, segment| value.get(segment))
+        .and_then(|texts| localization::text_or_default(texts, &localization::current_locale()))
         .map(scalar_string)
         .unwrap_or_default()
 }

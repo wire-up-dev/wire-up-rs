@@ -536,6 +536,42 @@ async fn block_text_falls_back_to_the_default_locale(app: Application) {
 }
 
 #[laravel::test]
+async fn a_cleared_translation_shows_the_main_language(app: Application) {
+    update!(Locale::query().filter(Locale::code.eq("fr")) { active: true })
+        .await
+        .unwrap();
+    localization::flush_locales().await;
+    page_with_blocks(
+        "Home",
+        vec![
+            input(
+                "rich-text",
+                json!({ "heading": { "en": "Opening hours", "fr": "" }, "body": { "en": "<p>Every day</p>", "fr": "<p></p>" } }),
+            ),
+            input(
+                "contact-form",
+                json!({
+                    "heading": { "en": "Write to us", "fr": " " },
+                    "fields": { "name": { "label": { "en": "Who are you", "fr": "" } } },
+                    "submitText": { "en": "Send it", "fr": "" },
+                }),
+            ),
+            input("breadcrumb", json!({ "showHome": true, "homeLabel": { "en": "Start here", "fr": "" } })),
+        ],
+    )
+    .await;
+
+    app.get("/fr")
+        .await
+        .assert_ok()
+        .assert_see("Opening hours")
+        .assert_see("Every day")
+        .assert_see("Write to us")
+        .assert_see("Who are you")
+        .assert_see("Send it");
+}
+
+#[laravel::test]
 async fn only_pages_with_a_code_block_load_the_highlighter(_: Application) {
     let with_code = page_with_blocks("Docs", vec![input("code", json!({ "code": "fn main() {}" }))]).await;
     let without_code = page_with_blocks("About", vec![input("rich-text", json!({}))]).await;

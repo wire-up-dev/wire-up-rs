@@ -1646,6 +1646,98 @@ async fn a_records_plain_text_joins_its_overview_and_blocks(_: Application) {
     );
 }
 
+async fn french_guide(data: Value, texts: Value) -> Record {
+    laravel::model::update!(app::models::Locale::query().filter(app::models::Locale::code.eq("fr")) { active: true })
+        .await
+        .unwrap();
+    app::localization::flush_locales().await;
+    let guides = record_type(
+        "guide",
+        "guides",
+        "Guides",
+        json!([
+            { "key": "heading", "type": "text", "translatable": true, "placement": "hidden" },
+            { "key": "overview", "type": "rich-text", "translatable": true, "placement": "main" },
+            { "key": "tagline", "type": "text", "translatable": true, "placement": "main", "searchable": true },
+            { "key": "level", "type": "text", "translatable": true, "placement": "sidebar" },
+        ]),
+    )
+    .await;
+    let guide = record(&guides, "Guide", data).await;
+    guide
+        .store_translations(&serde_json::from_value(texts).unwrap())
+        .await
+        .unwrap();
+    guide.set_slugs().await.unwrap();
+    laravel::model::update!(Record::query().filter(Record::id.eq(guide.id)) {
+        metadata: Some(json!({ "published_locales": ["en", "fr"] })),
+    })
+    .await
+    .unwrap();
+
+    guide.fresh().await.unwrap().unwrap()
+}
+
+async fn in_french<T>(work: impl Future<Output = laravel::Result<T>>) -> T {
+    app::localization::with_locale("fr", work).await.unwrap()
+}
+
+#[laravel::test]
+async fn record_texts_without_a_translation_show_the_main_language(app: Application) {
+    let guide = french_guide(
+        json!({
+            "heading": { "en": "Care for oak", "fr": "" },
+            "overview": { "en": "<p>Oil it twice a year.</p>" },
+            "tagline": { "en": "Simple upkeep", "fr": null },
+            "level": { "en": "Beginner", "fr": "Débutant" },
+        }),
+        json!({ "title": { "en": "Oak", "fr": "" }, "description": { "en": "", "fr": "" } }),
+    )
+    .await;
+
+    let slug = in_french(guide.slug()).await;
+    app.get(format!("/fr/guides/{slug}"))
+        .await
+        .assert_ok()
+        .assert_see("Care for oak")
+        .assert_see("Oil it twice a year.")
+        .assert_see("Simple upkeep")
+        .assert_see("Débutant")
+        .assert_dont_see("Beginner");
+    assert_eq!(in_french(guide.display_excerpt(100)).await, "Oil it twice a year.");
+    assert_eq!(
+        in_french(app::models::behaviours::HasSeo::plain_text(&guide, None)).await,
+        "Oil it twice a year."
+    );
+    let found = in_french(site_search_query::search("upkeep", &["guide".to_owned()], 4, true)).await;
+    assert_eq!(found[0].results[0].title, "Care for oak");
+}
+
+#[laravel::test]
+async fn a_translated_title_and_description_come_before_texts_in_the_main_language(app: Application) {
+    let guide = french_guide(
+        json!({
+            "heading": { "en": "Care for oak" },
+            "overview": { "en": "<p>Oil it twice a year.</p>" },
+        }),
+        json!({
+            "title": { "en": "Oak", "fr": "Chêne" },
+            "description": { "en": "Oak care", "fr": "Entretien du chêne" },
+        }),
+    )
+    .await;
+
+    assert_eq!(in_french(guide.display_heading()).await, "Chêne");
+    assert_eq!(in_french(guide.display_excerpt(100)).await, "Entretien du chêne");
+    assert_eq!(guide.display_heading().await.unwrap(), "Care for oak");
+    let slug = in_french(guide.slug()).await;
+    app.get(format!("/fr/guides/{slug}"))
+        .await
+        .assert_ok()
+        .assert_see("Entretien du chêne")
+        .assert_dont_see("Oil it twice a year.");
+}
+
 #[laravel::test]
 async fn the_primary_image_skips_videos_and_other_fields_and_keeps_its_crop(_: Application) {
     let kit = record_type(

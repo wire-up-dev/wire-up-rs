@@ -61,6 +61,23 @@ pub fn default_locale() -> String {
         .unwrap_or_else(|| "en".to_owned())
 }
 
+pub fn is_blank(text: &str) -> bool {
+    matches!(text.trim(), "" | "<p></p>")
+}
+
+pub fn text_in<'a>(texts: &'a Value, locale: &str) -> Option<&'a Value> {
+    texts.get(locale).filter(|value| match value {
+        Value::Null => false,
+        Value::String(text) => !is_blank(text),
+        Value::Array(items) => !items.is_empty(),
+        _ => true,
+    })
+}
+
+pub fn text_or_default<'a>(texts: &'a Value, locale: &str) -> Option<&'a Value> {
+    text_in(texts, locale).or_else(|| text_in(texts, &default_locale()))
+}
+
 pub fn current_locale() -> String {
     context::get_hidden(LOCALE_KEY).unwrap_or_else(default_locale)
 }

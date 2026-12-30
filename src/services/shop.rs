@@ -137,7 +137,7 @@ fn scalar(value: &Value) -> String {
 
 fn value(record: &Record, key: &str) -> Option<Value> {
     match record.data.as_ref()?.get(key)? {
-        Value::Object(translations) => translations.get(&localization::current_locale()).cloned(),
+        texts @ Value::Object(_) => localization::text_or_default(texts, &localization::current_locale()).cloned(),
         other => Some(other.clone()),
     }
 }

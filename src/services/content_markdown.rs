@@ -1,8 +1,8 @@
 use laravel::str::Str;
 use serde_json::Value;
 
+use crate::blocks::BlockView;
 use crate::blocks::markdown::BlockMarkdown;
-use crate::blocks::{BlockView, scalar_string};
 use crate::models::behaviours::{strip_tags, truthy};
 use crate::models::{
     Field, FieldPlacement, FieldType, HasTranslations, Page, Record, RecordType, field_key, field_type, is_translatable,
@@ -76,8 +76,9 @@ async fn record_header(record: &Record, record_type: &RecordType) -> laravel::Re
         String::new()
     } else {
         record
-            .field_value("overview", true)
-            .map(|overview| from_html(&scalar_string(&overview)))
+            .field_text_or("overview", "description")
+            .await?
+            .map(|overview| from_html(&overview))
             .unwrap_or_default()
     };
     let description = record.translation("description").await?;

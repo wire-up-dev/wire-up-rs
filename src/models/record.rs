@@ -5,6 +5,7 @@ use laravel::model::{
 use laravel::time::Timestamp;
 use serde_json::{Value, json};
 
+use crate::localization;
 use crate::models::behaviours::{
     self, Content, HasBlocks, HasCategories, HasMedia, HasPublishing, HasRevisions, HasSeo, HasSlugs, HasTranslations,
     userstamps,
@@ -200,7 +201,7 @@ impl HasSeo for Record {
             .data
             .as_ref()
             .and_then(|data| data.get("overview"))
-            .and_then(|overview| overview.get(locale))
+            .and_then(|overview| localization::text_or_default(overview, locale))
         {
             Some(serde_json::Value::String(overview)) => behaviours::strip_tags(overview),
             _ => String::new(),

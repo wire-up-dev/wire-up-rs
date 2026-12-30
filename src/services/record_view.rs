@@ -352,9 +352,13 @@ async fn price_view(record: &Record) -> laravel::Result<Value> {
 
 async fn text_view(record: &Record, record_type: &RecordType, field: &Field) -> laravel::Result<Option<Value>> {
     let key = field_key(field);
-    let text = match record.field_value(&key, is_translatable(field)) {
-        Some(Value::String(text)) => text,
-        _ => String::new(),
+    let text = if key == "overview" && is_translatable(field) {
+        record.field_text_or(&key, "description").await?.unwrap_or_default()
+    } else {
+        match record.field_value(&key, is_translatable(field)) {
+            Some(Value::String(text)) => text,
+            _ => String::new(),
+        }
     };
     let rich = field_type(field) == Some(FieldType::RichText);
     let has_text = if rich {

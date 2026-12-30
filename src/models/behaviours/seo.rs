@@ -79,7 +79,7 @@ fn harvest_text(node: &Value, locale: &str, default: &str, parts: &mut Vec<Strin
             continue;
         }
 
-        let text = value.get(locale).or_else(|| value.get(default));
+        let text = localization::text_in(value, locale).or_else(|| localization::text_in(value, default));
 
         if PROSE_FIELDS.contains(&key.as_str())
             && let Some(Value::String(text)) = text

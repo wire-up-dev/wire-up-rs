@@ -51,15 +51,9 @@ fn flag(content: &Value, key: &str, default: bool) -> bool {
 }
 
 fn localized(content: &Value, field: &str) -> String {
-    let value = content.get(field);
-    let pick = |locale: String| {
-        value
-            .and_then(|value| value.get(locale))
-            .filter(|value| !value.is_null())
-    };
-
-    pick(localization::current_locale())
-        .or_else(|| pick(localization::default_locale()))
+    content
+        .get(field)
+        .and_then(|texts| localization::text_or_default(texts, &localization::current_locale()))
         .map(scalar_string)
         .unwrap_or_default()
 }
@@ -183,10 +177,8 @@ async fn search(content: &Value, block_id: i64, request: &SiteRequest) -> larave
         .map(|group| {
             let custom = labels
                 .get(&group.key)
-                .and_then(Value::as_object)
-                .and_then(|custom| custom.get(&locale))
+                .and_then(|custom| localization::text_or_default(custom, &locale))
                 .and_then(Value::as_str)
-                .filter(|label| !label.trim().is_empty())
                 .map(str::to_owned);
 
             json!({

@@ -2,6 +2,7 @@ use laravel::view::minijinja::value::{Kwargs, Value, ValueKind};
 use laravel::view::minijinja::{Environment, Error};
 
 use super::{color, heading};
+use crate::localization;
 use crate::models::behaviours::{ImageRequest, image_format_for, strip_tags};
 use crate::services::block_html_sanitizer;
 use crate::services::media_urls::ImageSize;
@@ -147,10 +148,12 @@ fn text(block: Value, path: String) -> String {
     let content = content(&block);
     let locale = attribute(&block, "locale");
     let fallback = attribute(&block, "fallback_locale");
-    let localized =
-        lookup(&content, &format!("{path}.{locale}")).or_else(|| lookup(&content, &format!("{path}.{fallback}")));
 
-    localized.as_ref().and_then(scalar).unwrap_or_default()
+    [locale, fallback]
+        .iter()
+        .filter_map(|code| lookup(&content, &format!("{path}.{code}")).as_ref().and_then(scalar))
+        .find(|text| !localization::is_blank(text))
+        .unwrap_or_default()
 }
 
 fn plain(block: Value, path: String, default: Option<String>) -> String {

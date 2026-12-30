@@ -357,7 +357,14 @@ fn record_texts(record: &Record, fields: &[(String, bool)], locale: &str) -> (Op
     let text = |key: &str, translatable: bool| {
         let value = record.data.as_ref()?.get(key)?;
         let mut parts = Vec::new();
-        collect_text(if translatable { value.get(locale)? } else { value }, &mut parts);
+        collect_text(
+            if translatable {
+                localization::text_or_default(value, locale)?
+            } else {
+                value
+            },
+            &mut parts,
+        );
 
         Some(html_to_text(&parts.join(", "))).filter(|text| !text.is_empty())
     };

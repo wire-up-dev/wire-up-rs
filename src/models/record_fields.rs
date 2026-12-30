@@ -20,23 +20,52 @@ impl Record {
             return Some(value.clone());
         }
 
-        value
-            .as_object()
-            .and_then(|translations| translations.get(&localization::current_locale()))
-            .cloned()
+        localization::text_or_default(value, &localization::current_locale()).cloned()
+    }
+
+    pub async fn field_text_or(&self, key: &str, attribute: &str) -> laravel::Result<Option<String>> {
+        let locale = localization::current_locale();
+        let texts = self.data.as_ref().and_then(|data| data.get(key));
+        let own = |value: &Value| {
+            value
+                .as_str()
+                .filter(|text| !strip_tags(text).trim().is_empty())
+                .map(str::to_owned)
+        };
+
+        if let Some(text) = texts
+            .and_then(|texts| localization::text_in(texts, &locale))
+            .and_then(own)
+        {
+            return Ok(Some(text));
+        }
+
+        let Some(text) = texts
+            .and_then(|texts| localization::text_or_default(texts, &locale))
+            .and_then(own)
+        else {
+            return Ok(None);
+        };
+        let translated = self
+            .translations_for(attribute)
+            .await?
+            .get(&locale)
+            .is_some_and(|body| !body.trim().is_empty());
+
+        Ok((!translated).then_some(text))
     }
 
     pub async fn display_heading(&self) -> laravel::Result<String> {
-        match self.field_value("heading", true) {
-            Some(Value::String(heading)) if !heading.trim().is_empty() => Ok(heading),
-            _ => self.translation("title").await,
+        match self.field_text_or("heading", "title").await? {
+            Some(heading) => Ok(heading),
+            None => self.translation("title").await,
         }
     }
 
     pub async fn display_excerpt(&self, limit: usize) -> laravel::Result<String> {
-        let source = match self.field_value("overview", true) {
-            Some(Value::String(overview)) if !overview.trim().is_empty() => overview,
-            _ => self.translation("description").await?,
+        let source = match self.field_text_or("overview", "description").await? {
+            Some(overview) => overview,
+            None => self.translation("description").await?,
         };
 
         Ok(strip_tags(&source).squish().limit(limit))

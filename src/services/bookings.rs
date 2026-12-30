@@ -460,11 +460,9 @@ pub fn location(record: &Record, locale: Option<&str>) -> String {
         return String::new();
     };
     let value = match value {
-        Value::Object(translations) => {
+        Value::Object(_) => {
             let locale = locale.map_or_else(localization::current_locale, str::to_owned);
-            translations
-                .get(&locale)
-                .or_else(|| translations.get(&localization::default_locale()))
+            localization::text_or_default(value, &locale)
                 .cloned()
                 .unwrap_or(Value::Null)
         }
