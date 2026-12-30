@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 use std::ops::Range;
 
 use laravel::db::Builder;
@@ -6,14 +6,14 @@ use laravel::str::Str;
 use laravel::stream::TryStreamExt;
 use laravel::validation::InvalidInput;
 use serde::Serialize;
-use serde_json::{Map, Value};
 
 use crate::localization;
-use crate::models::behaviours::{BlockInput, Content, html_to_text};
-use crate::models::{Block, FieldType, HasSlugs, Locale, Page, Record, RecordType, Translation, field_key, field_type};
+use crate::models::behaviours::{Content, TranslatedTexts, html_to_text};
+use crate::models::{Block, FieldType, HasSlugs, Page, Record, RecordType, Translation, field_key, field_type};
 use crate::services::content_actions::ManagedContent;
 use crate::services::content_editor::{check_description, check_title};
 use crate::services::content_saving::{self, ContentChanges};
+use crate::services::content_texts::{self, Languages, Place, Rewrite};
 use crate::services::redirects::Movable;
 
 const BATCH: u64 = 100;
@@ -121,91 +121,10 @@ impl Searchable for Record {
     }
 }
 
-enum Spot {
-    Text(String),
-    Block(i64, String),
-    Data(String),
-}
-
-struct Place {
-    spot: Spot,
-    key: String,
-    locale: String,
-    text: String,
-}
-
-struct Languages {
-    active: Vec<String>,
-    known: Vec<String>,
-    default: String,
-}
-
-impl Languages {
-    async fn load() -> laravel::Result<Self> {
-        Ok(Self {
-            active: localization::active_locale_codes().await?,
-            known: Locale::query().pluck(Locale::code).await?,
-            default: localization::default_locale(),
-        })
-    }
-
-    fn texts<'a>(&self, node: &'a Map<String, Value>) -> Option<Vec<(&'a String, &'a str)>> {
-        if node.is_empty() {
-            return None;
-        }
-
-        node.iter()
-            .map(|(code, text)| Some((code, text.as_str().filter(|_| self.known.contains(code))?)))
-            .collect()
-    }
-}
-
 struct Loaded<T> {
     content: T,
     texts: Vec<Translation>,
     blocks: Vec<Block>,
-}
-
-fn pointer(path: &[String], locale: Option<&String>) -> String {
-    path.iter()
-        .chain(locale)
-        .map(|segment| format!("/{}", segment.replace('~', "~0").replace('/', "~1")))
-        .collect()
-}
-
-fn walk(node: &Value, path: &mut Vec<String>, languages: &Languages, out: &mut Vec<(Vec<String>, String, String)>) {
-    match node {
-        Value::Object(map) => {
-            if let Some(texts) = languages.texts(map) {
-                for (code, text) in texts {
-                    if !text.is_empty() && languages.active.contains(code) {
-                        out.push((path.clone(), code.clone(), text.to_owned()));
-                    }
-                }
-            } else {
-                for (key, child) in map {
-                    path.push(key.clone());
-                    walk(child, path, languages, out);
-                    path.pop();
-                }
-            }
-        }
-        Value::Array(items) => {
-            for (index, child) in items.iter().enumerate() {
-                path.push(index.to_string());
-                walk(child, path, languages, out);
-                path.pop();
-            }
-        }
-        _ => {}
-    }
-}
-
-fn walked(node: &Value, start: Vec<String>, languages: &Languages) -> Vec<(Vec<String>, String, String)> {
-    let mut out = Vec::new();
-    walk(node, &mut start.clone(), languages, &mut out);
-
-    out
 }
 
 fn text_fields(record_type: &RecordType) -> Vec<String> {
@@ -220,57 +139,6 @@ fn text_fields(record_type: &RecordType) -> Vec<String> {
         })
         .map(field_key)
         .collect()
-}
-
-fn places<T: Searchable>(loaded: &Loaded<T>, fields: &[String], languages: &Languages) -> Vec<Place> {
-    let mut places = Vec::new();
-
-    for attribute in ["title", "description"] {
-        for row in &loaded.texts {
-            let text = row.body.clone().unwrap_or_default();
-            if row.key == attribute && !text.is_empty() && languages.active.contains(&row.locale) {
-                places.push(Place {
-                    spot: Spot::Text(attribute.to_owned()),
-                    key: attribute.to_owned(),
-                    locale: row.locale.clone(),
-                    text,
-                });
-            }
-        }
-    }
-
-    for block in &loaded.blocks {
-        for (path, locale, text) in walked(block.content.as_ref().unwrap_or(&Value::Null), Vec::new(), languages) {
-            places.push(Place {
-                key: format!("blocks.{}.{}", block.id, path.join(".")),
-                spot: Spot::Block(block.id, pointer(&path, Some(&locale))),
-                locale,
-                text,
-            });
-        }
-    }
-
-    let data = loaded.content.revision_data().unwrap_or(Value::Null);
-    for field in fields {
-        if let Some(text) = data[field.as_str()].as_str().filter(|text| !text.is_empty()) {
-            places.push(Place {
-                spot: Spot::Data(pointer(std::slice::from_ref(field), None)),
-                key: format!("data.{field}"),
-                locale: languages.default.clone(),
-                text: text.to_owned(),
-            });
-        }
-        for (path, locale, text) in walked(&data[field.as_str()], vec![field.clone()], languages) {
-            places.push(Place {
-                key: format!("data.{}", path.join(".")),
-                spot: Spot::Data(pointer(&path, Some(&locale))),
-                locale,
-                text,
-            });
-        }
-    }
-
-    places
 }
 
 fn entity_length(text: &str) -> Option<usize> {
@@ -433,6 +301,13 @@ async fn item<T: Searchable>(content: &T) -> laravel::Result<Item> {
     })
 }
 
+struct Match {
+    place: Place,
+    locale: String,
+    text: String,
+    count: usize,
+}
+
 struct Scan<'a> {
     query: &'a Query,
     languages: Languages,
@@ -461,24 +336,32 @@ impl<'a> Scan<'a> {
         }
     }
 
-    fn matching<T: Searchable>(&self, loaded: &Loaded<T>) -> Vec<(Place, usize)> {
+    fn matching<T: Searchable>(&self, loaded: &Loaded<T>) -> Vec<Match> {
         let fields = loaded
             .content
             .record_type_id()
             .and_then(|id| self.fields.get(&id))
             .map(Vec::as_slice)
             .unwrap_or_default();
+        let data = loaded.content.revision_data();
+        let mut matching = Vec::new();
 
-        places(loaded, fields, &self.languages)
-            .into_iter()
-            .filter(|place| self.query.locale.as_ref().is_none_or(|locale| *locale == place.locale))
-            .map(|place| {
-                let count = count(&place.text, &self.query.find, self.query.ignore_case);
+        for place in content_texts::places(&loaded.texts, &loaded.blocks, data.as_ref(), fields, &self.languages) {
+            for (locale, text) in &place.texts {
+                let wanted = self.query.locale.as_ref().is_none_or(|wanted| wanted == locale);
+                let count = count(text, &self.query.find, self.query.ignore_case);
+                if wanted && count > 0 && self.languages.active.contains(locale) {
+                    matching.push(Match {
+                        locale: locale.clone(),
+                        text: text.clone(),
+                        place: place.clone(),
+                        count,
+                    });
+                }
+            }
+        }
 
-                (place, count)
-            })
-            .filter(|(_, count)| *count > 0)
-            .collect()
+        matching
     }
 
     async fn search<T: Searchable>(
@@ -495,15 +378,15 @@ impl<'a> Scan<'a> {
             for loaded in load(rows).await? {
                 let mut hits = Vec::new();
 
-                for (place, count) in self.matching(&loaded) {
-                    found.matches += count;
+                for hit in self.matching(&loaded) {
+                    found.matches += hit.count;
                     found.places += 1;
                     if found.places <= limit {
                         hits.push(Hit {
-                            excerpt: excerpt(&place.text, self.query),
-                            key: place.key,
-                            locale: place.locale,
-                            count,
+                            excerpt: excerpt(&hit.text, self.query),
+                            key: hit.place.key,
+                            locale: hit.locale,
+                            count: hit.count,
                         });
                     }
                 }
@@ -537,9 +420,11 @@ impl<'a> Scan<'a> {
                     continue;
                 }
 
-                let count: usize = matching.iter().map(|(_, count)| count).sum();
-                let changes = self.changes(&loaded, matching, replacement);
-                if let Some(reason) = refusal(&loaded.content, &changes).await {
+                let count: usize = matching.iter().map(|found| found.count).sum();
+                let changes = self.changes(&loaded, &matching, replacement);
+                if let Some(reason) =
+                    refusal(&loaded.content, &changes.texts, &loaded.content.published_locales()).await
+                {
                     done.refused.push(Refused {
                         item: item(&loaded.content).await?,
                         reason,
@@ -560,74 +445,23 @@ impl<'a> Scan<'a> {
         Ok(())
     }
 
-    fn changes<T: Searchable>(
-        &self,
-        loaded: &Loaded<T>,
-        matching: Vec<(Place, usize)>,
-        replacement: &str,
-    ) -> ContentChanges {
-        let mut changes = ContentChanges::default();
-        let mut blocks: BTreeMap<i64, Value> = BTreeMap::new();
-        let mut data = None;
+    fn changes<T: Searchable>(&self, loaded: &Loaded<T>, matching: &[Match], replacement: &str) -> ContentChanges {
+        let mut rewrite = Rewrite::new(&loaded.blocks, loaded.content.revision_data());
 
-        for (place, _) in matching {
-            let text = replace_text(&place.text, &self.query.find, replacement, self.query.ignore_case);
-
-            match place.spot {
-                Spot::Text(attribute) => {
-                    changes.texts.entry(attribute).or_default().insert(place.locale, text);
-                }
-                Spot::Block(id, path) => {
-                    let content = blocks.entry(id).or_insert_with(|| {
-                        loaded
-                            .blocks
-                            .iter()
-                            .find(|block| block.id == id)
-                            .and_then(|block| block.content.clone())
-                            .unwrap_or_default()
-                    });
-                    put(content, &path, text);
-                }
-                Spot::Data(path) => {
-                    let data = data.get_or_insert_with(|| loaded.content.revision_data().unwrap_or_default());
-                    put(data, &path, text);
-                }
-            }
+        for found in matching {
+            let text = replace_text(&found.text, &self.query.find, replacement, self.query.ignore_case);
+            rewrite.set(&found.place, &found.locale, text);
         }
 
-        if !blocks.is_empty() {
-            changes.blocks = Some(
-                loaded
-                    .blocks
-                    .iter()
-                    .map(|block| BlockInput {
-                        id: Some(block.id),
-                        r#type: block.r#type.clone(),
-                        content: blocks
-                            .remove(&block.id)
-                            .or_else(|| block.content.clone())
-                            .and_then(|content| content.as_object().cloned())
-                            .unwrap_or_default(),
-                    })
-                    .collect(),
-            );
-        }
-        changes.data = data.and_then(|data| data.as_object().cloned());
-
-        changes
+        rewrite.into_changes()
     }
 }
 
-fn put(node: &mut Value, pointer: &str, text: String) {
-    *node.pointer_mut(pointer).unwrap_or(&mut Value::Null) = Value::String(text);
-}
-
-async fn refusal<T: Searchable>(content: &T, changes: &ContentChanges) -> Option<String> {
+pub async fn refusal<T: Searchable>(content: &T, texts: &TranslatedTexts, published: &[String]) -> Option<String> {
     let mut errors = InvalidInput::new();
     let public = content.computed_status().is_public();
-    let published = content.published_locales();
 
-    for (attribute, texts) in &changes.texts {
+    for (attribute, texts) in texts {
         for (locale, text) in texts {
             let field = format!("{attribute}.{locale}");
             if attribute == "title" {

@@ -22,6 +22,8 @@ pub mod content_editor;
 pub mod content_markdown;
 pub mod content_saving;
 pub mod content_search;
+pub mod content_strings;
+pub mod content_texts;
 pub mod countries;
 pub mod csv_export;
 pub mod date_names;

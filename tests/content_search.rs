@@ -26,7 +26,7 @@ fn block(kind: &str, content: Value) -> BlockInput {
     }
 }
 
-async fn set_dutch(active: bool) {
+pub async fn set_dutch(active: bool) {
     update!(Locale::query().filter(Locale::code.eq("nl")) { active })
         .await
         .unwrap();

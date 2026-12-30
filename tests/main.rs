@@ -28,6 +28,7 @@ mod bot_block;
 mod categories_admin;
 mod content_saving;
 mod content_search;
+mod content_strings;
 mod content_types_admin;
 mod dashboard;
 mod deleted_records;
