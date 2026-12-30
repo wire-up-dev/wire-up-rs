@@ -12,7 +12,7 @@
         {% if not lines %}
             <div class="mt-8 flex flex-col items-start gap-4">
                 <p>{{ t("Your cart is empty.") }}</p>
-                <a href="{{ home_url }}" class="text-(--wire-accent) underline">{{ t("Continue shopping") }}</a>
+                <a href="{{ site.home_url }}" class="text-(--wire-accent) underline">{{ t("Continue shopping") }}</a>
             </div>
         {% else %}
             <ul class="mt-8 divide-y divide-current/10 border-y border-current/10">

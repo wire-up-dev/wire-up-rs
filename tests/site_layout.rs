@@ -686,6 +686,47 @@ async fn the_language_switcher_points_at_each_languages_own_address(app: Applica
         .assert_dont_see_html(r#"href="http://localhost/fr" hreflang="fr""#);
 }
 
+async fn home_in(locales: &[&str]) {
+    let mut home = Page::query().first_or_fail().await.unwrap();
+    update!(home {
+        metadata: Some(json!({ "published_locales": locales }))
+    })
+    .await
+    .unwrap();
+    laravel::cache::flush().await.unwrap();
+}
+
+#[laravel::test]
+async fn the_logo_leads_to_the_homepage_in_the_visitors_language(app: Application) {
+    french_site().await;
+    page("Home", json!({})).await;
+    home_in(&["en", "fr"]).await;
+
+    for address in ["/fr", "/fr/cart", "/fr/missing", "/fr/login"] {
+        let html = app.get(address).await.text();
+        assert!(html.contains(r#"<a href="/fr" class="#), "{address}");
+        assert!(!html.contains(r#"<a href="/" class="#), "{address}");
+    }
+    app.get("/cart").await.assert_see_html(r#"<a href="/" class="#);
+}
+
+#[laravel::test]
+async fn links_home_use_the_main_language_when_the_homepage_has_no_translation(app: Application) {
+    french_site().await;
+    page("Home", json!({})).await;
+    home_in(&["en"]).await;
+    let member = User::factory().create().await.unwrap();
+
+    app.get("/fr").await.assert_not_found();
+    for address in ["/fr/cart", "/fr/login"] {
+        let html = app.get(address).await.assert_ok().text();
+        assert!(html.contains(r#"<a href="/" class="#), "{address}");
+        assert!(!html.contains(r#"<a href="/fr" class="#), "{address}");
+    }
+    app.get("/fr/login").acting_as(&member).await.assert_redirect_to("/");
+    app.post("/fr/logout").acting_as(&member).await.assert_redirect_to("/");
+}
+
 #[laravel::test]
 async fn analytics_load_straight_away_unless_consent_is_on(app: Application) {
     page("Home", json!({})).await;

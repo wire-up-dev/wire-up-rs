@@ -340,7 +340,7 @@ pub async fn contact_data(block_id: i64, content: &Value, settings: &SiteSetting
         "layout": layout,
         "rows": rows,
         "submit_align": submit_align,
-        "hidden": hidden_fields(block_id, settings),
+        "hidden": hidden_fields(block_id, settings).await,
     })
 }
 
@@ -371,13 +371,13 @@ pub async fn newsletter_data(block_id: i64, content: &Value, settings: &SiteSett
             escape(&localization::t("Thanks for signing up!").await)
         },
         "privacy": text("privacyNote", None).await,
-        "hidden": hidden_fields(block_id, settings),
+        "hidden": hidden_fields(block_id, settings).await,
     })
 }
 
-fn hidden_fields(block_id: i64, settings: &SiteSettings) -> Value {
+async fn hidden_fields(block_id: i64, settings: &SiteSettings) -> Value {
     json!({
-        "action": format!("/forms/{block_id}"),
+        "action": localization::url(&format!("/forms/{block_id}")).await,
         "started": page_started_token(),
         "locale": localization::current_locale(),
         "turnstile": turnstile::enabled(settings).then(|| turnstile::site_key(settings)),

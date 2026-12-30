@@ -372,5 +372,5 @@ pub async fn destroy(
     auth.logout().await?;
     User::query().filter(User::id.eq(user.id)).delete().await?;
 
-    Ok(inertia::location(localization::url("/").await)?.into_response())
+    Ok(inertia::location(SiteSettings::current().await?.home_url().await?)?.into_response())
 }

@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
 use app::jobs::{DeliverWebhook, PostSubmissionToSlack, SubscribeToNewsletter};
+use app::localization;
 use app::models::behaviours::{BlockInput, HasBlocks};
 use app::models::{Block, HasSlugs, HasTranslations, Locale, Page, Role, Submission, User, Webhook, WebhookDelivery};
 use app::services::newsletter::{self, Outcome};
@@ -12,7 +13,7 @@ use app::services::{settings, turnstile};
 use laravel::db::Json;
 use laravel::http::client;
 use laravel::mail;
-use laravel::model::create;
+use laravel::model::{create, update};
 use laravel::queue;
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
@@ -114,6 +115,38 @@ async fn the_contact_form_renders_its_fields_and_spam_checks(app: Application) {
     assert!(html.contains("Please choose…"));
     assert!(!html.contains("owner@acme.test"));
     assert!(!html.contains("data-turnstile"));
+}
+
+#[laravel::test]
+async fn forms_post_to_the_visitors_language(app: Application) {
+    update!(Locale::query().filter(Locale::code.eq("fr")) { active: true })
+        .await
+        .unwrap();
+    localization::flush_locales().await;
+    save(json!({ "ui_translations": { "fr": { "Thanks for signing up!": "Merci !" } } })).await;
+    let (mut page, block) = page_with("newsletter", json!({})).await;
+    update!(page {
+        metadata: Some(json!({ "published_locales": ["en", "fr"] }))
+    })
+    .await
+    .unwrap();
+    page.set_slugs().await.unwrap();
+    let address = format!("/fr/{}", localization::with_locale("fr", page.slug()).await.unwrap());
+    let action = format!("/fr/forms/{}", block.id);
+
+    app.get(&address)
+        .await
+        .assert_ok()
+        .assert_see_html(&format!(r#"action="{action}""#));
+    let started = site_forms::started_token();
+    app.travel(5.seconds());
+    app.post(&action)
+        .from(&address)
+        .follow_redirects()
+        .form([("email", "ana@example.com"), ("_started", started.as_str())])
+        .await
+        .assert_ok()
+        .assert_see("Merci !");
 }
 
 #[laravel::test]

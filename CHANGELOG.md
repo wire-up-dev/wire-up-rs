@@ -21,6 +21,7 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - The texts in emails, on the "Page not found" page and in password errors can be translated in Settings → Content → Translations.
 - Emails for resetting a password and confirming an email address use your site's name and the visitor's language, like the other emails.
 - Signing in, signing up, resetting a password and changing account details keep the language the visitor was using. Before, a site with several languages switched back to the main one.
+- The logo, breadcrumbs and other links to the homepage keep the visitor's language. When the homepage isn't published in that language, they lead to the one in your main language.
 - Your main language comes first in the editors, lists and the site's language menu.
 - Numbers in the admin look the same in every browser.
 - On a phone, pages and records have a Sort menu, so products can be sorted by price or date there too.

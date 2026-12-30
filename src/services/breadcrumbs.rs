@@ -32,7 +32,7 @@ pub async fn trail(content: Crumbable<'_>, with_home: bool, home_label: &str) ->
             } else {
                 home_label.to_owned()
             },
-            url: Some(localization::url("/").await),
+            url: Some(SiteSettings::current().await?.home_url().await?),
         });
     }
 

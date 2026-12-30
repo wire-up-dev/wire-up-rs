@@ -96,6 +96,7 @@ pub struct SidebarView {
 #[derive(Clone, Debug, Serialize)]
 pub struct SiteView {
     pub site_name: String,
+    pub home_url: String,
     pub favicon: Option<String>,
     pub theme: ThemeHead,
     pub google_analytics_id: String,
@@ -405,6 +406,7 @@ pub async fn build(
 
     Ok(SiteView {
         site_name: settings.brand_name(),
+        home_url: settings.home_url().await?,
         favicon: settings.favicon_url("default").map(|favicon| favicon.url()),
         theme: theme_css::head(&settings),
         google_analytics_id: settings.google_analytics_id(),

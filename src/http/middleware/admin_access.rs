@@ -2,7 +2,6 @@ use laravel::auth::Auth;
 use laravel::http::{Next, StatusCode, middleware};
 use laravel::prelude::*;
 
-use crate::localization;
 use crate::models::User;
 use crate::services::settings;
 use crate::services::site_settings::SiteSettings;
@@ -44,7 +43,7 @@ pub async fn redirect_signed_in(auth: Auth<User>, request: Request, next: Next) 
         return Ok(Redirect::to("/admin").into_response());
     }
 
-    Ok(Redirect::to(localization::url("/").await).into_response())
+    Ok(Redirect::to(SiteSettings::current().await?.home_url().await?).into_response())
 }
 
 #[middleware]

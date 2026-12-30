@@ -148,14 +148,13 @@ pub async fn show(auth: Auth<User>, session: Session, request: Request) -> larav
     Ok(view(
         "site.cart",
         data! {
-            site => site,
-            title => t("Cart").await,
-            description => t("Review the items in your cart.").await,
-            lines => lines,
-            subtotal => prices::local(subtotal, &currency),
-            checkout_url => localization::url("/checkout").await,
-            home_url => localization::url("/").await,
-        },
+        site => site,
+        title => t("Cart").await,
+        description => t("Review the items in your cart.").await,
+        lines => lines,
+        subtotal => prices::local(subtotal, &currency),
+        checkout_url => localization::url("/checkout").await,
+                },
     )
     .into_response())
 }
@@ -244,12 +243,11 @@ pub async fn success(
     Ok(view(
         "site.checkout-success",
         data! {
-            site => site,
-            title => t("Thank you").await,
-            description => t("Your order has been received.").await,
-            order => summary,
-            home_url => localization::url("/").await,
-        },
+        site => site,
+        title => t("Thank you").await,
+        description => t("Your order has been received.").await,
+        order => summary,
+                },
     )
     .into_response())
 }

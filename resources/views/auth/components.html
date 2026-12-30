@@ -1,5 +1,5 @@
 {% macro home_link(class="flex flex-col items-center gap-2 font-medium", logo_class="h-9") -%}
-<a href="{{ local_url("/") }}" class="{{ class }}">
+<a href="{{ site.home_url }}" class="{{ class }}">
     <div class="{{ logo_class }}">{% include "auth.logo" %}</div>
     <span class="sr-only">{{ site.site_name }}</span>
 </a>

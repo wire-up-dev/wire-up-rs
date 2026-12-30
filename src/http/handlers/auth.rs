@@ -137,11 +137,13 @@ pub(crate) async fn ensure_field_not_limited(key: &str, limit: Limit, field: &st
     Ok(())
 }
 
-async fn intended_or_home(session: &Session) -> Redirect {
-    match session.pull::<String>("url.intended") {
-        Some(url) => Redirect::to(url),
-        None => Redirect::to(localization::url("/").await),
-    }
+async fn intended_or_home(session: &Session) -> laravel::Result<Redirect> {
+    let url = match session.pull::<String>("url.intended") {
+        Some(url) => url,
+        None => SiteSettings::current().await?.home_url().await?,
+    };
+
+    Ok(Redirect::to(url))
 }
 
 pub(crate) async fn signed_in_redirect(user: &User, session: &Session) -> laravel::Result<Redirect> {
@@ -149,7 +151,7 @@ pub(crate) async fn signed_in_redirect(user: &User, session: &Session) -> larave
         return Ok(Redirect::intended(dashboard::show, ()));
     }
 
-    Ok(intended_or_home(session).await)
+    intended_or_home(session).await
 }
 
 async fn auth_page(
@@ -263,7 +265,13 @@ pub async fn logout(auth: Auth<User>, session: Session) -> laravel::Result<Respo
 
     auth.logout().await?;
 
-    Ok(inertia::location(localization::url(if returns_to_login { "/login" } else { "/" }).await)?.into_response())
+    let url = if returns_to_login {
+        localization::url("/login").await
+    } else {
+        SiteSettings::current().await?.home_url().await?
+    };
+
+    Ok(inertia::location(url)?.into_response())
 }
 
 pub async fn show_forgot_password(auth: Auth<User>, request: Request) -> laravel::Result<Response> {
@@ -397,7 +405,7 @@ pub async fn register(
         account_emails::send_confirmation(&verification, &user).await?;
     }
 
-    Ok(intended_or_home(form.request().session()?).await)
+    intended_or_home(form.request().session()?).await
 }
 
 #[laravel::auth::page(verify_email)]
@@ -406,7 +414,7 @@ pub async fn verify_email(verification: EmailVerification<User>, session: Sessio
     let fallback = if user.can_access_admin().await? {
         "/admin?verified=1".to_owned()
     } else {
-        localization::url("/?verified=1").await
+        format!("{}?verified=1", SiteSettings::current().await?.home_url().await?)
     };
     let intended = session.pull::<String>("url.intended");
 

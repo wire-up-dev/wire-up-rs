@@ -823,6 +823,19 @@ impl SiteSettings {
         Ok(self.home_page(true).await?.map(|page| page.id))
     }
 
+    pub async fn home_url(&self) -> laravel::Result<String> {
+        let url = localization::url("/").await;
+        if url == "/" {
+            return Ok(url);
+        }
+        let reachable = match self.home_page(true).await? {
+            Some(home) => home.is_live_in_locale(None).await?,
+            None => true,
+        };
+
+        Ok(if reachable { url } else { "/".to_owned() })
+    }
+
     fn stored_image(&self, key: &str) -> Option<(&str, Option<&Value>)> {
         let item = self.get(key)?;
         let source = non_empty(item.get("source"))?;
