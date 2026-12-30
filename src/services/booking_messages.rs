@@ -4,7 +4,7 @@ use laravel::view::{data, view};
 use serde_json::{Value, json};
 
 use crate::jobs::PostBookingToSlack;
-use crate::localization;
+use crate::localization::{self, phrase};
 use crate::models::{Booking, BookingStatus, Order};
 use crate::services::booking_calendar;
 use crate::services::bookings::{self, BookingSettings};
@@ -102,17 +102,23 @@ impl BookingUpdate {
         let location = bookings::service_location(booking).await?;
         let service = booking.service_name.as_str();
         let subject_key = match kind {
-            Update::Confirmed => "Your booking is confirmed: :service",
-            Update::Rescheduled => "Your booking has moved: :service",
-            Update::Cancelled => "Your booking is cancelled: :service",
-            Update::Reminder => "Reminder: :service is coming up",
+            Update::Confirmed => phrase("Your booking is confirmed: :service"),
+            Update::Rescheduled => phrase("Your booking has moved: :service"),
+            Update::Cancelled => phrase("Your booking is cancelled: :service"),
+            Update::Reminder => phrase("Reminder: :service is coming up"),
         };
         let subject = localization::t_with(subject_key, &[("service", service)]).await;
         let (heading, intro) = match kind {
-            Update::Confirmed => ("Your booking is confirmed", "Thanks for booking. Here are the details:"),
-            Update::Rescheduled => ("Your booking has moved", "Here is the new time:"),
-            Update::Cancelled => ("Your booking is cancelled", "This booking won’t go ahead:"),
-            Update::Reminder => ("See you soon", "A reminder of your booking:"),
+            Update::Confirmed => (
+                phrase("Your booking is confirmed"),
+                phrase("Thanks for booking. Here are the details:"),
+            ),
+            Update::Rescheduled => (phrase("Your booking has moved"), phrase("Here is the new time:")),
+            Update::Cancelled => (
+                phrase("Your booking is cancelled"),
+                phrase("This booking won’t go ahead:"),
+            ),
+            Update::Reminder => (phrase("See you soon"), phrase("A reminder of your booking:")),
         };
         let manage_url = if booking.status == BookingStatus::Confirmed {
             bookings::manage_url(booking, &[]).await
@@ -186,10 +192,10 @@ pub struct BookingAlert {
 impl BookingAlert {
     pub async fn new(booking: &Booking, kind: Alert, recipients: Vec<String>, settings: &SiteSettings) -> Self {
         let heading = match kind {
-            Alert::New => "New booking",
-            Alert::Rescheduled => "Booking moved",
-            Alert::Cancelled => "Booking cancelled",
-            Alert::Clashed => "A late payment clashes with another booking",
+            Alert::New => phrase("New booking"),
+            Alert::Rescheduled => phrase("Booking moved"),
+            Alert::Cancelled => phrase("Booking cancelled"),
+            Alert::Clashed => phrase("A late payment clashes with another booking"),
         };
         let intro = if kind == Alert::Clashed {
             localization::t("This visitor paid after their checkout had expired, and the time had been booked by someone else in the meantime. Contact them to agree on a new time or a refund.").await

@@ -7,7 +7,7 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 
 use crate::blocks::{self, BlockOwner, PageContent, SiteRequest};
-use crate::localization;
+use crate::localization::{self, phrase};
 use crate::models::behaviours::{Content, HasRevisions, HasSeo, normalize_layout};
 use crate::models::{HasPublishing, HasSlugs, HasTranslations, Page, Record, RecordType, User};
 use crate::services::breadcrumbs::{self, Crumbable};
@@ -201,10 +201,13 @@ async fn login_redirect(request: &Request) -> laravel::Result<Response> {
 
 pub async fn error_page(code: u16, current: &CurrentRequest) -> laravel::Result<Response> {
     let (title, message) = match code {
-        403 => ("Access denied", "You don’t have permission to view this page."),
+        403 => (
+            phrase("Access denied"),
+            phrase("You don’t have permission to view this page."),
+        ),
         _ => (
-            "Page not found",
-            "The page you are looking for doesn’t exist or has been moved.",
+            phrase("Page not found"),
+            phrase("The page you are looking for doesn’t exist or has been moved."),
         ),
     };
     let mut site = site_view::build(normalize_layout(&Value::Null), &BTreeMap::new(), current).await?;

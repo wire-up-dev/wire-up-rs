@@ -1,7 +1,7 @@
 use laravel::queue::{Queueable, job};
 
 use crate::models::Order;
-use crate::services::orders;
+use crate::services::order_messages;
 use crate::services::public_url_guard;
 use crate::services::site_settings::SiteSettings;
 use crate::services::submissions;
@@ -22,7 +22,7 @@ impl PostOrderToSlack {
             return Ok(());
         };
 
-        public_url_guard::post_json(&url, &orders::slack_payload(&order).await?, 10)
+        public_url_guard::post_json(&url, &order_messages::slack_payload(&order).await?, 10)
             .await
             .map_err(|error| laravel::Error::msg(format!("Slack webhook failed: {error}")))
     }

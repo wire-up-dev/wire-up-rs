@@ -38,7 +38,7 @@ const tip = computed(() => {
     }
     const day = showDay(new Date(`${point.date}T00:00:00`), { year: undefined });
 
-    return `${props.label} · ${day}: ${new Intl.NumberFormat().format(point.value)}`;
+    return `${props.label} · ${day}: ${new Intl.NumberFormat('en-US').format(point.value)}`;
 });
 
 function track(event: PointerEvent) {

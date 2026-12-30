@@ -11,7 +11,7 @@ use sha2::{Digest, Sha256};
 
 use crate::blocks::BlockType;
 use crate::http::handlers::site;
-use crate::localization::{self, t, t_with};
+use crate::localization::{self, phrase, t, t_with};
 use crate::models::behaviours::normalize_layout;
 use crate::models::{Block, Booking, BookingActor, BookingStatus, Order, User};
 use crate::services::booking_actions::{self, BookingDetails};
@@ -305,11 +305,11 @@ pub async fn manage(
     let can_change = bookings::can_change(&booking, &settings);
     let status = match booking.status {
         BookingStatus::PendingPayment => {
-            "We are waiting for your payment to go through. This page updates once it does."
+            phrase("We are waiting for your payment to go through. This page updates once it does.")
         }
-        BookingStatus::Expired => "This booking was not paid, so the time was released.",
-        BookingStatus::Cancelled => "This booking is cancelled.",
-        BookingStatus::Confirmed => "Confirmed",
+        BookingStatus::Expired => phrase("This booking was not paid, so the time was released."),
+        BookingStatus::Cancelled => phrase("This booking is cancelled."),
+        BookingStatus::Confirmed => phrase("Confirmed"),
     };
     let base = format!("/booking/manage/{}", booking.manage_token);
 

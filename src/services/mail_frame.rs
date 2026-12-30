@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 
+use crate::localization;
 use crate::services::bookings::site_url;
 use crate::services::site_settings::SiteSettings;
 
@@ -14,6 +15,8 @@ pub struct MailFrame {
     pub logo: Option<String>,
     pub logo_height: u32,
     pub year: i16,
+    #[serde(default)]
+    pub rights: String,
 }
 
 pub async fn current() -> MailFrame {
@@ -39,6 +42,7 @@ pub async fn current() -> MailFrame {
         logo,
         logo_height,
         year,
+        rights: localization::t("All rights reserved.").await,
     }
 }
 

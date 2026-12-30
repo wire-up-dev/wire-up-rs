@@ -109,7 +109,7 @@ pub async fn active_locales() -> Arc<Vec<ActiveLocale>> {
 #[laravel::once]
 async fn loaded_locales(_version: u64) -> Arc<Vec<ActiveLocale>> {
     if let Ok(Some(locales)) = cache::get::<Vec<ActiveLocale>>(LOCALES_CACHE_KEY).await {
-        return Arc::new(locales);
+        return Arc::new(main_language_first(locales));
     }
 
     let Ok(rows) = Locale::query()
@@ -124,7 +124,14 @@ async fn loaded_locales(_version: u64) -> Arc<Vec<ActiveLocale>> {
     let locales: Vec<ActiveLocale> = rows.into_iter().map(ActiveLocale::from).collect();
     cache::put(LOCALES_CACHE_KEY, &locales, 3650.days()).await.ok();
 
-    Arc::new(locales)
+    Arc::new(main_language_first(locales))
+}
+
+fn main_language_first(mut locales: Vec<ActiveLocale>) -> Vec<ActiveLocale> {
+    let main = default_locale();
+    locales.sort_by_key(|locale| locale.code != main);
+
+    locales
 }
 
 pub async fn flush_locales() {
@@ -313,6 +320,10 @@ pub fn translate(lines: &UiLines, key: &str, replacements: &[(&str, &str)]) -> S
     replace_placeholders(lines.get(key).map_or(key, String::as_str), replacements)
 }
 
+pub const fn phrase(text: &'static str) -> &'static str {
+    text
+}
+
 pub async fn t(key: &str) -> String {
     t_with(key, &[]).await
 }
@@ -330,6 +341,37 @@ pub async fn t_or_older(key: &str, older: &str, replacements: &[(&str, &str)]) -
     };
 
     translate(&lines, known, replacements)
+}
+
+pub fn template_error_text(state: &State, message: String) -> String {
+    let line = |key: &str| {
+        state
+            .lookup(UI_STRINGS_VIEW_KEY)
+            .and_then(|lines| lines.get_attr(key).ok())
+            .filter(|line| !line.is_undefined() && !line.is_none())
+            .map(|line| line.to_string())
+    };
+
+    if let Some(translated) = line(&message) {
+        return translated;
+    }
+
+    let Some(start) = message.find(|character: char| character.is_ascii_digit()) else {
+        return message;
+    };
+    let end = message[start..]
+        .find(|character: char| !character.is_ascii_digit())
+        .map_or(message.len(), |length| start + length);
+    let number = &message[start..end];
+
+    ["max", "min"]
+        .iter()
+        .find_map(|name| {
+            let key = format!("{}:{name}{}", &message[..start], &message[end..]);
+
+            line(&key).map(|translated| replace_placeholders(&translated, &[(name, number)]))
+        })
+        .unwrap_or(message)
 }
 
 pub fn template_t(state: &State, key: String, replace: Kwargs) -> Result<String, TemplateError> {

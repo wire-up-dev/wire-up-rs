@@ -9,9 +9,10 @@ use laravel::rate_limit::{self, Limit};
 use laravel::validation::{ValidRequest, invalid};
 
 use crate::http::handlers::{dashboard, forms, site};
-use crate::localization;
+use crate::localization::{self, phrase};
 use crate::models::behaviours::normalize_layout;
 use crate::models::{Role, User};
+use crate::services::account_emails;
 use crate::services::activity_log::{ActivityEvent, entry};
 use crate::services::role_presets::MEMBER;
 use crate::services::site_forms::DomainEnding;
@@ -58,7 +59,7 @@ pub struct Register {
     #[transform(lowercase)]
     #[validate(required.message("Enter your email address."), email.message("Enter a valid email address, such as name@example.com."), DomainEnding.message("Enter a valid email address, such as name@example.com."), max_length(255).message("Use :max characters or fewer."), unique(User::email).message("This email address is already in use."))]
     email: String,
-    #[validate(required.message("Enter a password."), password, confirmed.message("The passwords don’t match."))]
+    #[validate(required.message("Enter a password."), password.message("Use at least :min characters."), confirmed.message("The passwords don’t match."))]
     password: Password,
     #[serde(rename = "cf-turnstile-response", default)]
     turnstile: String,
@@ -82,7 +83,7 @@ pub struct ResetPassword {
     #[transform(lowercase)]
     #[validate(required.message("Enter your email address."), email.message("Enter a valid email address, such as name@example.com."))]
     email: String,
-    #[validate(required.message("Enter a new password."), password, confirmed.message("The passwords don’t match."))]
+    #[validate(required.message("Enter a new password."), password.message("Use at least :min characters."), confirmed.message("The passwords don’t match."))]
     password: Password,
 }
 
@@ -187,13 +188,13 @@ async fn auth_page(
 
 #[laravel::auth::page(login)]
 pub async fn show_login(auth: Auth<User>, request: Request) -> laravel::Result<Response> {
-    auth_page(&auth, &request, "auth.login", "Log In", BTreeMap::new()).await
+    auth_page(&auth, &request, "auth.login", phrase("Log In"), BTreeMap::new()).await
 }
 
 pub async fn preview_login(auth: Auth<User>, request: Request) -> laravel::Result<Response> {
     let data = BTreeMap::from([("preview", true.into())]);
 
-    auth_page(&auth, &request, "auth.login", "Log In", data).await
+    auth_page(&auth, &request, "auth.login", phrase("Log In"), data).await
 }
 
 pub async fn login(auth: Auth<User>, login: ValidRequest<Login>) -> laravel::Result<Redirect> {
@@ -286,7 +287,7 @@ pub async fn send_reset_link(
         return Ok(Redirect::back());
     }
 
-    if let Err(error) = passwords.send_reset_link(&form.email).await {
+    if let Err(error) = account_emails::send_reset_link(&passwords, &form.email).await {
         tracing::error!(%error, "unable to send a password reset link");
     }
 
@@ -302,7 +303,7 @@ pub async fn show_reset_password(
 ) -> laravel::Result<Response> {
     let data = BTreeMap::from([("token", token.into()), ("email", email.into())]);
 
-    auth_page(&auth, &request, "auth.reset-password", "Reset Password", data).await
+    auth_page(&auth, &request, "auth.reset-password", phrase("Reset Password"), data).await
 }
 
 pub async fn reset_password(
@@ -347,7 +348,7 @@ pub async fn show_register(auth: Auth<User>, request: Request) -> laravel::Resul
         return Ok(Redirect::to("/login").into_response());
     }
 
-    auth_page(&auth, &request, "auth.register", "Register", BTreeMap::new()).await
+    auth_page(&auth, &request, "auth.register", phrase("Register"), BTreeMap::new()).await
 }
 
 #[laravel::http::middleware]
@@ -386,7 +387,7 @@ pub async fn register(
     entry(ActivityEvent::SignedIn).by(Some(user.id)).record().await;
 
     if settings.mail_configured() {
-        verification.send_link(&user).await?;
+        account_emails::send_confirmation(&verification, &user).await?;
     }
 
     Ok(Redirect::intended(site::home, ()))

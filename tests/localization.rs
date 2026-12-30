@@ -300,11 +300,12 @@ fn extraction_reads_tabs_and_returns_and_skips_unfinished_strings() {
     assert_eq!(ui_strings::extract(r#"{{ t("ends in \"#), Vec::<String>::new());
     assert!(ui_strings::code_messages(r#"t("Never closed"#).is_empty());
     assert_eq!(
-        ui_strings::with_form_messages(
+        ui_strings::with_code_messages(
             vec![CatalogGroup {
                 group: "Site".to_owned(),
                 strings: vec!["Already listed".to_owned()],
             }],
+            ui_strings::FORM_MESSAGES,
             &[r#"t("Already listed")"#],
         )
         .len(),
@@ -338,11 +339,12 @@ fn code_messages_come_from_translating_calls_and_sentence_constants() {
         ]
     );
 
-    let catalog = ui_strings::with_form_messages(
+    let catalog = ui_strings::with_code_messages(
         vec![CatalogGroup {
             group: "Site".to_owned(),
             strings: vec!["Pick a time first.".to_owned()],
         }],
+        ui_strings::FORM_MESSAGES,
         &[source],
     );
     assert_eq!(
@@ -377,5 +379,47 @@ async fn messages_set_in_code_are_listed_for_translation(_app: Application) {
             form_messages.strings.iter().any(|string| string == message),
             "{message}"
         );
+    }
+}
+
+#[laravel::test]
+async fn emails_and_page_messages_are_listed_for_translation(_app: Application) {
+    for (group, messages) in [
+        (
+            "Emails",
+            [
+                "Your booking is confirmed: :service",
+                "Thank you for your order",
+                "Your order :reference is confirmed. Here is what you bought.",
+                "Thanks for your message",
+                "You have been invited to join :app_name",
+                "Reset your password",
+                "All rights reserved.",
+            ]
+            .as_slice(),
+        ),
+        (
+            "Form messages",
+            &[
+                "Page not found",
+                "You don’t have permission to view this page.",
+                "This booking is cancelled.",
+                "Your email",
+                ":item just sold out, so your cart has been updated.",
+                "Enter a new password.",
+                "Use at least :min characters.",
+                "The passwords don’t match.",
+                "Log In",
+            ],
+        ),
+    ] {
+        let listed = ui_strings::catalog().iter().find(|entry| entry.group == group).unwrap();
+
+        for message in messages {
+            assert!(
+                listed.strings.iter().any(|string| string == message),
+                "{group}: {message}"
+            );
+        }
     }
 }

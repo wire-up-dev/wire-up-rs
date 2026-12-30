@@ -17,6 +17,11 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - The site shows the text in your main language where a translation was cleared, or where a record's field has no translation yet. Those places used to be blank.
 - Pages in another language use the share image and record photos from your main language until you choose others. Before, the photos were missing. The editors show which image is used.
 - A language without its own menu shows the menu from your main language, also when that isn't English. Before, those pages had no menu. The site title and description follow the same rule.
+- Installing in a language other than English creates the starter pages in that language, with their titles and web addresses. The installer only accepts languages Wire Up knows, and asks again when it doesn't know one.
+- The texts in emails, on the "Page not found" page and in password errors can be translated in Settings → Content → Translations.
+- Emails for resetting a password and confirming an email address use your site's name and the visitor's language, like the other emails.
+- Your main language comes first in the editors, lists and the site's language menu.
+- Numbers in the admin look the same in every browser.
 - On a phone, pages and records have a Sort menu, so products can be sorted by price or date there too.
 - Choosing a page for a new menu item fills in its label.
 - Connected services in Settings → Integrations say Connected next to their name and have a Manage button.

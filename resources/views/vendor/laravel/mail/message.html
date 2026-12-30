@@ -19,4 +19,4 @@
 {%- endif -%}
 {% endblock %}
 
-{% block footer %}{% call mail.footer() %}&copy; {% if frame is defined %}{{ frame.year }} {{ frame.name }}{% else %}{{ app_name }}{% endif %}. All rights reserved.{% endcall %}{% endblock %}
+{% block footer %}{% call mail.footer() %}&copy; {% if frame is defined %}{{ frame.year }} {{ frame.name }}{% else %}{{ app_name }}{% endif %}. {{ frame.rights if frame is defined and frame.rights else "All rights reserved." }}{% endcall %}{% endblock %}

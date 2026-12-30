@@ -5,7 +5,8 @@ use app::models::{
     Activity, ContentStatus, HasSlugs, HasTranslations, Locale, Order, OrderItem, OrderStatus, Page, Record,
     RecordType, User, Webhook, WebhookDelivery,
 };
-use app::services::orders::{self, OrderConfirmation, OrderReceived};
+use app::services::order_messages::{self, OrderConfirmation, OrderReceived};
+use app::services::orders;
 use app::services::prices;
 use app::services::settings;
 use app::services::shop::{self, CartLine};
@@ -977,7 +978,7 @@ async fn order_messages_list_the_items_address_and_link(_app: Application) {
         .await
         .unwrap();
 
-    let payload = orders::slack_payload(&order).await.unwrap();
+    let payload = order_messages::slack_payload(&order).await.unwrap();
     assert_eq!(payload["text"], "New order SLCK0001");
     let summary = payload["blocks"][1]["text"]["text"].as_str().unwrap();
     assert!(summary.contains("Ada &lt;Shopper&gt;") && summary.contains("Lamp &amp; shade × 2"));

@@ -184,6 +184,9 @@ async fn other_languages_fall_back_to_a_main_language_that_is_not_english(app: A
         .await
         .unwrap();
     localization::flush_locales().await;
+    for _ in ["fresh", "cached"] {
+        assert_eq!(localization::active_locale_codes().await.unwrap(), ["fr", "en", "nl"]);
+    }
     let mut home = page("Home", json!({})).await;
     update!(home {
         metadata: json!({ "published_locales": ["en", "fr", "nl"] })

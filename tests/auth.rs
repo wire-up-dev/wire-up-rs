@@ -1,9 +1,11 @@
 use app::http::handlers::auth::{FAILED, INVITATION_EXPIRED, RESET_LINK_INVALID, RESET_LINK_SENT};
 use std::collections::BTreeMap;
 
-use app::models::{ContentStatus, HasSlugs, HasTranslations, Page, Role, User};
+use app::localization;
+use app::models::{ContentStatus, HasSlugs, HasTranslations, Locale, Page, Role, User};
+use app::services::account_emails::{EmailConfirmation, PasswordResetEmail};
 use app::services::{invitations, settings, turnstile};
-use laravel::auth::{MustVerifyEmail, ResetPasswordEmail, VerificationEmail};
+use laravel::auth::MustVerifyEmail;
 use laravel::http::client;
 use laravel::mail;
 use laravel::model::{create, update};
@@ -317,7 +319,7 @@ async fn a_reset_link_never_reveals_whether_an_account_exists(app: Application) 
             .assert_session_has("status", RESET_LINK_SENT);
     }
 
-    assert_eq!(mail.queued::<ResetPasswordEmail>().len(), 1);
+    assert_eq!(mail.queued::<PasswordResetEmail>().len(), 1);
 }
 
 #[laravel::test]
@@ -338,7 +340,7 @@ async fn a_site_without_email_says_that_no_reset_link_can_arrive(app: Applicatio
         .await;
     response.assert_redirect_to("/forgot-password");
     assert!(response.session("status").is_none());
-    assert!(mail.queued::<ResetPasswordEmail>().is_empty());
+    assert!(mail.queued::<PasswordResetEmail>().is_empty());
 }
 
 #[laravel::test]
@@ -380,7 +382,7 @@ async fn a_reset_link_sets_a_new_password(app: Application) {
         .form([("email", member.email.as_str())])
         .await;
 
-    let token = mail.queued::<ResetPasswordEmail>()[0].mailable().token.clone();
+    let token = mail.queued::<PasswordResetEmail>()[0].mailable().token.clone();
 
     app.get(format!("/reset-password/{token}?email={}", member.email))
         .await
@@ -484,7 +486,7 @@ async fn visitors_sign_up_as_members_and_get_a_verification_link(app: Applicatio
     assert!(user.active);
     assert!(!user.has_verified_email());
 
-    let url = mail.queued::<VerificationEmail>()[0].mailable().url.clone();
+    let url = mail.queued::<EmailConfirmation>()[0].mailable().url.clone();
 
     app.get(url).acting_as(&user).await.assert_redirect_to("/?verified=1");
 
@@ -507,7 +509,7 @@ async fn no_verification_link_is_sent_without_a_mail_provider(app: Application) 
         .await
         .assert_redirect_to("/");
 
-    assert!(mail.queued::<VerificationEmail>().is_empty());
+    assert!(mail.queued::<EmailConfirmation>().is_empty());
 }
 
 #[laravel::test]
@@ -647,7 +649,7 @@ async fn an_invitee_can_still_use_a_forgotten_password_link(app: Application) {
         .form([("email", invitee.email.as_str())])
         .await;
 
-    let token = mail.queued::<ResetPasswordEmail>()[0].mailable().token.clone();
+    let token = mail.queued::<PasswordResetEmail>()[0].mailable().token.clone();
 
     app.post("/reset-password")
         .form(accept(&invitee, &token))
@@ -1005,7 +1007,7 @@ async fn a_password_reset_signs_out_remembered_devices(app: Application) {
     app.post("/forgot-password")
         .form([("email", member.email.as_str())])
         .await;
-    let token = mail.queued::<ResetPasswordEmail>()[0].mailable().token.clone();
+    let token = mail.queued::<PasswordResetEmail>()[0].mailable().token.clone();
     app.post("/reset-password")
         .form([
             ("token", token.as_str()),
@@ -1063,7 +1065,7 @@ async fn someone_who_has_signed_in_gets_the_usual_one_hour_reset_link(app: Appli
     app.post("/forgot-password")
         .form([("email", invitee.email.as_str())])
         .await;
-    let token = mail.queued::<ResetPasswordEmail>()[0].mailable().token.clone();
+    let token = mail.queued::<PasswordResetEmail>()[0].mailable().token.clone();
 
     app.travel(61.minutes());
 
@@ -1083,7 +1085,7 @@ async fn verification_links_send_staff_to_the_admin_work_twice_and_refuse_tamper
     for (user, landing) in [(&editor, "/admin?verified=1"), (&member, "/?verified=1")] {
         app.post("/account/verification").acting_as(user).await;
         let url = mail
-            .queued::<VerificationEmail>()
+            .queued::<EmailConfirmation>()
             .into_iter()
             .map(|queued| queued.mailable().url.clone())
             .last()
@@ -1141,4 +1143,64 @@ async fn an_account_needs_an_address_that_mail_can_reach(app: Application) {
         .acting_as(&owner)
         .await
         .assert_valid(&[]);
+}
+
+#[laravel::test]
+async fn account_emails_and_errors_use_the_site_name_and_the_visitors_language(app: Application) {
+    connect_email().await;
+    update!(Locale::query().filter(Locale::code.eq("fr")) { active: true })
+        .await
+        .unwrap();
+    localization::flush_locales().await;
+    settings::update([
+        ("title".to_owned(), json!({ "en": "Linden & Oak" })),
+        (
+            "ui_translations".to_owned(),
+            json!({ "fr": {
+                "Reset your password": "Changez votre mot de passe",
+                "We received a request to reset the password for your :app account. Use the button below to choose a new password.": "Une demande concerne votre compte :app.",
+                "All rights reserved.": "Tous droits réservés.",
+                "The passwords don’t match.": "Les mots de passe sont différents.",
+                "Use at least :min characters.": "Utilisez au moins :min caractères.",
+            } }),
+        ),
+    ])
+    .await
+    .unwrap();
+    let mail = mail::fake();
+    let member = member().await;
+
+    app.post("/fr/forgot-password")
+        .form([("email", member.email.as_str())])
+        .await;
+
+    let sent = mail.queued::<PasswordResetEmail>();
+    assert_eq!(sent[0].subject(), "Changez votre mot de passe");
+    let html = sent[0].html().unwrap();
+    assert!(
+        html.contains("Une demande concerne votre compte Linden &amp; Oak."),
+        "{html}"
+    );
+    assert!(html.contains("Tous droits réservés."), "{html}");
+    let token = sent[0].mailable().token.clone();
+
+    for (password, confirmation, error) in [
+        ("", "", "Enter a new password."),
+        ("short", "short", "Utilisez au moins 8 caractères."),
+        ("correct-horse", "battery-staple", "Les mots de passe sont différents."),
+    ] {
+        let page = format!("/fr/reset-password/{token}?email={}", member.email);
+        app.post("/fr/reset-password")
+            .from(&page)
+            .follow_redirects()
+            .form([
+                ("token", token.as_str()),
+                ("email", member.email.as_str()),
+                ("password", password),
+                ("password_confirmation", confirmation),
+            ])
+            .await
+            .assert_ok()
+            .assert_see(error);
+    }
 }

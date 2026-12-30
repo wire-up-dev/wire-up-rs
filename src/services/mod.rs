@@ -1,4 +1,5 @@
 pub mod access_tokens;
+pub mod account_emails;
 pub mod activity_log;
 pub mod admin_shell;
 pub mod autosave;
@@ -54,6 +55,7 @@ pub mod menu_editor;
 pub mod menu_resolver;
 pub mod newsletter;
 pub mod offsite_backups;
+pub mod order_messages;
 pub mod orders;
 pub mod page_cache;
 pub mod passkeys;

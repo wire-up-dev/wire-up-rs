@@ -43,7 +43,7 @@ function animate(value: string | number) {
     const parts = parse(value);
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (!parts || reduced || parts.number === current) {
-        shown.value = typeof value === 'number' ? new Intl.NumberFormat().format(value) : value;
+        shown.value = typeof value === 'number' ? new Intl.NumberFormat('en-US').format(value) : value;
         current = parts?.number ?? current;
         return;
     }
@@ -60,7 +60,7 @@ function animate(value: string | number) {
             frame = requestAnimationFrame(step);
         } else {
             current = parts.number;
-            shown.value = typeof value === 'number' ? new Intl.NumberFormat().format(value) : value;
+            shown.value = typeof value === 'number' ? new Intl.NumberFormat('en-US').format(value) : value;
         }
     };
 

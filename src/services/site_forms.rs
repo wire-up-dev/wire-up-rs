@@ -6,7 +6,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::blocks::scalar_string;
-use crate::localization::{self, OLDER_REQUIRED};
+use crate::localization::{self, OLDER_REQUIRED, phrase};
 use crate::models::behaviours::truthy;
 use crate::services::site_settings::SiteSettings;
 use crate::services::turnstile;
@@ -362,9 +362,9 @@ pub async fn newsletter_data(block_id: i64, content: &Value, settings: &SiteSett
         "centered": content.get("align").and_then(Value::as_str) != Some("left"),
         "heading": text("heading", None).await,
         "intro": text("intro", None).await,
-        "name_placeholder": text("namePlaceholder", Some("First name")).await,
-        "email_placeholder": text("emailPlaceholder", Some("Your email")).await,
-        "button": text("buttonText", Some("Subscribe")).await,
+        "name_placeholder": text("namePlaceholder", Some(phrase("First name"))).await,
+        "email_placeholder": text("emailPlaceholder", Some(phrase("Your email"))).await,
+        "button": text("buttonText", Some(phrase("Subscribe"))).await,
         "success": if has_text(&success) {
             success
         } else {

@@ -1,10 +1,11 @@
 use std::path::Path;
 
 use laravel::console::{Console, PromptError, command};
+use laravel::model::update;
 
 use crate::console::create_admin::create_admin_user;
 use crate::console::run_self;
-use crate::models::{Role, User};
+use crate::models::{Locale, Page, Role, User};
 use crate::services::{default_content, role_presets, site_fonts, system_health};
 
 /// Prepare a server install of Wire Up
@@ -41,7 +42,6 @@ async fn install(console: &mut Console) -> laravel::Result<()> {
         )?;
     }
 
-    configure_default_locale(console, &base.join(".env")).await?;
     ensure_sqlite_folder(console);
 
     step(
@@ -49,13 +49,14 @@ async fn install(console: &mut Console) -> laravel::Result<()> {
         "Run database migrations",
         run_self(&["migrate", "--force"]).await,
     )?;
+    let locale = choose_language(console, &base.join(".env")).await?;
 
     for preset in role_presets::all().await? {
         Role::sync_preset(&preset).await?;
     }
     console.success("Set up the roles");
 
-    if default_content::seed_if_empty().await? {
+    if default_content::seed_if_empty(&locale).await? {
         console.success("Added draft Home, About and Contact pages");
     }
     site_fonts::queue_copy().await?;
@@ -129,21 +130,6 @@ async fn run(base: &Path, program: &str, args: &[&str]) -> Result<(), String> {
     }
 }
 
-pub fn is_locale_code(code: &str) -> bool {
-    let (language, region) = code
-        .split_once('-')
-        .map_or((code, None), |(language, region)| (language, Some(region)));
-
-    (2..=3).contains(&language.len())
-        && language.chars().all(|character| character.is_ascii_lowercase())
-        && region.is_none_or(|region| {
-            (2..=8).contains(&region.len())
-                && region
-                    .chars()
-                    .all(|character| character.is_ascii_lowercase() || character.is_ascii_digit())
-        })
-}
-
 pub fn with_env_value(contents: &str, key: &str, value: &str) -> String {
     let prefix = format!("{key}=");
     let mut replaced = false;
@@ -169,31 +155,50 @@ pub fn with_env_value(contents: &str, key: &str, value: &str) -> String {
     format!("{}\n", lines.join("\n"))
 }
 
-async fn configure_default_locale(console: &mut Console, env_file: &Path) -> laravel::Result<()> {
+async fn choose_language(console: &mut Console, env_file: &Path) -> laravel::Result<String> {
     let current = crate::localization::default_locale();
-    let answer = console
-        .ask("Default site language (BCP 47 code, e.g. en, de, fr)")
-        .default(current.clone())
-        .await?;
-    let locale = answer.trim().to_lowercase();
+    let suggested = known_language(&current).await?.unwrap_or_else(|| "en".to_owned());
+    let locale = loop {
+        let answer = console
+            .ask("Default site language (BCP 47 code, e.g. en, de, fr)")
+            .default(suggested.clone())
+            .await?;
+        let answer = answer.trim();
+        let wanted = if answer.is_empty() { &suggested } else { answer };
 
-    if locale.is_empty() || locale == current {
-        return Ok(());
-    }
+        if let Some(code) = known_language(wanted).await? {
+            break code;
+        }
 
-    if !is_locale_code(&locale) {
         console.warn(format!(
-            "\"{locale}\" is not a valid language code, keeping \"{current}\"."
+            "\"{wanted}\" is not in the list of languages. Use a code such as en, de or fr-CA."
         ));
+    };
 
-        return Ok(());
+    if locale != current {
+        let contents = std::fs::read_to_string(env_file).unwrap_or_default();
+        std::fs::write(env_file, with_env_value(&contents, "APP_LOCALE", &locale))?;
+        console.success(format!("Default language set to \"{locale}\"."));
     }
 
-    let contents = std::fs::read_to_string(env_file).unwrap_or_default();
-    std::fs::write(env_file, with_env_value(&contents, "APP_LOCALE", &locale))?;
-    console.success(format!("Default language set to \"{locale}\"."));
+    if !Page::query().exists().await? && !User::query().exists().await? {
+        update!(Locale::query().filter(Locale::code.ne(&locale)) { active: false }).await?;
+    }
+    update!(Locale::query().filter(Locale::code.eq(&locale)) { active: true }).await?;
+    crate::localization::flush_locales().await;
 
-    Ok(())
+    Ok(locale)
+}
+
+pub async fn known_language(code: &str) -> laravel::Result<Option<String>> {
+    let wanted = code.trim().replace('_', "-");
+
+    Ok(Locale::query()
+        .get()
+        .await?
+        .into_iter()
+        .map(|locale| locale.code)
+        .find(|known| known.eq_ignore_ascii_case(&wanted)))
 }
 
 fn ensure_sqlite_folder(console: &mut Console) {

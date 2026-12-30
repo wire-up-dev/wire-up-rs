@@ -7,7 +7,8 @@ use app::models::{
 };
 use app::services::booking_actions::{self, BookingDetails};
 use app::services::booking_messages::{BookingAlert, BookingUpdate};
-use app::services::orders::{self, OrderConfirmation, OrderReceived};
+use app::services::order_messages::{OrderConfirmation, OrderReceived};
+use app::services::orders;
 use app::services::{image_service, settings, site_forms, stripe};
 use laravel::http::client::{self, HttpFake, Request};
 use laravel::mail;

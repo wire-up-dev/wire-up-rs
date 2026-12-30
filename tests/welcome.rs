@@ -22,7 +22,7 @@ async fn the_home_page_renders(app: Application) {
 
 #[laravel::test]
 async fn a_fresh_install_shows_the_welcome_screen_until_the_home_page_is_published(app: Application) {
-    assert!(default_content::seed_if_empty().await.unwrap());
+    assert!(default_content::seed_if_empty("en").await.unwrap());
 
     app.get("/")
         .await
@@ -82,7 +82,7 @@ async fn a_fresh_install_shows_the_welcome_screen_until_the_home_page_is_publish
         .assert_see("Welcome to our website!")
         .assert_dont_see_html("data-welcome");
 
-    assert!(!default_content::seed_if_empty().await.unwrap());
+    assert!(!default_content::seed_if_empty("en").await.unwrap());
     assert_eq!(Page::query().count().await.unwrap(), 3);
 }
 

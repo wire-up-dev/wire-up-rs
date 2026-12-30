@@ -6,12 +6,11 @@ use serde::Serialize;
 
 use crate::services::date_names;
 
-pub const AREAS: [(&str, &[&str]); 5] = [
+pub const AREAS: [(&str, &[&str]); 4] = [
     ("Account", &["site/account"]),
     ("Cart", &["site/cart"]),
     ("Sign in", &["auth"]),
     ("Site", &["site"]),
-    ("Emails", &["mail"]),
 ];
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -24,10 +23,9 @@ pub fn catalog() -> &'static [CatalogGroup] {
     static CATALOG: OnceLock<Vec<CatalogGroup>> = OnceLock::new();
 
     CATALOG.get_or_init(|| {
-        let mut catalog = with_form_messages(
-            scan(&laravel::config().app.resource_path("views")),
-            &FORM_MESSAGE_SOURCES,
-        );
+        let views = scan(&laravel::config().app.resource_path("views"));
+        let emails = with_code_messages(views, EMAILS, &EMAIL_SOURCES);
+        let mut catalog = with_code_messages(emails, FORM_MESSAGES, &FORM_MESSAGE_SOURCES);
         catalog.push(CatalogGroup {
             group: "Dates".to_owned(),
             strings: date_names::english().map(str::to_owned).collect(),
@@ -37,26 +35,39 @@ pub fn catalog() -> &'static [CatalogGroup] {
     })
 }
 
-const FORM_MESSAGES: &str = "Form messages";
+pub const FORM_MESSAGES: &str = "Form messages";
 
-const FORM_MESSAGE_SOURCES: [&str; 12] = [
+const EMAILS: &str = "Emails";
+
+const EMAIL_SOURCES: [&str; 6] = [
+    include_str!("account_emails.rs"),
+    include_str!("booking_messages.rs"),
+    include_str!("invitations.rs"),
+    include_str!("mail_frame.rs"),
+    include_str!("order_messages.rs"),
+    include_str!("submissions.rs"),
+];
+
+const FORM_MESSAGE_SOURCES: [&str; 14] = [
     include_str!("../http/handlers/account.rs"),
     include_str!("../http/handlers/auth.rs"),
     include_str!("../http/handlers/booking_site.rs"),
     include_str!("../http/handlers/forms.rs"),
     include_str!("../http/handlers/passkeys.rs"),
     include_str!("../http/handlers/shop_site.rs"),
+    include_str!("../http/handlers/site.rs"),
     include_str!("../services/booking_actions.rs"),
     include_str!("../services/booking_block.rs"),
     include_str!("../services/field_errors.rs"),
     include_str!("../services/newsletter.rs"),
+    include_str!("../services/orders.rs"),
     include_str!("../services/site_forms.rs"),
     include_str!("../services/subscriptions.rs"),
 ];
 
-const TRANSLATING_CALLS: [&str; 6] = ["t", "t_with", "t_or_older", "invalid", "refuse", "saved"];
+const TRANSLATING_CALLS: [&str; 7] = ["t", "t_with", "t_or_older", "phrase", "invalid", "refuse", "saved"];
 
-pub fn with_form_messages(mut catalog: Vec<CatalogGroup>, sources: &[&str]) -> Vec<CatalogGroup> {
+pub fn with_code_messages(mut catalog: Vec<CatalogGroup>, group: &str, sources: &[&str]) -> Vec<CatalogGroup> {
     let seen: BTreeSet<&String> = catalog.iter().flat_map(|group| &group.strings).collect();
     let messages: BTreeSet<String> = sources
         .iter()
@@ -66,7 +77,7 @@ pub fn with_form_messages(mut catalog: Vec<CatalogGroup>, sources: &[&str]) -> V
 
     if !messages.is_empty() {
         catalog.push(CatalogGroup {
-            group: FORM_MESSAGES.to_owned(),
+            group: group.to_owned(),
             strings: messages.into_iter().collect(),
         });
     }
@@ -89,7 +100,8 @@ pub fn code_messages(source: &str) -> Vec<String> {
             .map_or(0, |index| index + 1);
         let name = &source[name_begins..name_start];
         let called_as_method = source[..name_begins].ends_with('.');
-        if called_as_method || !TRANSLATING_CALLS.contains(&name) {
+        let is_rule_message = called_as_method && name == "message";
+        if !is_rule_message && (called_as_method || !TRANSLATING_CALLS.contains(&name)) {
             continue;
         }
 

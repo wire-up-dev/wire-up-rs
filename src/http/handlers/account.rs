@@ -12,6 +12,7 @@ use crate::http::handlers::site;
 use crate::localization;
 use crate::models::behaviours::normalize_layout;
 use crate::models::{Booking, BookingStatus, User};
+use crate::services::account_emails;
 use crate::services::activity_log::{ActivityEvent, entry};
 use crate::services::bookings::{self, BookingSettings, site_url};
 use crate::services::site_forms::DomainEnding;
@@ -195,7 +196,7 @@ pub async fn update_details(
 pub struct NewPassword {
     #[validate(required.message("Enter your current password."))]
     current_password: String,
-    #[validate(required.message("Enter a new password."), password, confirmed.message("The passwords don’t match."))]
+    #[validate(required.message("Enter a new password."), password.message("Use at least :min characters."), confirmed.message("The passwords don’t match."))]
     password: Password,
 }
 
@@ -223,7 +224,7 @@ pub async fn send_verification(auth: Auth<User>, verification: EmailVerification
         return Ok(saved(ALREADY_VERIFIED).await);
     }
 
-    verification.send_link(&user).await?;
+    account_emails::send_confirmation(&verification, &user).await?;
 
     Ok(saved(VERIFICATION_SENT).await)
 }

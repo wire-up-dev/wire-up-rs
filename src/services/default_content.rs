@@ -3,24 +3,21 @@ use laravel::model::create;
 use serde_json::{Value, json};
 
 use crate::blocks::BlockType;
-use crate::localization;
 use crate::models::behaviours::{Content, HasSlugs, HasTranslations, TranslatedTexts};
 use crate::models::{Block, ContentStatus, Page};
 use crate::services::settings;
 
-pub async fn seed_if_empty() -> laravel::Result<bool> {
+pub async fn seed_if_empty(locale: &str) -> laravel::Result<bool> {
     if Page::query().exists().await? {
         return Ok(false);
     }
 
-    let locale = localization::default_locale();
-
     db::transaction(async |_| {
-        let home = add_page(&locale, "Home", "Welcome to our website!", home_blocks(&locale)).await?;
+        let home = add_page(locale, "Home", "Welcome to our website!", home_blocks(locale)).await?;
         settings::set([("home_page_id".to_owned(), json!(home.id))]).await?;
 
-        add_page(&locale, "About", "Who we are and what we do.", about_blocks(&locale)).await?;
-        add_page(&locale, "Contact", "Get in touch with us.", contact_blocks(&locale)).await?;
+        add_page(locale, "About", "Who we are and what we do.", about_blocks(locale)).await?;
+        add_page(locale, "Contact", "Get in touch with us.", contact_blocks(locale)).await?;
 
         Ok(())
     })

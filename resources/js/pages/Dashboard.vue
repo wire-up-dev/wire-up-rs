@@ -100,7 +100,7 @@ const props = defineProps<{
     online_users?: { id: number; name: string; photo_url: string | null; last_seen_at: string | null }[] | null;
 }>();
 
-const number = new Intl.NumberFormat();
+const number = new Intl.NumberFormat('en-US');
 usePoll(30_000, { only: ['stats', 'online_users', 'health', 'tasks_stopped'] });
 
 const activityRows = computed(() =>

@@ -48,7 +48,7 @@ const props = defineProps<{
     pages?: { path: string; title: string; views: number }[] | null;
 }>();
 
-const number = new Intl.NumberFormat();
+const number = new Intl.NumberFormat('en-US');
 const today = todayValue().toString();
 const range = ref<{ start: string; end: string } | null>({ ...props.period });
 const loading = ref(false);

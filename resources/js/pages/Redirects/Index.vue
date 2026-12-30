@@ -259,7 +259,9 @@ const summaryClean = computed(() => summary.value?.skipped.length === 0);
                                         {{ row.status_code === 301 ? 'Permanent' : 'Temporary' }}
                                     </StatusBadge>
                                 </TableCell>
-                                <TableCell align="end" class="tabular-nums">{{ row.hits.toLocaleString() }}</TableCell>
+                                <TableCell align="end" class="tabular-nums">{{
+                                    row.hits.toLocaleString('en-US')
+                                }}</TableCell>
                                 <TableCell class="whitespace-nowrap max-md:hidden">{{ row.last_used }}</TableCell>
                                 <TableCell align="end">
                                     <Dropdown v-if="can_edit" align="end">
@@ -326,7 +328,9 @@ const summaryClean = computed(() => summary.value?.skipped.length === 0);
                                         >From {{ row.referrer }}</Text
                                     >
                                 </TableCell>
-                                <TableCell align="end" class="tabular-nums">{{ row.hits.toLocaleString() }}</TableCell>
+                                <TableCell align="end" class="tabular-nums">{{
+                                    row.hits.toLocaleString('en-US')
+                                }}</TableCell>
                                 <TableCell class="whitespace-nowrap max-md:hidden">{{ row.last_seen }}</TableCell>
                                 <TableCell align="end">
                                     <Dropdown v-if="can_edit" align="end">

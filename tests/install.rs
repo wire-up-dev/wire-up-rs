@@ -1,9 +1,10 @@
 use std::path::PathBuf;
 
 use app::console::create_admin::{name_problem, password_problem};
-use app::console::install::{create_sqlite_folder, is_locale_code, with_env_value};
+use app::console::install::{create_sqlite_folder, known_language, with_env_value};
 use app::jobs::FetchSiteFonts;
-use app::models::{Page, Role, User};
+use app::localization;
+use app::models::{HasPublishing, HasSlugs, HasTranslations, Page, Role, User};
 use app::services::system_health::store_problems;
 use laravel::hash::{self, Password};
 use laravel::model::create;
@@ -156,15 +157,18 @@ fn shared_stores_pass_and_per_process_ones_are_named() {
     assert!(problems[1].starts_with("QUEUE_CONNECTION is \"discard\""));
 }
 
-#[test]
-fn language_codes_and_env_lines_follow_the_php_installer() {
-    for code in ["en", "de", "fil", "pt-br", "zh-hant", "es-419"] {
-        assert!(is_locale_code(code), "{code}");
+#[laravel::test]
+async fn only_languages_from_the_list_can_be_chosen(_app: Application) {
+    for (answer, code) in [("en", "en"), (" DE ", "de"), ("fr-ca", "fr-CA"), ("fr_CA", "fr-CA")] {
+        assert_eq!(known_language(answer).await.unwrap().as_deref(), Some(code), "{answer}");
     }
-    for code in ["e", "english", "EN", "en_US", "en-", "en-a", "en-toolongtag"] {
-        assert!(!is_locale_code(code), "{code}");
+    for answer in ["", "e", "english", "xx", "en-", "en-toolongtag"] {
+        assert_eq!(known_language(answer).await.unwrap(), None, "{answer}");
     }
+}
 
+#[test]
+fn the_language_is_written_to_the_env_file() {
     assert_eq!(
         with_env_value("APP_NAME=Site\nAPP_LOCALE=en\nAPP_DEBUG=false\n", "APP_LOCALE", "de"),
         "APP_NAME=Site\nAPP_LOCALE=de\nAPP_DEBUG=false\n"
@@ -260,7 +264,39 @@ async fn the_installer_migrates_builds_and_creates_the_first_admin(app: Applicat
 }
 
 #[laravel::test(app = install_app)]
-async fn a_second_install_keeps_the_built_assets_the_admin_and_an_unusable_language(app: Application) {
+async fn starter_pages_are_in_the_language_chosen_in_the_installer(app: Application) {
+    let _processes = process::fake();
+    let base = base_path();
+
+    app.command("wireup:install")
+        .expects_confirmation(NOT_PRODUCTION, true)
+        .expects_question(LANGUAGE, "xx")
+        .expects_question(LANGUAGE, "fr-ca")
+        .expects_question("Enter name", "Ada")
+        .expects_question("Enter email", "ada@example.com")
+        .expects_password(PASSWORD, "correct-horse")
+        .expects_password(CONFIRMATION, "correct-horse")
+        .await
+        .assert_successful()
+        .assert_error_output_contains("\"xx\" is not in the list of languages.")
+        .assert_error_output_contains("Default language set to \"fr-CA\".");
+
+    assert_eq!(
+        std::fs::read_to_string(base.join(".env")).unwrap(),
+        "APP_LOCALE=fr-CA\n"
+    );
+    assert_eq!(localization::active_locale_codes().await.unwrap(), ["fr-CA"]);
+    for page in Page::query().get().await.unwrap() {
+        assert!(!page.translation_in("title", "fr-CA").await.unwrap().is_empty());
+        assert_eq!(page.published_locales(), ["fr-CA"]);
+        assert!(!page.slug_in("fr-CA").await.unwrap().is_empty());
+    }
+
+    std::fs::remove_dir_all(base).unwrap();
+}
+
+#[laravel::test(app = install_app)]
+async fn a_second_install_keeps_the_built_assets_and_the_admin(app: Application) {
     let processes = process::fake();
     let base = base_path();
     std::fs::create_dir_all(base.join("public/build")).unwrap();
@@ -269,10 +305,9 @@ async fn a_second_install_keeps_the_built_assets_the_admin_and_an_unusable_langu
 
     app.command("wireup:install")
         .expects_confirmation(NOT_PRODUCTION, true)
-        .expects_question(LANGUAGE, "English")
+        .expects_question(LANGUAGE, "")
         .await
         .assert_successful()
-        .assert_error_output_contains("\"english\" is not a valid language code, keeping \"en\".")
         .assert_error_output_contains("Frontend assets are already built")
         .assert_error_output_contains("An admin user already exists, skipping.");
 
@@ -339,7 +374,6 @@ async fn the_installer_stops_when_migrations_cannot_run(app: Application) {
 
     app.command("wireup:install")
         .expects_confirmation(NOT_PRODUCTION, true)
-        .expects_question(LANGUAGE, "en")
         .await
         .assert_failed()
         .assert_error_output_contains("Run database migrations failed");
