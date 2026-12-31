@@ -4,32 +4,43 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 
 ## Unreleased
 
+### Editing pages and records
+
 - The Alignment menu in the text editor opens again. Before, clicking it did nothing.
-- Publishing a page or record with a translation in a language that is turned off now says so, with a button that turns the language on. Before, the message only said "Published." and visitors couldn't see the translation.
-- When someone else saved the same page or record first, the editor no longer says that autosave is off while also saying that your changes are kept.
+- Publishing a translation in a language that is turned off now says so, with a button that turns the language on. Before, visitors couldn't see the translation and nothing told you.
+- When a page or record was saved somewhere else while you had it open, the editor says who saved it, or that it was you in another tab, and whether your own changes are kept.
 - If the site has an error while you save, the form stays open with what you typed. Before, an error page replaced it.
-- Opening a page, record, message, booking or order from its list is faster, because the admin no longer reloads.
-- With the keyboard, focus stays where you were working when a button disappears after you use it, such as "Mark as fulfilled", and moves to the content when you open another page. The date range calendar can be used with the arrow keys as soon as it opens.
-- Settings → Integrations shows "Needs attention" when a saved key can't be read, for example after moving the site to another server. Before, Stripe showed "Connected" while payments didn't work.
-- Refund is only offered for orders paid through Stripe.
-- Adding a booking in the past shows a warning first, and the message after adding a booking links to it.
-- Adding or editing a user shows what the chosen role gives access to.
 - In blocks, the heading level moved to More options at the end of the form.
-- Email addresses and phone numbers in inbox messages are links.
-- An inbox message has buttons for the newer and the older message. After you click Reply, a message offers to mark it as replied.
-- Bookings has a switch between upcoming and past ones. Visits without a customer name show "No name" instead of "Blocked time", and Add booking marks the required fields.
-- Settings → Translations folds the phrases into groups that show how many each one holds.
-- Settings → Content → Content types says "Web address" instead of "URL prefix" and groups the field types. After you change an address, it says how many redirects were added.
-- The activity log names changed settings the way the settings pages do.
-- The Shop settings stay in the menu while products can be sold, even when Stripe isn't connected.
-- When a page or record was saved somewhere else while you had it open, the editor says who saved it, or that it was you in another tab.
-- Top pages in Analytics shows page titles, and Help and the admin search (⌘K or Ctrl+K) find "closed days" and "domain".
-- On a phone, a back arrow beside the title leads to the list, Preview in the page editor shows its name where there is room, and the dashboard starts with messages, bookings and orders.
-- Lists of records show fewer columns on small laptop screens, so the status and the last update are no longer cut off.
-- Messages in the corner go away once you fix the field they are about, and the same message no longer appears twice.
-- A page or record that isn't published shows its languages in grey instead of green.
-- Checkboxes, radio buttons and switches that are off are easier to see, in light and dark mode.
+
+### Inbox, bookings and orders
+
+- An inbox message has buttons for the newer and the older message, and its email addresses and phone numbers are links. After you click Reply, a message offers to mark it as replied.
+- Bookings has a switch between upcoming and past ones. Adding a booking in the past shows a warning first. Visits without a customer name show "No name" instead of "Blocked time".
+- Refund is only offered for orders paid through Stripe.
 - Buttons that change an order, booking or message can't be clicked twice while they work.
+
+### Settings
+
+- Integrations shows "Needs attention" when a saved key can't be read, for example after moving the site to another server. Before, Stripe showed "Connected" while payments didn't work.
+- Translations are folded into groups that show how many phrases each one holds.
+- Content types say "Web address" instead of "URL prefix". After you change one, a message says how many redirects were added. The field types are grouped.
+- The Shop settings stay in the menu while products can be sold, even when Stripe isn't connected.
+- Adding or editing a user shows what the chosen role gives access to.
+- The activity log names changed settings the way the settings pages do.
+
+### Lists, dashboard and search
+
+- Opening a page, record, message, booking or order from its list is faster, because the admin no longer reloads.
+- Lists of records show fewer columns on small laptop screens, so the status and the last update are no longer cut off. A page or record that isn't published shows its languages in gray instead of green.
+- Top pages in Analytics shows page titles.
+- Help and the admin search (⌘K or Ctrl+K) find "closed days" and "domain".
+
+### Phones, keyboard and screen readers
+
+- On a phone, a back arrow beside the title leads to the list, and the dashboard starts with messages, bookings and orders.
+- Checkboxes, radio buttons and switches that are off are easier to see, in light and dark mode.
+- Messages in the corner go away once you fix the field they are about, and the same message no longer appears twice.
+- With the keyboard, focus stays where you were working when a button disappears after you use it, and moves to the content when you open another page.
 - Screen readers hear where a block was moved to. The time list and the link field in the text editor have names.
 
 ## v0.5.0 — 2026-12-31
