@@ -109,7 +109,7 @@ pub async fn create_order(lines: &[CartLine], user: Option<&User>) -> laravel::R
                     .update_values(values! { stock: col("stock") - i64::from(reserved) })
                     .await?;
                 if taken == 0 {
-                    let heading = record.display_heading().await?;
+                    let heading = line.heading().await?;
                     return Err(refuse(
                         ":item just sold out, so your cart has been updated.",
                         &[("item", &heading)],
@@ -128,7 +128,7 @@ pub async fn create_order(lines: &[CartLine], user: Option<&User>) -> laravel::R
             create!(OrderItem {
                 order_id: order.id,
                 record_id: Some(record.id),
-                name: record.display_heading().await?,
+                name: line.heading().await?,
                 sku,
                 unit_amount: line.unit_amount,
                 quantity: line.quantity,
@@ -169,7 +169,7 @@ async fn session_params(
             "currency": currency,
             "unit_amount": line.unit_amount,
             "product_data": {
-                "name": line.record.display_heading().await?,
+                "name": line.heading().await?,
                 "metadata": { "record_id": line.record.id.to_string() },
             },
         });

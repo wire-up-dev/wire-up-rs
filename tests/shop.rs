@@ -419,6 +419,68 @@ async fn the_cart_lists_lines_and_drops_what_can_no_longer_be_bought(app: Applic
 }
 
 #[laravel::test]
+async fn cart_items_stay_when_the_visitor_switches_to_a_language_they_are_not_published_in(app: Application) {
+    connect_stripe().await;
+    update!(Locale::query().filter(Locale::code.eq("fr")) { active: true })
+        .await
+        .unwrap();
+    localization::flush_locales().await;
+    let http = fake_stripe(vec![created_session()]);
+    let mut lamp = sellable(
+        json!({ "current_price": "12.50", "heading": { "en": "Walnut lamp", "fr": "Lampe en noyer" } }),
+        Some(5),
+    )
+    .await;
+    update!(lamp {
+        metadata: Some(json!({ "published_locales": ["en"] }))
+    })
+    .await
+    .unwrap();
+    let record_type = RecordType::find(lamp.record_type_id).await.unwrap().unwrap();
+    let address = lamp.url(&record_type).await.unwrap();
+
+    app.post(format!("/fr/cart/add/{}", lamp.id))
+        .form([("quantity", "1")])
+        .await
+        .assert_invalid(&["quantity"]);
+
+    let opened = app.get("/fr/cart").with_session(cart(&[(&lamp, 2)])).await;
+    opened
+        .assert_ok()
+        .assert_see_html(&format!(r#"<a href="{address}" class="font-medium"#))
+        .assert_see("Walnut lamp")
+        .assert_dont_see("Lampe en noyer");
+    assert_eq!(opened.session("cart").unwrap(), &json!({ lamp.id.to_string(): 2 }));
+
+    let changed = app
+        .post(format!("/fr/cart/{}", lamp.id))
+        .with_session(cart(&[(&lamp, 2)]))
+        .form([("quantity", "3")])
+        .await;
+    assert_eq!(changed.session("cart").unwrap(), &json!({ lamp.id.to_string(): 3 }));
+
+    app.post("/fr/checkout")
+        .with_session(cart(&[(&lamp, 3)]))
+        .await
+        .assert_redirect_to("https://checkout.stripe.com/c/pay/cs_test_new");
+    let params = &sent(&http, "POST", "/v1/checkout/sessions")[0];
+    assert_eq!(params["line_items[0][price_data][product_data][name]"], "Walnut lamp");
+    let order = Order::query().sole().await.unwrap();
+    assert_eq!(order.line_items().await.unwrap()[0].name, "Walnut lamp");
+
+    update!(lamp {
+        metadata: Some(json!({ "published_locales": [] }))
+    })
+    .await
+    .unwrap();
+    app.get("/fr/cart")
+        .with_session(cart(&[(&lamp, 2)]))
+        .await
+        .assert_ok()
+        .assert_dont_see("Walnut lamp");
+}
+
+#[laravel::test]
 async fn shoppers_change_and_remove_cart_lines(app: Application) {
     connect_stripe().await;
     let lamp = lamp("12.50", Some(5)).await;
@@ -610,6 +672,7 @@ async fn an_item_that_sells_out_during_checkout_rolls_the_whole_order_back(_app:
     let line = |record: &Record, record_type: RecordType, quantity: u32| CartLine {
         record: record.clone(),
         record_type,
+        locale: "en".to_owned(),
         quantity,
         unit_amount: 1000,
         line_amount: 1000 * i64::from(quantity),

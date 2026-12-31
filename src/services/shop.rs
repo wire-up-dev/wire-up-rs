@@ -33,9 +33,26 @@ pub struct ShippingRate {
 pub struct CartLine {
     pub record: Record,
     pub record_type: RecordType,
+    pub locale: String,
     pub quantity: u32,
     pub unit_amount: i64,
     pub line_amount: i64,
+}
+
+impl CartLine {
+    pub async fn heading(&self) -> laravel::Result<String> {
+        localization::with_locale(&self.locale, self.record.display_heading()).await
+    }
+
+    pub async fn url(&self) -> laravel::Result<Option<String>> {
+        if !self.record_type.has_detail_page {
+            return Ok(None);
+        }
+
+        localization::with_locale(&self.locale, self.record.url(&self.record_type))
+            .await
+            .map(Some)
+    }
 }
 
 pub fn sells_online(settings: &SiteSettings) -> bool {
@@ -176,11 +193,30 @@ pub async fn is_purchasable(
     record_type: &RecordType,
     settings: &SiteSettings,
 ) -> laravel::Result<bool> {
-    Ok(sells_online(settings)
-        && record_type.sellable
-        && record.is_live_in_locale(None).await?
-        && price(record).is_some()
-        && in_stock(record, 1))
+    Ok(is_for_sale(record, record_type, settings) && record.is_live_in_locale(None).await?)
+}
+
+fn is_for_sale(record: &Record, record_type: &RecordType, settings: &SiteSettings) -> bool {
+    sells_online(settings) && record_type.sellable && price(record).is_some() && in_stock(record, 1)
+}
+
+async fn cart_locale(
+    record: &Record,
+    record_type: &RecordType,
+    settings: &SiteSettings,
+) -> laravel::Result<Option<String>> {
+    if !is_for_sale(record, record_type, settings) || is_subscription(record) {
+        return Ok(None);
+    }
+    let mut locales = vec![localization::current_locale()];
+    locales.extend(localization::active_locale_codes().await?);
+    for locale in locales {
+        if record.is_live_in_locale(Some(&locale)).await? {
+            return Ok(Some(locale));
+        }
+    }
+
+    Ok(None)
 }
 
 pub async fn accepts(record: &Record, record_type: &RecordType, settings: &SiteSettings) -> laravel::Result<bool> {
@@ -255,7 +291,9 @@ pub async fn update(session: &Session, record_id: i64, quantity: i64) -> laravel
     }
     let settings = SiteSettings::current().await?;
     let kept = match sellable(record_id).await? {
-        Some((record, record_type)) if quantity >= 1 && accepts(&record, &record_type, &settings).await? => {
+        Some((record, record_type))
+            if quantity >= 1 && cart_locale(&record, &record_type, &settings).await?.is_some() =>
+        {
             Some(clamp(&record, u32::try_from(quantity).unwrap_or(MAX_QUANTITY)))
         }
         _ => None,
@@ -288,15 +326,16 @@ pub async fn lines(session: &Session) -> laravel::Result<Vec<CartLine>> {
         let Some((record, record_type)) = sellable(*record_id).await? else {
             continue;
         };
-        if !accepts(&record, &record_type, &settings).await? {
+        let Some(locale) = cart_locale(&record, &record_type, &settings).await? else {
             continue;
-        }
+        };
         let quantity = clamp(&record, *quantity);
         let unit_amount = to_minor(&settings, &price(&record).unwrap_or_default()).await?;
         kept.insert(*record_id, quantity);
         lines.push(CartLine {
             record,
             record_type,
+            locale,
             quantity,
             unit_amount,
             line_amount: unit_amount * i64::from(quantity),

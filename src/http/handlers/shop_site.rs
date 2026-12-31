@@ -128,11 +128,11 @@ pub async fn show(auth: Auth<User>, session: Session, request: Request) -> larav
 
     for line in shop::lines(&session).await? {
         subtotal += line.line_amount;
-        let heading = line.record.display_heading().await?;
+        let heading = line.heading().await?;
         lines.push(json!({
             "id": line.record.id,
             "heading": heading,
-            "url": if line.record_type.has_detail_page { Some(line.record.url(&line.record_type).await?) } else { None },
+            "url": line.url().await?,
             "quantity": line.quantity,
             "max": shop::max_quantity(&line.record),
             "unit": prices::local(line.unit_amount, &currency),
