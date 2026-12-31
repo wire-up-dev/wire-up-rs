@@ -3,6 +3,7 @@ import { router, useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import SaveBar from '@/components/admin/SaveBar.vue';
 import SettingsTabs from '@/components/admin/SettingsTabs.vue';
+import { clearErrorsOnChange } from '@/lib/saving';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { warnWhenDirty } from '@/lib/dirty';
 import {
@@ -37,6 +38,7 @@ const props = defineProps<{
 }>();
 
 const form = useForm<GeneralForm>({ ...props.form, languages: [...props.form.languages] });
+clearErrorsOnChange(form, () => form.data());
 const clearing = ref(false);
 
 warnWhenDirty(() => form.isDirty && !form.processing);
@@ -69,7 +71,7 @@ function clearPageCache(): void {
 
         <SettingsTabs />
 
-        <form class="grid items-start gap-10 md:grid-cols-5" @submit.prevent="update">
+        <form class="grid items-start gap-10 md:grid-cols-5" novalidate @submit.prevent="update">
             <div class="space-y-10 md:col-span-3">
                 <Select
                     v-model="form.home_page_id"

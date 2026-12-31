@@ -18,7 +18,7 @@ const placement = inject(dropdownPlacementKey, fallback);
             :side-offset="6"
             :class="
                 cn(
-                    'z-50 min-w-48 rounded-lg border border-zinc-200 bg-white p-1 shadow-lg dark:border-white/10 dark:bg-zinc-700',
+                    'z-50 max-h-(--reka-dropdown-menu-content-available-height) min-w-48 overflow-y-auto rounded-lg border border-zinc-200 bg-white p-1 shadow-lg dark:border-white/10 dark:bg-zinc-700',
                     props.class,
                 )
             "

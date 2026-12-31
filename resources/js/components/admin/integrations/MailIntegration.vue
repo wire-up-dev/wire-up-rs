@@ -163,7 +163,7 @@ const unreadable = useUnreadable('mail');
         v-model:open="open"
         class="w-full md:max-w-lg"
     >
-        <form class="space-y-6" @submit.prevent="save">
+        <form class="space-y-6" novalidate @submit.prevent="save">
             <div>
                 <Heading size="lg">{{ mail.connected ? 'Email (SMTP)' : 'Connect email (SMTP)' }}</Heading>
                 <Text class="mt-2"

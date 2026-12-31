@@ -16,14 +16,28 @@ const row = useTemplateRef<HTMLElement>('row');
 function showCurrent(): void {
     const current = row.value?.querySelector('[aria-current]');
 
-    if (!row.value || !current) {
+    if (current) {
+        center(current);
+    }
+}
+
+function center(element: Element): void {
+    if (!row.value) {
         return;
     }
 
     const visible = row.value.getBoundingClientRect();
-    const tab = current.getBoundingClientRect();
+    const tab = element.getBoundingClientRect();
 
     row.value.scrollLeft += tab.left + tab.width / 2 - (visible.left + visible.width / 2);
+}
+
+function showFocused({ currentTarget }: FocusEvent): void {
+    const tab = currentTarget as HTMLElement;
+
+    if (tab.matches(':focus-visible')) {
+        center(tab);
+    }
 }
 
 onMounted(showCurrent);
@@ -37,6 +51,7 @@ watch(() => props.url, showCurrent, { flush: 'post' });
             :key="tab.href"
             :href="tab.href"
             :aria-current="selected(tab.href) ? 'page' : undefined"
+            @focus="showFocused"
             :class="
                 cn(
                     'inline-flex shrink-0 items-center rounded-full px-3 py-1.5 text-sm font-medium whitespace-nowrap pointer-coarse:py-2.5',

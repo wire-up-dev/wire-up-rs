@@ -113,7 +113,7 @@ function revoke(): void {
         </div>
 
         <Modal label="Create a token" name="create-token" class="w-full md:max-w-md">
-            <form class="space-y-6" @submit.prevent="create">
+            <form class="space-y-6" novalidate @submit.prevent="create">
                 <Heading size="lg">Create a token</Heading>
 
                 <Input
@@ -187,7 +187,7 @@ function revoke(): void {
         </Modal>
 
         <Modal label="Revoke this token?" name="revoke-token">
-            <form class="space-y-6" @submit.prevent="revoke">
+            <form class="space-y-6" novalidate @submit.prevent="revoke">
                 <div>
                     <Heading size="lg">Revoke this token?</Heading>
                     <Text class="mt-2">Tools using it will stop working straight away.</Text>

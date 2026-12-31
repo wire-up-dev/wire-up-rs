@@ -134,17 +134,28 @@ function logout() {
                 </div>
             </SidebarNav>
             <Spacer />
-            <SidebarItem
-                icon="question-mark-circle"
-                href="/admin/help"
-                :current="isCurrent(url, '/admin/help')"
-                label="Help"
-                >Help</SidebarItem
+            <div
+                class="sticky -bottom-4 z-10 -mx-4 -mb-4 grid gap-4 bg-zinc-50 px-4 pt-2 pb-4 group-data-[collapsed]/sidebar:lg:-mx-2 group-data-[collapsed]/sidebar:lg:px-2 dark:bg-zinc-900"
+                data-sidebar-foot
             >
-            <Text size="xs" variant="subtle" class="px-2 group-data-[collapsed]/sidebar:lg:hidden">
-                Made with <a :href="'https://wire-up.dev'" target="_blank" class="underline">Wire Up</a>
-                {{ admin?.version }}
-            </Text>
+                <SidebarItem
+                    icon="question-mark-circle"
+                    href="/admin/help"
+                    :current="isCurrent(url, '/admin/help')"
+                    label="Help"
+                    >Help</SidebarItem
+                >
+                <Text size="xs" variant="subtle" class="px-2 group-data-[collapsed]/sidebar:lg:hidden">
+                    Made with
+                    <a
+                        :href="'https://wire-up.dev'"
+                        target="_blank"
+                        class="relative inline-block touch-target-y underline"
+                        >Wire Up</a
+                    >
+                    {{ admin?.version }}
+                </Text>
+            </div>
         </Sidebar>
 
         <div class="flex min-w-0 flex-1 flex-col" :inert="sidebar.mobileOpen">

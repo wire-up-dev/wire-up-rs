@@ -110,7 +110,7 @@ function heading(value: DateValue): string {
 }
 
 const headerSelect =
-    'h-10 appearance-none rounded-lg border-0 bg-zinc-100 py-0 ps-3 pe-[1.35rem] text-sm font-medium text-zinc-800 sm:h-8 sm:ps-2 dark:bg-white/10 dark:text-white dark:[&>option]:bg-zinc-700';
+    'h-10 appearance-none rounded-lg border-0 bg-zinc-100 py-0 ps-3 pe-[1.35rem] text-base font-medium text-zinc-800 sm:h-8 sm:ps-2 sm:text-sm dark:bg-white/10 dark:text-white dark:[&>option]:bg-zinc-700';
 </script>
 
 <template>

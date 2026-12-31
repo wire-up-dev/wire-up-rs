@@ -42,9 +42,13 @@ export function toast(options: ToastOptions): number {
         paused: false,
     };
 
-    if (failure) {
-        dismissWhere((other) => other.failure && other.heading === item.heading && other.text === item.text);
-    }
+    dismissWhere(
+        (other) =>
+            other.variant === item.variant &&
+            other.heading === item.heading &&
+            other.text === item.text &&
+            other.action?.label === item.action?.label,
+    );
 
     toasts.push(item);
 

@@ -121,7 +121,7 @@ clearErrorsOnChange(form, () => ({ ...form.data(), blocks: blocks.value }));
 const locale = ref(props.locale);
 const setTitle = useAddressFromTitle(form, (code) => props.page.is_home || Boolean(props.form.slugs[code]));
 const changedElsewhere = ref(false);
-const stale = ref(false);
+const changedBy = ref<string | null>(null);
 
 const multiLocale = computed(() => props.locales.length > 1);
 const codes = computed(() => props.locales.map((option) => option.code));
@@ -218,7 +218,7 @@ const autosave = useAutosave({
     body: () => payload(form.data()),
     dirty,
     blocked: () => form.processing || autosaveOff.value,
-    onChanged: () => (stale.value = true),
+    onChanged: (by) => (changedBy.value = by),
 });
 const { status: autosaveStatus } = autosave;
 const shownAutosave = computed(() => (autosaveOff.value ? 'off' : autosaveStatus.value));
@@ -268,7 +268,7 @@ async function save(url: string, onSaved: () => void, onFailed?: () => void): Pr
 
             if (errors.version) {
                 changedElsewhere.value = true;
-                stale.value = true;
+                changedBy.value = errors.version;
 
                 return;
             }
@@ -397,7 +397,7 @@ function restoreRevision(id: number): void {
             <div class="grid min-w-0 grid-cols-1 content-start gap-6 md:col-span-3">
                 <ContentChanged
                     v-model:open="changedElsewhere"
-                    :changed="stale"
+                    :by="changedBy"
                     :autosaves="autosaves"
                     :before="autosave.flush"
                 />

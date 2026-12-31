@@ -318,7 +318,11 @@ function deleteSelected(): void {
                             </RowDetails>
                         </TableCell>
                         <TableCell v-if="locales.length > 0" class="whitespace-nowrap max-md:hidden">
-                            <LanguageCodes :locales="locales" :active="row.published_locales" />
+                            <LanguageCodes
+                                :locales="locales"
+                                :active="row.published_locales"
+                                :live="row.status.color === 'green'"
+                            />
                         </TableCell>
                         <TableCell class="max-md:hidden">
                             <div class="flex flex-wrap gap-1">

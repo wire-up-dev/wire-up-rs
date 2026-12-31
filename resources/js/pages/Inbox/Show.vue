@@ -2,9 +2,12 @@
 import { listUrl } from '@/lib/lists';
 import BreadcrumbsMenu from '@/components/admin/BreadcrumbsMenu.vue';
 import { Link as PageLink, router } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { computed, onBeforeUnmount, ref } from 'vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
+import { copyText } from '@/lib/copy';
 import { modal } from '@/lib/modals';
+import { useSending } from '@/lib/sending';
+import { dismissToast, toast } from '@/lib/toast';
 import { emailLink, phoneLink } from '@/lib/contact';
 import { relativeTime } from '@/lib/time';
 import {
@@ -53,6 +56,8 @@ const props = defineProps<{
     submission: Submission;
     details: { label: string; value: string; kind?: 'email' | 'phone' }[];
     newsletter: NewsletterStatus | null;
+    newer: string | null;
+    older: string | null;
     can: { delete: boolean };
 }>();
 
@@ -87,21 +92,51 @@ function linkTo({ kind, value }: { kind?: 'email' | 'phone'; value: string }): s
 const copied = ref(false);
 
 async function copyEmail(): Promise<void> {
-    await navigator.clipboard.writeText(props.submission.email ?? '');
+    if (!(await copyText(props.submission.email ?? ''))) {
+        return;
+    }
+
     copied.value = true;
     window.setTimeout(() => (copied.value = false), 1500);
 }
 
+const { sending, during } = useSending<'replied' | 'newsletter' | 'delete'>();
+
+let offer: number | null = null;
+
+function dismissOffer(): void {
+    if (offer !== null) {
+        dismissToast(offer);
+        offer = null;
+    }
+}
+
+function offerReplied(): void {
+    if (!props.submission.can_reply || props.submission.replied_at) {
+        return;
+    }
+
+    dismissOffer();
+    offer = toast({
+        text: 'Sent your reply?',
+        duration: 0,
+        action: { label: 'Mark as replied', run: toggleReplied },
+    });
+}
+
+onBeforeUnmount(dismissOffer);
+
 function toggleReplied(): void {
-    router.post(`${base}/replied`, {}, { preserveScroll: true });
+    dismissOffer();
+    router.post(`${base}/replied`, {}, during('replied'));
 }
 
 function retry(): void {
-    router.post(`${base}/newsletter`, {}, { preserveScroll: true });
+    router.post(`${base}/newsletter`, {}, during('newsletter'));
 }
 
 function destroy(): void {
-    router.delete(base, { onFinish: () => modal('delete-submission').close() });
+    router.delete(base, during('delete', { onFinish: () => modal('delete-submission').close() }));
 }
 </script>
 
@@ -131,7 +166,9 @@ function destroy(): void {
                             }}</Badge>
                             <Text v-if="newsletter.error !== ''" size="sm">{{ newsletter.error }}</Text>
                         </div>
-                        <Button v-if="newsletter.failed" size="sm" @click="retry">Send again</Button>
+                        <Button v-if="newsletter.failed" size="sm" :loading="sending === 'newsletter'" @click="retry"
+                            >Send again</Button
+                        >
                     </div>
 
                     <p
@@ -152,7 +189,13 @@ function destroy(): void {
                         <template v-for="(detail, index) in details" :key="index">
                             <dt class="text-zinc-500 dark:text-zinc-300">{{ detail.label }}</dt>
                             <dd class="break-words text-zinc-700 dark:text-zinc-200">
-                                <Link v-if="linkTo(detail)" :href="linkTo(detail)" external>{{ detail.value }}</Link>
+                                <Link
+                                    v-if="linkTo(detail)"
+                                    class="relative inline-block touch-target-y"
+                                    :href="linkTo(detail)"
+                                    external
+                                    >{{ detail.value }}</Link
+                                >
                                 <template v-else>{{ detail.value }}</template>
                             </dd>
                         </template>
@@ -165,17 +208,31 @@ function destroy(): void {
                     <template v-if="submission.country"> · {{ submission.country }}</template>
                     <template v-if="submission.page">
                         ·
-                        <PageLink class="underline" :href="`/admin/pages/${submission.page.id}/edit`">{{
-                            submission.page.title ?? 'Untitled'
-                        }}</PageLink>
+                        <PageLink
+                            class="relative inline-block touch-target-y underline"
+                            :href="`/admin/pages/${submission.page.id}/edit`"
+                            >{{ submission.page.title ?? 'Untitled' }}</PageLink
+                        >
                     </template>
                 </Text>
+
+                <nav v-if="newer || older" aria-label="Messages" class="flex gap-2" data-message-steps>
+                    <Button v-if="newer" :href="newer" size="sm" icon="arrow-left">Newer</Button>
+                    <Spacer />
+                    <Button v-if="older" :href="older" size="sm" icon-trailing="arrow-right">Older</Button>
+                </nav>
             </div>
 
             <div class="mb-10 md:col-span-2 md:mb-0" data-side-card>
                 <Card class="flex flex-col gap-6 md:sticky md:top-24">
                     <div v-if="submission.email" class="flex gap-2">
-                        <Button :href="reply" external variant="primary" icon="arrow-uturn-left" class="min-w-0 flex-1"
+                        <Button
+                            :href="reply"
+                            external
+                            variant="primary"
+                            icon="arrow-uturn-left"
+                            class="min-w-0 flex-1"
+                            @click="offerReplied"
                             >Reply</Button
                         >
                         <Button
@@ -190,6 +247,7 @@ function destroy(): void {
                         v-if="submission.can_reply"
                         :icon="submission.replied_at ? 'x-mark' : 'check'"
                         class="w-full"
+                        :loading="sending === 'replied'"
                         @click="toggleReplied"
                         >{{ submission.replied_at ? 'Mark as not replied' : 'Mark as replied' }}</Button
                     >
@@ -214,7 +272,7 @@ function destroy(): void {
                 <ModalClose>
                     <Button variant="ghost">Cancel</Button>
                 </ModalClose>
-                <Button variant="danger" @click="destroy">Delete</Button>
+                <Button variant="danger" :loading="sending === 'delete'" @click="destroy">Delete</Button>
             </div>
         </Modal>
     </AdminLayout>

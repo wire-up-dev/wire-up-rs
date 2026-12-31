@@ -5,7 +5,7 @@ use app::models::{
     Activity, Category, ContentStatus, HasCategories, HasRevisions, HasSlugs, HasTranslations, Locale, Media, Page,
     Record, RecordType, Redirect, Revision, Role, User,
 };
-use app::services::content_editor::{self, CHANGED_ELSEWHERE};
+use app::services::content_editor;
 use app::services::{content_actions, content_drafts, media_usage, previews};
 use laravel::db::Json;
 use laravel::model::{create, update};
@@ -316,13 +316,14 @@ async fn saving_over_someone_elses_newer_draft_is_stopped(app: Application) {
 
     save_draft(&app, &other, &page, json!({ "title": { "en": "Theirs" } })).await;
 
+    let theirs = format!("{} saved it.", other.name);
     for url in [
         format!("/admin/pages/{}/draft", page.id),
         format!("/admin/pages/{}", page.id),
     ] {
         put(&app, &editor, &url, opened_before.clone())
             .await
-            .assert_invalid_messages(&[("version", CHANGED_ELSEWHERE)]);
+            .assert_invalid_messages(&[("version", &theirs)]);
     }
     assert_eq!(
         page.draft_row().await.unwrap().unwrap().content["title"]["en"],

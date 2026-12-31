@@ -92,3 +92,17 @@ test('adding a booking in the past gives a warning and a link to it', async ({ p
     await page.locator('[data-toasts]').getByRole('button', { name: 'View booking' }).click();
     await expect(page).toHaveURL(/\/admin\/bookings\/\d+$/);
 });
+
+test('past bookings are one click away and required fields are marked', async ({ page }) => {
+    await page.goto('/admin/bookings');
+    await page.getByRole('radio', { name: 'Past' }).click();
+    await expect(page).toHaveURL(/when=past/);
+    await page.getByRole('radio', { name: 'Upcoming' }).click();
+    await expect(page).toHaveURL(/\/admin\/bookings$/);
+
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Add booking' });
+    for (const label of ['Service', 'Day', 'Time']) {
+        await expect(dialog.locator('label').filter({ hasText: new RegExp(`^${label}`) })).toContainText('Required');
+    }
+});

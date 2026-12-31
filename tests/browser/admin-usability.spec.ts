@@ -70,6 +70,7 @@ test('blocks move without dragging', async ({ page }) => {
         .getByRole('button', { name: /^Options/ })
         .click();
     await page.getByRole('menuitem', { name: 'Move down' }).click();
+    await expect(page.getByText(/^Rich text moved to 2 of 2\.$/)).toBeAttached();
     await savePage(page);
 
     expect((await storedBlocks(page)).map((block) => block.type)).toEqual(before.reverse());

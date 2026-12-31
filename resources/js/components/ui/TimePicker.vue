@@ -206,6 +206,7 @@ function clear() {
                     >
                         <ListboxContent
                             ref="list"
+                            :aria-label="name"
                             class="max-h-[20rem] min-w-[max(12rem,var(--reka-popover-trigger-width))] scroll-py-[.3125rem] overflow-y-auto overscroll-y-none rounded-lg border border-zinc-200 bg-white p-[.3125rem] shadow-xs outline-hidden dark:border-zinc-600 dark:bg-zinc-700"
                         >
                             <ListboxItem

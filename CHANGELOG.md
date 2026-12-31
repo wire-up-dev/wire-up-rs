@@ -16,6 +16,20 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - Adding or editing a user shows what the chosen role gives access to.
 - In blocks, the heading level moved to More options at the end of the form.
 - Email addresses and phone numbers in inbox messages are links.
+- An inbox message has buttons for the newer and the older message. After you click Reply, a message offers to mark it as replied.
+- Bookings has a switch between upcoming and past ones. Visits without a customer name show "No name" instead of "Blocked time", and Add booking marks the required fields.
+- Settings → Translations folds the phrases into groups that show how many each one holds.
+- Settings → Content → Content types says "Web address" instead of "URL prefix" and groups the field types. After you change an address, it says how many redirects were added.
+- The activity log names changed settings the way the settings pages do.
+- The Shop settings stay in the menu while products can be sold, even when Stripe isn't connected.
+- When a page or record was saved somewhere else while you had it open, the editor says who saved it, or that it was you in another tab.
+- Top pages in Analytics shows page titles, and Help and the admin search (⌘K or Ctrl+K) find "closed days" and "domain".
+- On a phone, a back arrow beside the title leads to the list, Preview in the page editor shows its name where there is room, and the dashboard starts with messages, bookings and orders.
+- Lists of records show fewer columns on small laptop screens, so the status and the last update are no longer cut off.
+- Messages in the corner go away once you fix the field they are about, and the same message no longer appears twice.
+- A page or record that isn't published shows its languages in grey instead of green.
+- Buttons that change an order, booking or message can't be clicked twice while they work.
+- Screen readers hear where a block was moved to. The time list and the link field in the text editor have names.
 
 ## v0.5.0 — 2026-12-31
 

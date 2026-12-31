@@ -99,6 +99,17 @@ async fn search_finds_what_the_user_may_open(app: Application) {
     assert_eq!(pages[0]["description"], "Published");
     assert_eq!(pages[0]["url"], format!("/admin/pages/{}/edit", page.id));
 
+    for (words, question) in [
+        ("domain", "How do I use my own domain?"),
+        ("closed%20days", "How do I close for a day or a holiday?"),
+    ] {
+        let answers: Value = app
+            .get(format!("/admin/search?q={words}"))
+            .acting_as(&editor)
+            .await
+            .json();
+        assert!(answers.to_string().contains(question), "{words}");
+    }
     let people = app.get("/admin/search?q=owner").acting_as(&editor).await.json();
     assert!(group(&people, "Users").is_none());
 

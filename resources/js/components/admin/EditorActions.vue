@@ -65,9 +65,9 @@ function publish(event: MouseEvent): void {
                 variant="filled"
                 icon="eye"
                 :loading="previewing"
-                class="max-md:px-3 md:col-span-2"
+                class="max-md:px-3 max-md:min-[24rem]:[&>svg]:hidden md:col-span-2"
                 @click="$emit('preview')"
-                ><span class="max-md:sr-only">Preview</span></Button
+                ><span class="max-[24rem]:sr-only">Preview</span></Button
             >
             <Button
                 :type="twoWays ? 'button' : 'submit'"
@@ -76,7 +76,7 @@ function publish(event: MouseEvent): void {
                 :loading="saving"
                 :data-save="twoWays ? undefined : ''"
                 :class="[
-                    'max-md:order-last max-md:flex-1 max-md:px-3 max-[23rem]:[&>svg]:hidden',
+                    'max-md:order-last max-md:flex-1 max-md:px-3 max-[27rem]:[&>svg]:hidden',
                     twoWays && 'md:col-span-2',
                 ]"
                 @click="publish"
@@ -89,7 +89,7 @@ function publish(event: MouseEvent): void {
                 icon="document-text"
                 :held="saving"
                 data-save
-                class="max-md:flex-1 max-md:px-3 max-[23rem]:[&>svg]:hidden @max-[16rem]:px-3 @max-[16rem]:[&>svg]:hidden"
+                class="max-md:flex-1 max-md:px-3 max-[27rem]:[&>svg]:hidden @max-[16rem]:px-3 @max-[16rem]:[&>svg]:hidden"
                 >Save draft</Button
             >
             <Button

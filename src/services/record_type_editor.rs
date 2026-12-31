@@ -121,19 +121,19 @@ async fn check_type(
 
     let prefix = text(kind, "slug_prefix");
     let prefix_error = if prefix.is_empty() {
-        Some(localization::t("Enter a URL prefix.").await)
+        Some(localization::t("Enter a web address.").await)
     } else if prefix.chars().count() > 255 {
-        Some(field_errors::too_long("URL prefix", 255).await)
+        Some(field_errors::too_long("web address", 255).await)
     } else if !is_prefix(prefix) {
         Some(localization::t("Use lowercase letters, numbers and hyphens only.").await)
     } else if RESERVED_PREFIXES.contains(&prefix) || locales.iter().any(|code| code == prefix) {
-        Some(localization::t("That URL prefix is reserved. Choose another.").await)
+        Some(localization::t("That web address is reserved. Choose another.").await)
     } else if RecordType::query()
         .filter(RecordType::slug_prefix.eq(prefix) & RecordType::id.ne(id.unwrap_or(0)))
         .exists()
         .await?
     {
-        Some(localization::t("That URL prefix is already in use.").await)
+        Some(localization::t("That web address is already in use.").await)
     } else {
         None
     };
@@ -274,7 +274,7 @@ async fn check(types: &[Value], locales: &[String]) -> laravel::Result<InvalidIn
             if counts.get(text(kind, "slug_prefix")).copied().unwrap_or(0) > 1 && !prefix_errors.contains(&index) {
                 errors.add(
                     format!("types.{index}.slug_prefix"),
-                    localization::t("Each content type needs a unique URL prefix.").await,
+                    localization::t("Each content type needs its own web address.").await,
                 );
             }
         }
@@ -379,7 +379,7 @@ async fn store_new(kind: &Value, attributes: Attributes) -> laravel::Result<Reco
     record_types::create(&key, attributes).await
 }
 
-pub async fn save(types: &[Value]) -> laravel::Result<()> {
+pub async fn save(types: &[Value]) -> laravel::Result<usize> {
     let locale = localization::default_locale();
     let locales = localization::active_locale_codes().await?;
     let errors = check(types, &locales).await?;
@@ -389,6 +389,7 @@ pub async fn save(types: &[Value]) -> laravel::Result<()> {
     }
 
     db::transaction(async |_| {
+        let mut redirects_added = 0;
         for (position, kind) in types.iter().enumerate() {
             let attributes = attributes(kind, u32::try_from(position).unwrap_or(u32::MAX), &locale);
             let existing = match kind.get("id").and_then(Value::as_i64) {
@@ -396,14 +397,18 @@ pub async fn save(types: &[Value]) -> laravel::Result<()> {
                 None => None,
             };
             let record_type = match existing {
-                Some(record_type) => Box::pin(record_types::update(record_type, attributes)).await?,
+                Some(record_type) => {
+                    let (updated, added) = Box::pin(record_types::update(record_type, attributes)).await?;
+                    redirects_added += added;
+                    updated
+                }
                 None => store_new(kind, attributes).await?,
             };
 
             record_types::sync_name_translations(record_type.id, &names(kind)).await?;
         }
 
-        Ok(())
+        Ok(redirects_added)
     })
     .await
 }
@@ -539,7 +544,7 @@ pub async fn change(record_type: RecordType, changes: &Map<String, Value>) -> la
     }
 
     db::transaction(async |_| {
-        let updated = Box::pin(record_types::update(record_type.clone(), attributes.clone())).await?;
+        let (updated, _) = Box::pin(record_types::update(record_type.clone(), attributes.clone())).await?;
         record_types::sync_name_translations(updated.id, &names(&kind)).await?;
 
         Ok(updated)

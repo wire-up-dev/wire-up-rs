@@ -81,6 +81,7 @@ pub mod role_presets;
 pub mod search_words;
 pub mod sentry;
 pub mod seo;
+pub mod setting_names;
 pub mod settings;
 pub mod share_images;
 pub mod shop;

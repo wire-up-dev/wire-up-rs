@@ -195,6 +195,7 @@ test('a save refused because of a newer version keeps one story about the typed 
     await savePage(colleague);
     await page.locator('[data-editor-actions] [type="submit"]').click();
 
+    await expect(page.locator('[data-content-changed]')).toContainText('You saved it somewhere else');
     await expect(page.locator('[data-content-changed]')).toContainText('Your own changes are kept');
     await expect(page.locator('[data-kept-notice]')).toHaveCount(0);
     await expect(page.locator('[data-autosave-status]:visible')).not.toHaveText('Autosave is off');

@@ -134,6 +134,17 @@ impl FieldType {
         }
     }
 
+    pub const fn group(self) -> &'static str {
+        match self {
+            Self::Text | Self::Textarea | Self::RichText | Self::Url | Self::Email => "Text",
+            Self::Number | Self::Money | Self::Date | Self::Datetime => "Numbers and dates",
+            Self::Photo | Self::Video | Self::Audio | Self::Document | Self::MediaGallery => "Media",
+            Self::Boolean | Self::Select | Self::MultiSelect | Self::Tags | Self::Color | Self::Relationship => {
+                "Choices and links"
+            }
+        }
+    }
+
     pub const fn icon(self) -> &'static str {
         match self {
             Self::Text => "bars-3-bottom-left",

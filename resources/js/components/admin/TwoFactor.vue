@@ -93,7 +93,7 @@ function regenerate(): void {
                 description="Enter this by hand if you cannot scan the code."
             />
 
-            <form class="flex flex-col gap-3 sm:flex-row sm:items-end" @submit.prevent="confirm">
+            <form class="flex flex-col gap-3 sm:flex-row sm:items-end" novalidate @submit.prevent="confirm">
                 <Input
                     v-model="confirmation.code"
                     label="Code from your app"
@@ -126,7 +126,7 @@ function regenerate(): void {
         </Callout>
 
         <Modal label="Show recovery codes" name="show-recovery-codes">
-            <form class="space-y-6" @submit.prevent="showCodes">
+            <form class="space-y-6" novalidate @submit.prevent="showCodes">
                 <div>
                     <Heading size="lg">Show recovery codes</Heading>
                     <Text class="mt-2">Enter your password to see your recovery codes.</Text>
@@ -153,7 +153,7 @@ function regenerate(): void {
         </Modal>
 
         <Modal label="Turn off two-factor authentication?" name="disable-two-factor">
-            <form class="space-y-6" @submit.prevent="disable">
+            <form class="space-y-6" novalidate @submit.prevent="disable">
                 <div>
                     <Heading size="lg">Turn off two-factor authentication?</Heading>
                     <Text class="mt-2">

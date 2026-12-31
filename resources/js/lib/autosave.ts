@@ -35,7 +35,7 @@ export function useAutosave(options: {
     body: () => Record<string, unknown>;
     dirty: () => boolean;
     blocked: () => boolean;
-    onChanged: () => void;
+    onChanged: (by: string) => void;
 }) {
     const status = ref<AutosaveStatus>('idle');
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -69,7 +69,7 @@ export function useAutosave(options: {
         const small = new Blob([JSON.stringify(body)]).size < KEEPALIVE_BYTES;
 
         try {
-            const answer = await sendJson<{ kept?: boolean; changed?: boolean }>(
+            const answer = await sendJson<{ kept?: boolean; changed?: string | null }>(
                 'PUT',
                 options.url(),
                 body,
@@ -86,7 +86,7 @@ export function useAutosave(options: {
             status.value = answer.kept ? 'kept' : 'idle';
 
             if (answer.changed) {
-                options.onChanged();
+                options.onChanged(answer.changed);
             }
         } catch (error) {
             const signedOut = error instanceof RequestFailed && [401, 419].includes(error.status);

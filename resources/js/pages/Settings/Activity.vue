@@ -184,9 +184,12 @@ function clearFilters(): void {
                             </div>
                         </TableCell>
                         <TableCell class="max-w-0 max-md:hidden">
-                            <Link v-if="activity.subject_url" :href="activity.subject_url" class="block truncate">{{
-                                activity.subject
-                            }}</Link>
+                            <Link
+                                v-if="activity.subject_url"
+                                :href="activity.subject_url"
+                                class="relative block touch-target-y"
+                                ><span class="block truncate">{{ activity.subject }}</span></Link
+                            >
                             <Text v-else class="truncate" :title="activity.subject ?? undefined">{{
                                 activity.subject ?? '—'
                             }}</Text>

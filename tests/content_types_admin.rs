@@ -137,7 +137,7 @@ async fn editors_save_content_types_with_friendly_errors(app: Application) {
         .await
         .assert_invalid_messages(&[
             ("types.0.name", "Enter a name."),
-            ("types.0.slug_prefix", "That URL prefix is reserved. Choose another."),
+            ("types.0.slug_prefix", "That web address is reserved. Choose another."),
             ("types.0.fields.0.key", "That field key is reserved. Choose another."),
             (
                 "types.1.slug_prefix",
@@ -161,8 +161,8 @@ async fn editors_save_content_types_with_friendly_errors(app: Application) {
         ] }))
         .await
         .assert_invalid_messages(&[
-            ("types.0.slug_prefix", "Each content type needs a unique URL prefix."),
-            ("types.1.slug_prefix", "Each content type needs a unique URL prefix."),
+            ("types.0.slug_prefix", "Each content type needs its own web address."),
+            ("types.1.slug_prefix", "Each content type needs its own web address."),
         ]);
     assert!(types().await.is_empty());
 
@@ -483,9 +483,9 @@ async fn every_content_type_and_field_value_is_checked(app: Application) {
         .assert_invalid_messages(&[
             ("types.0.name", "Use 255 characters or fewer."),
             ("types.0.translations.fr", "Use 255 characters or fewer."),
-            ("types.0.slug_prefix", "Enter a URL prefix."),
+            ("types.0.slug_prefix", "Enter a web address."),
             ("types.1.slug_prefix", "Use 255 characters or fewer."),
-            ("types.2.slug_prefix", "That URL prefix is already in use."),
+            ("types.2.slug_prefix", "That web address is already in use."),
             ("types.2.fields.0.key", "Enter a key for “Unnamed”."),
             (
                 "types.2.fields.1.key",
@@ -737,4 +737,42 @@ fn the_product_preset_sells_with_its_shop_fields() {
     for key in ["current_price", presets::BILLING_FIELD, presets::SHIPPABLE_FIELD] {
         assert!(keys.contains(&key), "{key}");
     }
+}
+
+#[laravel::test]
+async fn a_new_web_address_says_how_many_redirects_were_added(app: Application) {
+    let editor = user_with_abilities(&["settings.view", "settings.edit"]).await;
+    let stored = RecordType::factory()
+        .state(|record_type, _| {
+            record_type
+                .key("project")
+                .name("Projects")
+                .slug_prefix("projects")
+                .has_detail_page(true)
+        })
+        .create()
+        .await
+        .unwrap();
+    let save = async |prefix: &str, listed: bool| {
+        let mut moved = kind(Some(stored.id), "project", "Projects", prefix, vec![]);
+        moved["has_index_page"] = json!(listed);
+
+        app.put("/admin/settings/content-types")
+            .acting_as(&editor)
+            .json(json!({ "types": [moved] }))
+            .await
+            .session("toast")
+            .unwrap()["text"]
+            .clone()
+    };
+
+    assert_eq!(
+        save("work", false).await,
+        "Settings saved. 1 redirect was added, so the old address keeps working."
+    );
+    assert_eq!(save("work", true).await, "Settings saved.");
+    assert_eq!(
+        save("portfolio", true).await,
+        "Settings saved. 2 redirects were added, so the old addresses keep working."
+    );
 }

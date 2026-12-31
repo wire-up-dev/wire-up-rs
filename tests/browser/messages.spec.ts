@@ -21,12 +21,15 @@ test('an error stays until the same thing is tried again', async ({ page }) => {
     await page.clock.runFor(60_000);
     await expect(error).toBeVisible();
 
+    const refused = page.waitForResponse((response) => response.request().method() === 'PUT');
     await publish.click();
+    await refused;
+    await expect(publish).toBeEnabled();
     await expect(error).toHaveCount(1);
 
     await title.fill(uniqueTitle('Fixed'));
-    await publishPage(page);
     await expect(error).toHaveCount(0);
+    await publishPage(page);
 });
 
 test('a message waits while the mouse or the focus is on it', async ({ page }) => {
@@ -120,5 +123,29 @@ test('messages stay clear of the buttons beside an editor', async ({ page }) => 
         const side = (await page.locator('[data-side-card]').boundingBox())!;
         expect(message.x).toBeGreaterThanOrEqual(0);
         expect(message.x + message.width).toBeLessThanOrEqual(side.x);
+    }
+});
+
+test('an error goes away once its field is changed', async ({ page }) => {
+    await page.goto('/admin/settings/general');
+    const email = page.getByLabel('Communication email');
+    await email.fill('nobody');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    const error = page.getByText('Enter a valid communication email address.');
+    await expect(error.first()).toBeVisible();
+    await email.fill('team@example.com');
+    await expect(error).toHaveCount(0);
+});
+
+test('the same message is shown once', async ({ page }) => {
+    await page.goto('/admin/settings/general');
+    const clear = page.getByRole('button', { name: 'Clear saved copies' });
+    const message = messages(page).filter({ hasText: 'Saved copies of your pages were cleared.' });
+    for (let times = 0; times < 2; times++) {
+        const answer = page.waitForResponse((response) => response.request().method() === 'DELETE');
+        await expect(clear).toBeEnabled();
+        await clear.click();
+        await answer;
+        await expect(message).toHaveCount(1);
     }
 });

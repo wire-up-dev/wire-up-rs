@@ -6,19 +6,18 @@ use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
 use crate::http::handlers::users::toast;
-use crate::localization;
+use crate::localization::{self, t, t_with};
 use crate::models::behaviours::{
     BlockInput, Content, HasPublishing, HasRevisions, HasSlugs, PageLayout, PublishingStatus, RESERVED_PAGE_SLUGS,
     TranslatedTexts, UNPUBLISH_AT, normalize_layout, truthy, unpublish_text,
 };
-use crate::models::{Category, Slug};
+use crate::models::{Category, Slug, User};
 use crate::services::admin_shell::Access;
 use crate::services::field_errors;
 use crate::services::site_settings::SiteSettings;
 use crate::services::structured_data;
 use crate::services::{block_editor, editor_media, linked_blocks, redirects, text_slug};
 
-pub const CHANGED_ELSEWHERE: &str = "This was changed after you opened it. Reload to see the latest version.";
 pub const DRAFT_KEPT: &str = "Draft saved. Visitors can’t see it yet.";
 pub const PUBLISHED: &str = "Published.";
 pub const CHANGES_PUBLISHED: &str = "Changes published.";
@@ -131,6 +130,26 @@ pub async fn version<C: HasRevisions>(content: &C) -> laravel::Result<String> {
         media,
         content.draft_row().await?.map(|draft| draft.hash),
     ]))?)))
+}
+
+pub async fn changed_by<C: HasRevisions>(content: &C, viewer: &User) -> laravel::Result<String> {
+    let editor = match content.draft_row().await? {
+        Some(draft) => draft.user_id,
+        None => content.updated_by(),
+    };
+
+    if editor == Some(viewer.id) {
+        return Ok(t("You saved it somewhere else, such as in another tab.").await);
+    }
+    let name = match editor {
+        Some(id) => match User::find(id).await? {
+            Some(user) => user.visible_name(Some(viewer)).await?,
+            None => t("Someone").await,
+        },
+        None => t("Someone").await,
+    };
+
+    Ok(t_with(":name saved it.", &[("name", &name)]).await)
 }
 
 pub fn status_value(status: PublishingStatus) -> &'static str {

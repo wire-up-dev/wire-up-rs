@@ -16,7 +16,7 @@ function toggle() {
 
 <template>
     <div
-        class="flex h-8 w-10 shrink-0 items-center justify-center lg:-me-2 group-data-[collapsed]/sidebar:lg:absolute group-data-[collapsed]/sidebar:lg:me-0 group-data-[collapsed]/sidebar:lg:opacity-0 group-data-[peek]/sidebar:lg:opacity-100 group-data-[collapsed]/sidebar:lg:focus-within:opacity-100"
+        class="flex h-8 w-10 shrink-0 items-center justify-center lg:-me-2 group-data-[collapsed]/sidebar:lg:absolute group-data-[collapsed]/sidebar:lg:me-0 group-data-[collapsed]/sidebar:lg:opacity-0 group-data-[peek]/sidebar:lg:opacity-100 group-data-[collapsed]/sidebar:lg:has-focus-visible:opacity-100"
     >
         <Tooltip :content="label" position="right">
             <button

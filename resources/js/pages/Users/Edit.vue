@@ -3,6 +3,7 @@ import { listUrl } from '@/lib/lists';
 import BreadcrumbsMenu from '@/components/admin/BreadcrumbsMenu.vue';
 import { router, useForm } from '@inertiajs/vue3';
 import { computed } from 'vue';
+import { clearErrorsOnChange } from '@/lib/saving';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { warnWhenDirty } from '@/lib/dirty';
 import { relativeTime } from '@/lib/time';
@@ -56,6 +57,7 @@ const form = useForm('put', () => `/admin/users/${props.user.id}`, {
     password: '',
     password_confirmation: '',
 });
+clearErrorsOnChange(form, () => form.data());
 
 warnWhenDirty(() => form.isDirty && !form.processing);
 
@@ -98,7 +100,7 @@ function impersonate(): void {
             <BreadcrumbsMenu :title="user.name" :parent="{ label: 'Users', href: '/admin/users' }" />
         </template>
 
-        <form class="grid items-stretch gap-10 md:grid-cols-5" @submit.prevent="update">
+        <form class="grid items-stretch gap-10 md:grid-cols-5" novalidate @submit.prevent="update">
             <div class="grid max-w-5xl content-start gap-6 md:col-span-3">
                 <Callout
                     v-if="user.invite_pending"

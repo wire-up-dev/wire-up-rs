@@ -4,6 +4,7 @@ import { useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import BreadcrumbsMenu from '@/components/admin/BreadcrumbsMenu.vue';
 import TranslatedField from '@/components/admin/TranslatedField.vue';
+import { clearErrorsOnChange } from '@/lib/saving';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { warnWhenDirty } from '@/lib/dirty';
 import { relativeTime } from '@/lib/time';
@@ -27,6 +28,7 @@ function switchLocale(): void {
 }
 
 const form = useForm({ name: { ...props.names } });
+clearErrorsOnChange(form, () => form.data());
 
 warnWhenDirty(() => form.isDirty && !form.processing);
 

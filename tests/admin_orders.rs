@@ -1208,3 +1208,23 @@ async fn a_paid_order_without_a_stripe_payment_offers_no_refund(app: Application
         .assert_inertia()
         .equals("order.can_refund", false);
 }
+
+#[laravel::test]
+async fn the_shop_settings_stay_listed_while_products_can_be_sold(app: Application) {
+    let owner = owner().await;
+    RecordType::factory()
+        .state(|record_type, _| record_type.sellable(true))
+        .create()
+        .await
+        .unwrap();
+
+    app.get("/admin")
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .satisfies::<Vec<Value>>("admin.settings", |sections| {
+            sections
+                .iter()
+                .any(|section| section.to_string().contains("/admin/settings/shop"))
+        });
+}

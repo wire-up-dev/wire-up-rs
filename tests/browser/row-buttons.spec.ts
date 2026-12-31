@@ -85,7 +85,7 @@ test('a content type name that is already in use is refused', async ({ page }) =
     await page.getByRole('menuitem', { name: 'Custom type' }).click();
     const fields = page.locator('[data-reorder-list] > div').last();
     await fields.getByLabel('Name', { exact: true }).fill(name.toLowerCase());
-    await fields.getByLabel('URL prefix', { exact: true }).fill(`other-${Date.now().toString(36)}`);
+    await fields.getByLabel('Web address', { exact: true }).fill(`other-${Date.now().toString(36)}`);
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(
         page.getByText(`You already have a content type called “${name.toLowerCase()}”.`).first(),

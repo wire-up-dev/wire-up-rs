@@ -2,6 +2,7 @@
 import { useForm } from '@inertiajs/vue3';
 import SaveBar from '@/components/admin/SaveBar.vue';
 import SettingsTabs from '@/components/admin/SettingsTabs.vue';
+import { clearErrorsOnChange } from '@/lib/saving';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { warnWhenDirty } from '@/lib/dirty';
 import {
@@ -39,6 +40,7 @@ const props = defineProps<{
 }>();
 
 const form = useForm<ShopForm>(JSON.parse(JSON.stringify(props.form)));
+clearErrorsOnChange(form, () => form.data());
 
 warnWhenDirty(() => form.isDirty && !form.processing);
 
@@ -75,7 +77,7 @@ function update(): void {
 
         <SettingsTabs />
 
-        <form class="max-w-2xl space-y-10" data-shop-settings @submit.prevent="update">
+        <form class="max-w-2xl space-y-10" data-shop-settings novalidate @submit.prevent="update">
             <div class="space-y-6">
                 <Heading size="lg" :level="2">Shipping</Heading>
 
@@ -104,7 +106,7 @@ function update(): void {
                                 placeholder="e.g. Standard delivery"
                                 aria-label="Rate name"
                                 :aria-invalid="error(`rates.${index}.name`) ? 'true' : undefined"
-                                :aria-describedby="`rate-${index}-name`"
+                                :aria-describedby="error(`rates.${index}.name`) ? `rate-${index}-name` : undefined"
                             />
                             <Input
                                 v-model="rate.amount"
@@ -114,7 +116,7 @@ function update(): void {
                                 placeholder="Price"
                                 aria-label="Rate price"
                                 :aria-invalid="error(`rates.${index}.amount`) ? 'true' : undefined"
-                                :aria-describedby="`rate-${index}-amount`"
+                                :aria-describedby="error(`rates.${index}.amount`) ? `rate-${index}-amount` : undefined"
                                 :prefix="currency_symbol"
                             />
                             <Button

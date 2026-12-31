@@ -3,6 +3,7 @@ use laravel::prelude::*;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use crate::models::User;
 use crate::services::content_actions::ManagedContent;
 use crate::services::content_drafts::{self, DraftInput};
 use crate::services::content_editor;
@@ -23,7 +24,7 @@ fn key<C: ManagedContent>(content: &C, user_id: i64) -> String {
 
 pub async fn keep<C: ManagedContent>(
     content: &C,
-    user_id: i64,
+    editor: &User,
     version: &str,
     input: DraftInput,
 ) -> laravel::Result<Value> {
@@ -39,10 +40,14 @@ pub async fn keep<C: ManagedContent>(
         }
         None => content_drafts::live_content(&live, content),
     };
-    let changed = version != content_editor::version(content).await?;
+    let changed = if version == content_editor::version(content).await? {
+        None
+    } else {
+        Some(content_editor::changed_by(content, editor).await?)
+    };
 
     if edited == saved {
-        forget(content, user_id).await?;
+        forget(content, editor.id).await?;
 
         return Ok(json!({ "kept": false, "changed": changed }));
     }
@@ -52,7 +57,7 @@ pub async fn keep<C: ManagedContent>(
         version: version.to_owned(),
         content: edited,
     };
-    cache::put(&key(content, user_id), &kept, DAYS_KEPT.days()).await?;
+    cache::put(&key(content, editor.id), &kept, DAYS_KEPT.days()).await?;
 
     Ok(json!({ "kept": true, "changed": changed }))
 }

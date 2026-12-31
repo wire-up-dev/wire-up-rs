@@ -113,6 +113,7 @@ pub async fn edit(auth: Auth<User>) -> laravel::Result<InertiaPage> {
             json!({
                 "value": kind.value(),
                 "label": kind.label(),
+                "group": kind.group(),
                 "icon": kind.icon(),
                 "translatable": kind.is_translatable_by_default(),
                 "can_translate": kind.can_be_translated(),
@@ -151,9 +152,19 @@ pub async fn edit(auth: Auth<User>) -> laravel::Result<InertiaPage> {
 
 pub async fn update(auth: Auth<User>, form: ValidRequest<ContentTypesForm>) -> laravel::Result<Redirect> {
     authorize(&auth, "settings.edit").await?;
-    record_type_editor::save(&form.types).await?;
+    let text = match record_type_editor::save(&form.types).await? {
+        0 => return Ok(settings_saved().await),
+        1 => localization::t("Settings saved. 1 redirect was added, so the old address keeps working.").await,
+        count => {
+            localization::t_with(
+                "Settings saved. :count redirects were added, so the old addresses keep working.",
+                &[("count", &count.to_string())],
+            )
+            .await
+        }
+    };
 
-    Ok(settings_saved().await)
+    Ok(Redirect::back().with("toast", toast(text, "success", None)))
 }
 
 pub async fn destroy(auth: Auth<User>, Params(id): Params<i64>) -> laravel::Result<Redirect> {

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { usePage } from '@inertiajs/vue3';
-import { watch } from 'vue';
+import { nextTick, watch } from 'vue';
 import { cn } from '@/lib/cn';
 import {
     dismissToast,
@@ -41,6 +41,18 @@ const icons: Record<ToastVariant, { name: IconName; class: string }> = {
 const page = usePage<{ toast?: FlashToast | null }>();
 
 watch(() => page.props.toast, toastFlash, { immediate: true });
+
+watch(
+    () => toasts.length,
+    async (count, before) => {
+        const field = document.activeElement;
+
+        if (count > before && field?.matches('main :is(input, textarea, select, button)')) {
+            await nextTick();
+            field.scrollIntoView({ block: 'nearest' });
+        }
+    },
+);
 
 function runAction(item: ToastItem) {
     item.action?.run();

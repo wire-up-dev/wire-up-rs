@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import { Button, Callout, Modal, ModalClose, Spacer, Text } from '@/components/ui';
 
-const props = defineProps<{ changed: boolean; autosaves: boolean; before: () => Promise<void> }>();
+const props = defineProps<{ by: string | null; autosaves: boolean; before: () => Promise<void> }>();
 
 const open = defineModel<boolean>('open', { default: false });
 
@@ -20,11 +20,11 @@ async function reload(): Promise<void> {
 
 <template>
     <Callout
-        v-if="changed"
+        v-if="by"
         variant="warning"
         icon="arrow-path"
         heading="This was changed after you opened it"
-        :text="`Someone else saved changes here. Reload to see them. ${unsaved}`"
+        :text="`${by} Reload to see the changes. ${unsaved}`"
         data-content-changed
     >
         <template #actions>
@@ -34,7 +34,7 @@ async function reload(): Promise<void> {
 
     <Modal v-model:open="open" heading="This was changed after you opened it" class="md:max-w-md">
         <div class="grid gap-6">
-            <Text>Your save was stopped so the changes saved since aren’t lost. Reload to see them. {{ unsaved }}</Text>
+            <Text>{{ by }} Your save was stopped so those changes aren’t lost. Reload to see them. {{ unsaved }}</Text>
             <div class="flex gap-2">
                 <Spacer />
                 <ModalClose>

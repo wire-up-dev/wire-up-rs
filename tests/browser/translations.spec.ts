@@ -59,9 +59,11 @@ test('a phrase stays in place while its translation is typed', async ({ page }) 
         await language.click();
         await page.getByRole('option', { name: /French/ }).click();
         const july = page.getByLabel('July', { exact: true });
+        await page.getByLabel('Search phrases').fill('July');
         await expect(july).toHaveAttribute('placeholder', 'juillet');
         await page.getByRole('switch', { name: 'Hide translated' }).click();
         await expect(july).toHaveCount(0);
+        await page.getByLabel('Search phrases').fill('');
 
         const first = page.locator('main textarea').first();
         const id = await first.getAttribute('id');
@@ -80,6 +82,7 @@ test('a phrase stays in place while its translation is typed', async ({ page }) 
 
 test('a phrase says which code its wording has to keep', async ({ page }) => {
     await page.goto('/admin/settings/translations');
+    await page.getByLabel('Search phrases').fill('Added :date');
     const phrase = page.getByLabel('Added :date', { exact: true });
     const field = page.locator('main div').filter({ has: phrase }).last().locator('..');
 
@@ -90,4 +93,18 @@ test('a phrase says which code its wording has to keep', async ({ page }) => {
     await expect(field.getByText('Keep :date in your text.')).toBeVisible();
     await phrase.fill('');
     await phrase.blur();
+});
+
+test('phrases are folded into groups that show how many they hold', async ({ page }) => {
+    await page.goto('/admin/settings/translations');
+    const phrases = page.locator('main textarea');
+    const groups = page.locator('main button[aria-expanded]').filter({ hasText: /\d+$/ });
+    const second = groups.nth(1);
+    const before = await phrases.count();
+
+    await expect(groups.first()).toHaveAttribute('aria-expanded', 'true');
+    await expect(second).toHaveAttribute('aria-expanded', 'false');
+    await second.click();
+    const count = Number((await second.textContent())!.match(/\d+$/)![0]);
+    await expect(phrases).toHaveCount(before + count);
 });

@@ -80,7 +80,7 @@ async fn an_added_content_type_is_checked_like_in_the_admin(_app: Application) {
         messages(&error),
         json!({
             "type.name": ["You already have a content type called “course”."],
-            "type.slug_prefix": ["That URL prefix is already in use."],
+            "type.slug_prefix": ["That web address is already in use."],
             "type.fields.0.key": ["That field key is reserved. Choose another."],
             "type.fields.1.record_type": ["Choose a saved content type to link to."],
             "type.fields.2.type": ["Choose a type."],

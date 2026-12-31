@@ -104,7 +104,7 @@ const missingLabel = (count: number): string => (count === 1 ? '1 text missing' 
         <AccordionHeading>
             <div class="flex flex-1 items-center justify-between">
                 Languages
-                <Text>{{ published.length }} Live</Text>
+                <Text>{{ published.length }} on</Text>
             </div>
         </AccordionHeading>
         <AccordionContent class="mt-3 flex max-h-40 flex-col gap-3 overflow-y-auto">

@@ -5,7 +5,7 @@ use app::models::{
     Activity, Category, ContentStatus, HasCategories, HasSlugs, HasTranslations, Locale, Page, Redirect, Revision,
     Role, Translation, User,
 };
-use app::services::content_editor::{self, CHANGED_ELSEWHERE};
+use app::services::content_editor;
 use app::services::settings;
 use laravel::db::Json;
 use laravel::model::{MorphType, create, update};
@@ -444,7 +444,7 @@ async fn saving_stops_when_the_page_changed_since_it_was_opened(app: Application
         .json(stale)
         .acting_as(&editor)
         .await
-        .assert_invalid_messages(&[("version", CHANGED_ELSEWHERE)]);
+        .assert_invalid_messages(&[("version", "Someone saved it.")]);
 
     assert_eq!(page.translation("title").await.unwrap(), "Theirs");
 }

@@ -664,3 +664,34 @@ async fn messages_can_be_marked_as_replied(app: Application) {
     assert_eq!(mark_all().await, "None of the selected messages needed a reply.");
     assert!(names("not-replied").await.is_empty());
 }
+
+#[laravel::test]
+async fn a_message_leads_to_the_newer_and_the_older_one(app: Application) {
+    let editor = editor().await;
+    let mut sent = Vec::new();
+    for (name, days) in [("Oldest", 3), ("Middle", 1), ("Same day", 1), ("Newest", 0)] {
+        sent.push(
+            create!(Submission::factory() {
+                name: Some(name.to_owned()),
+                created_at: laravel::now() - (days * 24).hours(),
+            })
+            .await
+            .unwrap(),
+        );
+    }
+    let address = |index: usize| json!(format!("/admin/inbox/{}", sent[index].id));
+
+    for (index, newer, older) in [
+        (0, address(1), Value::Null),
+        (1, address(2), address(0)),
+        (2, address(3), address(1)),
+        (3, Value::Null, address(2)),
+    ] {
+        app.get(format!("/admin/inbox/{}", sent[index].id))
+            .acting_as(&editor)
+            .await
+            .assert_inertia()
+            .equals("newer", newer)
+            .equals("older", older);
+    }
+}

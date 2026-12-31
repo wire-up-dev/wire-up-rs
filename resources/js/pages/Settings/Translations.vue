@@ -6,6 +6,10 @@ import SettingsTabs from '@/components/admin/SettingsTabs.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { containsWords } from '@/lib/words';
 import {
+    Accordion,
+    AccordionContent,
+    AccordionHeading,
+    AccordionItem,
     Breadcrumbs,
     BreadcrumbsItem,
     Callout,
@@ -69,6 +73,30 @@ const rows = computed(() =>
         }))
         .filter((group) => group.strings.length > 0),
 );
+
+const filtering = computed(
+    () => search.value.trim() !== '' || (rewording.value ? onlyChanged.value : hideTranslated.value),
+);
+const opened = ref(props.catalog.slice(0, 1).map((group) => group.group));
+const open = computed({
+    get: () => (filtering.value ? rows.value.map((group) => group.group) : opened.value),
+    set: (groups: string[]) => {
+        if (!filtering.value) {
+            opened.value = groups;
+        }
+    },
+});
+
+function countIn(name: string): string {
+    const strings = props.catalog.find((group) => group.group === name)?.strings ?? [];
+    const left = strings.filter(isUntranslated).length;
+
+    if (rewording.value) {
+        return left === strings.length ? `${strings.length}` : `${strings.length - left} of ${strings.length} changed`;
+    }
+
+    return left === 0 ? 'All translated' : `${left} of ${strings.length} left`;
+}
 
 const original = ref('');
 
@@ -142,40 +170,47 @@ const vGrow = {
 
         <div class="grid grid-cols-1 gap-10 md:grid-cols-5">
             <div class="grid min-w-0 content-start gap-10 md:col-span-3">
-                <div v-for="group in rows" :key="`${locale}-${group.group}`">
-                    <Heading size="lg" class="mb-4" :level="2">{{ group.group }}</Heading>
-                    <div class="grid gap-6">
-                        <div v-for="string in group.strings" :key="`${locale}-${string}`" class="grid gap-2">
-                            <Textarea
-                                v-model="current[string]"
-                                v-grow
-                                :label="string"
-                                :rows="1"
-                                resize="none"
-                                :readonly="!can_edit"
-                                :placeholder="
-                                    builtIn[string] ??
-                                    (rewording
-                                        ? 'Write your own wording here'
-                                        : `Write the ${localeName} translation here`)
-                                "
-                                style="overflow: hidden"
-                                @input="grow"
-                                @focus="remember($event, string)"
-                                @blur="save(string)"
-                            />
-                            <Text
-                                v-if="missingCodes(string).length > 0"
-                                size="sm"
-                                class="text-amber-700 dark:text-amber-400"
-                                >Your text is missing {{ list.format(missingCodes(string)) }}.</Text
-                            >
-                            <Text v-else-if="codesIn(string).length > 0" size="sm"
-                                >Keep {{ list.format(codesIn(string)) }} in your text.</Text
-                            >
-                        </div>
-                    </div>
-                </div>
+                <Accordion v-if="rows.length > 0" v-model="open">
+                    <AccordionItem v-for="group in rows" :key="`${locale}-${group.group}`" :value="group.group">
+                        <AccordionHeading class="text-base"
+                            >{{ group.group }}
+                            <span class="ms-2 text-sm font-normal text-zinc-500 dark:text-zinc-300">{{
+                                countIn(group.group)
+                            }}</span></AccordionHeading
+                        >
+                        <AccordionContent class="grid gap-6 pt-4">
+                            <div v-for="string in group.strings" :key="`${locale}-${string}`" class="grid gap-2">
+                                <Textarea
+                                    v-model="current[string]"
+                                    v-grow
+                                    :label="string"
+                                    :rows="1"
+                                    resize="none"
+                                    :readonly="!can_edit"
+                                    :placeholder="
+                                        builtIn[string] ??
+                                        (rewording
+                                            ? 'Write your own wording here'
+                                            : `Write the ${localeName} translation here`)
+                                    "
+                                    style="overflow: hidden"
+                                    @input="grow"
+                                    @focus="remember($event, string)"
+                                    @blur="save(string)"
+                                />
+                                <Text
+                                    v-if="missingCodes(string).length > 0"
+                                    size="sm"
+                                    class="text-amber-700 dark:text-amber-400"
+                                    >Your text is missing {{ list.format(missingCodes(string)) }}.</Text
+                                >
+                                <Text v-else-if="codesIn(string).length > 0" size="sm"
+                                    >Keep {{ list.format(codesIn(string)) }} in your text.</Text
+                                >
+                            </div>
+                        </AccordionContent>
+                    </AccordionItem>
+                </Accordion>
 
                 <EmptyState
                     v-if="rows.length === 0 && (search.trim() !== '' || rewording)"

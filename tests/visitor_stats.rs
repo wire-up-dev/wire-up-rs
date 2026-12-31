@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use app::models::behaviours::{BlockInput, HasBlocks};
-use app::models::{ElementStat, HasSlugs, HasTranslations, Page, PageView, Role, User};
+use app::models::{ElementStat, HasSlugs, HasTranslations, Page, PageView, Record, RecordType, Role, User};
 use app::services::visitor_stats::{self, EventKind};
 use laravel::db;
 use laravel::model::create;
@@ -228,7 +228,7 @@ async fn the_report_sums_the_chosen_days(_app: Application) {
     );
     assert_eq!(
         report["pages"],
-        json!([{ "path": "/", "views": 5 }, { "path": "/about", "views": 2 }])
+        json!([{ "title": null, "path": "/", "views": 5 }, { "title": null, "path": "/about", "views": 2 }])
     );
     assert_eq!(
         report["elements"],
@@ -303,4 +303,66 @@ async fn a_full_day_only_counts_paths_and_elements_it_already_knows(_app: Applic
     assert_eq!(views("/fresh").await, 0);
     assert_eq!(element("b1").await.unwrap().clicks, 2);
     assert!(element("new-button").await.is_none());
+}
+
+#[laravel::test]
+async fn the_most_viewed_pages_come_with_their_titles(_: Application) {
+    let day = |date: &str| date.parse::<civil::Date>().unwrap();
+    let titled = |title: &str| {
+        BTreeMap::from([(
+            "title".to_owned(),
+            BTreeMap::from([("en".to_owned(), title.to_owned())]),
+        )])
+    };
+    for title in ["Home", "Contact us"] {
+        let page = Page::factory().published().create().await.unwrap();
+        page.store_translations(&titled(title)).await.unwrap();
+        page.set_slugs().await.unwrap();
+    }
+    let products = RecordType::factory()
+        .state(|record_type, _| {
+            record_type
+                .name("Products")
+                .slug_prefix("products")
+                .has_index_page(true)
+                .has_detail_page(true)
+        })
+        .create()
+        .await
+        .unwrap();
+    let chair = create!(Record::factory() { record_type_id: products.id })
+        .await
+        .unwrap();
+    chair.store_translations(&titled("Oak chair")).await.unwrap();
+    chair.set_slugs().await.unwrap();
+
+    for (path, views) in [
+        ("/", 5),
+        ("/products", 4),
+        ("/products/oak-chair", 3),
+        ("/contact-us", 2),
+        ("/chair/contact-us", 1),
+    ] {
+        create!(PageView {
+            day: day("2026-12-01"),
+            path,
+            views
+        })
+        .await
+        .unwrap();
+    }
+
+    let report = visitor_stats::report(day("2026-12-01"), day("2026-12-01"))
+        .await
+        .unwrap();
+    let titles: Vec<&Value> = report["pages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|page| &page["title"])
+        .collect();
+    assert_eq!(
+        json!(titles),
+        json!(["Home", "Products", "Oak chair", "Contact us", null])
+    );
 }

@@ -32,7 +32,7 @@ type Metric = 'bookings' | 'orders' | 'members';
 type Visitors = {
     views: number;
     series: Point[];
-    pages: { path: string; views: number }[];
+    pages: { title: string | null; path: string; views: number }[];
     elements: { path: string; name: string; impressions: number; hovers: number; clicks: number }[];
 };
 
@@ -353,7 +353,10 @@ watch(range, (value) => {
                                     :key="row.path"
                                     class="flex items-center justify-between gap-3 py-2.5"
                                 >
-                                    <Text class="truncate">{{ row.path }}</Text>
+                                    <div class="min-w-0 flex-1">
+                                        <Heading class="truncate">{{ row.title ?? row.path }}</Heading>
+                                        <Text v-if="row.title" size="sm" class="truncate">{{ row.path }}</Text>
+                                    </div>
                                     <Text class="font-medium tabular-nums">{{ number.format(row.views) }}</Text>
                                 </div>
                             </div>
@@ -407,10 +410,10 @@ watch(range, (value) => {
                                 type="button"
                                 :aria-pressed="metric?.key === item.key"
                                 :class="[
-                                    'flex items-center gap-4 rounded-xl border bg-white p-6 text-start shadow-xs dark:bg-white/10',
+                                    'flex items-center gap-4 rounded-xl border p-6 text-start shadow-xs transition',
                                     metric?.key === item.key
-                                        ? 'border-zinc-800 dark:border-white'
-                                        : 'border-zinc-200 hover:border-zinc-300 dark:border-white/10 dark:hover:border-white/20',
+                                        ? 'border-zinc-800 bg-white ring-1 ring-zinc-800 dark:border-white dark:bg-white/10 dark:ring-white'
+                                        : 'border-zinc-200 bg-white hover:border-zinc-400 hover:bg-zinc-50 dark:border-white/10 dark:bg-white/10 dark:hover:border-white/40 dark:hover:bg-white/15',
                                 ]"
                                 @click="chosen = item.key"
                             >

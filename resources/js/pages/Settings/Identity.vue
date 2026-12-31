@@ -5,6 +5,7 @@ import MediaSelector from '@/components/admin/MediaSelector.vue';
 import SaveBar from '@/components/admin/SaveBar.vue';
 import SettingsTabs from '@/components/admin/SettingsTabs.vue';
 import TranslatedField from '@/components/admin/TranslatedField.vue';
+import { clearErrorsOnChange } from '@/lib/saving';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { warnWhenDirty } from '@/lib/dirty';
 import { attachmentPayload, type CropVariant, type MediaValue } from '@/lib/media';
@@ -30,6 +31,7 @@ const faviconCrops: Record<string, CropVariant> = { default: { label: 'Favicon',
 const shareImageCrops: Record<string, CropVariant> = { default: { label: 'Share image', w: 1200, h: 630 } };
 
 const form = useForm<IdentityForm>(JSON.parse(JSON.stringify(props.form)));
+clearErrorsOnChange(form, () => form.data());
 const codes = computed(() => props.locales.map((option) => option.code));
 const multiLocale = computed(() => codes.value.length > 1);
 const locale = ref(codes.value.includes(props.locale) ? props.locale : (codes.value[0] ?? props.locale));
@@ -92,7 +94,7 @@ function update(): void {
 
         <SettingsTabs />
 
-        <form class="grid items-start gap-10 md:grid-cols-5" @submit.prevent="update">
+        <form class="grid items-start gap-10 md:grid-cols-5" novalidate @submit.prevent="update">
             <div class="space-y-8 md:col-span-3">
                 <TranslatedField
                     label="Title"

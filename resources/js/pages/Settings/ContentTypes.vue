@@ -20,6 +20,7 @@ import {
     Input,
     Label,
     Menu,
+    MenuGroup,
     MenuItem,
     MenuSeparator,
     Modal,
@@ -86,6 +87,7 @@ interface Preset {
 interface FieldTypeOption {
     value: string;
     label: string;
+    group: string;
     icon: string;
     translatable: boolean;
     can_translate: boolean;
@@ -138,6 +140,8 @@ warnWhenDirty(() => form.isDirty && !form.processing);
 
 const fieldType = (value: string): FieldTypeOption | undefined =>
     props.field_types.find((option) => option.value === value);
+
+const fieldGroups = [...Map.groupBy(props.field_types, (option) => option.group)];
 
 const availablePresets = computed(() =>
     props.presets.filter(
@@ -517,8 +521,9 @@ const recordsInUse = (count: number): string =>
                                         />
                                         <Input
                                             v-model="type.slug_prefix"
-                                            label="URL prefix"
-                                            placeholder="e.g. /products/my-item"
+                                            label="Web address"
+                                            description="The first part of each record’s address, such as products in /products/my-item."
+                                            placeholder="products"
                                             :error="typeError(type, 'slug_prefix')"
                                         />
                                         <Input
@@ -552,8 +557,12 @@ const recordsInUse = (count: number): string =>
                                         />
                                         <Switch
                                             v-model="type.has_index_page"
-                                            label="Publish a listing at the URL prefix"
-                                            description="Lists every published record of this type. A page with the same web address wins."
+                                            :label="
+                                                type.slug_prefix
+                                                    ? `Add a page at /${type.slug_prefix} that lists them all`
+                                                    : 'Add a page that lists them all'
+                                            "
+                                            description="It shows every published record of this type. A page of your own at the same address is shown instead."
                                             align="left"
                                         />
                                         <Switch
@@ -586,13 +595,19 @@ const recordsInUse = (count: number): string =>
                                                     >
                                                 </template>
                                                 <Menu>
-                                                    <MenuItem
-                                                        v-for="option in field_types"
-                                                        :key="option.value"
-                                                        :icon="option.icon as IconName"
-                                                        @select="addField(type, option)"
-                                                        >{{ option.label }}</MenuItem
+                                                    <MenuGroup
+                                                        v-for="[group, options] in fieldGroups"
+                                                        :key="group"
+                                                        :heading="group"
                                                     >
+                                                        <MenuItem
+                                                            v-for="option in options"
+                                                            :key="option.value"
+                                                            :icon="option.icon as IconName"
+                                                            @select="addField(type, option)"
+                                                            >{{ option.label }}</MenuItem
+                                                        >
+                                                    </MenuGroup>
                                                 </Menu>
                                             </Dropdown>
                                         </div>
@@ -690,12 +705,18 @@ const recordsInUse = (count: number): string =>
                                                         label="Type"
                                                         :error="fieldError(type, position, 'type')"
                                                     >
-                                                        <SelectOption
-                                                            v-for="option in field_types"
-                                                            :key="option.value"
-                                                            :value="option.value"
-                                                            :label="option.label"
-                                                        />
+                                                        <optgroup
+                                                            v-for="[group, options] in fieldGroups"
+                                                            :key="group"
+                                                            :label="group"
+                                                        >
+                                                            <SelectOption
+                                                                v-for="option in options"
+                                                                :key="option.value"
+                                                                :value="option.value"
+                                                                :label="option.label"
+                                                            />
+                                                        </optgroup>
                                                     </Select>
                                                     <Input
                                                         v-model="field.help"

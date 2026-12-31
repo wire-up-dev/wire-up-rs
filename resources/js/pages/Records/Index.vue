@@ -278,6 +278,12 @@ function deleteSelected(): void {
 function titleOf(row: RecordRow): string {
     return row.title !== '' ? row.title : 'Untitled';
 }
+
+const WIDTHS = ['max-md:hidden lg:max-xl:hidden', 'max-xl:hidden', 'max-2xl:hidden'];
+
+function columnFrom(index: number): string {
+    return WIDTHS[index] ?? 'max-[110rem]:hidden';
+}
 </script>
 
 <template>
@@ -391,22 +397,22 @@ function titleOf(row: RecordRow): string {
                         @sort="sortBy('title')"
                         >Title</TableColumn
                     >
-                    <template v-for="column in columns" :key="column.key">
+                    <template v-for="(column, index) in columns" :key="column.key">
                         <TableColumn
                             v-if="column.sortable"
-                            class="max-md:hidden"
+                            :class="columnFrom(index)"
                             sortable
                             :sorted="filters.sort === column.key"
                             :direction="filters.direction"
                             @sort="sortBy(column.key)"
                             >{{ column.label }}</TableColumn
                         >
-                        <TableColumn v-else class="max-md:hidden">{{ column.label }}</TableColumn>
+                        <TableColumn v-else :class="columnFrom(index)">{{ column.label }}</TableColumn>
                     </template>
-                    <TableColumn v-if="locales.length > 0" class="max-md:hidden">Languages</TableColumn>
+                    <TableColumn v-if="locales.length > 0" class="max-xl:hidden">Languages</TableColumn>
                     <TableColumn v-if="!record_type.admin_only" class="max-md:hidden">Status</TableColumn>
                     <TableColumn
-                        class="whitespace-nowrap max-md:hidden"
+                        class="whitespace-nowrap max-lg:hidden"
                         sortable
                         :sorted="filters.sort === 'updated_at'"
                         :direction="filters.direction"
@@ -466,11 +472,15 @@ function titleOf(row: RecordRow): string {
                         <TableCell
                             v-for="(value, index) in row.columns"
                             :key="index"
-                            class="whitespace-nowrap max-md:hidden"
+                            :class="`whitespace-nowrap ${columnFrom(index)}`"
                             >{{ value }}</TableCell
                         >
-                        <TableCell v-if="locales.length > 0" class="whitespace-nowrap max-md:hidden">
-                            <LanguageCodes :locales="locales" :active="row.published_locales" />
+                        <TableCell v-if="locales.length > 0" class="whitespace-nowrap max-xl:hidden">
+                            <LanguageCodes
+                                :locales="locales"
+                                :active="row.published_locales"
+                                :live="row.status.color === 'green'"
+                            />
                         </TableCell>
                         <TableCell v-if="!record_type.admin_only" class="max-md:hidden">
                             <div class="flex flex-wrap gap-1">
@@ -479,7 +489,7 @@ function titleOf(row: RecordRow): string {
                             </div>
                             <PublishingDate :date="row.publishing_date" />
                         </TableCell>
-                        <TableCell class="whitespace-nowrap max-md:hidden">{{ row.updated_at }}</TableCell>
+                        <TableCell class="whitespace-nowrap max-lg:hidden">{{ row.updated_at }}</TableCell>
                         <TableCell align="end" pinned>
                             <Dropdown align="end">
                                 <template #trigger>

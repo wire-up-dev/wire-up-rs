@@ -18,7 +18,7 @@ const CATEGORIES: [(&str, &str, &str); 7] = [
     ("settings", "Settings", "cog-6-tooth"),
 ];
 
-const FAQS: [(&str, &str, &str, &str); 31] = [
+const FAQS: [(&str, &str, &str, &str); 33] = [
     (
         "getting-started",
         "Where do I start after setting up my site?",
@@ -140,6 +140,12 @@ const FAQS: [(&str, &str, &str, &str); 31] = [
         "appointments calendar schedule opening hours availability reservations services",
     ),
     (
+        "shop",
+        "How do I close for a day or a holiday?",
+        "Under [Settings → Availability](/admin/settings/bookings), add the days under Closed days and click Save. Visitors can’t book on those days. Bookings you already have stay, so move or cancel them yourself from [Bookings](/admin/bookings).",
+        "closed days vacation time off away holidays shut unavailable block",
+    ),
+    (
         "design",
         "How do I change my site colors and fonts?",
         "Go to [Settings → Design](/admin/settings/design). Colors, fonts and spacing apply to the whole site, so a change there updates every page.",
@@ -186,6 +192,12 @@ const FAQS: [(&str, &str, &str, &str); 31] = [
         "Can I run my site in more than one language?",
         "Yes. Add languages under [Settings → Site → General](/admin/settings/general). Pages and records can then be edited in each language, and [Settings → Content → Translations](/admin/settings/translations) covers the words around your content, such as buttons and form messages.",
         "translate translation multilingual french spanish locale",
+    ),
+    (
+        "settings",
+        "How do I use my own domain?",
+        "Your domain is connected on the server, not in the admin. Ask your developer or whoever set up the site to point it there.",
+        "domain name url web address dns www custom hosting",
     ),
     (
         "settings",

@@ -1,11 +1,14 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use laravel::db::{self, col, values};
 use laravel::time::{ToSpan, civil};
 use serde_json::{Value, json};
 
-use crate::models::{ElementStat, PageView};
+use crate::http::handlers::content_list;
+use crate::localization;
+use crate::models::{Content, ElementStat, Page, PageView, Record, RecordType, Slug};
 use crate::services::redirects;
+use crate::services::site_settings::SiteSettings;
 
 pub const MAX_EVENTS: usize = 50;
 pub const DAYS_KEPT: i64 = 365;
@@ -136,6 +139,60 @@ pub async fn prune() -> laravel::Result<u64> {
     Ok(views + elements)
 }
 
+async fn page_titles(paths: &[&str]) -> laravel::Result<BTreeMap<String, String>> {
+    let last = |path: &str| path.rsplit('/').next().unwrap_or_default().to_owned();
+    let wanted: Vec<String> = paths
+        .iter()
+        .map(|path| last(path))
+        .filter(|slug| !slug.is_empty())
+        .collect();
+    let mut titles = BTreeMap::new();
+
+    for kind in RecordType::query()
+        .filter(RecordType::has_index_page.eq(true))
+        .get()
+        .await?
+    {
+        for locale in localization::active_locale_codes().await? {
+            titles.insert(
+                redirects::localized_path(&locale, &[&kind.slug_prefix]),
+                kind.name.clone(),
+            );
+        }
+    }
+
+    let mut pages: Vec<(String, i64)> = Vec::new();
+    let mut records: Vec<(String, i64)> = Vec::new();
+    for slug in Slug::query().filter(Slug::slug.is_in(wanted)).get().await? {
+        let path = redirects::public_path(&slug);
+        if slug.sluggable_type == <Page as Content>::sluggable() {
+            pages.push((path, slug.sluggable_id));
+        } else {
+            records.push((path, slug.sluggable_id));
+        }
+    }
+    if let Some(home) = SiteSettings::current().await?.home_page_id().await? {
+        for locale in localization::active_locale_codes().await? {
+            pages.push((redirects::localized_path(&locale, &[]), home));
+        }
+    }
+    titles.extend(named::<Record>(records).await?);
+    titles.extend(named::<Page>(pages).await?);
+    titles.retain(|path, title| !title.is_empty() && paths.contains(&path.as_str()));
+
+    Ok(titles)
+}
+
+async fn named<C: Content>(addresses: Vec<(String, i64)>) -> laravel::Result<Vec<(String, String)>> {
+    let ids: Vec<i64> = addresses.iter().map(|(_, id)| *id).collect();
+    let titles = content_list::titles::<C>(&ids).await?;
+
+    Ok(addresses
+        .into_iter()
+        .filter_map(|(path, id)| Some((path, titles.get(&id)?.clone())))
+        .collect())
+}
+
 pub async fn report(start: civil::Date, end: civil::Date) -> laravel::Result<Value> {
     let in_range = |table: &str| db::table(table).filter(col("day").ge(start) & col("day").le(end));
 
@@ -165,6 +222,9 @@ pub async fn report(start: civil::Date, end: civil::Date) -> laravel::Result<Val
         .get()
         .await?;
 
+    let paths: Vec<&str> = pages.iter().map(|(path, _)| path.as_str()).collect();
+    let titles = page_titles(&paths).await?;
+
     let elements: Vec<(String, String, i64, i64, i64)> = in_range("element_stats")
         .select((
             "path",
@@ -184,7 +244,8 @@ pub async fn report(start: civil::Date, end: civil::Date) -> laravel::Result<Val
     Ok(json!({
         "views": daily.iter().map(|(_, total)| total).sum::<i64>(),
         "series": series,
-        "pages": pages.into_iter().map(|(path, views)| json!({ "path": path, "views": views })).collect::<Vec<_>>(),
+        "pages": pages.into_iter().map(|(path, views)| json!({ "title": titles.get(&path), "path": path, "views": views }))
+            .collect::<Vec<_>>(),
         "elements": elements
             .into_iter()
             .map(|(path, name, impressions, hovers, clicks)| json!({

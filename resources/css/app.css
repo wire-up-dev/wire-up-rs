@@ -144,6 +144,20 @@
         html:has([data-editor-actions]) {
             scroll-padding-bottom: calc(7rem + env(safe-area-inset-bottom));
         }
+
+        html:has([data-toasts] > *) {
+            scroll-padding-top: 9rem;
+        }
+    }
+
+    @media (width >= 48rem) {
+        html:has([data-toasts] > *) {
+            scroll-padding-bottom: 8rem;
+        }
+
+        html:has([data-toasts] > *):has([data-save-bar].sticky) {
+            scroll-padding-bottom: calc(13rem + env(safe-area-inset-bottom));
+        }
     }
 
     body:not(:has([data-dismissable-layer][data-state='open'])) > [data-reka-focus-guard] {

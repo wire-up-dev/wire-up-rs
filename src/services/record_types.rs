@@ -164,12 +164,12 @@ pub async fn create(key: &str, attributes: Attributes) -> laravel::Result<Record
     Ok(record_type)
 }
 
-pub async fn update(mut record_type: RecordType, attributes: Attributes) -> laravel::Result<RecordType> {
+pub async fn update(mut record_type: RecordType, attributes: Attributes) -> laravel::Result<(RecordType, usize)> {
     let attributes = attributes.settled();
     let before = Attributes::of(&record_type);
 
     if before == attributes {
-        return Ok(record_type);
+        return Ok((record_type, 0));
     }
 
     let becomes_admin_only = !before.admin_only && attributes.admin_only;
@@ -189,6 +189,7 @@ pub async fn update(mut record_type: RecordType, attributes: Attributes) -> lara
     })
     .await?;
     let updated = record_type;
+    let mut redirects_added = 0;
 
     if updated.slug_prefix != previous_prefix {
         let records = Record::query()
@@ -200,7 +201,7 @@ pub async fn update(mut record_type: RecordType, attributes: Attributes) -> lara
             base_path: updated.slug_prefix.as_str(),
         })
         .await?;
-        redirects::redirect_moved_prefix(&updated, &previous_prefix).await?;
+        redirects_added = redirects::redirect_moved_prefix(&updated, &previous_prefix).await?;
     }
 
     let only_position_moved = Attributes {
@@ -222,7 +223,7 @@ pub async fn update(mut record_type: RecordType, attributes: Attributes) -> lara
         }
     }
 
-    Ok(updated)
+    Ok((updated, redirects_added))
 }
 
 pub async fn linked_from_other_types(record_type: &RecordType) -> laravel::Result<Vec<String>> {

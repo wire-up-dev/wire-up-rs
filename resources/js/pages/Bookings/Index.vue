@@ -8,6 +8,7 @@ import StatusBadge from '@/components/admin/StatusBadge.vue';
 import RowDetails from '@/components/admin/RowDetails.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { modal } from '@/lib/modals';
+import { useSending } from '@/lib/sending';
 import { useTakenTimes } from '@/lib/taken-times';
 import { clearErrorsOnChange } from '@/lib/saving';
 import {
@@ -27,6 +28,8 @@ import {
     MenuSeparator,
     Modal,
     ModalClose,
+    Radio,
+    RadioGroup,
     Select,
     SelectOption,
     Spacer,
@@ -46,6 +49,7 @@ interface BookingRow {
     id: number;
     when: string;
     name: string | null;
+    blocked: boolean;
     email: string | null;
     service: string;
     status: { value: string; label: string; color: string };
@@ -106,14 +110,11 @@ watch(search, () => {
 });
 watch([status, when], visit);
 
-function clearFilters(): void {
-    status.value = '';
-    when.value = 'upcoming';
-}
-
 function statusLabel(value: string): string {
     return props.statuses.find((option) => option.value === value)?.label ?? value;
 }
+
+const who = (row: BookingRow): string => row.name ?? (row.blocked ? 'Blocked time' : 'No name');
 
 const BLOCKED = 'blocked';
 
@@ -181,6 +182,7 @@ function add(): void {
 }
 
 const chosen = ref<BookingRow | null>(null);
+const { sending, during } = useSending<'cancel' | 'delete'>();
 
 function confirm(name: 'cancel-booking' | 'delete-booking', row: BookingRow): void {
     chosen.value = row;
@@ -191,15 +193,12 @@ function cancel(): void {
     router.post(
         `${base}/${chosen.value?.id}/cancel`,
         {},
-        { preserveScroll: true, onFinish: () => modal('cancel-booking').close() },
+        during('cancel', { onFinish: () => modal('cancel-booking').close() }),
     );
 }
 
 function destroy(): void {
-    router.delete(`${base}/${chosen.value?.id}`, {
-        preserveScroll: true,
-        onFinish: () => modal('delete-booking').close(),
-    });
+    router.delete(`${base}/${chosen.value?.id}`, during('delete', { onFinish: () => modal('delete-booking').close() }));
 }
 </script>
 
@@ -229,29 +228,27 @@ function destroy(): void {
                     @click="openAdd"
                     >Add</Button
                 >
+                <RadioGroup v-model="when" variant="segmented" size="sm" aria-label="When" class="shrink-0">
+                    <Radio value="upcoming" label="Upcoming" />
+                    <Radio value="past" label="Past" />
+                </RadioGroup>
                 <Dropdown>
                     <template #trigger>
                         <Button size="sm" icon="funnel" icon-variant="outline" class="shrink-0">Filter</Button>
                     </template>
                     <Menu>
-                        <MenuRadioGroup v-model="when" heading="When">
-                            <MenuRadio value="upcoming">Upcoming</MenuRadio>
-                            <MenuRadio value="past">Past</MenuRadio>
-                        </MenuRadioGroup>
-                        <MenuSeparator />
                         <MenuRadioGroup v-model="status" heading="Status">
                             <MenuRadio value="">All</MenuRadio>
                             <MenuRadio v-for="option in statuses" :key="option.value" :value="option.value">{{
                                 option.label
                             }}</MenuRadio>
                         </MenuRadioGroup>
-                        <template v-if="status !== '' || when === 'past'">
+                        <template v-if="status !== ''">
                             <MenuSeparator />
-                            <MenuItem icon="x-mark" @select="clearFilters">Clear filters</MenuItem>
+                            <MenuItem icon="x-mark" @select="status = ''">Clear filters</MenuItem>
                         </template>
                     </Menu>
                 </Dropdown>
-                <FilterChip v-if="when === 'past'" @click="when = 'upcoming'">Past</FilterChip>
                 <FilterChip v-if="status !== ''" @click="status = ''">{{ statusLabel(status) }}</FilterChip>
 
                 <Input
@@ -296,14 +293,14 @@ function destroy(): void {
                                     >Clash</Badge
                                 >
                                 <span class="min-w-0 truncate">{{
-                                    [row.name ?? 'Blocked time', row.service].filter(Boolean).join(' · ')
+                                    [who(row), row.service].filter(Boolean).join(' · ')
                                 }}</span>
                             </RowDetails>
                         </TableCell>
                         <TableCell class="max-w-0 max-md:hidden">
                             <div class="min-w-0">
                                 <Text variant="strong" class="truncate" :title="row.name ?? undefined">{{
-                                    row.name ?? 'Blocked time'
+                                    who(row)
                                 }}</Text>
                                 <Text v-if="row.email" class="truncate" :title="row.email">{{ row.email }}</Text>
                             </div>
@@ -377,6 +374,7 @@ function destroy(): void {
             :email="chosen?.email"
             :emails="emails_customers"
             :refundable="chosen?.refundable ?? false"
+            :sending="sending === 'cancel'"
             @confirm="cancel"
         />
 
@@ -387,15 +385,16 @@ function destroy(): void {
                 <ModalClose>
                     <Button variant="ghost">Cancel</Button>
                 </ModalClose>
-                <Button variant="danger" @click="destroy">Delete</Button>
+                <Button variant="danger" :loading="sending === 'delete'" @click="destroy">Delete</Button>
             </div>
         </Modal>
 
         <Modal v-if="can.edit" name="add-booking" heading="Add booking" class="w-full md:max-w-lg">
-            <form class="space-y-6" data-add-booking @submit.prevent="add">
+            <form class="space-y-6" data-add-booking novalidate @submit.prevent="add">
                 <Select
                     v-model="adding.service"
                     label="Service"
+                    badge="Required"
                     placeholder="Select a service"
                     :error="adding.errors.service"
                 >
@@ -405,14 +404,15 @@ function destroy(): void {
                     <SelectOption :value="BLOCKED">Block time without a customer</SelectOption>
                 </Select>
 
-                <div class="grid gap-4 sm:grid-cols-2">
-                    <DatePicker v-model="adding.day" label="Day" :error="adding.errors.day" />
+                <div class="grid items-start gap-4 sm:grid-cols-2">
+                    <DatePicker v-model="adding.day" label="Day" badge="Required" :error="adding.errors.day" />
                     <TimePicker
                         v-model="adding.time"
                         :interval="15"
                         :start="opensAt"
                         :taken="taken"
                         label="Time"
+                        badge="Required"
                         :error="clash ?? adding.errors.time"
                     />
                 </div>
@@ -430,6 +430,7 @@ function destroy(): void {
                     step="5"
                     min="5"
                     label="Length in minutes"
+                    badge="Required"
                     :error="adding.errors.duration"
                 />
 

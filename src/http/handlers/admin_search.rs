@@ -379,7 +379,7 @@ async fn places(access: &Access, record_types: &[RecordType]) -> laravel::Result
         ("/admin/settings/shop", "shipping countries rates tax stripe checkout"),
         (
             "/admin/settings/bookings",
-            "bookings hours schedule calendar feed time zone timezone notice",
+            "bookings hours weekly opening schedule calendar feed time zone timezone notice closed days holidays vacation time off",
         ),
         ("/admin/settings/updates", "version upgrade release changelog"),
         (

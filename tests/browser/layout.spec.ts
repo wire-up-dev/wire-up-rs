@@ -28,15 +28,13 @@ test.describe('on a tablet', () => {
 
     test('the row menu stays in view when the list is wider than the screen', async ({ page }) => {
         const title = uniqueTitle('Table');
-        const fields = ['Material', 'Dimensions', 'Manufacturer', 'Collection name', 'Warehouse location'].map(
-            (label) => ({
-                key: label.toLowerCase().replace(' ', '_'),
-                type: 'text',
-                label,
-                placement: 'main',
-                column: true,
-            }),
-        );
+        const fields = ['Holzherkunftslandbezeichnung', 'Lagerstandortbeschreibungen'].map((label) => ({
+            key: label.toLowerCase(),
+            type: 'text',
+            label,
+            placement: 'main',
+            column: true,
+        }));
         const list = `/admin/records/${await createContentType(page, 'Tables', fields)}`;
         await page.goto(list);
         await page.getByRole('button', { name: 'Add', exact: true }).click();
@@ -47,9 +45,12 @@ test.describe('on a tablet', () => {
         await page.goto(list);
 
         const scroller = page.locator('main table').locator('..');
-        await expect
-            .poll(() => scroller.evaluate((element) => element.scrollWidth - element.clientWidth))
-            .toBeGreaterThan(0);
+        const hidden = () => scroller.evaluate((element) => element.scrollWidth - element.clientWidth);
+        await expect(page.getByRole('columnheader', { name: 'Last updated' })).toBeVisible();
+        expect(await hidden()).toBe(0);
+
+        await page.setViewportSize({ width: 1280, height: 700 });
+        await expect.poll(hidden).toBeGreaterThan(0);
 
         const menu = page.getByRole('button', { name: `Actions for ${title}` });
         await expect(menu).toBeInViewport({ ratio: 0.95 });
@@ -100,8 +101,10 @@ test.describe('on a very small phone', () => {
         await createPage(page, title);
 
         const header = page.getByRole('banner');
-        const box = async (name: string) => (await header.getByRole('button', { name, exact: true }).boundingBox())!;
-        const [menu, heading, search] = [await box('Open navigation'), await box(title), await box('Search')];
+        const box = async (target: Locator) => (await target.boundingBox())!;
+        const menu = await box(header.getByRole('button', { name: 'Open navigation', exact: true }));
+        const heading = await box(header.getByRole('heading', { name: title, exact: true }));
+        const search = await box(header.getByRole('button', { name: 'Search', exact: true }));
 
         expect(menu.width).toBe(40);
         expect(search.width).toBe(40);

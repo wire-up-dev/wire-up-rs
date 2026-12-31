@@ -169,7 +169,11 @@ function newFeedLink(): void {
                                     :interval="15"
                                     :aria-label="`${weekday.label}, start`"
                                     :aria-invalid="error(`hours.${weekday.value}.${index}.start`) ? 'true' : undefined"
-                                    :aria-describedby="`hours-${weekday.value}-${index}-start`"
+                                    :aria-describedby="
+                                        error(`hours.${weekday.value}.${index}.start`)
+                                            ? `hours-${weekday.value}-${index}-start`
+                                            : undefined
+                                    "
                                     class="w-36 min-w-0 max-[23rem]:[&_button>svg:first-child]:hidden"
                                 />
                                 <span class="pt-1.5">–</span>
@@ -181,7 +185,11 @@ function newFeedLink(): void {
                                     max="24:00"
                                     :aria-label="`${weekday.label}, end`"
                                     :aria-invalid="error(`hours.${weekday.value}.${index}.end`) ? 'true' : undefined"
-                                    :aria-describedby="`hours-${weekday.value}-${index}-end`"
+                                    :aria-describedby="
+                                        error(`hours.${weekday.value}.${index}.end`)
+                                            ? `hours-${weekday.value}-${index}-end`
+                                            : undefined
+                                    "
                                     class="w-36 min-w-0 max-[23rem]:[&_button>svg:first-child]:hidden"
                                 />
                                 <Button

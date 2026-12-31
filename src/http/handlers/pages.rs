@@ -19,7 +19,7 @@ use crate::services::block_editor;
 use crate::services::block_sources::title_of;
 use crate::services::content_actions::{self, status_json};
 use crate::services::content_drafts::{self, DRAFT_DISCARDED, DRAFT_SAVED, DraftInput, NO_CHANGES, NOT_PUBLISHED};
-use crate::services::content_editor::{self, CHANGED_ELSEWHERE, ContentForm, EditorRules, Saving};
+use crate::services::content_editor::{self, ContentForm, EditorRules, Saving};
 use crate::services::editor_media::{self, MediaRole};
 use crate::services::previews::{self, PageDraft};
 use crate::services::role_presets::DEVELOPER;
@@ -275,7 +275,7 @@ pub async fn revisions(auth: Auth<User>, Params(id): Params<i64>) -> laravel::Re
 
 async fn check(page: &Page, form: &ContentForm, editor: &User, saving: Saving) -> laravel::Result<DraftInput> {
     if saving != Saving::Autosave && form.version.as_deref() != Some(content_editor::version(page).await?.as_str()) {
-        invalid!(version => localization::t(CHANGED_ELSEWHERE).await);
+        invalid!(version => content_editor::changed_by(page, editor).await?);
     }
 
     let developer = editor.may(DEVELOPER).await?;
@@ -383,7 +383,7 @@ pub async fn keep_changes(
     let input = check(&page, &form, &editor, Saving::Autosave).await?;
     let version = form.version.as_deref().unwrap_or_default();
 
-    Ok(Json(autosave::keep(&page, editor.id, version, input).await?))
+    Ok(Json(autosave::keep(&page, &editor, version, input).await?))
 }
 
 pub async fn discard_changes(auth: Auth<User>, Params(id): Params<i64>) -> laravel::Result<Redirect> {

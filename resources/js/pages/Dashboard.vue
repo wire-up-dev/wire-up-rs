@@ -164,7 +164,6 @@ function plural(count: number, one: string, many: string): string {
         <div class="grid grid-cols-1 gap-6 md:gap-8">
             <div>
                 <Heading size="xl" :level="2">Welcome back, {{ name }}</Heading>
-                <Subheading>Here's what's happening across your site.</Subheading>
             </div>
 
             <div :class="['grid grid-cols-2 gap-3 sm:gap-4', statColumns]" data-stats>
@@ -455,7 +454,7 @@ function plural(count: number, one: string, many: string): string {
                     </Card>
                 </div>
 
-                <div class="grid grid-cols-1 gap-6">
+                <div class="grid grid-cols-1 gap-6 max-lg:order-first">
                     <Deferred v-if="sideCards > 0" :data="['messages', 'bookings', 'orders', 'online_users']">
                         <template #fallback>
                             <Card v-for="index in sideCards" :key="index" class="grid grid-cols-1 gap-4">
@@ -515,9 +514,9 @@ function plural(count: number, one: string, many: string): string {
                                 >
                                     <div class="min-w-0 flex-1">
                                         <Heading class="truncate">{{ booking.label }}</Heading>
+                                        <Text size="sm" class="tabular-nums">{{ booking.when }}</Text>
                                         <Text size="sm" class="truncate">{{ booking.service }}</Text>
                                     </div>
-                                    <Text size="sm" class="shrink-0 tabular-nums">{{ booking.when }}</Text>
                                 </InertiaLink>
                             </div>
                         </Card>

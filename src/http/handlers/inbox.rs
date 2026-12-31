@@ -400,6 +400,25 @@ async fn newsletter_status(submission: &Submission) -> Option<Value> {
     }))
 }
 
+async fn neighbours(submission: &Submission) -> laravel::Result<(Option<String>, Option<String>)> {
+    let (at, id) = (submission.created_at, submission.id);
+    let link = |found: Option<Submission>| found.map(|found| format!("{INDEX}/{}", found.id));
+    let newer = Submission::query()
+        .filter(Submission::created_at.gt(at) | (Submission::created_at.eq(at) & Submission::id.gt(id)))
+        .order_by(Submission::created_at.asc())
+        .order_by(Submission::id.asc())
+        .first()
+        .await?;
+    let older = Submission::query()
+        .filter(Submission::created_at.lt(at) | (Submission::created_at.eq(at) & Submission::id.lt(id)))
+        .order_by(Submission::created_at.desc())
+        .order_by(Submission::id.desc())
+        .first()
+        .await?;
+
+    Ok((link(newer), link(older)))
+}
+
 pub async fn show(auth: Auth<User>, Params(id): Params<i64>) -> laravel::Result<InertiaPage> {
     let viewer = authorize(&auth, "inbox.view").await?;
     let mut submission = find(id).await?;
@@ -425,6 +444,7 @@ pub async fn show(auth: Auth<User>, Params(id): Params<i64>) -> laravel::Result<
         None
     };
 
+    let (newer, older) = neighbours(&submission).await?;
     let mut page = inertia::render(
         "Inbox/Show",
         props! {
@@ -445,6 +465,8 @@ pub async fn show(auth: Auth<User>, Params(id): Params<i64>) -> laravel::Result<
             }),
             details => details(&submission).await,
             newsletter => newsletter_status(&submission).await,
+            newer => newer,
+            older => older,
             can => json!({ "delete": viewer.may("inbox.delete").await? }),
         },
     );

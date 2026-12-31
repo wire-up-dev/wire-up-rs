@@ -60,11 +60,11 @@ pub fn sells_online(settings: &SiteSettings) -> bool {
 }
 
 pub async fn is_open(settings: &SiteSettings) -> laravel::Result<bool> {
-    Ok(sells_online(settings)
-        && RecordType::query()
-            .filter(RecordType::sellable.eq(true))
-            .exists()
-            .await?)
+    Ok(sells_online(settings) && has_products().await?)
+}
+
+pub async fn has_products() -> laravel::Result<bool> {
+    RecordType::query().filter(RecordType::sellable.eq(true)).exists().await
 }
 
 pub async fn to_minor(settings: &SiteSettings, amount: &str) -> laravel::Result<i64> {

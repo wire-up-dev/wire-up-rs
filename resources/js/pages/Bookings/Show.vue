@@ -8,6 +8,7 @@ import StatusBadge from '@/components/admin/StatusBadge.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { emailLink, phoneLink, noEmailReason } from '@/lib/contact';
 import { modal } from '@/lib/modals';
+import { useSending } from '@/lib/sending';
 import { useTakenTimes } from '@/lib/taken-times';
 import { relativeTime } from '@/lib/time';
 import {
@@ -41,6 +42,7 @@ interface Booking {
     timezone: string;
     their_time: string | null;
     name: string | null;
+    blocked: boolean;
     email: string | null;
     phone: string | null;
     notes: string | null;
@@ -91,12 +93,14 @@ function move(): void {
     });
 }
 
+const { sending, during } = useSending<'cancel' | 'delete'>();
+
 function cancel(): void {
-    router.post(`${base}/cancel`, {}, { preserveScroll: true, onFinish: () => modal('cancel-booking').close() });
+    router.post(`${base}/cancel`, {}, during('cancel', { onFinish: () => modal('cancel-booking').close() }));
 }
 
 function destroy(): void {
-    router.delete(`${base}?from=show`, { onFinish: () => modal('delete-booking').close() });
+    router.delete(`${base}?from=show`, during('delete', { onFinish: () => modal('delete-booking').close() }));
 }
 
 onMounted(() => {
@@ -147,30 +151,42 @@ onMounted(() => {
                             <dd>{{ booking.their_time }}</dd>
                         </template>
                         <dt class="text-sm font-medium text-zinc-500 dark:text-zinc-300">Name</dt>
-                        <dd class="break-words">{{ booking.name ?? 'Blocked time' }}</dd>
+                        <dd class="break-words">
+                            {{ booking.name ?? (booking.blocked ? 'Blocked time' : 'No name') }}
+                        </dd>
                         <template v-if="booking.email">
                             <dt class="text-sm font-medium text-zinc-500 dark:text-zinc-300">Email</dt>
                             <dd class="min-w-0">
-                                <Link class="break-words" :href="emailLink(booking.email)" external>{{
-                                    booking.email
-                                }}</Link>
+                                <Link
+                                    class="relative inline-block touch-target-y break-words"
+                                    :href="emailLink(booking.email)"
+                                    external
+                                    >{{ booking.email }}</Link
+                                >
                             </dd>
                         </template>
                         <template v-if="booking.phone">
                             <dt class="text-sm font-medium text-zinc-500 dark:text-zinc-300">Phone</dt>
                             <dd>
-                                <Link v-if="phoneLink(booking.phone)" :href="phoneLink(booking.phone)" external>{{
-                                    booking.phone
-                                }}</Link>
+                                <Link
+                                    v-if="phoneLink(booking.phone)"
+                                    class="relative inline-block touch-target-y"
+                                    :href="phoneLink(booking.phone)"
+                                    external
+                                    >{{ booking.phone }}</Link
+                                >
                                 <template v-else>{{ booking.phone }}</template>
                             </dd>
                         </template>
                         <template v-if="booking.order">
                             <dt class="text-sm font-medium text-zinc-500 dark:text-zinc-300">Order</dt>
                             <dd>
-                                <PageLink v-if="booking.order.url" :href="booking.order.url" class="underline">{{
-                                    booking.order.reference
-                                }}</PageLink>
+                                <PageLink
+                                    v-if="booking.order.url"
+                                    :href="booking.order.url"
+                                    class="relative inline-block touch-target-y underline"
+                                    >{{ booking.order.reference }}</PageLink
+                                >
                                 <template v-else>{{ booking.order.reference }}</template>
                             </dd>
                         </template>
@@ -239,7 +255,7 @@ onMounted(() => {
                 <ModalClose>
                     <Button variant="ghost">Cancel</Button>
                 </ModalClose>
-                <Button variant="danger" @click="destroy">Delete</Button>
+                <Button variant="danger" :loading="sending === 'delete'" @click="destroy">Delete</Button>
             </div>
         </Modal>
 
@@ -249,12 +265,13 @@ onMounted(() => {
             :email="booking.email"
             :emails="emails_customers"
             :refundable="booking.order?.refundable ?? false"
+            :sending="sending === 'cancel'"
             @confirm="cancel"
         />
 
         <Modal v-if="can.edit" name="reschedule-booking" heading="Move booking" class="w-full md:max-w-md">
             <form class="space-y-6" data-move-booking @submit.prevent="move">
-                <div class="grid gap-4 sm:grid-cols-2">
+                <div class="grid items-start gap-4 sm:grid-cols-2">
                     <DatePicker v-model="moving.day" label="Day" :error="moving.errors.day" />
                     <TimePicker
                         v-model="moving.time"

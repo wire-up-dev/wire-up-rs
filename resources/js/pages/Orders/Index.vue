@@ -9,6 +9,7 @@ import CancelOrder from '@/components/admin/CancelOrder.vue';
 import RowDetails from '@/components/admin/RowDetails.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { modal } from '@/lib/modals';
+import { useSending } from '@/lib/sending';
 import { useSelection } from '@/lib/selection';
 import {
     Badge,
@@ -124,6 +125,7 @@ function unfulfil(row: OrderRow): void {
 }
 
 const cancelling = ref<OrderRow | null>(null);
+const { sending, during } = useSending<'cancel'>();
 
 function confirmCancel(row: OrderRow): void {
     cancelling.value = row;
@@ -138,7 +140,7 @@ function cancel(): void {
     router.post(
         `${base}/${cancelling.value.id}/cancel`,
         {},
-        { preserveScroll: true, onFinish: () => modal('cancel-order').close() },
+        during('cancel', { onFinish: () => modal('cancel-order').close() }),
     );
 }
 </script>
@@ -257,7 +259,9 @@ function cancel(): void {
                                 >{{ row.name ?? row.email ?? 'Guest' }}</Text
                             >
                             <RowDetails class="whitespace-normal">
-                                <StatusBadge :color="row.status.color">{{ row.status.label }}</StatusBadge>
+                                <StatusBadge :color="row.status.color" class="whitespace-normal">{{
+                                    row.status.label
+                                }}</StatusBadge>
                                 <Badge v-if="row.oversold" size="sm" color="red" icon="exclamation-triangle"
                                     >Oversold</Badge
                                 >
@@ -334,6 +338,11 @@ function cancel(): void {
             />
         </div>
 
-        <CancelOrder v-if="can.edit" :reference="cancelling?.reference ?? ''" @confirm="cancel" />
+        <CancelOrder
+            v-if="can.edit"
+            :reference="cancelling?.reference ?? ''"
+            :sending="sending !== null"
+            @confirm="cancel"
+        />
     </AdminLayout>
 </template>

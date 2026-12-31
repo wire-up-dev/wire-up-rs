@@ -1268,10 +1268,7 @@ async fn saving_a_record_refuses_a_stale_version_and_stores_blocks(app: Applicat
         .json(stale)
         .acting_as(&editor)
         .await
-        .assert_invalid_messages(&[(
-            "version",
-            "This was changed after you opened it. Reload to see the latest version.",
-        )]);
+        .assert_invalid_messages(&[("version", "Someone saved it.")]);
 
     let mut form = editor_form(&lamp, json!({})).await;
     form["blocks"] = json!([{

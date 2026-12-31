@@ -193,6 +193,10 @@ async fn too_long(errors: &mut InvalidInput, field: &str, label: &str, value: &s
     }
 }
 
+fn blocks_time(booking: &Booking) -> bool {
+    booking.source == BookingActor::Owner && booking.record_id.is_none()
+}
+
 pub async fn index(auth: Auth<User>, Query(filters): Query<BookingFilters>) -> laravel::Result<InertiaPage> {
     let viewer = authorize(&auth, "bookings.view").await?;
     let settings = SiteSettings::current().await?;
@@ -224,6 +228,7 @@ pub async fn index(auth: Auth<User>, Query(filters): Query<BookingFilters>) -> l
             "id": booking.id,
             "when": viewer_clock::booked(booking.starts_at, &zone),
             "name": booking.name.clone().filter(|name| !name.is_empty()),
+            "blocked": blocks_time(booking),
             "email": booking.email.clone().filter(|email| !email.is_empty()),
             "service": booking.service_name,
             "status": status(booking).await,
@@ -471,6 +476,7 @@ pub async fn show(
                 "timezone": zone.replace('_', " "),
                 "their_time": their_time,
                 "name": booking.name.clone().filter(|name| !name.is_empty()),
+                "blocked": blocks_time(&booking),
                 "email": booking.email.clone().filter(|email| !email.is_empty()),
                 "phone": booking.phone.clone().filter(|phone| !phone.is_empty()),
                 "notes": booking.notes.clone().filter(|notes| !notes.is_empty()),

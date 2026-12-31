@@ -537,3 +537,19 @@ async fn settings_changes_log_which_keys_changed_never_their_values(_: Applicati
     assert_eq!(keys, ["mail_password", "site_name"]);
     assert!(!serde_json::to_string(&logged[0]).unwrap().contains("hunter2"));
 }
+
+#[laravel::test]
+async fn changed_settings_are_named_the_way_the_screens_name_them(_: Application) {
+    let developer = user_with("developer", "Dev").await;
+    entry(ActivityEvent::SettingsUpdated)
+        .properties(json!({ "keys": ["home_page_id", "stripe_secret_key", "stripe_publishable_key", "header_sticky", "old_setting"] }))
+        .record()
+        .await;
+
+    let rows = activity_log::rows(&developer, &events().await).await.unwrap();
+
+    assert_eq!(
+        rows[0].details.as_deref(),
+        Some("Homepage, Stripe, Header, Old Setting")
+    );
+}

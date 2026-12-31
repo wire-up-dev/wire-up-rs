@@ -193,7 +193,7 @@ function destroy(): void {
         <SettingsTabs />
 
         <div class="max-w-2xl space-y-10">
-            <form class="space-y-6" data-backup-settings @submit.prevent="update">
+            <form class="space-y-6" data-backup-settings novalidate @submit.prevent="update">
                 <Switch
                     v-model="form.enabled"
                     align="left"
@@ -251,7 +251,7 @@ function destroy(): void {
 
             <Separator variant="subtle" />
 
-            <form class="space-y-6" data-offsite-settings @submit.prevent="saveOffsite">
+            <form class="space-y-6" data-offsite-settings novalidate @submit.prevent="saveOffsite">
                 <Switch
                     v-model="offsiteForm.enabled"
                     align="left"
@@ -533,12 +533,15 @@ function destroy(): void {
                 </Deferred>
 
                 <Text v-if="backups" variant="subtle" data-restore-hint>
-                    To restore a backup, run on the server:
-                    <code class="text-xs">wireup wireup:backup:restore &lt;file&gt;</code>
-                    <template v-if="offsite.connected">
-                        For a copy that is only off-site, run this first:
-                        <code class="text-xs">wireup wireup:backup:fetch &lt;file&gt;</code>
+                    <template v-if="developer">
+                        To restore a backup, run on the server:
+                        <code class="text-xs">wireup wireup:backup:restore &lt;file&gt;</code>
+                        <template v-if="offsite.connected">
+                            For a copy that is only off-site, run this first:
+                            <code class="text-xs">wireup wireup:backup:fetch &lt;file&gt;</code>
+                        </template>
                     </template>
+                    <template v-else>To restore a backup, ask your developer.</template>
                 </Text>
             </section>
         </div>

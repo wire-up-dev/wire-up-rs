@@ -1036,3 +1036,30 @@ async fn admin_search_leaves_bookings_out_until_used_and_from_roles_without_acce
     assert!(!hidden.to_string().contains("Grace Hopper"));
     assert!(!hidden.to_string().contains("/admin/bookings"));
 }
+
+#[laravel::test]
+async fn only_time_blocked_by_staff_is_called_blocked(app: Application) {
+    app.travel_to(at("2026-11-16 08:00"));
+    open_booking_hours().await;
+    let owner = owner().await;
+    let mut visit = booking("Visitor", "2026-11-17 10:00").await;
+    update!(visit { name: None }).await.unwrap();
+    app.post("/admin/bookings")
+        .acting_as(&owner)
+        .json(json!({ "service": "blocked", "day": "2026-11-18", "time": "10:00", "duration": 30 }))
+        .await
+        .assert_valid(&[]);
+
+    app.get("/admin/bookings")
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .satisfies::<Vec<Value>>("bookings.data", |rows| {
+            rows.iter().map(|row| row["blocked"] == true).eq([false, true])
+        });
+    app.get(format!("/admin/bookings/{}", visit.id))
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .equals("booking.blocked", false);
+}

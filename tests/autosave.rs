@@ -35,7 +35,7 @@ async fn kept_changes_come_back_only_for_the_person_who_made_them(app: Applicati
 
     assert_eq!(
         keep(&app, &editor, &url, form(&page, changes).await).await,
-        json!({ "kept": true, "changed": false })
+        json!({ "kept": true, "changed": null })
     );
 
     app.get("/about").await.assert_ok().assert_dont_see("Typed words");
@@ -149,7 +149,7 @@ async fn undoing_every_change_leaves_nothing_kept(app: Application) {
     keep(&app, &editor, &url, form(&page, changes.clone()).await).await;
     assert_eq!(
         keep(&app, &editor, &url, form(&page, json!({ "status": "draft" })).await).await,
-        json!({ "kept": false, "changed": false })
+        json!({ "kept": false, "changed": null })
     );
     assert!(autosave::find(&page, editor.id).await.unwrap().is_none());
 
@@ -182,8 +182,12 @@ async fn changes_kept_before_someone_else_saved_wait_to_be_opened(app: Applicati
 
     put(&app, &other, &url, theirs).await.assert_valid(&[]);
     assert_eq!(
+        keep(&app, &other, &url, mine.clone()).await["changed"],
+        "You saved it somewhere else, such as in another tab."
+    );
+    assert_eq!(
         keep(&app, &editor, &url, mine).await,
-        json!({ "kept": true, "changed": true })
+        json!({ "kept": true, "changed": format!("{} saved it.", other.name) })
     );
 
     opened(&app, &editor, &url)

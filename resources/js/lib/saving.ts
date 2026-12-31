@@ -1,4 +1,5 @@
 import { watch } from 'vue';
+import { clearFailures } from './toast';
 
 export type SaveMode = 'changes' | 'publish' | 'schedule' | 'save';
 
@@ -72,7 +73,7 @@ function valueAt(values: unknown, path: string): unknown {
         .reduce<unknown>((value, key) => (value as Record<string, unknown> | null | undefined)?.[key], values);
 }
 
-export function clearErrorsOnChange(form: FormErrors, values: () => Record<string, unknown>): void {
+export function clearErrorsOnChange(form: FormErrors, values: () => object): void {
     watch(
         () => {
             const failed = Object.keys(form.errors);
@@ -85,6 +86,10 @@ export function clearErrorsOnChange(form: FormErrors, values: () => Record<strin
 
             if (changed.length > 0) {
                 form.clearErrors(...(changed as never[]));
+
+                if (changed.length === now.size) {
+                    clearFailures();
+                }
             }
         },
     );

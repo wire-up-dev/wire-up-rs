@@ -113,7 +113,7 @@ export function translatedField(scope: Page | Locator, label: string): Locator {
 }
 
 export function labelledField(scope: Page | Locator, label: string): Locator {
-    return scope.locator(`xpath=.//div[@data-field][./label[normalize-space(.)="${label}"]]`);
+    return scope.locator(`xpath=.//div[@data-field][./label[text()[normalize-space(.)="${label}"]]]`);
 }
 
 export async function publishPage(page: Page): Promise<string> {

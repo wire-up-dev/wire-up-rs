@@ -7,6 +7,7 @@ import CancelOrder from '@/components/admin/CancelOrder.vue';
 import StatusBadge from '@/components/admin/StatusBadge.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { modal } from '@/lib/modals';
+import { useSending } from '@/lib/sending';
 import {
     Breadcrumbs,
     BreadcrumbsItem,
@@ -87,16 +88,18 @@ function refund(): void {
     });
 }
 
+const { sending, during } = useSending<'fulfil' | 'unfulfil' | 'cancel'>();
+
 function fulfil(): void {
-    router.post(`${base}/fulfil`, {}, { preserveScroll: true });
+    router.post(`${base}/fulfil`, {}, during('fulfil'));
 }
 
 function unfulfil(): void {
-    router.post(`${base}/unfulfil`, {}, { preserveScroll: true });
+    router.post(`${base}/unfulfil`, {}, during('unfulfil'));
 }
 
 function cancel(): void {
-    router.post(`${base}/cancel`, {}, { preserveScroll: true, onFinish: () => modal('cancel-order').close() });
+    router.post(`${base}/cancel`, {}, during('cancel', { onFinish: () => modal('cancel-order').close() }));
 }
 
 onMounted(() => {
@@ -142,7 +145,12 @@ onMounted(() => {
                         <TableRows>
                             <TableRow v-for="item in order.items" :key="item.id" data-order-item>
                                 <TableCell>
-                                    <Link v-if="item.url" :href="item.url">{{ item.name }}</Link>
+                                    <Link
+                                        v-if="item.url"
+                                        class="relative inline-block touch-target-y"
+                                        :href="item.url"
+                                        >{{ item.name }}</Link
+                                    >
                                     <template v-else>{{ item.name }}</template>
                                     <Text v-if="item.sku" size="sm" variant="subtle">{{ item.sku }}</Text>
                                 </TableCell>
@@ -182,9 +190,13 @@ onMounted(() => {
                     <div class="grid gap-1">
                         <Heading :level="2">Customer</Heading>
                         <Text>{{ order.name ?? 'Guest' }}</Text>
-                        <Link v-if="order.email" class="text-sm break-words" :href="`mailto:${order.email}`" external>{{
-                            order.email
-                        }}</Link>
+                        <Link
+                            v-if="order.email"
+                            class="relative inline-block touch-target-y text-sm break-words"
+                            :href="`mailto:${order.email}`"
+                            external
+                            >{{ order.email }}</Link
+                        >
                         <Text v-if="order.member" size="sm" variant="subtle">Signed in as a member</Text>
                     </div>
 
@@ -199,11 +211,23 @@ onMounted(() => {
                         <Heading :level="2">Booking</Heading>
                         <Text>{{ order.booking.service }}</Text>
                         <Text>{{ order.booking.when }}</Text>
-                        <Link v-if="order.booking.url" class="text-sm" :href="order.booking.url">View booking</Link>
+                        <Link
+                            v-if="order.booking.url"
+                            class="relative inline-block touch-target-y text-sm"
+                            :href="order.booking.url"
+                            >View booking</Link
+                        >
                     </div>
 
                     <div v-if="order.can_fulfil && can.edit" class="grid gap-3">
-                        <Button variant="primary" icon="truck" class="w-full" @click="fulfil">Mark as fulfilled</Button>
+                        <Button
+                            variant="primary"
+                            icon="truck"
+                            class="w-full"
+                            :loading="sending === 'fulfil'"
+                            @click="fulfil"
+                            >Mark as fulfilled</Button
+                        >
                         <Text size="sm">The customer won’t get an email about this.</Text>
                     </div>
                     <div v-else-if="order.fulfilled" class="grid gap-3">
@@ -212,6 +236,7 @@ onMounted(() => {
                             v-if="order.can_unfulfil && can.edit"
                             icon="arrow-uturn-left"
                             class="w-full"
+                            :loading="sending === 'unfulfil'"
                             @click="unfulfil"
                             >Mark as not fulfilled</Button
                         >
@@ -255,7 +280,12 @@ onMounted(() => {
             </div>
         </div>
 
-        <CancelOrder v-if="order.pending && can.edit" :reference="order.reference" @confirm="cancel" />
+        <CancelOrder
+            v-if="order.pending && can.edit"
+            :reference="order.reference"
+            :sending="sending === 'cancel'"
+            @confirm="cancel"
+        />
 
         <Modal
             v-if="order.can_refund && can.edit"
@@ -263,7 +293,7 @@ onMounted(() => {
             :heading="`Refund order ${order.reference}`"
             class="w-full md:max-w-md"
         >
-            <form class="space-y-6" data-refund-order @submit.prevent="refund">
+            <form class="space-y-6" data-refund-order novalidate @submit.prevent="refund">
                 <Text>The money goes back to the card the customer paid with.</Text>
                 <Input
                     v-model="refunding.amount"

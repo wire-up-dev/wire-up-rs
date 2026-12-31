@@ -3,7 +3,13 @@ import { computed } from 'vue';
 import { Button, Modal, ModalClose, Spacer, Text } from '@/components/ui';
 import { noEmailReason } from '@/lib/contact';
 
-const props = defineProps<{ name?: string | null; email?: string | null; emails: boolean; refundable: boolean }>();
+const props = defineProps<{
+    name?: string | null;
+    email?: string | null;
+    emails: boolean;
+    refundable: boolean;
+    sending: boolean;
+}>();
 
 const outcome = computed(() => {
     if (props.emails && props.email) {
@@ -28,7 +34,7 @@ defineEmits<{ confirm: [] }>();
             <ModalClose>
                 <Button variant="ghost">Keep it</Button>
             </ModalClose>
-            <Button variant="danger" @click="$emit('confirm')">Cancel booking</Button>
+            <Button variant="danger" :loading="sending" @click="$emit('confirm')">Cancel booking</Button>
         </div>
     </Modal>
 </template>

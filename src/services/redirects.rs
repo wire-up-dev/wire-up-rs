@@ -587,7 +587,7 @@ pub async fn redirect_moved_content<C: Movable>(
     Ok(())
 }
 
-pub async fn redirect_moved_prefix(record_type: &RecordType, previous_prefix: &str) -> laravel::Result<()> {
+pub async fn redirect_moved_prefix(record_type: &RecordType, previous_prefix: &str) -> laravel::Result<usize> {
     release_prefix(&record_type.slug_prefix).await?;
 
     let records = Record::query()
@@ -603,32 +603,34 @@ pub async fn redirect_moved_prefix(record_type: &RecordType, previous_prefix: &s
 
     release(&slug_paths).await?;
 
+    let mut added = 0;
     for locale in localization::active_locale_codes().await? {
         let from = localized_path(&locale, &[previous_prefix]);
         let to = localized_path(&locale, &[&record_type.slug_prefix]);
 
         if record_type.has_detail_page {
-            follow(Some(&format!("{from}/*")), &format!("{to}/*")).await?;
+            added += usize::from(follow(Some(&format!("{from}/*")), &format!("{to}/*")).await?);
         }
 
         if record_type.has_index_page {
-            follow(Some(&from), &to).await?;
+            added += usize::from(follow(Some(&from), &to).await?);
         }
     }
 
-    Ok(())
+    Ok(added)
 }
 
-async fn follow(from: Option<&str>, to: &str) -> laravel::Result<()> {
+async fn follow(from: Option<&str>, to: &str) -> laravel::Result<bool> {
     let Some(from) = from.filter(|from| *from != to) else {
-        return Ok(());
+        return Ok(false);
     };
 
-    if problems(from, to, None).await?.is_none() {
-        save(from, to, 301, RedirectOrigin::Automatic, None).await?;
+    if problems(from, to, None).await?.is_some() {
+        return Ok(false);
     }
+    save(from, to, 301, RedirectOrigin::Automatic, None).await?;
 
-    Ok(())
+    Ok(true)
 }
 
 async fn rules() -> laravel::Result<Rules> {

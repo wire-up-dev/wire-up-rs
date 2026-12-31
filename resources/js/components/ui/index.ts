@@ -33,6 +33,7 @@ export { default as Label } from './Label.vue';
 export { default as Link } from './Link.vue';
 export { default as Main } from './Main.vue';
 export { default as Menu } from './Menu.vue';
+export { default as MenuGroup } from './MenuGroup.vue';
 export { default as MenuItem } from './MenuItem.vue';
 export { default as MenuRadio } from './MenuRadio.vue';
 export { default as MenuRadioGroup } from './MenuRadioGroup.vue';

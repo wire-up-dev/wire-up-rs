@@ -2,6 +2,7 @@
 import { router, useForm } from '@inertiajs/vue3';
 import SaveBar from '@/components/admin/SaveBar.vue';
 import SettingsTabs from '@/components/admin/SettingsTabs.vue';
+import { clearErrorsOnChange } from '@/lib/saving';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { warnWhenDirty } from '@/lib/dirty';
 import {
@@ -28,6 +29,7 @@ const form = useForm({
     error_report_email: props.email,
     error_report_slack_webhook_url: '',
 });
+clearErrorsOnChange(form, () => form.data());
 
 warnWhenDirty(() => form.isDirty && !form.processing);
 
@@ -61,7 +63,7 @@ function sendTest(): void {
 
         <SettingsTabs />
 
-        <form class="max-w-xl space-y-6" @submit.prevent="update">
+        <form class="max-w-xl space-y-6" novalidate @submit.prevent="update">
             <div>
                 <Heading size="lg" :level="2">Error reports</Heading>
                 <Text class="mt-2"

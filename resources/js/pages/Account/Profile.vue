@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { router, useForm } from '@inertiajs/vue3';
+import { clearErrorsOnChange } from '@/lib/saving';
 import { computed, onBeforeUnmount, ref } from 'vue';
 import {
     Button,
@@ -28,6 +29,7 @@ const form = useForm('post', '/admin/account', {
     photo: null as File | null,
     remove_photo: false,
 });
+clearErrorsOnChange(form, () => form.data());
 
 const deletion = useForm({ password: '' });
 
@@ -91,7 +93,7 @@ function destroy(): void {
 
 <template>
     <AccountLayout title="Profile">
-        <form class="space-y-8" @submit.prevent="update">
+        <form class="space-y-8" novalidate @submit.prevent="update">
             <div class="flex flex-row items-start justify-between gap-8">
                 <div class="grid grow gap-2">
                     <Label>Profile photo</Label>
@@ -136,7 +138,10 @@ function destroy(): void {
 
                 <Text v-if="!user.verified" class="mt-4">
                     Your email address is unverified.
-                    <Link class="cursor-pointer text-sm" @click="resendVerification">
+                    <Link
+                        class="relative inline-block cursor-pointer touch-target-y text-sm"
+                        @click="resendVerification"
+                    >
                         Click here to re-send the verification email.
                     </Link>
                 </Text>
@@ -157,7 +162,7 @@ function destroy(): void {
         </section>
 
         <Modal name="confirm-user-deletion" label="Delete account" class="max-w-lg">
-            <form class="space-y-6" @submit.prevent="destroy">
+            <form class="space-y-6" novalidate @submit.prevent="destroy">
                 <div>
                     <Heading size="lg">Are you sure you want to delete your account?</Heading>
                     <Subheading>

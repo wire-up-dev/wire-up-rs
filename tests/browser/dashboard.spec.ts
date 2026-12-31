@@ -59,4 +59,5 @@ test('Help keeps its size when the menu is taller than the window', async ({ pag
 
     const help = page.locator('#admin-navigation').getByRole('link', { name: 'Help', exact: true });
     expect((await help.boundingBox())!.height).toBe(32);
+    await expect(help).toBeInViewport({ ratio: 1 });
 });

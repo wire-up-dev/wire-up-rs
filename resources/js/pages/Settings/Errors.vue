@@ -8,6 +8,7 @@ import SettingsTabs from '@/components/admin/SettingsTabs.vue';
 import StatusBadge from '@/components/admin/StatusBadge.vue';
 import RowDetails from '@/components/admin/RowDetails.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
+import { copyText } from '@/lib/copy';
 import { modal } from '@/lib/modals';
 import { useSelection } from '@/lib/selection';
 import {
@@ -176,7 +177,10 @@ async function copyForAi(): Promise<void> {
         return;
     }
 
-    await navigator.clipboard.writeText(props.viewing.prompt);
+    if (!(await copyText(props.viewing.prompt))) {
+        return;
+    }
+
     copied.value = true;
     setTimeout(() => (copied.value = false), 1600);
 }
@@ -356,7 +360,7 @@ async function copyForAi(): Promise<void> {
                         >{{ viewing.trace.join('\n') }}</pre>
                 </div>
 
-                <div class="flex gap-2">
+                <div class="flex flex-wrap gap-2">
                     <Button variant="ghost" icon="trash" @click="confirmDelete(viewing.id)">Delete</Button>
                     <Spacer />
                     <Button icon="clipboard-document" @click="copyForAi">{{

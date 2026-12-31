@@ -3,6 +3,7 @@ use serde_json::{Value, json};
 use crate::localization::t;
 use crate::models::{Booking, ErrorLog, Order, RecordType, Role, Submission, User};
 use crate::services::bookings;
+use crate::services::shop;
 use crate::services::site_settings::SiteSettings;
 use crate::services::stripe;
 
@@ -72,7 +73,7 @@ pub async fn settings_sections(access: &Access) -> laravel::Result<Vec<Section>>
         (t("Integrations").await, "/admin/settings/integrations"),
         (t("Webhooks").await, "/admin/settings/webhooks"),
     ];
-    if stripe::configured(&SiteSettings::current().await?) {
+    if stripe::configured(&SiteSettings::current().await?) || shop::has_products().await? {
         integrations.push((t("Shop").await, "/admin/settings/shop"));
     }
 

@@ -11,6 +11,7 @@ use crate::localization;
 use crate::models::{Activity, Booking, Category, Order, Page, Record, RecordType, Role, Submission, User};
 use crate::services::redirects;
 use crate::services::search_words::every_word;
+use crate::services::setting_names;
 use crate::services::shop;
 use crate::services::site_settings::SiteSettings;
 use crate::services::user_guard::UserGuard;
@@ -701,19 +702,11 @@ async fn details(event: Option<ActivityEvent>, properties: Option<&Value>) -> Op
     let no_role = localization::t("No role").await;
 
     match event? {
-        ActivityEvent::SettingsUpdated => Some(
-            properties
-                .get("keys")
-                .and_then(Value::as_array)
-                .map(|keys| {
-                    keys.iter()
-                        .filter_map(Value::as_str)
-                        .map(|key| key.headline())
-                        .collect::<Vec<_>>()
-                        .join(", ")
-                })
-                .unwrap_or_default(),
-        ),
+        ActivityEvent::SettingsUpdated => {
+            let keys = properties.get("keys").and_then(Value::as_array);
+
+            Some(setting_names::changed(keys.into_iter().flatten().filter_map(Value::as_str)).await)
+        }
         ActivityEvent::UserRoleChanged => Some(
             localization::t(":from → :to")
                 .await

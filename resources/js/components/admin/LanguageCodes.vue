@@ -7,16 +7,17 @@ export interface LocaleOption {
     name: string;
 }
 
-const props = defineProps<{ locales: LocaleOption[]; active: string[] }>();
+const props = defineProps<{ locales: LocaleOption[]; active: string[]; live: boolean }>();
 
 const shown = computed(() => (props.locales.length === 5 ? props.locales : props.locales.slice(0, 4)));
+const color = (code: string) => (props.live && props.active.includes(code) ? 'green' : 'zinc');
 const more = computed(() => (props.locales.length > 5 ? props.locales.slice(4) : []));
 </script>
 
 <template>
     <div class="flex cursor-default items-center gap-1 whitespace-nowrap">
         <Tooltip v-for="locale in shown" :key="locale.code" :content="locale.name">
-            <Badge class="uppercase" size="sm" :color="active.includes(locale.code) ? 'green' : 'zinc'">
+            <Badge class="uppercase" size="sm" :color="color(locale.code)">
                 {{ locale.code }}
             </Badge>
         </Tooltip>
@@ -26,7 +27,7 @@ const more = computed(() => (props.locales.length > 5 ? props.locales.slice(4) :
             </template>
             <Menu class="max-w-2xl flex-wrap">
                 <Tooltip v-for="locale in more" :key="locale.code" :content="locale.name">
-                    <Badge class="my-0.5 uppercase" size="sm" :color="active.includes(locale.code) ? 'green' : 'zinc'">
+                    <Badge class="my-0.5 uppercase" size="sm" :color="color(locale.code)">
                         {{ locale.code }}
                     </Badge>
                 </Tooltip>

@@ -1,21 +1,21 @@
 <script setup lang="ts">
-import { Dropdown, Menu, MenuItem, NavbarItem } from '@/components/ui';
+import { Button } from '@/components/ui';
+import { listUrl } from '@/lib/lists';
 
 defineProps<{ title: string; parent: { label: string; href: string } }>();
 </script>
 
 <template>
-    <div class="min-w-0 md:hidden" data-breadcrumbs-menu>
-        <h1 class="sr-only">{{ title }}</h1>
-        <Dropdown>
-            <template #trigger>
-                <NavbarItem icon-trailing="chevron-down" class="max-w-full px-2"
-                    ><span class="truncate">{{ title }}</span></NavbarItem
-                >
-            </template>
-            <Menu>
-                <MenuItem :href="parent.href">{{ parent.label }}</MenuItem>
-            </Menu>
-        </Dropdown>
+    <div class="flex min-w-0 items-center gap-1 md:hidden" data-breadcrumbs-menu>
+        <Button
+            :href="listUrl(parent.href)"
+            variant="ghost"
+            size="sm"
+            icon="arrow-left"
+            square
+            class="shrink-0"
+            :aria-label="`Back to ${parent.label}`"
+        />
+        <h1 class="truncate text-sm font-medium text-zinc-500 dark:text-white/80">{{ title }}</h1>
     </div>
 </template>

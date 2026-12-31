@@ -257,6 +257,7 @@ function move(block: EditorBlock, by: -1 | 1): void {
     next.splice(index, 1);
     next.splice(index + by, 0, block);
     blocks.value = next;
+    announce(`${title(block)} moved to ${index + by + 1} of ${next.length}.`);
 }
 
 function focusBlock(block: EditorBlock | undefined): void {
