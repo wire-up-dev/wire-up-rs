@@ -230,29 +230,44 @@ export async function lowContrast(page: Page): Promise<string[]> {
 
         const skipped = '[disabled], [data-disabled], [aria-disabled="true"], [aria-hidden="true"], script, style';
 
-        return [...document.body.querySelectorAll('*')]
+        const visible = [...document.body.querySelectorAll('*')]
             .filter((element) => element.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
-            .filter((element) => !element.closest(skipped) && element.getBoundingClientRect().width > 1)
-            .flatMap((element) => {
-                const style = getComputedStyle(element);
-                const text = [...element.childNodes]
-                    .filter((node) => node.nodeType === Node.TEXT_NODE)
-                    .map((node) => node.textContent!.trim())
-                    .join('');
-                const placeholder =
-                    element instanceof HTMLInputElement && element.value === '' ? element.placeholder.trim() : '';
-                const color = placeholder
-                    ? getComputedStyle(element, '::placeholder').color
-                    : element instanceof SVGElement
-                      ? style.fill
-                      : style.color;
-                const size = parseFloat(style.fontSize);
-                const large = size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700);
-                const found = ratio(element, color);
+            .filter((element) => !element.closest(skipped) && element.getBoundingClientRect().width > 1);
 
-                return (text || placeholder) && found < (large ? 3 : 4.5)
-                    ? [`${text || placeholder} (${found.toFixed(2)})`]
-                    : [];
+        const controls = visible
+            .filter((element) =>
+                element.matches(':is([role=checkbox], [role=radio], [role=switch])[data-state=unchecked]'),
+            )
+            .flatMap((element) => {
+                const { borderTopWidth, borderTopColor, backgroundColor } = getComputedStyle(element);
+                const edge = parseFloat(borderTopWidth) > 0 ? borderTopColor : backgroundColor;
+                const found = ratio(element.parentElement!, edge);
+
+                return parse(edge)[3] > 0 && found < 3 ? [`${element.role} edge (${found.toFixed(2)})`] : [];
             });
+
+        const texts = visible.flatMap((element) => {
+            const style = getComputedStyle(element);
+            const text = [...element.childNodes]
+                .filter((node) => node.nodeType === Node.TEXT_NODE)
+                .map((node) => node.textContent!.trim())
+                .join('');
+            const placeholder =
+                element instanceof HTMLInputElement && element.value === '' ? element.placeholder.trim() : '';
+            const color = placeholder
+                ? getComputedStyle(element, '::placeholder').color
+                : element instanceof SVGElement
+                  ? style.fill
+                  : style.color;
+            const size = parseFloat(style.fontSize);
+            const large = size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700);
+            const found = ratio(element, color);
+
+            return (text || placeholder) && found < (large ? 3 : 4.5)
+                ? [`${text || placeholder} (${found.toFixed(2)})`]
+                : [];
+        });
+
+        return [...controls, ...texts];
     });
 }

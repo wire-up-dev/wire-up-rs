@@ -39,7 +39,7 @@ onBeforeUnmount(() => registry?.unregister(props.value));
         <span class="absolute left-2 inline-flex size-4 items-center justify-center">
             <template v-if="registry.indicator === 'checkbox'">
                 <span
-                    class="flex size-4 items-center justify-center rounded border border-zinc-300 bg-white text-accent-foreground group-data-[state=checked]:border-accent group-data-[state=checked]:bg-accent dark:border-white/20 dark:bg-white/10"
+                    class="flex size-4 items-center justify-center rounded border border-zinc-500/80 bg-white text-accent-foreground group-data-[state=checked]:border-accent group-data-[state=checked]:bg-accent dark:border-white/45 dark:bg-white/10"
                 >
                     <ComboboxItemIndicator><Icon name="check" variant="micro" /></ComboboxItemIndicator>
                 </span>

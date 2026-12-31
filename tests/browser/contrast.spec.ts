@@ -9,8 +9,19 @@ for (const colorScheme of ['light', 'dark'] as const) {
             await page.goto('/ui');
             await expect(page.getByRole('button', { name: 'Danger' }).first()).toBeVisible();
 
-            const found = await lowContrast(page);
-            expect(found.filter((text) => !text.startsWith('Published '))).toEqual([]);
+            const found = async () => (await lowContrast(page)).filter((text) => !text.startsWith('Published '));
+            expect(await found()).toEqual([]);
+
+            const on = page.locator('[role="switch"][data-state="checked"]');
+            await expect(on.first()).toBeVisible();
+            while (await on.count()) {
+                await on.first().click();
+            }
+            await page.evaluate(async () => {
+                const fades = document.getAnimations().filter((animation) => animation instanceof CSSTransition);
+                await Promise.all(fades.map((fade) => fade.finished));
+            });
+            expect(await found()).toEqual([]);
         });
 
         test('Delete in a menu is easy to read', async ({ page }) => {

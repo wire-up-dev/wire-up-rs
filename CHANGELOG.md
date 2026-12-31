@@ -28,6 +28,7 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - Lists of records show fewer columns on small laptop screens, so the status and the last update are no longer cut off.
 - Messages in the corner go away once you fix the field they are about, and the same message no longer appears twice.
 - A page or record that isn't published shows its languages in grey instead of green.
+- Checkboxes, radio buttons and switches that are off are easier to see, in light and dark mode.
 - Buttons that change an order, booking or message can't be clicked twice while they work.
 - Screen readers hear where a block was moved to. The time list and the link field in the text editor have names.
 
