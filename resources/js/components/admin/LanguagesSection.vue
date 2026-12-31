@@ -132,7 +132,9 @@ const missingLabel = (count: number): string => (count === 1 ? '1 text missing' 
                         @click="next(option.code)"
                         >{{ missingLabel(missing[option.code] ?? 0) }}</Button
                     >
-                    <Text v-else size="sm" class="shrink-0 px-2">Translated</Text>
+                    <Text v-else size="sm" class="shrink-0 px-2">{{
+                        published.includes(option.code) ? 'Translated' : 'Translated, turned off'
+                    }}</Text>
                 </template>
             </div>
             <Text v-if="error" size="sm" class="text-red-700 dark:text-red-300">{{ error }}</Text>

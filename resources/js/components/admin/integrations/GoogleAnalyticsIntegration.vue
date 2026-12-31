@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
 import IntegrationCard from '@/components/admin/IntegrationCard.vue';
+import UnreadableNotice from '@/components/admin/integrations/UnreadableNotice.vue';
 import IntegrationActions from '@/components/admin/integrations/IntegrationActions.vue';
 import { useIntegration, useLinkedDialog } from '@/components/admin/integrations/connect';
 import { Heading, Input, Modal, Separator, Text, Textarea } from '@/components/ui';
@@ -17,7 +18,7 @@ const form = useForm({
     google_analytics_property_id: props.state.property_id,
     google_analytics_credentials: '',
 });
-const { open, testing, save, test, disconnect } = useIntegration('google-analytics', form, [
+const { open, unreadable, testing, save, test, disconnect } = useIntegration('google-analytics', form, [
     'google_analytics_credentials',
 ]);
 useLinkedDialog('google-analytics', open);
@@ -29,6 +30,7 @@ useLinkedDialog('google-analytics', open);
         name="Google Analytics"
         description="Add Google Analytics tracking to your public site."
         :connected="state.connected"
+        :unreadable="unreadable"
         @open="open = true"
     >
         <template #logo>
@@ -53,6 +55,8 @@ useLinkedDialog('google-analytics', open);
                     data stream settings.</Text
                 >
             </div>
+
+            <UnreadableNotice v-if="unreadable" />
 
             <Input
                 v-model="form.google_analytics_id"

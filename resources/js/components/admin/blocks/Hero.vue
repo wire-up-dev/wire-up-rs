@@ -51,7 +51,6 @@ const customized =
             :multi-locale="multiLocale"
             @switch-locale="$emit('switchLocale')"
         />
-        <HeadingLevel :target="content" />
         <BlockRichText
             :target="content"
             field="subheading"
@@ -157,6 +156,8 @@ const customized =
         />
 
         <MoreOptions :used="customized">
+            <HeadingLevel :target="content" />
+
             <div class="grid gap-4 sm:grid-cols-2">
                 <ColorPicker v-model="content.headingColor" clearable label="Heading color" placeholder="Header text" />
                 <ColorPicker

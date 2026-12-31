@@ -199,8 +199,8 @@ async fn opening_a_message_marks_it_read_and_shows_every_field(app: Application)
         .equals(
             "details",
             json!([
-                { "label": "Email", "value": "ada@example.com" },
-                { "label": "Subject", "value": "Hello" },
+                { "label": "Email", "value": "ada@example.com", "kind": "email" },
+                { "label": "Subject", "value": "Hello", "kind": null },
                 { "label": "Topic", "value": "Sales" },
                 { "label": "Agree", "value": "Yes" },
             ]),

@@ -1186,3 +1186,25 @@ async fn an_order_outlives_its_deleted_customer(_app: Application) {
     assert_eq!(kept.user_id, None);
     assert_eq!(kept.reference, order.reference);
 }
+
+#[laravel::test]
+async fn a_paid_order_without_a_stripe_payment_offers_no_refund(app: Application) {
+    let owner = owner().await;
+    let mut order = paid("NOPAY001").await;
+    update!(order {
+        stripe_payment_intent: None
+    })
+    .await
+    .unwrap();
+
+    app.get("/admin/orders")
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .equals("orders.data.0.can_refund", false);
+    app.get(format!("/admin/orders/{}", order.id))
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .equals("order.can_refund", false);
+}

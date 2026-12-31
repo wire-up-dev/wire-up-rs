@@ -2,6 +2,7 @@
 import { useForm } from '@inertiajs/vue3';
 import { watch } from 'vue';
 import IntegrationCard from '@/components/admin/IntegrationCard.vue';
+import UnreadableNotice from '@/components/admin/integrations/UnreadableNotice.vue';
 import IntegrationActions from '@/components/admin/integrations/IntegrationActions.vue';
 import { useIntegration } from '@/components/admin/integrations/connect';
 import { Badge, Heading, Input, Modal, Separator, Text } from '@/components/ui';
@@ -23,7 +24,10 @@ const form = useForm({
     stripe_secret_key: '',
     stripe_webhook_secret: '',
 });
-const { open, save, disconnect } = useIntegration('stripe', form, ['stripe_secret_key', 'stripe_webhook_secret']);
+const { open, unreadable, save, disconnect } = useIntegration('stripe', form, [
+    'stripe_secret_key',
+    'stripe_webhook_secret',
+]);
 
 watch(
     () => props.state.connected,
@@ -40,6 +44,7 @@ watch(
         name="Stripe"
         description="Take payments for products and subscriptions."
         :connected="state.connected"
+        :unreadable="unreadable"
         @open="open = true"
     >
         <template #logo>
@@ -64,6 +69,8 @@ watch(
                 <Heading size="lg">{{ state.connected ? 'Stripe' : 'Connect Stripe' }}</Heading>
                 <Text class="mt-2">Find both keys in your Stripe dashboard under Developers → API keys.</Text>
             </div>
+
+            <UnreadableNotice v-if="unreadable" />
 
             <Input
                 v-model="form.stripe_publishable_key"

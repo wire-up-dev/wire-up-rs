@@ -356,13 +356,13 @@ fn country(submission: &Submission) -> Option<String> {
 async fn details(submission: &Submission) -> Vec<Value> {
     let mut rows = Vec::new();
 
-    for (label, value) in [
-        ("Email", &submission.email),
-        ("Phone", &submission.phone),
-        ("Subject", &submission.subject),
+    for (label, kind, value) in [
+        ("Email", Some("email"), &submission.email),
+        ("Phone", Some("phone"), &submission.phone),
+        ("Subject", None, &submission.subject),
     ] {
         if let Some(value) = value.as_deref().filter(|value| !value.is_empty()) {
-            rows.push(json!({ "label": t(label).await, "value": value }));
+            rows.push(json!({ "label": t(label).await, "value": value, "kind": kind }));
         }
     }
     for (label, value) in extra_fields(submission).await {

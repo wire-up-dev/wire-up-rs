@@ -3,7 +3,7 @@ import { Switch } from '@/components/ui';
 import BlockMedia from './BlockMedia.vue';
 import BlockRichText from './BlockRichText.vue';
 import type { BlockFormProps, Translated } from './fields';
-import HeadingLevel from './HeadingLevel.vue';
+import HeadingOptions from './HeadingOptions.vue';
 
 defineProps<BlockFormProps & { content: { heading: Translated; intro: Translated; hasBackground: boolean } }>();
 
@@ -20,7 +20,6 @@ defineEmits<{ switchLocale: [] }>();
             :multi-locale="multiLocale"
             @switch-locale="$emit('switchLocale')"
         />
-        <HeadingLevel :target="content" />
         <BlockRichText
             :target="content"
             field="intro"
@@ -31,5 +30,7 @@ defineEmits<{ switchLocale: [] }>();
         />
         <BlockMedia :target="content" field="audio" label="Audio file" :types="['audio']" />
         <Switch v-model="content.hasBackground" label="Use background color" align="left" />
+
+        <HeadingOptions :target="content" />
     </div>
 </template>

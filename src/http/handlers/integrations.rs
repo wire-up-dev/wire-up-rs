@@ -296,6 +296,7 @@ pub async fn edit(auth: Auth<User>) -> laravel::Result<InertiaPage> {
                 },
             }),
             cards => crate::http::handlers::app_integrations::props(&settings).await,
+            unreadable => settings::unreadable_integrations().await?,
             can_edit => viewer.may("settings.edit").await?,
         },
     ))

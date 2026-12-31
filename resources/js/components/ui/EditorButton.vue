@@ -4,6 +4,8 @@ import Icon from './Icon.vue';
 import type { IconName } from './icons';
 import Tooltip from './Tooltip.vue';
 
+defineOptions({ inheritAttrs: false });
+
 const props = defineProps<{
     icon: IconName;
     label: string;
@@ -11,8 +13,6 @@ const props = defineProps<{
     disabled?: boolean;
     class?: string;
 }>();
-
-const emit = defineEmits<{ click: [] }>();
 </script>
 
 <template>
@@ -29,7 +29,7 @@ const emit = defineEmits<{ click: [] }>();
                 )
             "
             @mousedown.prevent
-            @click="emit('click')"
+            v-bind="$attrs"
         >
             <Icon :name="icon" variant="mini" />
         </button>

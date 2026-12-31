@@ -6,6 +6,7 @@ use app::models::{Activity, Role, User};
 use app::services::invitations::InvitationEmail;
 use app::services::settings;
 use app::services::user_guard::{LAST_FULL_ACCESS, SELF_LOCK};
+use laravel::db::Json;
 use laravel::hash;
 use laravel::mail;
 use laravel::model::{create, update};
@@ -681,4 +682,35 @@ async fn the_list_tells_who_was_invited_and_who_has_signed_in(app: Application) 
             };
             state("Ines") == (true, false) && state("Sam") == (false, true) && state("Una") == (false, false)
         });
+}
+
+#[laravel::test]
+async fn each_role_says_what_it_gives_access_to(app: Application) {
+    let owner = user_with("owner", "Olive").await;
+    let editor = user_with("editor", "Edna").await;
+    create!(Role::factory() {
+        key: "desk",
+        name: "Front desk",
+        abilities: Json(["pages.view", "inbox.view", "inbox.delete"].map(str::to_owned).to_vec()),
+    })
+    .await
+    .unwrap();
+
+    for url in ["/admin/users".to_owned(), format!("/admin/users/{}/edit", editor.id)] {
+        app.get(url)
+            .acting_as(&owner)
+            .await
+            .assert_inertia()
+            .satisfies::<Vec<serde_json::Value>>("roles", |roles| {
+                let access = |name: &str| {
+                    roles
+                        .iter()
+                        .find(|role| role["name"] == name)
+                        .map(|role| role["access"].as_str().unwrap().to_owned())
+                };
+                access("Owner").as_deref() == Some("Full access.")
+                    && access("Front desk").as_deref() == Some("Can manage: Inbox. Can only view: Pages.")
+                    && access("Administrator").as_deref() == Some("Full access, except to owners’ accounts.")
+            });
+    }
 }

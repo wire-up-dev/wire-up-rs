@@ -3,7 +3,7 @@ import { Callout, Checkbox, Description, Field, Label, Link, Radio, RadioGroup, 
 import BlockRichText from './BlockRichText.vue';
 import BlockText from './BlockText.vue';
 import type { BlockFormProps, Translated } from './fields';
-import HeadingLevel from './HeadingLevel.vue';
+import HeadingOptions from './HeadingOptions.vue';
 
 defineProps<
     BlockFormProps & {
@@ -45,7 +45,6 @@ defineEmits<{ switchLocale: [] }>();
             :multi-locale="multiLocale"
             @switch-locale="$emit('switchLocale')"
         />
-        <HeadingLevel :target="content" />
         <BlockRichText
             :target="content"
             field="intro"
@@ -102,5 +101,7 @@ defineEmits<{ switchLocale: [] }>();
         />
 
         <Switch v-model="content.hasBackground" label="Use background color" align="left" />
+
+        <HeadingOptions :target="content" />
     </div>
 </template>

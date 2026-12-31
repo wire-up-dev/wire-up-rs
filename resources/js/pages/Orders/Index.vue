@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import FilterChip from '@/components/admin/FilterChip.vue';
-import { router } from '@inertiajs/vue3';
+import { Link as PageLink, router } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import BulkBar from '@/components/admin/BulkBar.vue';
 import EmptyState from '@/components/admin/EmptyState.vue';
@@ -245,10 +245,10 @@ function cancel(): void {
                             />
                         </TableCell>
                         <TableCell class="align-top whitespace-nowrap max-md:max-w-0 md:align-middle">
-                            <a
+                            <PageLink
                                 :href="`${base}/${row.id}`"
                                 class="relative inline-block touch-target-y font-medium hover:underline"
-                                >{{ row.reference }}</a
+                                >{{ row.reference }}</PageLink
                             >
                             <Text
                                 variant="strong"

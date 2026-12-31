@@ -178,6 +178,14 @@ impl Order {
         Ok(self.status == OrderStatus::Paid && self.booking().await?.is_none())
     }
 
+    pub fn can_be_refunded(&self) -> bool {
+        self.status.can_be_refunded()
+            && self
+                .stripe_payment_intent
+                .as_deref()
+                .is_some_and(|payment| !payment.is_empty())
+    }
+
     pub fn stripe_dashboard_url(&self, secret_key: &str) -> Option<String> {
         let payment_intent = self.stripe_payment_intent.as_deref()?;
         let mode = if secret_key.contains("_test_") { "test/" } else { "" };

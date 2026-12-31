@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { listUrl } from '@/lib/lists';
 import BreadcrumbsMenu from '@/components/admin/BreadcrumbsMenu.vue';
-import { router } from '@inertiajs/vue3';
+import { Link as PageLink, router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { modal } from '@/lib/modals';
+import { emailLink, phoneLink } from '@/lib/contact';
 import { relativeTime } from '@/lib/time';
 import {
     Badge,
@@ -14,6 +15,7 @@ import {
     Card,
     Description,
     Heading,
+    Link,
     Modal,
     ModalClose,
     ModalTrigger,
@@ -49,7 +51,7 @@ interface NewsletterStatus {
 
 const props = defineProps<{
     submission: Submission;
-    details: { label: string; value: string }[];
+    details: { label: string; value: string; kind?: 'email' | 'phone' }[];
     newsletter: NewsletterStatus | null;
     can: { delete: boolean };
 }>();
@@ -73,6 +75,14 @@ const reply = computed(() => {
 
     return `mailto:${encodeURIComponent(email ?? '').replace('%40', '@')}?${query.join('&')}`;
 });
+
+function linkTo({ kind, value }: { kind?: 'email' | 'phone'; value: string }): string | undefined {
+    if (kind === 'email') {
+        return emailLink(value);
+    }
+
+    return kind === 'phone' ? phoneLink(value) : undefined;
+}
 
 const copied = ref(false);
 
@@ -141,7 +151,10 @@ function destroy(): void {
                     >
                         <template v-for="(detail, index) in details" :key="index">
                             <dt class="text-zinc-500 dark:text-zinc-300">{{ detail.label }}</dt>
-                            <dd class="break-words text-zinc-700 dark:text-zinc-200">{{ detail.value }}</dd>
+                            <dd class="break-words text-zinc-700 dark:text-zinc-200">
+                                <Link v-if="linkTo(detail)" :href="linkTo(detail)" external>{{ detail.value }}</Link>
+                                <template v-else>{{ detail.value }}</template>
+                            </dd>
                         </template>
                     </dl>
                 </section>
@@ -152,9 +165,9 @@ function destroy(): void {
                     <template v-if="submission.country"> · {{ submission.country }}</template>
                     <template v-if="submission.page">
                         ·
-                        <a class="underline" :href="`/admin/pages/${submission.page.id}/edit`">{{
+                        <PageLink class="underline" :href="`/admin/pages/${submission.page.id}/edit`">{{
                             submission.page.title ?? 'Untitled'
-                        }}</a>
+                        }}</PageLink>
                     </template>
                 </Text>
             </div>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import FilterChip from '@/components/admin/FilterChip.vue';
-import { router, useForm } from '@inertiajs/vue3';
+import { Link as PageLink, router, useForm } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import BulkBar from '@/components/admin/BulkBar.vue';
 import EmptyState from '@/components/admin/EmptyState.vue';
@@ -300,14 +300,14 @@ function deleteSelected(): void {
                         </TableCell>
                         <TableCell class="max-w-0">
                             <div class="flex min-w-0 items-center justify-between gap-2">
-                                <a
+                                <PageLink
                                     :href="`/admin/pages/${row.id}/edit`"
                                     class="relative flex min-w-0 touch-target-y items-center gap-2"
                                 >
                                     <Text variant="strong" class="truncate hover:underline" :title="row.title">{{
                                         row.title
                                     }}</Text>
-                                </a>
+                                </PageLink>
                                 <Badge v-if="row.is_home" size="sm" class="xl:mr-6">Homepage</Badge>
                             </div>
                             <RowDetails>

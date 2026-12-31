@@ -116,3 +116,22 @@ test.describe('on a phone', () => {
         await expect(library).toBeHidden();
     });
 });
+
+test('an error on the site while saving keeps the form and what was typed', async ({ page }) => {
+    await page.goto('/admin/settings/general');
+    const name = page.getByLabel('Communication email');
+    await name.fill('typed@example.com');
+
+    for (const [status, words] of [
+        [500, 'Something went wrong on the site.'],
+        [403, 'Your role doesn’t allow this.'],
+    ] as const) {
+        await page.route('**/admin/settings/general', (route) =>
+            route.request().method() === 'PUT' ? route.fulfill({ status, body: 'Refused' }) : route.fallback(),
+        );
+        await page.getByRole('button', { name: 'Save', exact: true }).click();
+        await expect(page.locator('[data-toasts]').getByText(words)).toBeVisible();
+        await expect(name).toHaveValue('typed@example.com');
+        await page.unroute('**/admin/settings/general');
+    }
+});

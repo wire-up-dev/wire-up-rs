@@ -6,7 +6,7 @@ import BlockItems from './BlockItems.vue';
 import BlockRichText from './BlockRichText.vue';
 import BlockText from './BlockText.vue';
 import { translatedText, type BlockFormProps, type Translated } from './fields';
-import HeadingLevel from './HeadingLevel.vue';
+import HeadingOptions from './HeadingOptions.vue';
 
 type Item = { id?: string; name: Translated; link: string | null; tier: string | null };
 
@@ -40,7 +40,6 @@ const title = (item: Item) => translatedText(item.name, props.locale).replace(/\
             :multi-locale="multiLocale"
             @switch-locale="$emit('switchLocale')"
         />
-        <HeadingLevel :target="content" />
         <BlockRichText
             :target="content"
             field="intro"
@@ -93,5 +92,7 @@ const title = (item: Item) => translatedText(item.name, props.locale).replace(/\
             <Switch v-model="content.showNames" label="Show sponsor names" align="left" />
             <Switch v-model="content.grayscale" label="Show logos in grayscale (color on hover)" align="left" />
         </div>
+
+        <HeadingOptions :target="content" />
     </div>
 </template>

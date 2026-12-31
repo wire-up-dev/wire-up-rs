@@ -1,4 +1,5 @@
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { usePage } from '@inertiajs/vue3';
+import { onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue';
 import { RequestFailed, sendJson } from './http';
 
 export interface KeptChanges {
@@ -15,6 +16,19 @@ const KEEPALIVE_BYTES = 60_000;
 
 export const AUTOSAVED =
     'Your changes are autosaved, but not saved yet. They’ll be here when you come back. Leave anyway?';
+
+export function useKeptChanges(sent: () => KeptChanges | null): Ref<KeptChanges | null> {
+    const page = usePage();
+    const kept = ref(sent());
+
+    watch(sent, (next) => {
+        if (Object.keys(page.props.errors ?? {}).length === 0) {
+            kept.value = next;
+        }
+    });
+
+    return kept;
+}
 
 export function useAutosave(options: {
     url: () => string;

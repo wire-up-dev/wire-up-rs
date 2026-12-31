@@ -18,7 +18,7 @@ import BlockColumns from './BlockColumns.vue';
 import BlockCta, { type Cta } from './BlockCta.vue';
 import BlockRichText from './BlockRichText.vue';
 import type { BlockFormProps, Translated } from './fields';
-import HeadingLevel from './HeadingLevel.vue';
+import HeadingOptions from './HeadingOptions.vue';
 
 const props = defineProps<
     BlockFormProps & {
@@ -89,7 +89,6 @@ const fields = computed({
             :multi-locale="multiLocale"
             @switch-locale="$emit('switchLocale')"
         />
-        <HeadingLevel :target="content" />
 
         <Select v-model="recordTypeId" variant="listbox" label="Content type" placeholder="Choose a content type…">
             <SelectOption v-for="type in recordTypes" :key="type.id" :value="type.id" :label="type.name" />
@@ -216,5 +215,7 @@ const fields = computed({
             :options="options"
             @switch-locale="$emit('switchLocale')"
         />
+
+        <HeadingOptions :target="content" />
     </div>
 </template>

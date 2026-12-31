@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { listUrl } from '@/lib/lists';
-import { router, useForm } from '@inertiajs/vue3';
+import { Link as PageLink, router, useForm } from '@inertiajs/vue3';
 import { computed, onMounted, ref } from 'vue';
 import BreadcrumbsMenu from '@/components/admin/BreadcrumbsMenu.vue';
 import CancelBooking from '@/components/admin/CancelBooking.vue';
@@ -168,9 +168,9 @@ onMounted(() => {
                         <template v-if="booking.order">
                             <dt class="text-sm font-medium text-zinc-500 dark:text-zinc-300">Order</dt>
                             <dd>
-                                <a v-if="booking.order.url" :href="booking.order.url" class="underline">{{
+                                <PageLink v-if="booking.order.url" :href="booking.order.url" class="underline">{{
                                     booking.order.reference
-                                }}</a>
+                                }}</PageLink>
                                 <template v-else>{{ booking.order.reference }}</template>
                             </dd>
                         </template>

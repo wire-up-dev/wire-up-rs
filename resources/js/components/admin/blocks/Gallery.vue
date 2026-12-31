@@ -4,7 +4,7 @@ import BlockMedia from './BlockMedia.vue';
 import BlockColumns from './BlockColumns.vue';
 import BlockRichText from './BlockRichText.vue';
 import type { BlockFormProps, Translated } from './fields';
-import HeadingLevel from './HeadingLevel.vue';
+import HeadingOptions from './HeadingOptions.vue';
 
 defineProps<
     BlockFormProps & {
@@ -25,7 +25,6 @@ defineEmits<{ switchLocale: [] }>();
             :multi-locale="multiLocale"
             @switch-locale="$emit('switchLocale')"
         />
-        <HeadingLevel :target="content" />
 
         <BlockMedia
             :target="content"
@@ -42,5 +41,7 @@ defineEmits<{ switchLocale: [] }>();
             <Switch v-model="content.lightbox" label="Open media in a lightbox on click" align="left" />
             <Switch v-model="content.hasBackground" label="Use background color" align="left" />
         </div>
+
+        <HeadingOptions :target="content" />
     </div>
 </template>

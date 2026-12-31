@@ -2,6 +2,21 @@
 
 Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the release workflow publishes it as the release's notes, and **Settings → Updates** shows the notes of every release newer than the installed one.
 
+## Unreleased
+
+- The Alignment menu in the text editor opens again. Before, clicking it did nothing.
+- Publishing a page or record with a translation in a language that is turned off now says so, with a button that turns the language on. Before, the message only said "Published." and visitors couldn't see the translation.
+- When someone else saved the same page or record first, the editor no longer says that autosave is off while also saying that your changes are kept.
+- If the site has an error while you save, the form stays open with what you typed. Before, an error page replaced it.
+- Opening a page, record, message, booking or order from its list is faster, because the admin no longer reloads.
+- With the keyboard, focus stays where you were working when a button disappears after you use it, such as "Mark as fulfilled", and moves to the content when you open another page. The date range calendar can be used with the arrow keys as soon as it opens.
+- Settings → Integrations shows "Needs attention" when a saved key can't be read, for example after moving the site to another server. Before, Stripe showed "Connected" while payments didn't work.
+- Refund is only offered for orders paid through Stripe.
+- Adding a booking in the past shows a warning first, and the message after adding a booking links to it.
+- Adding or editing a user shows what the chosen role gives access to.
+- In blocks, the heading level moved to More options at the end of the form.
+- Email addresses and phone numbers in inbox messages are links.
+
 ## v0.5.0 — 2026-12-31
 
 ### Translating your site

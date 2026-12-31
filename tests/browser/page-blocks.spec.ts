@@ -62,7 +62,7 @@ test('a duplicated block gets fresh ids and edits to it leave the original alone
 
     await savePage(page);
 
-    await original.getByRole('button', { name: 'Options' }).click();
+    await original.getByRole('button', { name: /^Options/ }).click();
     await page.getByRole('menuitem', { name: 'Duplicate' }).click();
     await expect(blockCards(page)).toHaveCount(2);
 
@@ -150,7 +150,9 @@ test('a block with a long title fits the screen on a phone', async ({ page }) =>
     await page.setViewportSize({ width: 390, height: 844 });
     await page.reload();
 
-    const options = blockCards(page).nth(0).getByRole('button', { name: 'Options' });
+    const options = blockCards(page)
+        .nth(0)
+        .getByRole('button', { name: /^Options/ });
     await expect(options).toBeInViewport({ ratio: 1 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 
@@ -164,4 +166,16 @@ test('a block with a long title fits the screen on a phone', async ({ page }) =>
     await dialog.getByRole('button', { name: new RegExp(`^${title}`) }).click();
     await expect(dialog.getByRole('button', { name: 'Copy here' })).toBeInViewport({ ratio: 1 });
     await expect(dialog.getByRole('button', { name: 'Link here' })).toBeInViewport({ ratio: 1 });
+});
+
+test('the heading level sits under More options and opens when it is set', async ({ page }) => {
+    await createPage(page, uniqueTitle('Levels'));
+    await addBlock(page, 'Stats');
+    const card = blockCards(page).first();
+    const level = card.getByText('Heading level', { exact: true });
+    await expect(level).toBeHidden();
+
+    const more = card.getByRole('button', { name: 'More options' });
+    await more.click();
+    await expect(level).toBeVisible();
 });

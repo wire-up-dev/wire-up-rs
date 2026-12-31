@@ -41,7 +41,7 @@ const props = defineProps<{
         invite_pending: boolean;
         last_seen_at: string | null;
     };
-    roles: { id: number; name: string }[];
+    roles: { id: number; name: string; access: string }[];
     lock_reason: string | null;
     is_self: boolean;
     can_impersonate: boolean;
@@ -59,7 +59,7 @@ const form = useForm('put', () => `/admin/users/${props.user.id}`, {
 
 warnWhenDirty(() => form.isDirty && !form.processing);
 
-const roleName = computed(() => props.roles.find((role) => role.id === form.role_id)?.name);
+const chosenRole = computed(() => props.roles.find((role) => role.id === form.role_id));
 
 const lastSeen = computed(() => (props.user.last_seen_at ? relativeTime(props.user.last_seen_at) : 'Never'));
 
@@ -206,7 +206,7 @@ function impersonate(): void {
                             <AccordionHeading>
                                 <div class="flex flex-1 items-center justify-between">
                                     Role
-                                    <Text>{{ roleName }}</Text>
+                                    <Text>{{ chosenRole?.name }}</Text>
                                 </div>
                             </AccordionHeading>
                             <AccordionContent class="mt-3">
@@ -215,7 +215,7 @@ function impersonate(): void {
                                     variant="listbox"
                                     aria-label="Role"
                                     :disabled="is_self"
-                                    :description="is_self ? 'You cannot change your own role.' : undefined"
+                                    :description="is_self ? 'You cannot change your own role.' : chosenRole?.access"
                                     :error="form.errors.role_id"
                                 >
                                     <SelectOption v-for="role in roles" :key="role.id" :value="role.id">{{

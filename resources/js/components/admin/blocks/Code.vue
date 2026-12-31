@@ -2,7 +2,7 @@
 import { Input, Select, SelectOption, Switch, Textarea } from '@/components/ui';
 import BlockRichText from './BlockRichText.vue';
 import type { BlockFormProps, Translated } from './fields';
-import HeadingLevel from './HeadingLevel.vue';
+import HeadingOptions from './HeadingOptions.vue';
 
 defineProps<
     BlockFormProps & {
@@ -45,7 +45,6 @@ const languages = {
             :multi-locale="multiLocale"
             @switch-locale="$emit('switchLocale')"
         />
-        <HeadingLevel :target="content" />
         <BlockRichText
             :target="content"
             field="intro"
@@ -67,5 +66,7 @@ const languages = {
 
         <Switch v-model="content.wrap" label="Wrap long lines" align="left" />
         <Switch v-model="content.hasBackground" label="Use background color" align="left" />
+
+        <HeadingOptions :target="content" />
     </div>
 </template>

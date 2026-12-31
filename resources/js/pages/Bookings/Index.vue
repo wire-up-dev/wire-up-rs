@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import FilterChip from '@/components/admin/FilterChip.vue';
-import { router, useForm } from '@inertiajs/vue3';
+import { Link as PageLink, router, useForm } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import CancelBooking from '@/components/admin/CancelBooking.vue';
 import EmptyState from '@/components/admin/EmptyState.vue';
@@ -145,6 +145,22 @@ const opensAt = computed(() => {
     return props.opens[weekday] ?? Object.values(props.opens).sort()[0];
 });
 
+const past = computed(() => {
+    const [today = '', now = ''] = new Intl.DateTimeFormat('sv-SE', {
+        timeZone: props.timezone,
+        dateStyle: 'short',
+        timeStyle: 'short',
+    })
+        .format(new Date())
+        .split(' ');
+
+    if (adding.day && adding.day < today) {
+        return 'This day has passed.';
+    }
+
+    return adding.day === today && adding.time && adding.time < now ? 'This time has passed.' : null;
+});
+
 function openAdd(): void {
     adding.defaults({ ...blank });
     adding.reset();
@@ -269,10 +285,10 @@ function destroy(): void {
                 <TableRows>
                     <TableRow v-for="row in bookings.data" :key="row.id" tappable :data-booking="row.id">
                         <TableCell class="max-md:max-w-0 md:whitespace-nowrap">
-                            <a
+                            <PageLink
                                 :href="`${base}/${row.id}`"
                                 class="relative inline-block touch-target-y font-medium hover:underline"
-                                >{{ row.when }}</a
+                                >{{ row.when }}</PageLink
                             >
                             <RowDetails>
                                 <StatusBadge :color="row.status.color">{{ row.status.label }}</StatusBadge>
@@ -399,6 +415,12 @@ function destroy(): void {
                         label="Time"
                         :error="clash ?? adding.errors.time"
                     />
+                </div>
+
+                <div role="status" class="empty:hidden" data-past-booking>
+                    <Callout v-if="past" icon="clock" variant="warning"
+                        >{{ past }} The booking will be listed under Past.</Callout
+                    >
                 </div>
 
                 <Input

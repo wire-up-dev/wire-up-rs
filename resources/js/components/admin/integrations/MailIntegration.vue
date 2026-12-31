@@ -2,8 +2,9 @@
 import { router, useForm } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import IntegrationCard from '@/components/admin/IntegrationCard.vue';
+import UnreadableNotice from '@/components/admin/integrations/UnreadableNotice.vue';
 import IntegrationActions from '@/components/admin/integrations/IntegrationActions.vue';
-import { useLinkedDialog } from '@/components/admin/integrations/connect';
+import { useLinkedDialog, useUnreadable } from '@/components/admin/integrations/connect';
 import { Heading, Icon, Input, Link, Modal, Select, Text } from '@/components/ui';
 
 interface MailForm {
@@ -139,6 +140,8 @@ function disconnect(): void {
         },
     });
 }
+
+const unreadable = useUnreadable('mail');
 </script>
 
 <template>
@@ -147,6 +150,7 @@ function disconnect(): void {
         name="Email"
         description="Send form notifications and system email through your own SMTP provider."
         :connected="mail.connected"
+        :unreadable="unreadable"
         @open="open = true"
     >
         <template #logo>
@@ -167,6 +171,8 @@ function disconnect(): void {
                     email will send from your account.</Text
                 >
             </div>
+
+            <UnreadableNotice v-if="unreadable" />
 
             <Select v-model="form.provider" label="Provider" :error="form.errors.provider">
                 <option v-for="provider in mail.providers" :key="provider.key" :value="provider.key">

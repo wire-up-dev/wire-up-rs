@@ -235,6 +235,11 @@ async fn staff_add_bookings_or_block_time_without_overlapping(app: Application) 
         .acting_as(&owner)
         .await;
     assert_eq!(toast(&added), "Booking added.");
+    let first = Booking::query().first().await.unwrap().unwrap();
+    assert_eq!(
+        added.session("toast").unwrap()["link"],
+        json!({ "label": "View booking", "href": format!("/admin/bookings/{}", first.id) })
+    );
 
     app.post("/admin/bookings")
         .json(json!({ "service": "blocked", "day": "2026-11-18", "time": "19:30", "duration": 30 }))
@@ -554,7 +559,11 @@ async fn cancelling_from_the_list_knows_about_emails_and_payments(app: Applicati
     app.travel_to(at("2026-11-16 08:00"));
     open_booking_hours().await;
     let owner = owner().await;
-    let paid = create!(Order::factory() { status: OrderStatus::Paid }).await.unwrap();
+    let paid =
+        create!(Order::factory() { status: OrderStatus::Paid, stripe_payment_intent: Some("pi_paid".to_owned()) })
+            .await
+            .unwrap();
+    let free = create!(Order::factory() { status: OrderStatus::Paid }).await.unwrap();
     let pending = create!(Order::factory() { status: OrderStatus::Pending })
         .await
         .unwrap();
@@ -562,6 +571,7 @@ async fn cancelling_from_the_list_knows_about_emails_and_payments(app: Applicati
         ("2026-11-17 10:00", Some(paid.id)),
         ("2026-11-18 10:00", Some(pending.id)),
         ("2026-11-19 10:00", None),
+        ("2026-11-20 10:00", Some(free.id)),
     ] {
         create!(Booking::factory().starting(at(start), 60) { order_id: order_id })
             .await
@@ -575,7 +585,8 @@ async fn cancelling_from_the_list_knows_about_emails_and_payments(app: Applicati
         .equals("emails_customers", false)
         .equals("bookings.data.0.refundable", true)
         .equals("bookings.data.1.refundable", false)
-        .equals("bookings.data.2.refundable", false);
+        .equals("bookings.data.2.refundable", false)
+        .equals("bookings.data.3.refundable", false);
 
     configure_mail().await;
     app.get("/admin/bookings")

@@ -179,3 +179,24 @@ test('a record’s fields come back after leaving without saving', async ({ page
     await expect(field).toHaveValue('Walnut');
     expect(errors).toEqual([]);
 });
+
+test('a save refused because of a newer version keeps one story about the typed changes', async ({ page, context }) => {
+    const editor = await createPage(page, uniqueTitle('Refused'));
+    await addBlock(page, 'Rich text');
+    await body(page).fill('First words');
+    await savePage(page);
+    const colleague = await context.newPage();
+    await colleague.goto(editor);
+    await openBlock(colleague);
+    await body(colleague).fill('Their words');
+
+    await typeAndKeep(page, 'My words');
+    await colleague.route('**/autosave', (route) => route.abort());
+    await savePage(colleague);
+    await page.locator('[data-editor-actions] [type="submit"]').click();
+
+    await expect(page.locator('[data-content-changed]')).toContainText('Your own changes are kept');
+    await expect(page.locator('[data-kept-notice]')).toHaveCount(0);
+    await expect(page.locator('[data-autosave-status]:visible')).not.toHaveText('Autosave is off');
+    await expect(body(page)).toHaveText('My words');
+});

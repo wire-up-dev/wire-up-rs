@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
 import IntegrationCard from '@/components/admin/IntegrationCard.vue';
+import UnreadableNotice from '@/components/admin/integrations/UnreadableNotice.vue';
 import IntegrationActions from '@/components/admin/integrations/IntegrationActions.vue';
 import { useIntegration } from '@/components/admin/integrations/connect';
 import { Heading, Input, Modal, Text } from '@/components/ui';
@@ -10,7 +11,7 @@ defineProps<{ state: { connected: boolean; hint: string }; canEdit: boolean }>()
 const placeholder = 'https://hooks.slack.com/services/…';
 const docs = 'https://api.slack.com/messaging/webhooks';
 const form = useForm({ slack_webhook_url: '' });
-const { open, testing, save, test, disconnect } = useIntegration('slack', form, ['slack_webhook_url']);
+const { open, unreadable, testing, save, test, disconnect } = useIntegration('slack', form, ['slack_webhook_url']);
 </script>
 
 <template>
@@ -18,6 +19,7 @@ const { open, testing, save, test, disconnect } = useIntegration('slack', form, 
         name="Slack"
         description="Get a Slack message when someone submits a form."
         :connected="state.connected"
+        :unreadable="unreadable"
         @open="open = true"
     >
         <template #logo>
@@ -52,6 +54,8 @@ const { open, testing, save, test, disconnect } = useIntegration('slack', form, 
                     your Slack workspace — you pick the channel there — and paste the URL.</Text
                 >
             </div>
+
+            <UnreadableNotice v-if="unreadable" />
 
             <Input
                 v-model="form.slack_webhook_url"

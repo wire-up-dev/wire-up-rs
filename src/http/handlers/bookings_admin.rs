@@ -213,7 +213,7 @@ pub async fn index(auth: Auth<User>, Query(filters): Query<BookingFilters>) -> l
             .get()
             .await?
             .into_iter()
-            .filter(|order| order.status.can_be_refunded())
+            .filter(|order| order.can_be_refunded())
             .map(|order| order.id)
             .collect()
     };
@@ -385,7 +385,7 @@ pub async fn store(auth: Auth<User>, form: ValidRequest<AddBooking>) -> laravel:
         return Err(errors.into());
     }
 
-    booking_actions::create(
+    let booking = booking_actions::create(
         service.as_ref(),
         start.unwrap_or_default(),
         BookingDetails {
@@ -403,7 +403,13 @@ pub async fn store(auth: Auth<User>, form: ValidRequest<AddBooking>) -> laravel:
     )
     .await?;
 
-    Ok(Redirect::back().with("toast", toast(t("Booking added.").await, "success", None)))
+    let mut message = toast(t("Booking added.").await, "success", None);
+    message["link"] = json!({
+        "label": t("View booking").await,
+        "href": format!("/admin/bookings/{}", booking.id),
+    });
+
+    Ok(Redirect::back().with("toast", message))
 }
 
 pub async fn show(
@@ -441,7 +447,7 @@ pub async fn show(
         Some(order) => Some(json!({
             "reference": order.reference,
             "url": if viewer.may("orders.view").await? { Some(format!("/admin/orders/{}", order.id)) } else { None },
-            "refundable": order.status.can_be_refunded(),
+            "refundable": order.can_be_refunded(),
         })),
         None => None,
     };

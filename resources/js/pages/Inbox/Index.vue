@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import FilterChip from '@/components/admin/FilterChip.vue';
-import { router } from '@inertiajs/vue3';
+import { Link as PageLink, router } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import BulkBar from '@/components/admin/BulkBar.vue';
 import EmptyState from '@/components/admin/EmptyState.vue';
@@ -270,7 +270,7 @@ function destroy(): void {
                             </Tooltip>
                         </TableCell>
                         <TableCell class="max-w-0">
-                            <a :href="`${base}/${row.id}`" class="relative block min-w-0 touch-target-y">
+                            <PageLink :href="`${base}/${row.id}`" class="relative block min-w-0 touch-target-y">
                                 <Text
                                     :variant="row.read ? 'default' : 'strong'"
                                     :class="['truncate hover:underline', !row.read && 'font-medium']"
@@ -280,7 +280,7 @@ function destroy(): void {
                                 <Text v-if="row.summary" size="sm" variant="subtle" class="truncate" data-summary>{{
                                     row.summary
                                 }}</Text>
-                            </a>
+                            </PageLink>
                             <RowDetails>
                                 <span v-if="!row.summary" class="min-w-0 truncate">{{
                                     row.name ? (row.email ?? row.form_name) : row.form_name

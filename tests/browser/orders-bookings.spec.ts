@@ -75,3 +75,20 @@ test('a booking links to the email and phone of the customer', async ({ page }) 
     await expect(main.getByRole('link', { name: 'Email', exact: true })).toHaveAttribute('href', mail);
     await expect(main.getByRole('link', { name: customer.phone })).toHaveAttribute('href', 'tel:+16045550143');
 });
+
+test('adding a booking in the past gives a warning and a link to it', async ({ page }) => {
+    await page.goto('/admin/bookings');
+    const dialog = page.getByRole('dialog', { name: 'Add booking' });
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
+    await labelledField(dialog, 'Day').getByRole('button').first().click();
+    await page.getByRole('button', { name: 'Previous month' }).click();
+    await page.getByRole('button', { name: / 12, \d{4}$/ }).click();
+    await expect(dialog.locator('[data-past-booking]')).toContainText('This day has passed.');
+    await labelledField(dialog, 'Time').getByRole('button').click();
+    await page.getByRole('option', { name: '11:00 AM', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Block time' }).click();
+    await expect(dialog).toBeHidden();
+
+    await page.locator('[data-toasts]').getByRole('button', { name: 'View booking' }).click();
+    await expect(page).toHaveURL(/\/admin\/bookings\/\d+$/);
+});

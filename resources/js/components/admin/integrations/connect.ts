@@ -1,6 +1,6 @@
-import { router } from '@inertiajs/vue3';
+import { router, usePage } from '@inertiajs/vue3';
 import type { InertiaForm } from '@inertiajs/vue3';
-import { nextTick, onMounted, ref, type Ref } from 'vue';
+import { computed, nextTick, onMounted, ref, type ComputedRef, type Ref } from 'vue';
 
 export function useLinkedDialog(key: string, open: Ref<boolean>): void {
     onMounted(async () => {
@@ -16,6 +16,12 @@ export function useLinkedDialog(key: string, open: Ref<boolean>): void {
     });
 }
 
+export function useUnreadable(key: string): ComputedRef<boolean> {
+    const page = usePage<{ unreadable?: string[] }>();
+
+    return computed(() => page.props.unreadable?.includes(key) ?? false);
+}
+
 export function useIntegration<T extends Record<string, unknown>>(
     key: string,
     form: InertiaForm<T>,
@@ -23,6 +29,7 @@ export function useIntegration<T extends Record<string, unknown>>(
 ) {
     const open = ref(false);
     const testing = ref(false);
+    const unreadable = useUnreadable(key);
     const url = `/admin/settings/integrations/${key}`;
 
     function clearSecrets(): void {
@@ -62,5 +69,5 @@ export function useIntegration<T extends Record<string, unknown>>(
         });
     }
 
-    return { open, testing, save, test, disconnect };
+    return { open, testing, unreadable, save, test, disconnect };
 }

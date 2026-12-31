@@ -54,7 +54,7 @@ interface UserRow {
 const props = defineProps<{
     users: Paginator<UserRow>;
     filters: { q: string; status: string; sort: string; direction: 'asc' | 'desc' };
-    roles: { id: number; name: string }[];
+    roles: { id: number; name: string; access: string }[];
     default_role_id: number | null;
     mail_configured: boolean;
     can_create: boolean;
@@ -316,7 +316,13 @@ function impersonate(user: UserRow): void {
                     :error="form.errors.email"
                     @blur="form.validate('email')"
                 />
-                <Select v-model="form.role_id" label="Role" badge="Required" :error="form.errors.role_id">
+                <Select
+                    v-model="form.role_id"
+                    label="Role"
+                    badge="Required"
+                    :description="roles.find((role) => role.id === Number(form.role_id))?.access"
+                    :error="form.errors.role_id"
+                >
                     <SelectOption v-for="role in roles" :key="role.id" :value="role.id">{{ role.name }}</SelectOption>
                 </Select>
                 <div class="flex">

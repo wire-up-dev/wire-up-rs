@@ -101,3 +101,50 @@ test('an empty webhook list has one Add webhook button', async ({ page }) => {
     await expect(page.getByText('No webhooks yet')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Add webhook' })).toHaveCount(1);
 });
+
+test('the focus moves to the nearest control when a button removes itself', async ({ page }) => {
+    await page.goto('/admin/settings/bookings');
+    const add = page.getByRole('button', { name: 'Add hours on Sunday' });
+    await add.click();
+    const remove = page.getByRole('button', { name: /^Remove hours on Sunday/ });
+    await expect(remove).toHaveCount(1);
+    await remove.focus();
+    await page.keyboard.press('Enter');
+
+    await expect(remove).toHaveCount(0);
+    await expect(add).toBeFocused();
+});
+
+test('following a link inside the page moves the focus to the new page', async ({ page }) => {
+    const title = uniqueTitle('Opened');
+    await createPage(page, title);
+    await page.goto('/admin/pages');
+    await page.getByRole('link', { name: title }).focus();
+    await page.keyboard.press('Enter');
+
+    await expect(page).toHaveURL(/\/edit$/);
+    await expect(page.getByRole('main')).toBeFocused();
+});
+
+test('a click on an empty part of the page leaves the focus alone', async ({ page }) => {
+    await page.goto('/admin/settings/bookings');
+    await page.getByRole('button', { name: 'Add hours on Sunday' }).focus();
+    await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+    await page.evaluate(() => document.querySelector('main')!.append(document.createElement('i')));
+    await page.waitForTimeout(300);
+
+    expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+});
+
+test('a date range opens on a day the arrow keys can move from', async ({ page }) => {
+    await page.goto('/admin/settings/bookings');
+    await page.getByRole('button', { name: 'Add closed days' }).click();
+    await page.getByRole('button', { name: /^Closed days/ }).click();
+
+    const day = page.locator('[data-reka-calendar-cell-trigger]:focus');
+    await expect(day).toHaveCount(1);
+    await expect(day).not.toHaveAttribute('data-outside-view');
+    const before = await day.getAttribute('data-value');
+    await page.keyboard.press('ArrowRight');
+    await expect(day).not.toHaveAttribute('data-value', before!);
+});

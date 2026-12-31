@@ -669,3 +669,43 @@ async fn a_blank_maps_key_or_turnstile_secret_keeps_the_saved_one(app: Applicati
     assert_eq!(saved("turnstile_site_key").await, "0x4AAAother");
     assert_eq!(saved("turnstile_secret_key").await, "0x4AAAsecret");
 }
+
+#[laravel::test]
+async fn a_saved_key_that_cannot_be_read_is_reported_until_it_is_entered_again(app: Application) {
+    let owner = owner().await;
+    settings::set([
+        ("stripe_publishable_key".to_owned(), json!("pk_test_1")),
+        (
+            "slack_webhook_url".to_owned(),
+            json!("https://hooks.slack.com/services/T/B/1"),
+        ),
+    ])
+    .await
+    .unwrap();
+    for key in ["stripe_secret_key", "pexels_api_key"] {
+        create!(Setting {
+            key: key,
+            value: json!("not-encrypted-with-this-key")
+        })
+        .await
+        .unwrap();
+    }
+    settings::flush().await.unwrap();
+
+    app.get("/admin/settings/integrations")
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .equals("unreadable", json!(["pexels", "stripe"]));
+
+    app.put("/admin/settings/integrations/pexels")
+        .json(json!({ "key": "a-new-key" }))
+        .acting_as(&owner)
+        .await
+        .assert_redirect();
+    app.get("/admin/settings/integrations")
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .equals("unreadable", json!(["stripe"]));
+}

@@ -65,7 +65,10 @@ test('blocks move without dragging', async ({ page }) => {
     await savePage(page);
     const before = (await storedBlocks(page)).map((block) => block.type);
 
-    await blockCards(page).nth(0).getByRole('button', { name: 'Options' }).click();
+    await blockCards(page)
+        .nth(0)
+        .getByRole('button', { name: /^Options/ })
+        .click();
     await page.getByRole('menuitem', { name: 'Move down' }).click();
     await savePage(page);
 

@@ -14,6 +14,7 @@ import { announcement } from '@/lib/announce';
 import { applyAppearance } from '@/lib/appearance';
 import { watchConnection } from '@/lib/connection';
 import { focusFirstError } from '@/lib/field';
+import { keepFocus } from '@/lib/keep-focus';
 import { hasUnsavedChanges, unsavedChangesMessage } from '@/lib/dirty';
 import { usePresence } from '@/lib/presence';
 import { useShortcuts } from '@/lib/shortcuts';
@@ -65,10 +66,12 @@ function focusPage() {
     path = next;
 }
 let stopWatching: (() => void) | undefined;
+let stopKeepingFocus: (() => void) | undefined;
 
 onMounted(() => {
     window.addEventListener('beforeunload', beforeUnload);
     stopWatching = watchConnection();
+    stopKeepingFocus = keepFocus();
     path = location.pathname;
     removeNavigate = router.on('navigate', focusPage);
     removeError = router.on('error', () => {
@@ -94,6 +97,7 @@ onBeforeUnmount(() => {
     removeError?.();
     removeNavigate?.();
     stopWatching?.();
+    stopKeepingFocus?.();
 });
 </script>
 

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
 import IntegrationCard from '@/components/admin/IntegrationCard.vue';
+import UnreadableNotice from '@/components/admin/integrations/UnreadableNotice.vue';
 import IntegrationActions from '@/components/admin/integrations/IntegrationActions.vue';
 import { useIntegration } from '@/components/admin/integrations/connect';
 import { Heading, Input, Modal, Text } from '@/components/ui';
@@ -19,11 +20,17 @@ const props = defineProps<{
 }>();
 
 const form = useForm({ key: '' });
-const { open, save, disconnect } = useIntegration(props.integration, form, ['key']);
+const { open, unreadable, save, disconnect } = useIntegration(props.integration, form, ['key']);
 </script>
 
 <template>
-    <IntegrationCard :name="name" :description="description" :connected="state.connected" @open="open = true">
+    <IntegrationCard
+        :name="name"
+        :description="description"
+        :connected="state.connected"
+        :unreadable="unreadable"
+        @open="open = true"
+    >
         <template #logo>
             <slot name="logo" />
         </template>
@@ -35,6 +42,8 @@ const { open, save, disconnect } = useIntegration(props.integration, form, ['key
                 <Heading size="lg">{{ state.connected ? name : heading }}</Heading>
                 <Text class="mt-2">{{ intro }}</Text>
             </div>
+
+            <UnreadableNotice v-if="unreadable" />
 
             <Input
                 v-model="form.key"

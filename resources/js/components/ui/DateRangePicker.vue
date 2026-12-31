@@ -120,6 +120,21 @@ function onOpen(value: boolean) {
     placeholderDate.value = startOfMonth(anchor).subtract({ months: visibleMonths.value - 1 });
 }
 
+function focusDay(event: Event) {
+    event.preventDefault();
+
+    const calendar = event.currentTarget as HTMLElement;
+    const day = ['[data-selected]', '[data-today]', '']
+        .map((state) =>
+            calendar.querySelector<HTMLElement>(
+                `[data-reka-calendar-cell-trigger]${state}:not([data-outside-view], [data-disabled])`,
+            ),
+        )
+        .find(Boolean);
+
+    day?.focus();
+}
+
 function select(value: DateRange) {
     draft.value = value;
 
@@ -207,7 +222,7 @@ function heading(value: DateValue): string {
         </PopoverTrigger>
         <PopoverPortal>
             <PopoverContent
-                @open-auto-focus.prevent
+                @open-auto-focus="focusDay"
                 align="end"
                 :side-offset="6"
                 :collision-padding="8"
@@ -241,7 +256,6 @@ function heading(value: DateValue): string {
                     <div v-else class="max-sm:hidden" />
 
                     <RangeCalendarRoot
-                        initial-focus
                         v-slot="{ weekDays, grid }"
                         :model-value="draft"
                         :placeholder="placeholderDate"

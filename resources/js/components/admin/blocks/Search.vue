@@ -5,7 +5,7 @@ import BlockColumns from './BlockColumns.vue';
 import BlockRichText from './BlockRichText.vue';
 import BlockText from './BlockText.vue';
 import type { BlockFormProps, Translated } from './fields';
-import HeadingLevel from './HeadingLevel.vue';
+import HeadingOptions from './HeadingOptions.vue';
 
 const props = defineProps<
     BlockFormProps & {
@@ -53,7 +53,6 @@ const sources = computed({
             :multi-locale="multiLocale"
             @switch-locale="$emit('switchLocale')"
         />
-        <HeadingLevel :target="content" />
 
         <Pillbox v-model="sources" label="Content types to search" placeholder="Choose what visitors can search…">
             <PillboxOption v-for="[value, name] in sourceNames" :key="value" :value="value" :label="name" />
@@ -124,5 +123,7 @@ const sources = computed({
                 <Radio value="contain" label="Whole image" />
             </RadioGroup>
         </div>
+
+        <HeadingOptions :target="content" />
     </div>
 </template>

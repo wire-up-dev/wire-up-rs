@@ -3,7 +3,7 @@ import { ColorPicker, Input, Radio, RadioGroup, Switch } from '@/components/ui';
 import BlockRichText from './BlockRichText.vue';
 import BlockText from './BlockText.vue';
 import type { BlockFormProps, Translated } from './fields';
-import HeadingLevel from './HeadingLevel.vue';
+import HeadingOptions from './HeadingOptions.vue';
 
 defineProps<
     BlockFormProps & {
@@ -38,7 +38,6 @@ defineEmits<{ switchLocale: [] }>();
             :multi-locale="multiLocale"
             @switch-locale="$emit('switchLocale')"
         />
-        <HeadingLevel :target="content" />
 
         <Input
             v-model="content.map"
@@ -111,5 +110,7 @@ defineEmits<{ switchLocale: [] }>();
                 <ColorPicker v-model="content.directions.textColor" clearable label="Text color" placeholder="Theme" />
             </div>
         </div>
+
+        <HeadingOptions :target="content" />
     </div>
 </template>

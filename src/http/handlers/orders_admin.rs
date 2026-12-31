@@ -212,7 +212,7 @@ pub async fn index(auth: Auth<User>, Query(filters): Query<OrderFilters>) -> lar
             "placed": viewer_clock::shown(order.created_at),
             "can_fulfil": order.status == OrderStatus::Paid && !booked.contains(&order.id),
             "fulfilled": order.status == OrderStatus::Fulfilled,
-            "can_refund": order.status.can_be_refunded(),
+            "can_refund": order.can_be_refunded(),
             "pending": order.status == OrderStatus::Pending,
         }));
     }
@@ -342,7 +342,7 @@ pub async fn show(
         .as_ref()
         .is_some_and(|booking| booking["upcoming"].as_bool().unwrap_or_default());
     let (ship_name, ship_lines) = address_parts(&order);
-    let can_refund = order.status.can_be_refunded();
+    let can_refund = order.can_be_refunded();
 
     Ok(inertia::render(
         "Orders/Show",

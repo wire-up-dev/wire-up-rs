@@ -7,7 +7,7 @@ import BlockItems from './BlockItems.vue';
 import BlockRichText from './BlockRichText.vue';
 import BlockText from './BlockText.vue';
 import { translatedText, type BlockFormProps, type Translated } from './fields';
-import HeadingLevel from './HeadingLevel.vue';
+import HeadingOptions from './HeadingOptions.vue';
 
 type Item = { id?: string; quote: Translated; author: Translated; role: Translated; rating: number | string | null };
 
@@ -42,7 +42,6 @@ const title = (item: Item) => translatedText(item.author, props.locale).replace(
             :multi-locale="multiLocale"
             @switch-locale="$emit('switchLocale')"
         />
-        <HeadingLevel :target="content" />
         <BlockRichText
             :target="content"
             field="intro"
@@ -128,5 +127,7 @@ const title = (item: Item) => translatedText(item.author, props.locale).replace(
             <ColorPicker v-model="content.cardBg" clearable label="Card background" placeholder="Theme" />
             <ColorPicker v-model="content.cardText" clearable label="Card text" placeholder="Theme" />
         </div>
+
+        <HeadingOptions :target="content" />
     </div>
 </template>

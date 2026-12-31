@@ -24,7 +24,7 @@ import BlockRichText from './BlockRichText.vue';
 import BlockText from './BlockText.vue';
 import { openItems, plainTitle, translatedText, type BlockFormProps, type Translated } from './fields';
 import ReorderHandle from '@/components/admin/ReorderHandle.vue';
-import HeadingLevel from './HeadingLevel.vue';
+import HeadingOptions from './HeadingOptions.vue';
 
 type BuiltinField = { required: boolean; label: Translated; placeholder: Translated; column: string };
 
@@ -176,7 +176,6 @@ function title(token: string): string {
             :multi-locale="multiLocale"
             @switch-locale="$emit('switchLocale')"
         />
-        <HeadingLevel :target="content" />
         <BlockRichText
             :target="content"
             field="description"
@@ -392,5 +391,7 @@ function title(token: string): string {
                 <Radio value="right" icon="bars-3-bottom-right" label="Right" />
             </RadioGroup>
         </div>
+
+        <HeadingOptions :target="content" />
     </div>
 </template>

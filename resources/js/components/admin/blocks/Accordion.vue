@@ -4,7 +4,7 @@ import BlockItems from './BlockItems.vue';
 import BlockRichText from './BlockRichText.vue';
 import BlockText from './BlockText.vue';
 import { plainTitle, translatedText, type BlockFormProps, type Translated } from './fields';
-import HeadingLevel from './HeadingLevel.vue';
+import HeadingOptions from './HeadingOptions.vue';
 
 type Item = { id?: string; title: Translated; body: Translated };
 
@@ -29,7 +29,6 @@ const title = (item: Item) => plainTitle(translatedText(item.title, props.locale
             :multi-locale="multiLocale"
             @switch-locale="$emit('switchLocale')"
         />
-        <HeadingLevel :target="content" />
 
         <BlockItems v-model="content.items" label="Items" noun="Item" :block-type="blockType" :title="title">
             <template #default="{ item }">
@@ -61,5 +60,7 @@ const title = (item: Item) => plainTitle(translatedText(item.title, props.locale
             <Switch v-model="content.exclusive" label="Only one item open at a time" align="left" />
             <Switch v-model="content.hasBackground" label="Use background color" align="left" />
         </div>
+
+        <HeadingOptions :target="content" />
     </div>
 </template>

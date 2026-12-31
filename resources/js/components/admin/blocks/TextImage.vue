@@ -4,7 +4,7 @@ import BlockMedia from './BlockMedia.vue';
 import BlockCta, { type Cta } from './BlockCta.vue';
 import BlockRichText from './BlockRichText.vue';
 import type { BlockFormProps, Translated } from './fields';
-import HeadingLevel from './HeadingLevel.vue';
+import HeadingOptions from './HeadingOptions.vue';
 
 defineProps<
     BlockFormProps & {
@@ -37,7 +37,6 @@ defineEmits<{ switchLocale: [] }>();
             :multi-locale="multiLocale"
             @switch-locale="$emit('switchLocale')"
         />
-        <HeadingLevel :target="content" />
         <BlockRichText
             :target="content"
             field="body"
@@ -99,5 +98,7 @@ defineEmits<{ switchLocale: [] }>();
             :options="options"
             @switch-locale="$emit('switchLocale')"
         />
+
+        <HeadingOptions :target="content" />
     </div>
 </template>

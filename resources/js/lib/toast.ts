@@ -1,3 +1,4 @@
+import { router } from '@inertiajs/vue3';
 import { reactive } from 'vue';
 
 export type ToastVariant = 'default' | 'success' | 'warning' | 'danger';
@@ -96,6 +97,14 @@ export function resumeToast(item: ToastItem): void {
     startTimer(item.id, running.left);
 }
 
+function follow(href: string): void {
+    if (href.startsWith('/admin/')) {
+        router.visit(href);
+    } else {
+        window.open(href, '_blank', 'noopener');
+    }
+}
+
 export interface FlashToast {
     id: string;
     text: string;
@@ -118,6 +127,6 @@ export function toastFlash(flash: FlashToast | null | undefined): void {
         text: flash.text,
         variant: flash.variant,
         ...(flash.duration ? { duration: flash.duration } : {}),
-        ...(link ? { action: { label: link.label, run: () => window.open(link.href, '_blank', 'noopener') } } : {}),
+        ...(link ? { action: { label: link.label, run: () => follow(link.href) } } : {}),
     });
 }

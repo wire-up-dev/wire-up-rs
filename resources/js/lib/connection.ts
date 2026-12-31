@@ -8,6 +8,13 @@ const SIGNED_OUT = [401, 419];
 const UNREACHABLE = [502, 503, 504];
 const CHECK_MS = 5_000;
 
+const REFUSED: Record<number, string> = {
+    403: 'Your role doesn’t allow this.',
+    404: 'This was deleted or moved in the meantime.',
+    413: 'This is too large to send.',
+    429: 'Too many tries. Wait a minute and try again.',
+};
+
 export const signedOut = ref(false);
 
 let shown: number | null = null;
@@ -119,6 +126,15 @@ export function watchConnection(): () => void {
             const visit = byHand();
 
             if (![...SIGNED_OUT, ...UNREACHABLE].includes(status)) {
+                if (visit && visit.method !== 'get') {
+                    event.preventDefault();
+                    toast({
+                        heading: 'This didn’t go through',
+                        text: REFUSED[status] ?? 'Something went wrong on the site. Try again in a moment.',
+                        variant: 'danger',
+                    });
+                }
+
                 return;
             }
 

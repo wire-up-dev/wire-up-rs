@@ -144,3 +144,24 @@ test('a new link opens in a new tab, and changing an address keeps how a link op
 
     expect(errors).toEqual([]);
 });
+
+test('the alignment menu opens with the mouse and the keyboard', async ({ page }) => {
+    const errors = collectErrors(page);
+    await createPage(page, uniqueTitle('Aligned'));
+    await addBlock(page, 'Rich text');
+    const field = translatedField(blockCards(page).first(), 'Text');
+    const text = field.locator('[contenteditable="true"]');
+    await text.fill('In the middle');
+
+    const button = field.getByRole('button', { name: 'Alignment', exact: true });
+    await expect(button).toHaveAttribute('aria-haspopup', 'menu');
+    await button.click();
+    await page.getByRole('menuitem', { name: /center/i }).click();
+    await expect(text.locator('p')).toHaveCSS('text-align', 'center');
+
+    await button.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('menuitem', { name: /right/i })).toBeVisible();
+    await page.keyboard.press('Escape');
+    expect(errors).toEqual([]);
+});

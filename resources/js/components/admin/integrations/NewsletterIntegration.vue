@@ -2,6 +2,7 @@
 import { useForm } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import IntegrationCard from '@/components/admin/IntegrationCard.vue';
+import UnreadableNotice from '@/components/admin/integrations/UnreadableNotice.vue';
 import IntegrationActions from '@/components/admin/integrations/IntegrationActions.vue';
 import { useIntegration } from '@/components/admin/integrations/connect';
 import { Badge, Heading, Icon, Input, Modal, Select, Switch, Text } from '@/components/ui';
@@ -25,7 +26,9 @@ const form = useForm({
     newsletter_list_id: props.state.form.list_id,
     newsletter_double_opt_in: props.state.form.double_opt_in,
 });
-const { open, testing, save, test, disconnect } = useIntegration('newsletter', form, ['newsletter_api_key']);
+const { open, unreadable, testing, save, test, disconnect } = useIntegration('newsletter', form, [
+    'newsletter_api_key',
+]);
 
 const keepsSavedKey = computed(() => props.state.saved_provider === form.newsletter_provider);
 const usesList = computed(() => form.newsletter_provider !== 'buttondown');
@@ -53,6 +56,7 @@ const listHelp = computed(() =>
         name="Newsletter"
         description="Add newsletter block sign-ups to Mailchimp, Kit or Buttondown."
         :connected="state.connected"
+        :unreadable="unreadable"
         @open="open = true"
     >
         <template #logo>
@@ -73,6 +77,8 @@ const listHelp = computed(() =>
                 <Heading size="lg">{{ state.connected ? 'Newsletter' : 'Connect a newsletter' }}</Heading>
                 <Text class="mt-2">Sign-ups stay in the Inbox and are added to your list too.</Text>
             </div>
+
+            <UnreadableNotice v-if="unreadable" />
 
             <Select v-model="form.newsletter_provider" label="Service" :error="form.errors.newsletter_provider">
                 <option v-for="provider in state.providers" :key="provider.value" :value="provider.value">

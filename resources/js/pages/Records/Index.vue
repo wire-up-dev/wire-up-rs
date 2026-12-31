@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import FilterChip from '@/components/admin/FilterChip.vue';
-import { router, useForm } from '@inertiajs/vue3';
+import { Link as PageLink, router, useForm } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import BulkBar from '@/components/admin/BulkBar.vue';
 import DeletedRecords, { type DeletedRow } from '@/components/admin/DeletedRecords.vue';
@@ -428,7 +428,7 @@ function titleOf(row: RecordRow): string {
                             <Checkbox v-model="selected" :value="row.id" :aria-label="`Select ${titleOf(row)}`" />
                         </TableCell>
                         <TableCell class="max-w-0">
-                            <a
+                            <PageLink
                                 :href="`${base}/${row.id}/edit`"
                                 class="relative flex min-w-0 touch-target-y items-center gap-3"
                             >
@@ -453,7 +453,7 @@ function titleOf(row: RecordRow): string {
                                 <Text variant="strong" class="truncate hover:underline" :title="titleOf(row)">{{
                                     titleOf(row)
                                 }}</Text>
-                            </a>
+                            </PageLink>
                             <RowDetails>
                                 <template v-if="!record_type.admin_only">
                                     <StatusBadge :color="row.status.color">{{ row.status.label }}</StatusBadge>

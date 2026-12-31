@@ -7,7 +7,7 @@ import BlockItems from './BlockItems.vue';
 import BlockRichText from './BlockRichText.vue';
 import BlockText from './BlockText.vue';
 import { translatedText, type BlockFormProps, type Translated } from './fields';
-import HeadingLevel from './HeadingLevel.vue';
+import HeadingOptions from './HeadingOptions.vue';
 
 type Socials = {
     email: string | null;
@@ -55,7 +55,6 @@ const title = (item: Item) => translatedText(item.name, props.locale).replace(/\
             :multi-locale="multiLocale"
             @switch-locale="$emit('switchLocale')"
         />
-        <HeadingLevel :target="content" />
         <BlockRichText
             :target="content"
             field="intro"
@@ -120,5 +119,7 @@ const title = (item: Item) => translatedText(item.name, props.locale).replace(/\
         <BlockColumns :target="content" :choices="[2, 3, 4]" />
 
         <Switch v-model="content.hasBackground" label="Use background color" align="left" />
+
+        <HeadingOptions :target="content" />
     </div>
 </template>

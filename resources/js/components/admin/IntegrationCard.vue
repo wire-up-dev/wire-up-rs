@@ -2,7 +2,7 @@
 import StatusBadge from '@/components/admin/StatusBadge.vue';
 import { Button, Card, Heading, Text } from '@/components/ui';
 
-defineProps<{ name: string; description: string; connected: boolean }>();
+defineProps<{ name: string; description: string; connected: boolean; unreadable?: boolean }>();
 defineEmits<{ open: [] }>();
 </script>
 
@@ -14,15 +14,19 @@ defineEmits<{ open: [] }>();
             >
                 <slot name="logo" />
             </div>
-            <Button size="sm" :aria-label="`${connected ? 'Manage' : 'Connect'} ${name}`" @click="$emit('open')">{{
-                connected ? 'Manage' : 'Connect'
-            }}</Button>
+            <Button
+                size="sm"
+                :aria-label="`${connected || unreadable ? 'Manage' : 'Connect'} ${name}`"
+                @click="$emit('open')"
+                >{{ connected || unreadable ? 'Manage' : 'Connect' }}</Button
+            >
         </div>
 
         <div class="space-y-1">
             <div class="flex flex-wrap items-center gap-2">
                 <Heading size="lg" :level="2">{{ name }}</Heading>
-                <StatusBadge v-if="connected" color="green">Connected</StatusBadge>
+                <StatusBadge v-if="unreadable" color="amber">Needs attention</StatusBadge>
+                <StatusBadge v-else-if="connected" color="green">Connected</StatusBadge>
                 <slot name="badge" />
             </div>
             <Text>{{ description }}</Text>

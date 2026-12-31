@@ -43,8 +43,9 @@ import {
     Textarea,
 } from '@/components/ui';
 import AdminLayout from '@/layouts/AdminLayout.vue';
-import { AUTOSAVED, useAutosave, type KeptChanges } from '@/lib/autosave';
+import { AUTOSAVED, useAutosave, useKeptChanges, type KeptChanges } from '@/lib/autosave';
 import { UNSAVED_CHANGES, warnWhenDirty } from '@/lib/dirty';
+import { useHiddenLanguages } from '@/lib/hidden-languages';
 import { blockGroups, plainGroup } from '@/lib/missing-texts';
 import type { SavedDraft } from '@/lib/drafts';
 import { useAddressFromTitle } from '@/lib/slugs';
@@ -210,7 +211,8 @@ const basePath = computed(() => `/admin/pages/${props.page.id}`);
 
 const dirty = () => form.isDirty || blocksChanged.value;
 
-const autosaveOff = computed(() => props.kept !== null && !props.kept.shown);
+const keptChanges = useKeptChanges(() => props.kept);
+const autosaveOff = computed(() => keptChanges.value !== null && !keptChanges.value.shown);
 const autosave = useAutosave({
     url: () => `${basePath.value}/autosave`,
     body: () => payload(form.data()),
@@ -278,15 +280,46 @@ async function save(url: string, onSaved: () => void, onFailed?: () => void): Pr
     });
 }
 
+const hiddenLanguages = useHiddenLanguages({
+    locales: () => props.locales,
+    groups: () => textGroups.value,
+    published: () => form.published_locales,
+    waiting: () => !props.can_draft || props.draft !== null,
+    turnOn: (added) => {
+        const publishNow = !dirty();
+        form.published_locales = [...form.published_locales, ...added];
+
+        if (publishNow) {
+            publish();
+        }
+    },
+});
+
+function saveLive(onFailed?: () => void): void {
+    const hidden = hiddenLanguages.changed();
+
+    save(
+        basePath.value,
+        () => {
+            showSaved();
+
+            if (form.status === 'published') {
+                hiddenLanguages.published(hidden);
+            }
+        },
+        onFailed,
+    );
+}
+
 function update(): void {
-    save(basePath.value, showSaved);
+    saveLive();
 }
 
 function publish(): void {
     const status = form.status;
     form.status = 'published';
 
-    save(basePath.value, showSaved, () => (form.status = status));
+    saveLive(() => (form.status = status));
 }
 
 function submit(): void {
@@ -312,7 +345,7 @@ const mode = computed(() =>
     }),
 );
 const nothingToPublish = computed(
-    () => mode.value === 'changes' && !dirty() && !props.draft && !props.restored_from && !props.kept?.shown,
+    () => mode.value === 'changes' && !dirty() && !props.draft && !props.restored_from && !keptChanges.value?.shown,
 );
 const keepWith = computed(() => {
     if (publishing.value) {
@@ -381,8 +414,8 @@ function restoreRevision(id: number): void {
                 </Callout>
                 <template v-else>
                     <KeptNotice
-                        v-if="kept"
-                        :kept="kept"
+                        v-if="keptChanges"
+                        :kept="keptChanges"
                         :show-url="editUrl({ kept: 1 })"
                         :url="`${basePath}/autosave`"
                         :before="autosave.settle"

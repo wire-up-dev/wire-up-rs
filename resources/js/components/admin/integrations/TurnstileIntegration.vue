@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
 import IntegrationCard from '@/components/admin/IntegrationCard.vue';
+import UnreadableNotice from '@/components/admin/integrations/UnreadableNotice.vue';
 import IntegrationActions from '@/components/admin/integrations/IntegrationActions.vue';
 import { useIntegration } from '@/components/admin/integrations/connect';
 import { Heading, Icon, Input, Modal, Text } from '@/components/ui';
@@ -9,7 +10,9 @@ const props = defineProps<{ state: { connected: boolean; hint: string; site_key:
 
 const dashboard = 'https://dash.cloudflare.com/?to=/:account/turnstile';
 const form = useForm({ turnstile_site_key: props.state.site_key, turnstile_secret_key: '' });
-const { open, testing, save, test, disconnect } = useIntegration('turnstile', form, ['turnstile_secret_key']);
+const { open, unreadable, testing, save, test, disconnect } = useIntegration('turnstile', form, [
+    'turnstile_secret_key',
+]);
 </script>
 
 <template>
@@ -17,6 +20,7 @@ const { open, testing, save, test, disconnect } = useIntegration('turnstile', fo
         name="Cloudflare Turnstile"
         description="Keep bots out of your forms and sign-in pages without a puzzle."
         :connected="state.connected"
+        :unreadable="unreadable"
         @open="open = true"
     >
         <template #logo>
@@ -43,6 +47,8 @@ const { open, testing, save, test, disconnect } = useIntegration('turnstile', fo
                     and paste its keys.</Text
                 >
             </div>
+
+            <UnreadableNotice v-if="unreadable" />
 
             <Input
                 v-model="form.turnstile_site_key"

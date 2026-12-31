@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use laravel::model::create;
@@ -85,6 +85,19 @@ pub async fn stored(key: &str) -> laravel::Result<SettingsMap> {
 
 pub async fn uncached(keys: &[&str]) -> laravel::Result<SettingsMap> {
     Ok(rows(Some(keys)).await.map(decrypted).unwrap_or_default())
+}
+
+pub async fn unreadable_integrations() -> laravel::Result<BTreeSet<&'static str>> {
+    Ok(rows(Some(&integrations::secret_keys()))
+        .await?
+        .into_iter()
+        .filter(|(_, value)| {
+            value
+                .as_str()
+                .is_some_and(|payload| !payload.is_empty() && crypt::decrypt_string(payload).is_err())
+        })
+        .filter_map(|(key, _)| integrations::owner_of(&key))
+        .collect())
 }
 
 pub async fn get(key: &str) -> laravel::Result<Option<Value>> {

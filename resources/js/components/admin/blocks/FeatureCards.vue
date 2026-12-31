@@ -8,7 +8,7 @@ import BlockItems from './BlockItems.vue';
 import BlockRichText from './BlockRichText.vue';
 import BlockText from './BlockText.vue';
 import { translatedText, type BlockFormProps, type Translated } from './fields';
-import HeadingLevel from './HeadingLevel.vue';
+import HeadingOptions from './HeadingOptions.vue';
 
 type Item = { id?: string; media: string; icon: string | null; title: Translated; body: Translated; cta: Cta };
 
@@ -55,7 +55,6 @@ const iconLabel = (name: string) => {
             :multi-locale="multiLocale"
             @switch-locale="$emit('switchLocale')"
         />
-        <HeadingLevel :target="content" />
         <BlockRichText
             :target="content"
             field="intro"
@@ -177,5 +176,7 @@ const iconLabel = (name: string) => {
             :options="options"
             @switch-locale="$emit('switchLocale')"
         />
+
+        <HeadingOptions :target="content" />
     </div>
 </template>

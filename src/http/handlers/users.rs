@@ -14,6 +14,7 @@ use crate::services::activity_log::{ActivityEvent, entry};
 use crate::services::content_editor::CHANGES_SAVED;
 use crate::services::impersonation;
 use crate::services::invitations::{self, SendStatus};
+use crate::services::permissions::{self, Resource, VIEW, ability_keys_of};
 use crate::services::search_words::every_word;
 use crate::services::site_bundle::MEDIA_DISK;
 use crate::services::site_forms::DomainEnding;
@@ -69,6 +70,60 @@ async fn assignable_roles(guard: &UserGuard) -> laravel::Result<Vec<Role>> {
         .into_iter()
         .filter(|role| role.can_access_admin() && guard.can_assign(role))
         .collect())
+}
+
+async fn access_summary(role: &Role, resources: &[Resource]) -> String {
+    if role.bypass {
+        return localization::t("Full access.").await;
+    }
+    if ability_keys_of(resources)
+        .iter()
+        .all(|ability| role.has_ability(ability))
+    {
+        return localization::t("Full access, except to owners’ accounts.").await;
+    }
+
+    let mut manageable = Vec::new();
+    let mut viewable = Vec::new();
+    for resource in resources {
+        let granted: Vec<&str> = resource
+            .actions
+            .iter()
+            .copied()
+            .filter(|action| role.has_ability(&resource.ability(action)))
+            .collect();
+        if granted.iter().any(|action| *action != VIEW) {
+            manageable.push(localization::t(&resource.label).await);
+        } else if !granted.is_empty() {
+            viewable.push(localization::t(&resource.label).await);
+        }
+    }
+
+    let mut sentences = Vec::new();
+    for (text, labels) in [
+        ("Can manage: :names.", manageable),
+        ("Can only view: :names.", viewable),
+    ] {
+        if !labels.is_empty() {
+            sentences.push(localization::t_with(text, &[("names", &labels.join(", "))]).await);
+        }
+    }
+
+    sentences.join(" ")
+}
+
+async fn role_options(roles: &[Role]) -> laravel::Result<Vec<Value>> {
+    let resources = permissions::resources().await?;
+    let mut options = Vec::new();
+    for role in roles {
+        options.push(json!({
+            "id": role.id,
+            "name": role.name,
+            "access": access_summary(role, &resources).await,
+        }));
+    }
+
+    Ok(options)
 }
 
 async fn manageable(auth: &Auth<User>, id: i64) -> laravel::Result<(User, User, UserGuard)> {
@@ -187,7 +242,7 @@ pub async fn index(auth: Auth<User>, session: Session, Query(filters): Query<Use
         props! {
             users => users,
             filters => json!({ "q": filters.q, "status": filters.status, "sort": sort, "direction": if ascending { "asc" } else { "desc" } }),
-            roles => assignable.iter().map(|role| json!({ "id": role.id, "name": role.name })).collect::<Vec<_>>(),
+            roles => role_options(&assignable).await?,
             default_role_id => default_role,
             mail_configured => SiteSettings::current().await?.mail_configured(),
             can_create => viewer.may("users.create").await?,
@@ -287,13 +342,12 @@ pub async fn toggle(auth: Auth<User>, Params(id): Params<i64>) -> laravel::Resul
 
 pub async fn edit(auth: Auth<User>, session: Session, Params(id): Params<i64>) -> laravel::Result<Page> {
     let (actor, user, guard) = manageable(&auth, id).await?;
-    let roles: Vec<Value> = Role::query()
+    let roles: Vec<Role> = Role::query()
         .order_by(Role::id.asc())
         .get()
         .await?
         .into_iter()
         .filter(|role| Some(role.id) == user.role_id || guard.can_assign(role))
-        .map(|role| json!({ "id": role.id, "name": role.name }))
         .collect();
     let lock_reason = match guard.login_lock_reason(&user).await? {
         Some(reason) => Some(localization::t(reason).await),
@@ -314,7 +368,7 @@ pub async fn edit(auth: Auth<User>, session: Session, Params(id): Params<i64>) -
                 "invite_pending": user.last_seen_at.is_none(),
                 "last_seen_at": user.last_seen_at.map(|seen| format!("{seen}Z")),
             }),
-            roles => roles,
+            roles => role_options(&roles).await?,
             lock_reason => lock_reason,
             is_self => actor.id == user.id,
             can_impersonate => impersonation::can_start(&actor, &user, &session).await?,

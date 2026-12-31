@@ -6,6 +6,8 @@ import {
     collectErrors,
     createContentType,
     createPage,
+    pageProps,
+    publishPage,
     removeFrench,
     savePage,
     translatedField,
@@ -123,6 +125,34 @@ test('the record editor counts translated fields and opens the SEO settings', as
         await expect(editor(translatedField(page, 'Description'))).toBeFocused();
         await page.locator('[data-editor-actions] [type="submit"]').click();
         await expect(page.getByText(/^(Draft s|S|.* s)aved/).first()).toBeVisible();
+    } finally {
+        page.on('dialog', (dialog) => dialog.accept());
+        await removeFrench(page);
+    }
+});
+
+test('publishing a translation that is turned off says so and can turn it on', async ({ page }) => {
+    await addFrench(page);
+
+    try {
+        await createPage(page, uniqueTitle('Hidden'));
+        await addBlock(page, 'Rich text');
+        await page.getByRole('button', { name: /^Languages/ }).click();
+        await nextMissing(page).click();
+        await editor(translatedField(page, 'Title').first()).fill(uniqueTitle('Cachée'));
+        await publishPage(page);
+
+        const message = page.locator('[data-toasts]').getByText(/^French.* is turned off/);
+        await expect(message).toBeVisible();
+        await expect(french(page)).toContainText('Translated, turned off');
+        const saved = page.waitForResponse((received) => received.request().method() === 'PUT');
+        await page.getByRole('button', { name: /^Turn on French/ }).click();
+        expect((await saved).status()).toBeLessThan(400);
+
+        await expect(message).toHaveCount(0);
+        await expect(french(page).getByRole('checkbox')).toBeChecked();
+        await page.reload();
+        expect((await pageProps(page)).form).toMatchObject({ published_locales: ['en', 'fr'] });
     } finally {
         page.on('dialog', (dialog) => dialog.accept());
         await removeFrench(page);

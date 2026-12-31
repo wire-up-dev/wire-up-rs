@@ -147,6 +147,13 @@ pub fn secret_keys() -> Vec<&'static str> {
     keys_where(|kind| kind == Secret)
 }
 
+pub fn owner_of(setting: &str) -> Option<&'static str> {
+    INTEGRATIONS
+        .iter()
+        .find(|integration| integration.settings.iter().any(|(key, _)| *key == setting))
+        .map(|integration| integration.key)
+}
+
 pub fn unexported_keys() -> Vec<&'static str> {
     keys_where(|kind| kind != Exported)
 }
