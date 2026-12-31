@@ -4,34 +4,39 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 
 ## Unreleased
 
-- The activity log leaves out sign-ins and sign-outs, so changes are easier to find. Failed sign-ins still show. Choose "All with sign-ins" in its filter to see everything.
-- On a phone, every dialog keeps a margin on both sides, and the language button in translated fields and the filter chips are easier to tap.
-- Translations explains codes such as ":date" and says when your text is missing one.
-- Names in the admin are written the same way everywhere, such as "SEO settings", "Theme colors" and "Rich text". The grey color for menu badges is called "Gray" instead of "Zinc".
-- The outline that shows where you are when you use the keyboard is no longer cut off on the section tabs and in Recent activity.
-- An empty list of webhooks shows one Add webhook button instead of two.
-- When you edit another language, each text field shows the text in your main language above it.
-- The page and record editors count the texts that are missing in each language, under Languages. Click the count to go to the next one.
-- Translating a title fills in the web address in that language, unless it already has one. For titles in other alphabets, such as Greek or Chinese, the address is created in Latin letters when you publish. Titles as short as "首页" are accepted. The homepage can now be published in a language you add later.
+### Translating your site
+
+- When you edit another language, each text field shows the text in your main language above it. The page and record editors count the missing texts in each language, under Languages. Click the count to go to the next one.
+- Translating a title fills in the web address in that language, unless it already has one. For titles in other alphabets, such as Greek or Chinese, the address is created in Latin letters when you publish.
+- The homepage can be published in a language you add later, and titles as short as "首页" are accepted.
+- The texts in emails, on the "Page not found" page and in password errors can be translated in Settings → Content → Translations. That page also explains codes such as ":date" and says when your text is missing one.
 - Pages and records with no web address in a language no longer get one like "-1" when you save them. To remove one you already have, clear the web address and save.
-- The site shows the text in your main language where a translation was cleared, or where a record's field has no translation yet. Those places used to be blank.
-- Pages in another language use the share image and record photos from your main language until you choose others. Before, the photos were missing. The editors show which image is used.
-- A language without its own menu shows the menu from your main language, also when that isn't English. Before, those pages had no menu. The site title and description follow the same rule.
-- Installing in a language other than English creates the starter pages in that language, with their titles and web addresses. The installer only accepts languages Wire Up knows, and asks again when it doesn't know one.
-- The texts in emails, on the "Page not found" page and in password errors can be translated in Settings → Content → Translations.
+- Installing in a language other than English creates the starter pages in that language. The installer only accepts languages Wire Up knows, and asks again when it doesn't know one.
+
+### What visitors see in another language
+
+- Where a translation is missing, the site shows the text, share image, record photos, menu, site title and description from your main language, also when that isn't English. Many of those places used to be blank. The editors show which image is used.
+- Signing in, signing up, resetting a password and changing account details keep the visitor's language. Before, the site switched back to the main one.
+- The logo, breadcrumbs and other links to the homepage keep the visitor's language too. When the homepage isn't published in that language, they lead to the one in your main language.
+- The language menu leaves out a language when neither the page nor the homepage is published in it. Before, choosing it led to "page not found". Your main language comes first in the menu, and in the admin's editors and lists.
+- Products stay in the cart when a visitor switches to a language they aren't published in. Before, they were removed.
+- Stripe's payment and billing pages open in the visitor's language when Stripe supports it. Before, they followed the browser's language.
 - Emails for resetting a password and confirming an email address use your site's name and the visitor's language, like the other emails.
-- Signing in, signing up, resetting a password and changing account details keep the language the visitor was using. Before, a site with several languages switched back to the main one.
-- The logo, breadcrumbs and other links to the homepage keep the visitor's language. When the homepage isn't published in that language, they lead to the one in your main language.
-- The language menu leaves out a language when neither the page nor the homepage is published in it. Before, choosing it led to "page not found".
-- Stripe's payment and billing pages open in the language the visitor is using on your site, when Stripe supports it. Before, they followed the visitor's browser.
-- Products stay in the cart when a visitor switches to a language they aren't published in. The cart shows them in a language they are published in. Before, they were removed.
-- Your main language comes first in the editors, lists and the site's language menu.
-- Numbers in the admin look the same in every browser.
-- On a phone, pages and records have a Sort menu, so products can be sorted by price or date there too.
+
+### Admin
+
+- The activity log leaves out sign-ins and sign-outs, so changes are easier to find. Failed sign-ins still show. Choose "All with sign-ins" in its filter to see everything.
+- On a phone, pages and records have a Sort menu, dialogs keep a margin on both sides, and the language button in translated fields and the filter chips are easier to tap.
 - Choosing a page for a new menu item fills in its label.
 - Connected services in Settings → Integrations say Connected next to their name and have a Manage button.
 - Moving a booking says why the customer won't get an email.
-- Screen readers announce the language of a field, the search fields, and whether the sidebar is open. After you remove a menu item, the keyboard stays in the menu.
+- Names are written the same way everywhere, such as "SEO settings", "Theme colors" and "Rich text". The grey color for menu badges is called "Gray" instead of "Zinc". Numbers look the same in every browser.
+- An empty list of webhooks shows one Add webhook button instead of two.
+
+### Keyboard and screen readers
+
+- The outline that shows where you are when you use the keyboard is no longer cut off on the section tabs and in Recent activity. After you remove a menu item, the keyboard stays in the menu.
+- Screen readers announce the language of a field, the search fields, and whether the sidebar is open.
 
 ## v0.4.0 — 2026-12-29
 
