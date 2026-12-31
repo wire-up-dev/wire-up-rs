@@ -2,7 +2,7 @@
 
 Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the release workflow publishes it as the release's notes, and **Settings → Updates** shows the notes of every release newer than the installed one.
 
-## Unreleased
+## v0.5.0 — 2026-12-31
 
 ### Translating your site
 
