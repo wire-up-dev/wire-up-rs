@@ -41,6 +41,8 @@ pub trait ManagedContent: HasRevisions + HasPublishing {
         metadata: Option<Value>,
     ) -> impl Future<Output = laravel::Result<()>> + Send;
 
+    fn touch(&mut self) -> impl Future<Output = laravel::Result<()>> + Send;
+
     fn save_publication(
         &mut self,
         status: ContentStatus,
@@ -95,7 +97,16 @@ impl ManagedContent for Page {
             status,
             published_at,
             metadata,
-            updated_at: laravel::now(),
+        })
+        .await?;
+
+        Ok(())
+    }
+
+    async fn touch(&mut self) -> laravel::Result<()> {
+        let page = self;
+        update!(page {
+            updated_at: laravel::now()
         })
         .await?;
 
@@ -141,7 +152,16 @@ impl ManagedContent for Record {
             status,
             published_at,
             metadata,
-            updated_at: laravel::now(),
+        })
+        .await?;
+
+        Ok(())
+    }
+
+    async fn touch(&mut self) -> laravel::Result<()> {
+        let record = self;
+        update!(record {
+            updated_at: laravel::now()
         })
         .await?;
 
@@ -253,10 +273,14 @@ pub async fn log<C: ManagedContent>(content: &C, change: Change) -> laravel::Res
 }
 
 pub async fn content_saved<C: ManagedContent>(
-    content: &C,
+    content: &mut C,
     before: PublishingStatus,
     revised: bool,
 ) -> laravel::Result<()> {
+    if revised {
+        content.touch().await?;
+    }
+
     let after = content.computed_status();
     let change = if after == before {
         revised.then_some(Change::Updated)

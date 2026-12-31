@@ -27,6 +27,7 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 
 - The activity log leaves out sign-ins and sign-outs, so changes are easier to find. Failed sign-ins still show. Choose "All with sign-ins" in its filter to see everything.
 - On a phone, pages and records have a Sort menu, dialogs keep a margin on both sides, and the language button in translated fields and the filter chips are easier to tap.
+- Publishing a page or record with no changes keeps its modified date, so search engines no longer think it was updated.
 - Choosing a page for a new menu item fills in its label.
 - Connected services in Settings → Integrations say Connected next to their name and have a Manage button.
 - Moving a booking says why the customer won't get an email.

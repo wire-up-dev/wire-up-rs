@@ -694,11 +694,12 @@ async fn publishing_a_live_record_says_whether_anything_changed(app: Application
     let editor = user_with("editor").await;
     let chair = record(&shop, "Chair", json!({})).await;
 
-    for (stock, message) in [
-        ("", "Changes published."),
-        ("", "There are no changes to publish."),
-        ("4", "Changes published."),
+    for (stock, message, modified) in [
+        ("", "Changes published.", true),
+        ("", "There are no changes to publish.", false),
+        ("4", "Changes published.", true),
     ] {
+        app.travel(1.hour());
         let chair = Record::find(chair.id).await.unwrap().unwrap();
         let mut form = with_stock(editor_form(&chair, json!({ "subtitle": { "en": "Oak" } })).await, stock);
         form["status"] = json!("published");
@@ -710,6 +711,8 @@ async fn publishing_a_live_record_says_whether_anything_changed(app: Application
             .await;
 
         assert_eq!(toast(&response), message);
+        let saved = Record::find(chair.id).await.unwrap().unwrap();
+        assert_eq!(saved.updated_at > chair.updated_at, modified);
     }
 }
 

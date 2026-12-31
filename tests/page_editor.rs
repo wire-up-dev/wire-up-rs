@@ -251,6 +251,33 @@ async fn publishing_an_unchanged_page_says_there_is_nothing_new(app: Application
 }
 
 #[laravel::test]
+async fn publishing_an_unchanged_page_keeps_its_modified_date(app: Application) {
+    let editor = user_with("editor").await;
+    let page = titled("About").await;
+    let publish = async |changes: Value| {
+        app.travel(1.hour());
+        let current = Page::find(page.id).await.unwrap().unwrap();
+        let form = with(form(&current).await, json!({ "status": "published" }));
+        app.put(format!("/admin/pages/{}", page.id))
+            .json(with(form, changes))
+            .acting_as(&editor)
+            .await;
+
+        Page::find(page.id).await.unwrap().unwrap().updated_at
+    };
+
+    let published = publish(json!({})).await;
+    assert_eq!(publish(json!({})).await, published);
+
+    let described = publish(json!({ "description": { "en": "Who we are" } })).await;
+    assert!(described > published);
+
+    let ends = (laravel::now().timestamp() + 48.hours()).to_string();
+    let limited = publish(json!({ "description": { "en": "Who we are" }, "unpublish_at": ends })).await;
+    assert!(limited > described);
+}
+
+#[laravel::test]
 async fn renaming_a_live_page_redirects_its_old_address(app: Application) {
     let editor = user_with("editor").await;
     let mut page = titled("About").await;
