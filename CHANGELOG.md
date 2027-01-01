@@ -2,7 +2,7 @@
 
 Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the release workflow publishes it as the release's notes, and **Settings → Updates** shows the notes of every release newer than the installed one.
 
-## Unreleased
+## v0.6.2 — 2027-01-01
 
 - The sign-in, sign-up, password reset and two-factor pages look like the admin on every site, instead of using the site's colors and font.
 - Resizing large photos uses less memory, so sites on small servers stay responsive when phone photos are uploaded.
