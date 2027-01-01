@@ -130,9 +130,9 @@ test.describe('signed out', () => {
         await page.goto('/login');
         const email = page.getByLabel('Email address');
         await email.focus();
-        expect(await outline(email)).toBe('solid 2px');
+        expect(await outline(email)).toMatch(/^auto/);
         await page.keyboard.press('Tab');
-        expect(await outline(email)).not.toBe('solid 2px');
+        expect(await outline(email)).toMatch(/^none/);
     });
 });
 

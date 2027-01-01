@@ -1,20 +1,25 @@
-{% macro home_link(class="flex flex-col items-center gap-2 font-medium", logo_class="h-9") -%}
+{% macro home_link(class="flex flex-col items-center gap-2 font-medium", logo_class="text-black dark:text-white") -%}
 <a href="{{ site.home_url }}" class="{{ class }}">
-    <div class="{{ logo_class }}">{% include "auth.logo" %}</div>
+    <div class="h-9 w-[257px] max-w-full {{ logo_class }}">{% include "auth.logo" %}</div>
     <span class="sr-only">{{ site.site_name }}</span>
 </a>
 {%- endmacro %}
 
 {% macro heading(title, subtitle=none) -%}
-<div class="flex w-full flex-col gap-1 text-center">
-    <h1 class="text-2xl font-medium text-zinc-800 dark:text-white">{{ title }}</h1>
+<div class="flex w-full flex-col gap-2 text-center">
+    <h1 class="font-(family-name:--wire-body-font) text-2xl font-medium text-zinc-800 dark:text-white">{{ title }}</h1>
     {% if subtitle %}<p class="text-sm text-zinc-500 dark:text-white/70">{{ subtitle }}</p>{% endif %}
 </div>
 {%- endmacro %}
 
+{% macro problem(text, id="", class="") -%}
+<p {% if id %}id="{{ id }}" {% endif %}role="alert" class="text-sm font-medium text-red-700 dark:text-red-300 {{ class }}">{{ icon("exclamation-triangle", variant="mini", class="inline size-5") }} {{ text }}</p>
+{%- endmacro %}
+
 {% macro field(name, label, type="text", value="", placeholder="", autocomplete="", autofocus=false, readonly=false) -%}
-<div class="flex flex-col gap-2">
-    <label for="{{ name }}" class="text-sm font-medium text-zinc-800 dark:text-white">{{ label }}</label>
+<div>
+    <label for="{{ name }}" class="mt-[3px] mb-3 block w-fit text-sm font-medium text-zinc-800 dark:text-white">{{ label }}</label>
+    <div class="relative">
     <input
         id="{{ name }}"
         name="{{ name }}"
@@ -26,23 +31,33 @@
         {% if readonly %}readonly{% endif %}
         {% if error(name) %}aria-invalid="true" aria-describedby="{{ name }}-error"{% endif %}
         required
-        class="block h-10 w-full appearance-none rounded-lg border border-zinc-200 border-b-zinc-300/80 bg-white px-3 py-2 text-base text-zinc-700 shadow-xs placeholder:text-zinc-500 dark:placeholder:text-white/68 read-only:opacity-75 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-800 aria-invalid:border-red-500 sm:text-sm dark:border-white/10 dark:bg-white/10 dark:text-white dark:focus-visible:outline-white"
+        class="block h-10 w-full appearance-none rounded-lg border border-zinc-200 border-b-zinc-300/80 bg-white py-2 ps-3 {{ "pe-10" if type == "password" else "pe-3" }} text-base leading-[1.375rem] text-zinc-700 shadow-xs placeholder:text-zinc-500 dark:placeholder:text-white/68 read-only:opacity-75 aria-invalid:border-red-500 aria-invalid:shadow-none sm:text-sm dark:border-white/10 dark:bg-white/10 dark:text-white dark:shadow-none"
     >
-    {% if error(name) %}<p id="{{ name }}-error" role="alert" class="text-sm font-medium text-red-700 dark:text-red-300">{{ error_text(error(name)) }}</p>{% endif %}
+    {% if type == "password" %}
+    <button type="button" data-show-password aria-controls="{{ name }}" aria-pressed="false" aria-label="{{ t("Show password") }}" class="group absolute end-[3px] top-1 flex size-8 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-800/5 hover:text-zinc-800 dark:text-zinc-400 dark:hover:bg-white/15 dark:hover:text-white">
+        {{ icon("eye", variant="mini", class="size-5 group-aria-pressed:hidden") }}
+        {{ icon("eye-slash", variant="mini", class="hidden size-5 group-aria-pressed:block") }}
+    </button>
+    {% endif %}
+    </div>
+    {% if error(name) %}{{ problem(error_text(error(name)), id=name ~ "-error", class="mt-3") }}{% endif %}
 </div>
 {%- endmacro %}
 
 {% macro submit(label) -%}
-<button type="submit" class="wire-btn inline-flex h-10 w-full items-center justify-center rounded-lg bg-(--wire-primary-bg) px-4 text-sm font-medium text-(--wire-primary-text) shadow-xs transition [--wire-btn-border:var(--wire-primary-border)] hover:opacity-90">{{ label }}</button>
+<button type="submit" class="inline-flex h-10 w-full items-center justify-center rounded-lg border border-black/10 bg-(--color-accent) px-4 text-sm font-medium text-(--color-accent-foreground) shadow-[inset_0px_1px_--theme(--color-white/.2)] hover:bg-[color-mix(in_oklab,var(--color-accent),transparent_10%)] dark:border-0">{{ label }}</button>
 {%- endmacro %}
 
 {% macro link(url, label, class="") -%}
-<a href="{{ local_url(url) }}" class="font-medium text-zinc-800 underline decoration-zinc-800/20 underline-offset-[6px] hover:decoration-current dark:text-white dark:decoration-white/20 {{ class }}">{{ label }}</a>
+<a href="{{ local_url(url) }}" class="font-medium text-(--color-accent-content) underline decoration-[color-mix(in_oklab,var(--color-accent-content),transparent_80%)] underline-offset-[6px] hover:decoration-current {{ class }}">{{ label }}</a>
 {%- endmacro %}
 
 {% macro status() -%}
 {% if session("status") %}
-<div role="status" class="rounded-lg border border-green-500/30 bg-green-500/10 px-4 py-3 text-sm text-green-700 dark:text-green-300">{{ session("status") }}</div>
+<div role="status" class="flex gap-2 rounded-xl border border-green-300 bg-green-50 p-4 text-sm text-green-700 dark:border-green-400/50 dark:bg-green-400/10 dark:text-green-300">
+    {{ icon("check-circle", variant="mini", class="size-5 shrink-0 text-green-500 dark:text-green-400") }}
+    <span class="ps-0.5">{{ session("status") }}</span>
+</div>
 {% endif %}
 {%- endmacro %}
 
@@ -50,7 +65,7 @@
 {% if site_key %}
 <div class="flex flex-col gap-2">
     <div data-turnstile data-sitekey="{{ site_key }}"></div>
-    {% if error("turnstile") %}<p role="alert" class="text-sm font-medium text-red-700 dark:text-red-300">{{ error_text(error("turnstile")) }}</p>{% endif %}
+    {% if error("turnstile") %}{{ problem(error_text(error("turnstile"))) }}{% endif %}
 </div>
 {% endif %}
 {%- endmacro %}

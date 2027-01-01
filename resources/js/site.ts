@@ -442,6 +442,30 @@ document.querySelectorAll('[data-carousel]').forEach((carousel) => {
     updateCarousel(carousel);
 });
 
+document.querySelectorAll<HTMLButtonElement>('[data-show-password]').forEach((button) => {
+    button.addEventListener('click', () => {
+        const input = button.parentElement?.querySelector('input');
+        if (input) {
+            const shown = input.type === 'password';
+            input.type = shown ? 'text' : 'password';
+            button.setAttribute('aria-pressed', String(shown));
+        }
+    });
+});
+
+document.querySelectorAll<HTMLElement>('[data-code-boxes]').forEach((code) => {
+    const input = code.querySelector('input');
+    const boxes = [...code.querySelectorAll('span')];
+    const mark = () => {
+        const at = Math.min(input?.selectionEnd ?? 0, boxes.length - 1);
+        boxes.forEach((box, index) => box.toggleAttribute('data-current', index === at));
+    };
+    document.addEventListener('selectionchange', mark);
+    input?.addEventListener('input', mark);
+    input?.addEventListener('focus', mark);
+    mark();
+});
+
 const passkeySignIn = document.querySelector<HTMLElement>('[data-passkey-sign-in]');
 
 const passkeyRegister = document.querySelector<HTMLElement>('[data-passkey-register]');

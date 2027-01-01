@@ -2,6 +2,12 @@
 
 Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the release workflow publishes it as the release's notes, and **Settings → Updates** shows the notes of every release newer than the installed one.
 
+## Unreleased
+
+- The sign-in, sign-up, password reset and two-factor pages look the same as in the PHP version again: the logo size, fonts, spacing, and the site's accent color on buttons and links.
+- Password fields on these pages have a button that shows what you typed.
+- The two-factor code is typed into six separate boxes.
+
 ## v0.6.0 — 2026-12-31
 
 ### Editing pages and records

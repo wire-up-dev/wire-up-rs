@@ -65,6 +65,20 @@ async fn the_login_page_uses_the_chosen_auth_layout(app: Application) {
 }
 
 #[laravel::test]
+async fn password_fields_have_a_button_that_shows_the_password(app: Application) {
+    settings::set([("allow_registration".to_owned(), json!(true))])
+        .await
+        .unwrap();
+
+    for (path, fields) in [("/login", 1), ("/register", 2), ("/reset-password/token", 2)] {
+        let html = app.get(path).await.assert_ok().text();
+
+        assert_eq!(html.matches("data-show-password").count(), fields, "{path}");
+        assert_eq!(html.matches(r#"aria-label="Show password""#).count(), fields, "{path}");
+    }
+}
+
+#[laravel::test]
 async fn split_layouts_show_the_auth_image_on_the_chosen_side(app: Application) {
     for layout in ["split", "split-card"] {
         settings::set([("auth_layout".to_owned(), json!(layout))])

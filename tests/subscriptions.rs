@@ -582,9 +582,10 @@ async fn stripe_webhooks_keep_subscriptions_in_step(app: Application) {
     assert_eq!(subscription.stripe_status, "active");
     assert_eq!(subscription.ends_at, None);
 
+    let period_end = laravel::now().timestamp().as_second() + 30 * 24 * 60 * 60;
     let mut cancelling = created.clone();
     cancelling["cancel_at_period_end"] = json!(true);
-    cancelling["items"]["data"][0]["current_period_end"] = json!(1_798_761_600);
+    cancelling["items"]["data"][0]["current_period_end"] = json!(period_end);
     cancelling["items"]["data"]
         .as_array_mut()
         .unwrap()
@@ -593,7 +594,7 @@ async fn stripe_webhooks_keep_subscriptions_in_step(app: Application) {
         .await
         .assert_ok();
     let updated = Subscription::query().sole().await.unwrap();
-    assert_eq!(updated.ends_at, Some(Timestamp::from_second(1_798_761_600).unwrap()));
+    assert_eq!(updated.ends_at, Some(Timestamp::from_second(period_end).unwrap()));
     assert_eq!(updated.stripe_price, None);
     assert_eq!(SubscriptionItem::query().count().await.unwrap(), 2);
     assert!(updated.on_grace_period());

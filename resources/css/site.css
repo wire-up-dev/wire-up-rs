@@ -54,6 +54,18 @@
 }
 
 @layer base {
+    :root {
+        --color-accent: var(--color-zinc-800);
+        --color-accent-content: var(--color-zinc-800);
+        --color-accent-foreground: var(--color-white);
+    }
+
+    .dark {
+        --color-accent: var(--color-white);
+        --color-accent-content: var(--color-white);
+        --color-accent-foreground: var(--color-zinc-800);
+    }
+
     body {
         font-size: var(--wire-body-size, 1rem);
     }
@@ -63,6 +75,48 @@
     h3,
     h4 {
         font-family: var(--wire-heading-font);
+    }
+}
+
+@layer components {
+    .auth-checkbox {
+        @apply size-[1.125rem] shrink-0 appearance-none rounded-[.3rem] border border-zinc-300 bg-white shadow-xs outline-offset-2 checked:border-transparent checked:bg-(--color-accent) checked:shadow-none dark:border-white/10 dark:bg-white/10 dark:checked:bg-(--color-accent);
+        display: grid;
+        place-content: center;
+    }
+
+    .auth-checkbox:checked::before {
+        content: '';
+        width: 1rem;
+        height: 1rem;
+        background: var(--color-accent-foreground);
+        mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' clip-rule='evenodd' d='M12.416 3.376a.75.75 0 0 1 .208 1.04l-5 7.5a.75.75 0 0 1-1.154.114l-3-3a.75.75 0 0 1 1.06-1.06l2.353 2.353 4.493-6.74a.75.75 0 0 1 1.04-.207Z'/%3E%3C/svg%3E");
+    }
+
+    .auth-code {
+        @apply relative flex w-fit gap-2;
+    }
+
+    .auth-code > span {
+        @apply h-10 w-8 rounded-lg border border-zinc-200 border-b-zinc-300/80 bg-white shadow-xs dark:border-white/10 dark:bg-white/10 dark:shadow-none;
+    }
+
+    .auth-code:has([aria-invalid]) > span {
+        @apply border-red-500 shadow-none;
+    }
+
+    .auth-code > input {
+        @apply absolute inset-y-0 start-0 appearance-none bg-transparent font-mono text-zinc-700 outline-none dark:text-white;
+        width: 17rem;
+        padding-inline-start: calc(1rem - 0.5ch);
+        letter-spacing: calc(2.5rem - 1ch);
+    }
+
+    .auth-code:focus-within > span[data-current],
+    .auth-code:focus-within:not(:has([data-current])) > span {
+        outline: auto;
+        outline-color: Highlight;
+        outline-color: -webkit-focus-ring-color;
     }
 }
 
