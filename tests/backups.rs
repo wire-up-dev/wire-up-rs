@@ -679,6 +679,29 @@ async fn other_databases_are_backed_up_and_restored_by_hand(_app: Application) {
     assert!(!dump.exists());
 }
 
+#[laravel::test(app = database_restore_app)]
+async fn the_page_cache_is_left_out_of_database_backups(_app: Application) {
+    let folder = fresh_folder();
+    let dump = folder.join(format!("dump.{}", backups::dump_extension().unwrap()));
+    laravel::db::table("cache")
+        .insert(laravel::db::values! { key: "page:/about", value: "cached page", expiration: 4_102_444_800_i64 })
+        .await
+        .unwrap();
+    settings::update([("brand_name".to_owned(), json!("Before"))])
+        .await
+        .unwrap();
+
+    backups::dump_database(&dump).await.unwrap();
+    assert_eq!(laravel::db::table("cache").count().await.unwrap(), 1);
+    backups::load_database(&dump).await.unwrap();
+
+    assert_eq!(laravel::db::table("cache").count().await.unwrap(), 0);
+    assert_eq!(
+        settings::uncached(&["brand_name"]).await.unwrap()["brand_name"],
+        json!("Before")
+    );
+}
+
 fn mysql_target() -> backups::MysqlTarget {
     backups::MysqlTarget {
         host: "db.internal".to_owned(),
@@ -738,12 +761,11 @@ async fn mysql_is_dumped_and_loaded_with_its_own_tools(_app: Application) {
     assert!(missing.starts_with("Restoring the database needs the mysql command on the server: "));
     processes
         .assert_ran_where(|process| {
-            process
+            process.command().starts_with(
+                "mysqldump --single-transaction --quick --no-tablespaces '--ignore-table=site.cache' '--result-file=",
+            ) && process
                 .command()
-                .starts_with("mysqldump --single-transaction --quick --no-tablespaces '--result-file=")
-                && process
-                    .command()
-                    .ends_with(" '--host=db.internal' '--port=3307' '--user=wire' site")
+                .ends_with(" '--host=db.internal' '--port=3307' '--user=wire' site")
                 && !process.command().contains("secret")
         })
         .assert_ran_where(|process| {

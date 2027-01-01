@@ -5,16 +5,18 @@ use std::sync::LazyLock;
 use std::time::SystemTime;
 
 use image::codecs::jpeg::JpegEncoder;
+use image::metadata::Orientation;
 use image::{DynamicImage, ImageDecoder, ImageFormat, ImageReader, Rgba, RgbaImage, imageops};
 use laravel::http::Response;
 use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
 use laravel::storage;
 use sha2::{Digest, Sha256};
-use tokio::sync::Semaphore;
+use tokio::sync::{Semaphore, SemaphorePermit};
 
 use crate::config::services::MediaUploads;
 use crate::models::behaviours::image_format_for;
+use crate::services::photo_resize;
 use crate::services::site_bundle::media_disk;
 use crate::services::site_settings::SiteSettings;
 
@@ -22,9 +24,11 @@ pub const MAX_DIMENSION: i64 = 1920;
 pub const CACHE_SECONDS: u64 = 30 * 86_400;
 pub const TRANSFORMS_PER_MINUTE: u32 = 30;
 pub const PRUNE_MEGABYTES: u64 = 512;
+pub const LARGE_PIXELS: u64 = 4_000_000;
 const SIGNATURE: &str = "signature";
 
 pub static IMAGE_WORK: LazyLock<Semaphore> = LazyLock::new(|| Semaphore::new(image_workers()));
+pub static LARGE_PHOTO: Semaphore = Semaphore::const_new(1);
 const KEEP_IN_PATH: &[u8] = b"/@:;,=+!*|?&#%";
 
 pub fn image_workers() -> usize {
@@ -193,6 +197,14 @@ fn touch(file: &Path) {
     }
 }
 
+pub async fn wait_if_large(width: usize, height: usize) -> Option<SemaphorePermit<'static>> {
+    if width as u64 * height as u64 <= LARGE_PIXELS {
+        return None;
+    }
+
+    LARGE_PHOTO.acquire().await.ok()
+}
+
 async fn transform(options: &str, source: &str) -> laravel::Result<Response> {
     let _slot = IMAGE_WORK.acquire().await;
     if let Some(response) = cached(options, source).await? {
@@ -200,6 +212,10 @@ async fn transform(options: &str, source: &str) -> laravel::Result<Response> {
     }
 
     let bytes = source_bytes(source).await?;
+    let _large = match imagesize::blob_size(&bytes) {
+        Ok(size) => wait_if_large(size.width, size.height).await,
+        Err(_) => None,
+    };
     let format = output_format(options, source);
     let parsed = Options::parse(options);
     let encoded = tokio::task::spawn_blocking(move || encode_image(&bytes, &parsed, format))
@@ -307,13 +323,18 @@ pub fn encode_image(bytes: &[u8], options: &Options, format: &str) -> Option<Vec
         .ok()?
         .into_decoder()
         .ok()?;
-    let orientation = decoder.orientation().ok();
+    let orientation = decoder.orientation().unwrap_or(Orientation::NoTransforms);
     let mut image = DynamicImage::from_decoder(decoder).ok()?;
-    if let Some(orientation) = orientation {
+    let image = if options.crop.is_some() {
         image.apply_orientation(orientation);
-    }
 
-    let image = resize(crop(image, options.crop), options);
+        resize(crop(image, options.crop), options, Orientation::NoTransforms)
+    } else {
+        let mut image = resize(image, options, orientation);
+        image.apply_orientation(orientation);
+
+        image
+    };
 
     encode(image, format, options.quality)
 }
@@ -331,17 +352,29 @@ fn crop(image: DynamicImage, crop: Option<Crop>) -> DynamicImage {
     image.crop_imm(to_u32(x), to_u32(y), to_u32(width), to_u32(height))
 }
 
-fn resize(image: DynamicImage, options: &Options) -> DynamicImage {
+fn resize(image: DynamicImage, options: &Options, orientation: Orientation) -> DynamicImage {
     if options.width.is_none() && options.height.is_none() {
         return image;
     }
 
-    let (width, height) = scaled_size(image.width(), image.height(), options.width, options.height);
+    let (wanted_width, wanted_height) = if lies_on_its_side(orientation) {
+        (options.height, options.width)
+    } else {
+        (options.width, options.height)
+    };
+    let (width, height) = scaled_size(image.width(), image.height(), wanted_width, wanted_height);
     if (width, height) == (image.width(), image.height()) {
         return image;
     }
 
-    image.resize_exact(width, height, imageops::FilterType::Lanczos3)
+    photo_resize::resize(image, width, height)
+}
+
+const fn lies_on_its_side(orientation: Orientation) -> bool {
+    matches!(
+        orientation,
+        Orientation::Rotate90 | Orientation::Rotate270 | Orientation::Rotate90FlipH | Orientation::Rotate270FlipH
+    )
 }
 
 pub fn scaled_size(width: u32, height: u32, wanted_width: Option<i64>, wanted_height: Option<i64>) -> (u32, u32) {
@@ -371,16 +404,16 @@ fn encode(image: DynamicImage, format: &str, quality: i64) -> Option<Vec<u8>> {
         "webp" => {
             let quality = quality as f32;
             let encoded = if image.color().has_alpha() {
-                let rgba = image.to_rgba8();
+                let rgba = image.into_rgba8();
                 webp::Encoder::from_rgba(&rgba, rgba.width(), rgba.height()).encode(quality)
             } else {
-                let rgb = image.to_rgb8();
+                let rgb = image.into_rgb8();
                 webp::Encoder::from_rgb(&rgb, rgb.width(), rgb.height()).encode(quality)
             };
             bytes.extend_from_slice(&encoded);
         }
         _ => {
-            let flattened = on_white(&image);
+            let flattened = on_white(image);
             JpegEncoder::new_with_quality(&mut bytes, quality.clamp(1, 100) as u8)
                 .encode_image(&flattened)
                 .ok()?;
@@ -390,9 +423,9 @@ fn encode(image: DynamicImage, format: &str, quality: i64) -> Option<Vec<u8>> {
     Some(bytes)
 }
 
-fn on_white(image: &DynamicImage) -> DynamicImage {
+fn on_white(image: DynamicImage) -> DynamicImage {
     if !image.color().has_alpha() {
-        return DynamicImage::ImageRgb8(image.to_rgb8());
+        return DynamicImage::ImageRgb8(image.into_rgb8());
     }
 
     let mut canvas = RgbaImage::from_pixel(image.width(), image.height(), Rgba([255, 255, 255, 255]));

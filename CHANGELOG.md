@@ -2,6 +2,11 @@
 
 Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the release workflow publishes it as the release's notes, and **Settings → Updates** shows the notes of every release newer than the installed one.
 
+## Unreleased
+
+- Resizing large photos uses less memory, so sites on small servers stay responsive when phone photos are uploaded.
+- Backups leave out the page cache, which keeps them small on sites with many pages.
+
 ## v0.6.1 — 2027-01-01
 
 - The sign-in, sign-up, password reset and two-factor pages look the same as in the PHP version again: the logo size, fonts, spacing, and the site's accent color on buttons and links.

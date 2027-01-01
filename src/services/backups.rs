@@ -22,6 +22,8 @@ use crate::services::mail_frame::{self, MailFrame, with_frame};
 use crate::services::site_settings::SiteSettings;
 use crate::services::{mailer, public_url_guard, site_bundle, submissions};
 
+const CACHE_TABLE: &str = "cache";
+
 pub const AUTOMATIC: &str = "automatic";
 
 pub const MANUAL: &str = "manual";
@@ -424,9 +426,17 @@ pub async fn dump_database_for(driver: &str, path: &Path) -> laravel::Result<()>
     match driver {
         "sqlite" => {
             let target = path.to_string_lossy().replace('\'', "''");
+            let copy = format!("backup_{}", laravel::str::random(8));
+            let script = [
+                format!("VACUUM INTO '{target}'"),
+                format!("ATTACH DATABASE '{target}' AS {copy}"),
+                format!("DELETE FROM {copy}.{CACHE_TABLE}"),
+                format!("VACUUM {copy}"),
+                format!("DETACH DATABASE {copy}"),
+            ];
 
             db::default_connection()?
-                .query(db::AssertSqlSafe(format!("VACUUM INTO '{target}'")))
+                .query(db::AssertSqlSafe(script.join(";\n")))
                 .unprepared()
                 .await?;
 
@@ -509,7 +519,21 @@ async fn dump_mysql(path: &Path) -> laravel::Result<()> {
     let target = current_mysql_target()
         .ok_or_else(|| laravel::Error::msg("Backups need the MySQL connection given as DATABASE_URL."))?;
 
-    dump_mysql_with(target, path).await
+    dump_mysql_with(target, path).await?;
+
+    let cache = db::default_connection()?
+        .query(db::AssertSqlSafe(format!(
+            "SHOW CREATE TABLE {}",
+            backticked(CACHE_TABLE)
+        )))
+        .select_as::<(String, String)>()
+        .await?;
+    let mut file = std::fs::File::options().create(true).append(true).open(path)?;
+    for (_, definition) in cache {
+        writeln!(file, "{definition};")?;
+    }
+
+    Ok(())
 }
 
 pub async fn dump_mysql_with(target: MysqlTarget, path: &Path) -> laravel::Result<()> {
@@ -518,6 +542,7 @@ pub async fn dump_mysql_with(target: MysqlTarget, path: &Path) -> laravel::Resul
         "--single-transaction".to_owned(),
         "--quick".to_owned(),
         "--no-tablespaces".to_owned(),
+        format!("--ignore-table={}.{CACHE_TABLE}", target.database),
         format!("--result-file={}", path.display()),
         format!("--host={}", target.host),
         format!("--port={}", target.port),

@@ -433,6 +433,10 @@ async fn converted_heic(source: &Path) -> Result<ConvertedFile, UploadError> {
 async fn upright(path: &Path) -> Option<u64> {
     let path = path.to_path_buf();
     let _slot = image_service::IMAGE_WORK.acquire().await;
+    let _large = match imagesize::size(&path) {
+        Ok(size) => image_service::wait_if_large(size.width, size.height).await,
+        Err(_) => None,
+    };
 
     tokio::task::spawn_blocking(move || {
         let mut decoder = image::ImageReader::open(&path)
@@ -449,7 +453,7 @@ async fn upright(path: &Path) -> Option<u64> {
         image.apply_orientation(orientation);
         let mut jpeg = Vec::new();
         image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 85)
-            .encode_image(&image.to_rgb8())
+            .encode_image(&image.into_rgb8())
             .ok()?;
         std::fs::write(&path, &jpeg).ok()?;
 

@@ -61,6 +61,7 @@ pub mod page_cache;
 pub mod passkeys;
 pub mod permissions;
 pub mod pexels;
+pub mod photo_resize;
 pub mod php_passkeys;
 pub mod previews;
 pub mod prices;

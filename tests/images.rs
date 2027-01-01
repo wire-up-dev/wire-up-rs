@@ -435,6 +435,108 @@ fn encoding_without_options_keeps_the_picture_as_it_is() {
     assert_eq!(Options::parse("w=-5,h=+7").height, Some(7));
 }
 
+fn photo_pixels(width: u32, height: u32) -> DynamicImage {
+    DynamicImage::ImageRgb8(image::RgbImage::from_fn(width, height, |x, y| {
+        image::Rgb([
+            (x * 7 % 256) as u8,
+            ((x + y) * 5 % 256) as u8,
+            if (x / 9 + y / 7) % 2 == 0 { 250 } else { 5 },
+        ])
+    }))
+}
+
+fn with_orientation(jpeg: &[u8], orientation: u8) -> Vec<u8> {
+    let exif = [
+        &b"\xff\xe1\x00\x22Exif\0\0MM\0\x2a\0\0\0\x08\0\x01\x01\x12\0\x03\0\0\0\x01\0"[..],
+        &[orientation],
+        &[0; 6],
+    ]
+    .concat();
+
+    [&jpeg[..2], &exif, &jpeg[2..]].concat()
+}
+
+fn largest_difference(one: &DynamicImage, other: &DynamicImage) -> u8 {
+    assert_eq!((one.width(), one.height()), (other.width(), other.height()));
+    assert_eq!(one.color(), other.color());
+
+    one.as_bytes()
+        .iter()
+        .zip(other.as_bytes())
+        .map(|(one, other)| one.abs_diff(*other))
+        .max()
+        .unwrap()
+}
+
+#[test]
+fn photos_are_shrunk_row_by_row_with_the_same_result() {
+    for (width, height) in [(61, 47), (200, 11), (1, 1), (7, 150), (203, 151), (260, 170)] {
+        for photo in [
+            photo_pixels(203, 151),
+            DynamicImage::ImageLuma8(photo_pixels(203, 151).to_luma8()),
+        ] {
+            let expected = photo.resize_exact(width, height, image::imageops::FilterType::Lanczos3);
+            let shrunk = app::services::photo_resize::resize(photo, width, height);
+
+            assert!(largest_difference(&shrunk, &expected) <= 1, "{width}x{height}");
+        }
+    }
+}
+
+#[test]
+fn photos_taken_sideways_are_turned_after_they_are_shrunk() {
+    let mut jpeg = Vec::new();
+    photo_pixels(120, 80)
+        .write_to(&mut Cursor::new(&mut jpeg), ImageFormat::Jpeg)
+        .unwrap();
+    let decoded = image::load_from_memory(&jpeg).unwrap();
+
+    for exif in 1..=8_u8 {
+        let mut turned = decoded.clone();
+        turned.apply_orientation(image::metadata::Orientation::from_exif(exif).unwrap());
+        let wanted = if exif > 4 { (30, 45) } else { (30, 20) };
+        let bytes =
+            image_service::encode_image(&with_orientation(&jpeg, exif), &Options::parse("w=30"), "png").unwrap();
+        let shrunk = image::load_from_memory(&bytes).unwrap();
+        let expected = turned.resize_exact(wanted.0, wanted.1, image::imageops::FilterType::Lanczos3);
+
+        assert!(largest_difference(&shrunk, &expected) <= 1, "orientation {exif}");
+    }
+}
+
+#[test]
+fn a_crop_is_cut_from_the_upright_photo() {
+    let mut jpeg = Vec::new();
+    photo_pixels(120, 80)
+        .write_to(&mut Cursor::new(&mut jpeg), ImageFormat::Jpeg)
+        .unwrap();
+    let mut turned = image::load_from_memory(&jpeg).unwrap();
+    turned.apply_orientation(image::metadata::Orientation::Rotate90);
+
+    let bytes =
+        image_service::encode_image(&with_orientation(&jpeg, 6), &Options::parse("crop=40-60-5-10"), "png").unwrap();
+
+    assert_eq!(
+        largest_difference(
+            &image::load_from_memory(&bytes).unwrap(),
+            &turned.crop_imm(5, 10, 40, 60)
+        ),
+        0
+    );
+}
+
+#[tokio::test]
+async fn large_photos_are_resized_one_at_a_time() {
+    assert!(image_service::wait_if_large(2000, 2000).await.is_none());
+
+    let first = image_service::wait_if_large(4032, 3024).await;
+    assert!(first.is_some());
+    assert!(image_service::LARGE_PHOTO.try_acquire().is_err());
+
+    drop(first);
+    assert!(image_service::LARGE_PHOTO.try_acquire().is_ok());
+}
+
 #[laravel::test]
 fn signatures_cover_the_other_query_parameters(_: Application) {
     let key = laravel::config().app.key.clone().unwrap();
