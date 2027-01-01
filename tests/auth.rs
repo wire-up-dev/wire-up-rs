@@ -114,11 +114,13 @@ async fn split_layouts_show_the_auth_image_on_the_chosen_side(app: Application) 
 }
 
 #[laravel::test]
-async fn auth_pages_keep_the_theme_but_not_the_site_custom_css(app: Application) {
+async fn auth_pages_look_like_the_admin_on_every_site(app: Application) {
     for layout in ["simple", "card", "split", "split-card"] {
         settings::set([
             ("auth_layout".to_owned(), json!(layout)),
             ("custom_css".to_owned(), json!("body { background-image: none; }")),
+            ("theme".to_owned(), json!("custom")),
+            ("colors".to_owned(), json!({ "accent": "#00ff00" })),
         ])
         .await
         .unwrap();
@@ -126,11 +128,15 @@ async fn auth_pages_keep_the_theme_but_not_the_site_custom_css(app: Application)
         app.get("/login")
             .await
             .assert_ok()
-            .assert_see_html("--wire-body-bg")
+            .assert_dont_see_html("--wire-body-bg")
+            .assert_dont_see_html("#00ff00")
             .assert_dont_see_html("background-image: none");
     }
 
-    app.get("/missing").await.assert_see_html("background-image: none");
+    app.get("/missing")
+        .await
+        .assert_see_html("background-image: none")
+        .assert_see_html("#00ff00");
 }
 
 #[laravel::test]

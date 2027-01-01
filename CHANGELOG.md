@@ -4,6 +4,7 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 
 ## Unreleased
 
+- The sign-in, sign-up, password reset and two-factor pages look like the admin on every site, instead of using the site's colors and font.
 - Resizing large photos uses less memory, so sites on small servers stay responsive when phone photos are uploaded.
 - Backups leave out the page cache, which keeps them small on sites with many pages.
 

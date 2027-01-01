@@ -222,9 +222,9 @@ async fn pages_use_the_sites_own_copy_once_it_is_there(app: Application) {
     assert!(after.font_faces.contains("unicode-range:U+0370-0377,U+037A-037F"));
     assert!(!after.font_faces.contains("gstatic"));
 
-    app.get("/login")
+    app.get("/missing")
         .await
-        .assert_ok()
+        .assert_not_found()
         .assert_see_html("<style>@font-face{font-family:\"Inter\"")
         .assert_dont_see("fonts.googleapis.com");
 

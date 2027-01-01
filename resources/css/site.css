@@ -114,9 +114,7 @@
 
     .auth-code:focus-within > span[data-current],
     .auth-code:focus-within:not(:has([data-current])) > span {
-        outline: auto;
-        outline-color: Highlight;
-        outline-color: -webkit-focus-ring-color;
+        outline: 2px solid var(--auth-focus);
     }
 }
 
