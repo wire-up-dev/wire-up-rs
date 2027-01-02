@@ -156,11 +156,11 @@ Each release is a `wireup-<platform>.tar.gz` archive holding the `wireup` binary
 
 ### Updating
 
-The scheduler checks GitHub releases daily (`wireup:check`). When a new one is out, **Settings → Updates** shows it with the release notes.
+The scheduler checks GitHub releases daily (`wireup:check`). When a new one is out, **Settings → System → Updates** shows it with the release notes.
 
-- **From the admin:** Settings → Updates → *Update now*.
+- **From the admin:** Settings → System → Updates → *Update now*.
 - **From the command line:** `./wireup wireup:update`, with `--tag=vX.Y.Z` or `--force`.
-- **Automatically:** turn on *Automatic updates* on Settings → Updates.
+- **Automatically:** turn on *Automatic updates* on Settings → System → Updates.
 
 An update checks the release's `SHA256SUMS.sig` against `config/allowed_signers` with `ssh-keygen` and refuses anything unsigned. It then downloads the archive and checks it against the signed checksum, dumps the database to `storage/app/backups`, swaps in the new binary, frontend and templates, and runs the migrations. If the swap or a migration fails, the old files come back, and the database is restored when the migrations had already changed it. The running processes notice the new binary within a few seconds and restart, so the site never goes into maintenance mode. Each restart refuses new connections for about 200 ms while the new process starts listening, so a visitor may briefly see your proxy's 502 page.
 
@@ -168,7 +168,7 @@ Only one update runs at a time per server, so several sites on one machine updat
 
 ### Backups
 
-`./wireup wireup:backup:create` writes `storage/app/backups/backup-<date>-manual.zip` with the database, the uploaded files and a manifest. Automatic backups are off by default and are turned on in **Settings → Backups**, where you can also add an S3-compatible bucket (Cloudflare R2, Backblaze B2, Amazon S3 and others) for off-site copies.
+`./wireup wireup:backup:create` writes `storage/app/backups/backup-<date>-manual.zip` with the database, the uploaded files and a manifest. Automatic backups are off by default and are turned on in **Settings → System → Backups**, where you can also add an S3-compatible bucket (Cloudflare R2, Backblaze B2, Amazon S3 and others) for off-site copies.
 
 ```bash
 ./wireup wireup:backup:restore backup-<date>-automatic.zip
@@ -179,7 +179,7 @@ Only one update runs at a time per server, so several sites on one machine updat
 
 ### Moving a site
 
-A whole site travels as one zip bundle, from **Settings → Export / Import** or from the command line:
+A whole site travels as one zip bundle, from **Settings → System → Export / Import** or from the command line:
 
 ```bash
 ./wireup wireup:export --path=/tmp/site.zip
