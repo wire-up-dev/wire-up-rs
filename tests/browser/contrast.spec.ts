@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { addBlock, createPage, lowContrast, publishPage, uniqueTitle } from './support';
+import { addBlock, blockCards, createPage, lowContrast, publishPage, translatedField, uniqueTitle } from './support';
 
 for (const colorScheme of ['light', 'dark'] as const) {
     test.describe(`in ${colorScheme} mode`, () => {
@@ -63,4 +63,32 @@ test('a field on the site shows that it is focused', async ({ page }) => {
     expect(await outline()).toBe('none');
     await field.focus();
     expect(await outline()).toBe('solid');
+});
+
+test('the search button and the plan label use the button colors when the accent color differs', async ({ page }) => {
+    await createPage(page, uniqueTitle('Button colors'));
+    await addBlock(page, 'Search');
+    await addBlock(page, 'Pricing');
+    const pricing = blockCards(page).last();
+    await pricing.getByRole('button', { name: 'Add plan' }).click();
+    await translatedField(pricing, 'Plan name').getByRole('textbox').fill('Studio');
+    await pricing.getByRole('switch', { name: 'Highlight this plan' }).click();
+    await translatedField(pricing, 'Highlight label').getByRole('textbox').fill('Most popular');
+    await page.goto(await publishPage(page));
+    await page.addStyleTag({
+        content: `:root:root {
+            --wire-accent: rgb(255, 255, 0);
+            --color-accent: rgb(255, 255, 0);
+            --wire-primary-bg: rgb(0, 0, 120);
+            --wire-primary-text: rgb(255, 255, 255);
+        }`,
+    });
+
+    for (const element of [
+        page.locator('main').getByRole('button', { name: 'Search', exact: true }),
+        page.getByText('Most popular', { exact: true }),
+    ]) {
+        await expect(element).toHaveCSS('background-color', 'rgb(0, 0, 120)');
+        await expect(element).toHaveCSS('color', 'rgb(255, 255, 255)');
+    }
 });
