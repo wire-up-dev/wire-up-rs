@@ -6562,7 +6562,7 @@ dependencies = [
 
 [[package]]
 name = "wireup"
-version = "0.6.3"
+version = "0.7.0"
 dependencies = [
  "hex",
  "image",

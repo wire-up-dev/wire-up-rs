@@ -2,17 +2,28 @@
 
 Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the release workflow publishes it as the release's notes, and **Settings → Updates** shows the notes of every release newer than the installed one.
 
-## Unreleased
+## v0.7.0 — 2027-01-02
 
-- The llms-full.txt file keeps headings, lists, links and code, and puts each question above its answer. AI tools got the text in a jumbled order before.
-- The Markdown version of a page includes the headings of its accordions and galleries.
+### Users
+
+- You can turn off two-factor authentication for someone who lost their phone and recovery codes, on their page under Users. They get an email about it, and the activity log records it.
+- When someone else changes the email address of an account, the old address gets an email about it. The activity log shows the change too.
+
+### Email and payments
+
 - A site without a communication email no longer sends its form messages, orders and bookings to the sample address in the settings file. The dashboard says when the address is missing.
 - The From address can be on any subdomain you verified with your email provider, such as hello@notifications.example.com.
 - An account that tried a subscription with Stripe test keys can subscribe again after you switch to live keys.
-- You can turn off two-factor authentication for someone who lost their phone and recovery codes, on their page under Users. They get an email about it, and it is recorded in the activity log.
-- When someone else changes the email address of an account under Users, the old address gets an email about it. The activity log shows the change too.
-- Importing a site from the PHP version no longer brings its passkeys. People who signed in with one add it again on their account page. A passkey that came along in an earlier import stops working too: remove it there first, then add it again.
+
+### Public site
+
 - The search button and the label on a highlighted pricing plan use your button colors. On dark designs where the accent color is brighter than the buttons, such as Slate and Sand, the white icon and text were hard to see.
+- The llms-full.txt file keeps headings, lists, links and code, and puts each question above its answer. AI tools got the text in a jumbled order before.
+- The Markdown version of a page includes the headings of its accordions and galleries.
+
+### Importing a site
+
+- Importing a site from the PHP version no longer brings its passkeys. People who signed in with one add it again on their account page. A passkey that came along in an earlier import stops working too: remove it there first, then add it again.
 - The wireup:import command no longer has the --skip-version-check option. Update the site first when an export comes from a newer version.
 
 ## v0.6.3 — 2027-01-01
