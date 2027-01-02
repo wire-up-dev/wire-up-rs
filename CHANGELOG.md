@@ -10,6 +10,7 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - The From address can be on any subdomain you verified with your email provider, such as hello@notifications.example.com.
 - An account that tried a subscription with Stripe test keys can subscribe again after you switch to live keys.
 - You can turn off two-factor authentication for someone who lost their phone and recovery codes, on their page under Users. They get an email about it, and it is recorded in the activity log.
+- When someone else changes the email address of an account under Users, the old address gets an email about it. The activity log shows the change too.
 
 ## v0.6.3 — 2027-01-01
 

@@ -97,6 +97,31 @@ pub async fn send_two_factor_turned_off(user: &User) -> laravel::Result<()> {
     mail::to(user).queue(TwoFactorTurnedOff { url, letter }).await
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct EmailAddressChanged {
+    pub url: String,
+    letter: AccountLetter,
+}
+
+impl Mailable for EmailAddressChanged {
+    fn build(&self) -> laravel::Result<Message> {
+        Ok(self.letter.message(&self.url))
+    }
+}
+
+pub async fn send_email_address_changed(old_address: &str) -> laravel::Result<()> {
+    let letter = AccountLetter::new(
+        phrase("Your email address was changed"),
+        phrase("An administrator changed the email address of your :app account. You can no longer sign in with this address."),
+        phrase("Visit the site"),
+        phrase("If you didn't expect this email, contact the people who run the site."),
+    )
+    .await?;
+    let url = localization::url(&laravel::url::to("/")).await;
+
+    mail::to(old_address).queue(EmailAddressChanged { url, letter }).await
+}
+
 pub async fn send_reset_link(passwords: &Passwords<User>, email: &str) -> laravel::Result<()> {
     let letter = AccountLetter::new(
         phrase("Reset your password"),

@@ -447,7 +447,7 @@ pub async fn update(
     }
 
     let active_changed = user.active != form.active;
-    let email_changed = user.email != email;
+    let old_email = (user.email != email).then(|| user.email.clone());
     let remove_photo = form.remove_photo && user.photo.is_some();
 
     if remove_photo && let Some(photo) = &user.photo {
@@ -462,7 +462,7 @@ pub async fn update(
     })
     .await?;
 
-    if email_changed {
+    if old_email.is_some() {
         update!(user {
             email_verified_at: None::<laravel::time::Timestamp>
         })
@@ -494,6 +494,17 @@ pub async fn update(
         .user_subject(&user)
         .record()
         .await;
+    }
+    if let Some(old_email) = old_email {
+        entry(ActivityEvent::UserEmailChanged)
+            .user_subject(&user)
+            .properties(json!({ "from": old_email, "to": user.email }))
+            .record()
+            .await;
+
+        if actor.id != user.id && user.last_seen_at.is_some() && SiteSettings::current().await?.mail_configured() {
+            account_emails::send_email_address_changed(&old_email).await?;
+        }
     }
 
     Ok(Redirect::back().with("toast", toast(localization::t(CHANGES_SAVED).await, "success", None)))

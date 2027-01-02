@@ -3,7 +3,7 @@ use app::http::handlers::users::{
     ROLE_TOO_HIGH, TWO_FACTOR_TURNED_OFF,
 };
 use app::models::{Activity, Role, User};
-use app::services::account_emails::TwoFactorTurnedOff;
+use app::services::account_emails::{EmailAddressChanged, TwoFactorTurnedOff};
 use app::services::invitations::InvitationEmail;
 use app::services::user_guard::{LAST_FULL_ACCESS, SELF_LOCK};
 use app::services::{settings, two_factor};
@@ -826,4 +826,78 @@ async fn two_factor_can_be_turned_off_without_a_mail_provider(app: Application) 
 
     assert!(!still_has_two_factor(&editor).await);
     assert!(mail.queued::<TwoFactorTurnedOff>().is_empty());
+}
+
+async fn save_email(app: &Application, actor: &User, user: &User, email: &str) {
+    app.put(format!("/admin/users/{}", user.id))
+        .acting_as(actor)
+        .json(json!({ "name": user.name, "email": email, "role_id": user.role_id, "active": true }))
+        .await
+        .assert_redirect();
+}
+
+async fn has_signed_in(mut user: User) -> User {
+    update!(user {
+        last_seen_at: Some(laravel::now().datetime())
+    })
+    .await
+    .unwrap();
+
+    user
+}
+
+#[laravel::test]
+async fn the_old_address_hears_about_an_email_change_by_someone_else(app: Application) {
+    let mail = mail::fake();
+    configure_mail().await;
+    let owner = user_with("owner", "Olive").await;
+    let editor = has_signed_in(user_with("editor", "Edna").await).await;
+
+    save_email(&app, &owner, &editor, &editor.email).await;
+    assert!(mail.queued::<EmailAddressChanged>().is_empty());
+    assert!(events().await.is_empty());
+
+    save_email(&app, &owner, &editor, "new@example.com").await;
+
+    let letters = mail.queued::<EmailAddressChanged>();
+    assert_eq!(letters.len(), 1);
+    assert_eq!(letters[0].to()[0].email(), editor.email);
+    assert_eq!(letters[0].subject(), "Your email address was changed");
+    let html = letters[0].html().unwrap();
+    assert!(html.contains("You can no longer sign in with this address."), "{html}");
+    assert!(!html.contains("new@example.com"), "{html}");
+
+    let activity = Activity::query().first().await.unwrap().unwrap();
+    assert_eq!(activity.event, "user.email_changed");
+    assert_eq!(
+        activity.properties,
+        Some(json!({ "from": editor.email, "to": "new@example.com" }))
+    );
+}
+
+#[laravel::test]
+async fn no_email_about_a_changed_address_goes_to_people_who_never_signed_in_or_did_it_themselves(app: Application) {
+    let mail = mail::fake();
+    configure_mail().await;
+    let owner = has_signed_in(user_with("owner", "Olive").await).await;
+    let invited = user_with("editor", "Ines").await;
+
+    save_email(&app, &owner, &invited, "ines@example.com").await;
+    save_email(&app, &owner, &owner, "olive@example.com").await;
+
+    assert_eq!(events().await, ["user.email_changed", "user.email_changed"]);
+    assert!(mail.queued::<EmailAddressChanged>().is_empty());
+}
+
+#[laravel::test]
+async fn an_email_address_can_be_changed_without_a_mail_provider(app: Application) {
+    let mail = mail::fake();
+    let owner = user_with("owner", "Olive").await;
+    let editor = has_signed_in(user_with("editor", "Edna").await).await;
+
+    save_email(&app, &owner, &editor, "new@example.com").await;
+
+    let saved = User::find(editor.id).await.unwrap().unwrap();
+    assert_eq!(saved.email, "new@example.com");
+    assert!(mail.queued::<EmailAddressChanged>().is_empty());
 }

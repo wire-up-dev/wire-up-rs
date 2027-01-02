@@ -91,6 +91,7 @@ activity_events! {
     RedirectDeleted => "redirect.deleted", "Deleted redirect";
     UserInvited => "user.invited", "Invited user";
     UserRoleChanged => "user.role_changed", "Changed user role";
+    UserEmailChanged => "user.email_changed", "Changed email address";
     UserEnabled => "user.enabled", "Enabled account";
     UserDisabled => "user.disabled", "Disabled account";
     UserDeleted => "user.deleted", "Deleted account";
@@ -708,7 +709,7 @@ async fn details(event: Option<ActivityEvent>, properties: Option<&Value>) -> Op
 
             Some(setting_names::changed(keys.into_iter().flatten().filter_map(Value::as_str)).await)
         }
-        ActivityEvent::UserRoleChanged => Some(
+        ActivityEvent::UserRoleChanged | ActivityEvent::UserEmailChanged => Some(
             localization::t(":from → :to")
                 .await
                 .replace(":from", &text("from").unwrap_or_else(|| no_role.clone()))
