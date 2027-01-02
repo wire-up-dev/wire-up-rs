@@ -4,7 +4,7 @@ use std::process::Command;
 use app::jobs::RunSystemUpdate;
 use app::models::{Role, User};
 use app::services::settings;
-use app::services::updater::{self, UpdateCompletedEmail};
+use app::services::updater::{self, UpdateFailedEmail};
 use app::services::updates::{self, CHECKSUMS, SIGNATURE};
 use laravel::http::client::{self, FakeHandler, HttpFake};
 use laravel::mail;
@@ -271,7 +271,7 @@ async fn reset() {
 }
 
 #[laravel::test(app = installed_app)]
-async fn a_signed_release_replaces_the_binary_assets_and_views_and_emails_the_owner(_app: Application) {
+async fn a_signed_release_replaces_the_binary_assets_and_views_without_emailing_anyone(_app: Application) {
     let mail = prepare().await;
     let http = github(release(0, true));
     let dumps = app::services::backups::directory();
@@ -321,7 +321,7 @@ async fn a_signed_release_replaces_the_binary_assets_and_views_and_emails_the_ow
                 .to_string_lossy()
                 .contains(&format!("-before-{TAG}.")))
     );
-    mail.assert_sent_where::<UpdateCompletedEmail>(|sent| sent.subject().contains("has been updated to v99.0.0"));
+    mail.assert_nothing_sent();
     http.assert_sent(|request| {
         request.url().ends_with(&format!("/releases/tags/{TAG}"))
             && request.has_header("accept", "application/vnd.github+json")
@@ -341,7 +341,7 @@ async fn a_release_signed_by_an_unknown_key_is_refused_before_anything_changes(_
     assert!(state.output.unwrap_or_default().contains("not signed by a trusted key"));
     assert_eq!(std::fs::read_to_string(updater::binary_path()).unwrap(), "old binary");
     assert!(!http.sent().iter().any(|sent| sent.url().ends_with(".tar.gz")));
-    mail.assert_sent_where::<UpdateCompletedEmail>(|sent| sent.subject().contains("update to v99.0.0 failed"));
+    mail.assert_sent_where::<UpdateFailedEmail>(|sent| sent.subject().contains("update to v99.0.0 failed"));
 }
 
 #[laravel::test(app = broken_app)]
@@ -501,18 +501,18 @@ async fn a_failed_update_job_is_reported_once_and_only_when_nothing_else_handled
     assert_eq!(failed.status, "failed");
     assert_eq!(failed.step.as_deref(), Some("Downloading the release"));
     assert_eq!(failed.output.as_deref(), Some("timed out"));
-    mail.assert_sent_where::<UpdateCompletedEmail>(|sent| sent.subject().contains("update to v99.0.0 failed"));
+    mail.assert_sent_where::<UpdateFailedEmail>(|sent| sent.subject().contains("update to v99.0.0 failed"));
 
     updater::record_job_failure(TAG, "a later retry").await;
     assert_eq!(updates::state().await.output.as_deref(), Some("timed out"));
-    mail.assert_sent_times::<UpdateCompletedEmail>(1);
+    mail.assert_sent_times::<UpdateFailedEmail>(1);
 
     updates::write_state("pending", &updates::current_version(), None, None, false, None)
         .await
         .unwrap();
     updater::record_job_failure(&updates::current_version(), "leftover retry").await;
     assert_eq!(updates::state().await.status, "pending");
-    mail.assert_sent_times::<UpdateCompletedEmail>(1);
+    mail.assert_sent_times::<UpdateFailedEmail>(1);
 }
 
 fn stalled_app() -> Application {
@@ -720,7 +720,7 @@ async fn an_update_does_not_start_without_enough_free_space(_app: Application) {
     );
     http.assert_nothing_sent();
     disk.assert_ran_where(|process| process.command().starts_with("df -Pk "));
-    mail.assert_sent_times::<UpdateCompletedEmail>(1);
+    mail.assert_sent_times::<UpdateFailedEmail>(1);
 }
 
 fn downloads_app() -> Application {
@@ -1037,7 +1037,7 @@ async fn a_job_that_failed_before_the_update_began_is_reported_as_the_update(_: 
     let state = updates::state().await;
     assert_eq!(state.status, "failed");
     assert_eq!(state.step.as_deref(), Some("update"));
-    mail.assert_sent_times::<UpdateCompletedEmail>(1);
+    mail.assert_sent_times::<UpdateFailedEmail>(1);
 
     settings::update([("contact_email".to_owned(), json!(""))])
         .await
@@ -1047,7 +1047,7 @@ async fn a_job_that_failed_before_the_update_began_is_reported_as_the_update(_: 
         .unwrap();
     updater::record_job_failure(TAG, "worker lost").await;
     assert_eq!(updates::state().await.status, "failed");
-    mail.assert_sent_times::<UpdateCompletedEmail>(1);
+    mail.assert_sent_times::<UpdateFailedEmail>(1);
 
     updates::write_state("running", TAG, None, None, false, None)
         .await
@@ -1104,7 +1104,7 @@ async fn an_update_gives_up_after_waiting_two_hours_for_another_site(app: Applic
     );
     assert_eq!(std::fs::read_to_string(updater::binary_path()).unwrap(), "old binary");
     http.assert_nothing_sent();
-    mail.assert_sent_times::<UpdateCompletedEmail>(1);
+    mail.assert_sent_times::<UpdateFailedEmail>(1);
 }
 
 fn polling_app() -> Application {
@@ -1176,7 +1176,7 @@ async fn the_update_job_runs_the_pending_tag(_: Application) {
     assert_eq!(state.status, "failed");
     assert_eq!(state.tag.as_deref(), Some(TAG));
     assert_eq!(std::fs::read_to_string(updater::binary_path()).unwrap(), "old binary");
-    mail.assert_sent_where::<UpdateCompletedEmail>(|sent| sent.subject().contains("update to v99.0.0 failed"));
+    mail.assert_sent_where::<UpdateFailedEmail>(|sent| sent.subject().contains("update to v99.0.0 failed"));
 }
 
 fn refused_command_app() -> Application {
@@ -1282,7 +1282,7 @@ async fn the_failure_email_names_the_step_and_shows_only_the_end_of_the_output(_
         .unwrap();
 
     updater::record_job_failure(TAG, "").await;
-    mail.assert_sent_where::<UpdateCompletedEmail>(|sent| {
+    mail.assert_sent_where::<UpdateFailedEmail>(|sent| {
         let html = sent.html().unwrap_or_default();
         html.contains("Downloading the release")
             && html.contains("your site is still live on the version it had")
@@ -1297,7 +1297,7 @@ async fn the_failure_email_names_the_step_and_shows_only_the_end_of_the_output(_
     let output = updates::state().await.output.unwrap_or_default();
     assert_eq!(output.chars().count(), 2000);
     assert!(output.ends_with("the real error"));
-    mail.assert_sent_where::<UpdateCompletedEmail>(|sent| {
+    mail.assert_sent_where::<UpdateFailedEmail>(|sent| {
         let html = sent.html().unwrap_or_default();
         html.contains("Last output:") && html.contains("the real error") && !html.contains(&"x".repeat(587))
     });
@@ -1315,7 +1315,7 @@ async fn the_failure_email_says_the_site_was_put_back_after_a_rollback(_app: App
     updater::run(TAG).await.unwrap();
 
     let version = updates::current_version();
-    mail.assert_sent_where::<UpdateCompletedEmail>(|sent| {
+    mail.assert_sent_where::<UpdateFailedEmail>(|sent| {
         let html = sent.html().unwrap_or_default();
         html.contains(&format!("so your site was put back on {version} and is live again"))
             && !html.contains("still live on the version it had")

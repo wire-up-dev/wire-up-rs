@@ -8,9 +8,7 @@
         <p>{{ output_label }}</p>
         <p>{{ output }}</p>
     {% endif %}
-    {% if closing %}
-        <p>{{ closing }}</p>
-    {% endif %}
+    <p>{{ closing }}</p>
 
-    {{ mail.button(action, url, "error" if failed else "primary") }}
+    {{ mail.button(action, url, "error") }}
 {% endblock %}

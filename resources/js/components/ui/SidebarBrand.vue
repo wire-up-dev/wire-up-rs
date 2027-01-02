@@ -15,6 +15,7 @@ defineProps<{
         :is="href ? (external ? 'a' : Link) : 'div'"
         :href="href"
         :target="external ? '_blank' : undefined"
+        :title="name"
         class="flex h-10 min-w-0 items-center gap-2 px-2 group-data-[collapsed]/sidebar:lg:w-10 group-data-[collapsed]/sidebar:lg:justify-center group-data-[collapsed]/sidebar:lg:px-0 group-data-[peek]/sidebar:lg:absolute group-data-[peek]/sidebar:lg:opacity-0 group-data-[collapsed]/sidebar:lg:group-has-[button:focus-visible]/sidebar-header:opacity-0"
     >
         <span v-if="logo" class="flex h-6 min-w-6 shrink-0 items-center justify-center overflow-hidden rounded-sm">

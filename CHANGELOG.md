@@ -2,6 +2,11 @@
 
 Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the release workflow publishes it as the release's notes, and **Settings → Updates** shows the notes of every release newer than the installed one.
 
+## Unreleased
+
+- The admin sidebar shows the name of your site instead of Wire Up. Long names are shortened to fit.
+- Sites no longer send an email after each successful update. An email still goes out when an update fails.
+
 ## v0.6.2 — 2027-01-01
 
 - The sign-in, sign-up, password reset and two-factor pages look like the admin on every site, instead of using the site's colors and font.

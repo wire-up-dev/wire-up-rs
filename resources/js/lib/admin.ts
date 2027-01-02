@@ -52,6 +52,7 @@ export interface AdminShell {
     items: AdminNavItem[];
     settings: AdminSettingsSection[];
     update_available: boolean;
+    site_name: string;
     version: string;
 }
 

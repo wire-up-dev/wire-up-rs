@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { collectErrors } from './support';
+import { collectErrors, saveSettings, translatedField } from './support';
 
 test('the settings group stays as the user left it across admin pages', async ({ page }) => {
     const errors = collectErrors(page);
@@ -77,4 +77,34 @@ test.describe('on a phone', () => {
 
         expect(await page.evaluate(() => window.scrollY)).toBe(0);
     });
+});
+
+test('the sidebar shows the site name and shortens a long one', async ({ page }) => {
+    const errors = collectErrors(page);
+    await page.goto('/admin/settings/identity');
+    const title = translatedField(page, 'Title').getByRole('textbox');
+    const before = await title.inputValue();
+    const rename = async (name: string) => {
+        await title.fill(name);
+        await saveSettings(page, '/admin/settings/identity');
+    };
+
+    try {
+        const long = 'The Harbour Lane Pottery and Ceramics Studio';
+        await rename(long);
+        const brand = page.getByTitle(long, { exact: true });
+        await expect(brand).toBeVisible();
+        const name = brand.getByText(long);
+        expect(await name.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+
+        const toggle = (await page.getByRole('button', { name: 'Toggle sidebar' }).boundingBox())!;
+        const shown = (await brand.boundingBox())!;
+        expect(shown.x + shown.width).toBeLessThanOrEqual(toggle.x);
+
+        await rename('Harbour Lane');
+        await expect(page.getByTitle('Harbour Lane', { exact: true })).toBeVisible();
+        expect(errors).toEqual([]);
+    } finally {
+        await rename(before || 'Wire Up');
+    }
 });

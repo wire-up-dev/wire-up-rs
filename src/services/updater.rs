@@ -595,8 +595,6 @@ async fn roll_back(
 async fn finish_succeeded(tag: &str) {
     let _ = updates::write_state("finished", tag, None, None, false, None).await;
     let _ = laravel::cache::forget(updates::LATEST_KEY).await;
-
-    notify(tag, None, None).await;
 }
 
 pub async fn record_job_failure(tag: &str, error: &str) {
@@ -630,10 +628,10 @@ async fn finish_failed(tag: &str, failed: Failure, rolled_back_to: Option<String
     )
     .await;
 
-    notify(tag, Some((&failed.step, &output)), rolled_back_to.as_deref()).await;
+    notify_failure(tag, &failed.step, &output, rolled_back_to.as_deref()).await;
 }
 
-pub struct UpdateCompletedEmail {
+pub struct UpdateFailedEmail {
     recipient: String,
     from: Address,
     subject: String,
@@ -641,17 +639,17 @@ pub struct UpdateCompletedEmail {
     data: Value,
 }
 
-impl Mailable for UpdateCompletedEmail {
+impl Mailable for UpdateFailedEmail {
     fn build(&self) -> laravel::Result<Message> {
         Ok(Message::new()
             .from(self.from.clone())
             .to(self.recipient.as_str())
             .subject(self.subject.clone())
-            .view(view("mail.update-completed", with_frame(&self.data, &self.frame))))
+            .view(view("mail.update-failed", with_frame(&self.data, &self.frame))))
     }
 }
 
-async fn notify(tag: &str, failed: Option<(&str, &str)>, rolled_back_to: Option<&str>) {
+async fn notify_failure(tag: &str, step: &str, output: &str, rolled_back_to: Option<&str>) {
     let settings = SiteSettings::current_or_empty().await;
     let email = settings.contact_email().trim().to_owned();
 
@@ -664,60 +662,37 @@ async fn notify(tag: &str, failed: Option<(&str, &str)>, rolled_back_to: Option<
         "{}/admin/settings/updates",
         laravel::config().app.url.trim_end_matches('/')
     );
-    let (subject, summary, reason, closing) = match failed {
-        None => (
-            t_with(":app has been updated to :tag", &[("app", &brand), ("tag", tag)]).await,
-            t_with(
-                "The update to :tag completed successfully and your site is live again.",
-                &[("tag", tag)],
+    let summary =
+        match rolled_back_to {
+            Some(version) => t_with(
+                "The update stopped at the step \":step\", so your site was put back on :version and is live again.",
+                &[("step", step), ("version", version)],
             )
             .await,
-            None,
-            None,
-        ),
-        Some((step, output)) => {
-            let summary = match rolled_back_to {
-                Some(version) => {
-                    t_with(
-                        "The update stopped at the step \":step\", so your site was put back on :version and is live again.",
-                        &[("step", step), ("version", version)],
-                    )
-                    .await
-                }
-                None => {
-                    t_with(
-                        "The update stopped at the step \":step\" and your site is still live on the version it had.",
-                        &[("step", step)],
-                    )
-                    .await
-                }
-            };
-            let count = output.chars().count();
-            let last = output.chars().skip(count.saturating_sub(600)).collect::<String>();
+            None => {
+                t_with(
+                    "The update stopped at the step \":step\" and your site is still live on the version it had.",
+                    &[("step", step)],
+                )
+                .await
+            }
+        };
+    let count = output.chars().count();
+    let last = output.chars().skip(count.saturating_sub(600)).collect::<String>();
 
-            (
-                t_with(":app update to :tag failed", &[("app", &brand), ("tag", tag)]).await,
-                summary,
-                (!last.is_empty()).then_some(last),
-                Some(t("Review the error and fix the issue, then start the update again.").await),
-            )
-        }
-    };
-
-    let message = UpdateCompletedEmail {
+    let message = UpdateFailedEmail {
         frame: mail_frame::current().await,
         recipient: email,
-        from: Address::new(laravel::config().mail.from.email().to_owned()).with_name(brand),
-        subject,
+        from: Address::new(laravel::config().mail.from.email().to_owned()).with_name(&brand),
+        subject: t_with(":app update to :tag failed", &[("app", &brand), ("tag", tag)]).await,
         data: json!({
             "greeting": t("Hello,").await,
             "summary": summary,
             "output_label": t("Last output:").await,
-            "output": reason,
-            "closing": closing,
+            "output": last,
+            "closing": t("Review the error and fix the issue, then start the update again.").await,
             "action": t("Open Settings → System → Updates").await,
             "url": url,
-            "failed": failed.is_some(),
         }),
     };
 

@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use app::models::{HasTranslations, Order, OrderStatus, Page, Role, Submission, User};
-use app::services::categories;
+use app::services::{categories, settings};
 use laravel::db::Json;
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -74,6 +74,30 @@ async fn the_sidebar_follows_the_role(app: Application) {
         .satisfies::<Vec<Value>>("admin.settings", |sections| {
             sections.last().is_some_and(|section| section["key"] == "developer")
         });
+}
+
+#[laravel::test]
+async fn the_sidebar_shows_the_name_of_the_site(app: Application) {
+    let owner = user_with("owner").await;
+    settings::set([("title".to_owned(), json!({ "en": "Harbour Lane Pottery" }))])
+        .await
+        .unwrap();
+
+    app.get("/admin")
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .equals("admin.site_name", "Harbour Lane Pottery");
+
+    settings::set([("title".to_owned(), json!({ "en": "" }))])
+        .await
+        .unwrap();
+
+    app.get("/admin")
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .equals("admin.site_name", laravel::config().app.name.as_str());
 }
 
 #[laravel::test]

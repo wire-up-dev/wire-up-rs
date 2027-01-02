@@ -250,6 +250,7 @@ pub async fn navigation(user: &User, photo_url: Option<String>) -> laravel::Resu
         "items": items,
         "settings": settings,
         "update_available": update_available,
+        "site_name": SiteSettings::current().await?.brand_name(),
         "version": env!("CARGO_PKG_VERSION"),
     }))
 }
