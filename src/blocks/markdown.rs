@@ -43,20 +43,24 @@ impl BlockMarkdown<'_> {
                 self.ctas(&block, &["ctaPrimary", "ctaSecondary"]),
             ]),
             BlockType::Location => self.location(&block).await,
-            BlockType::Accordion => join(block.item_keys("items").iter().map(|key| {
-                join([
-                    heading(&block, &format!("items.{key}.title"), "###"),
-                    prose(&block, &format!("items.{key}.body")),
-                ])
-            })),
-            BlockType::Gallery => join(
-                block
+            BlockType::Accordion => {
+                let items = block.item_keys("items").into_iter().map(|key| {
+                    join([
+                        heading(&block, &format!("items.{key}.title"), "###"),
+                        prose(&block, &format!("items.{key}.body")),
+                    ])
+                });
+                join([heading(&block, "heading", "##")].into_iter().chain(items))
+            }
+            BlockType::Gallery => {
+                let images = block
                     .item_keys("media")
-                    .iter()
+                    .into_iter()
                     .map(|key| format!("media.{key}"))
                     .filter(|path| !block.is_video(path))
-                    .map(|path| self.image(&block, &path)),
-            ),
+                    .map(|path| self.image(&block, &path));
+                join([heading(&block, "heading", "##")].into_iter().chain(images))
+            }
             BlockType::Video => self.video(&block).await,
             BlockType::Photo => {
                 let mut image = self.image(&block, "image");

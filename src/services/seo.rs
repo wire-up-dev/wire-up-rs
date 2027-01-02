@@ -4,12 +4,13 @@ use laravel::time::Timestamp;
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 
-use crate::blocks::BlockView;
 use crate::blocks::schema::BlockSchema;
+use crate::blocks::{self, BlockOwner, BlockView, SiteRequest};
 use crate::localization;
 use crate::models::behaviours::{Content, HasMedia, HasSeo};
 use crate::models::{HasPublishing, HasSlugs, HasTranslations, Page, Record, RecordType};
 use crate::services::breadcrumbs::{self, Crumbable};
+use crate::services::content_markdown::{self, Subject};
 use crate::services::feeds;
 use crate::services::record_schema::RecordSchema;
 use crate::services::share_images;
@@ -583,28 +584,35 @@ impl Seo {
         let mut lines = self.llms_header();
 
         if !self.settings.noindex() {
+            let visitor = SiteRequest {
+                is_guest: true,
+                ..SiteRequest::default()
+            };
             let pages = self.published_pages(true).await?;
             let records = self.published_records(true).await?;
             let contents = pages
                 .iter()
-                .map(Crumbable::Page)
-                .chain(records.iter().map(|(record, _)| Crumbable::Record(record)));
+                .map(|page| (Crumbable::Page(page), BlockOwner::Page(page), Subject::Page(page)))
+                .chain(records.iter().map(|(record, record_type)| {
+                    (
+                        Crumbable::Record(record),
+                        BlockOwner::Record(record),
+                        Subject::Record(record, record_type),
+                    )
+                }));
 
-            for content in contents {
+            for (content, owner, subject) in contents {
                 let url = self.primary_url(content).await?;
                 if url.is_empty() {
                     continue;
                 }
 
-                let (title, text) = with_content!(content, item => (
-                    item.translation("title").await?,
-                    item.plain_text(None).await?,
-                ));
-                lines.push(format!("# {}", if title.is_empty() { self.site_name() } else { title }));
+                let blocks = blocks::page_content(owner, &visitor).await?.blocks;
+                let markdown = content_markdown::render(subject, &blocks, &self.origin).await?;
+                let (title, text) = markdown.split_once('\n').unwrap_or((&markdown, ""));
+                lines.push(title.to_owned());
                 lines.push(url);
-                lines.push(String::new());
-                lines.push(text);
-                lines.push(String::new());
+                lines.push(text.to_owned());
                 lines.push("---".to_owned());
                 lines.push(String::new());
             }

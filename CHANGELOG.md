@@ -2,6 +2,11 @@
 
 Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the release workflow publishes it as the release's notes, and **Settings → Updates** shows the notes of every release newer than the installed one.
 
+## Unreleased
+
+- The llms-full.txt file keeps headings, lists, links and code, and puts each question above its answer. AI tools got the text in a jumbled order before.
+- The Markdown version of a page includes the headings of its accordions and galleries.
+
 ## v0.6.3 — 2027-01-01
 
 - The admin sidebar shows the name of your site instead of Wire Up. Long names are shortened to fit.

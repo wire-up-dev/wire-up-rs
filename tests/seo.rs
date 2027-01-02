@@ -597,7 +597,12 @@ async fn sitemaps_and_llms_files_list_public_content(app: Application) {
         .update_blocks(&[input(
             "rich-text",
             json!({ "body": { "en": "<p>Our <b>story</b>.</p>" } }),
-        )])
+        ),
+        input("accordion", json!({
+            "heading": { "en": "<h2>Questions</h2>" },
+            "items": [{ "id": "a", "title": { "en": "What does it cost?" }, "body": { "en": "<p>Nothing.</p>" } }],
+        })),
+        input("code", json!({ "language": "bash", "code": "./wireup" }))])
         .await
         .unwrap();
     page_with(&[("title", "en", "Members")], json!({ "members_only": true })).await;
@@ -633,7 +638,7 @@ async fn sitemaps_and_llms_files_list_public_content(app: Application) {
 
     let full = app.get("/llms-full.txt").await.text();
     assert!(full.starts_with("# Acme\n\n> We make things.\n\n# Home\nhttp://localhost\n"));
-    assert!(full.contains("# About\nhttp://localhost/about\n\nOur story.\n\n---\n"));
+    assert!(full.contains("# About\nhttp://localhost/about\n\n> Who we are.\n\nOur **story**.\n\n## Questions\n\n### What does it cost?\n\nNothing.\n\n```bash\n./wireup\n```\n\n---\n"));
     assert!(full.contains("# Summer fair\nhttp://localhost/events/summer-fair\n"));
     assert!(!full.contains("Members"));
 }

@@ -128,7 +128,7 @@ Each release is a `wireup-<platform>.tar.gz` archive holding the `wireup` binary
 
     The first process serves the site and the second sends mail, webhooks and newsletter sign-ups. The cron entry runs the scheduled tasks every minute, and starts backups, imports and updates in a process of their own that exits when they're done, so nothing sits in memory between runs. `flock` keeps a slow run from piling up behind the next minute's. Run everything as the user that owns the site's folder. On Linux, set `MALLOC_ARENA_MAX=2` in the environment: it keeps memory near 110 MB while a burst of images is generated, instead of about 170 MB.
 
-    A site idles at about 36 MB: 28 MB for the web process and 8 MB for the queue worker.
+    A new site idles at about 36 MB: 28 MB for the web process and 8 MB for the queue worker. A live site uses about 40 to 70 MB.
 
     With systemd, one template per process serves every site on the server. For sites in `/home/wireup/sites/<site>`, `/etc/systemd/system/wireup-web@.service`:
 
