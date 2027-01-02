@@ -2,13 +2,13 @@
 
 # Wire Up for Rust
 
-**Wire Up** is an open-source, self-hosted CMS for developers who build websites for clients. This repository is the Rust port: the same product rebuilt on [Laravel for Rust](https://laravel.com/rust), with an Inertia and Vue admin and server-rendered MiniJinja pages for the public site. It ships as a single binary that updates itself from signed releases.
+**Wire Up** is an open-source, self-hosted CMS for developers who build websites for clients. It is built on [Laravel for Rust](https://laravel.com/rust), with an Inertia and Vue admin and server-rendered MiniJinja pages for the public site. It ships as a single binary that updates itself from signed releases.
 
-The PHP app at [wire-up-dev/wire-up](https://github.com/wire-up-dev/wire-up) stays the main product until this port has its MCP server, the last piece it's missing. A site moves from the PHP app to this one with an export bundle, accounts and all.
+This is the current version of Wire Up. The earlier PHP version is at [wire-up-dev/wire-up](https://github.com/wire-up-dev/wire-up), and the [move guide](https://wire-up.dev/guides/move-a-site-from-wire-up-for-php) explains how to bring a site over with its accounts and history.
 
 ### [wire-up.dev](https://wire-up.dev)
 
-The live site has a tour of the [features](https://wire-up.dev/features), the [block catalogue](https://wire-up.dev/blocks) and the [guides](https://wire-up.dev/guides). It describes the PHP app, which has the same features apart from the gaps listed under Status.
+The live site runs on Wire Up. It has a tour of the [features](https://wire-up.dev/features), the [block catalogue](https://wire-up.dev/blocks) and the [guides](https://wire-up.dev/guides).
 
 ---
 
@@ -16,9 +16,7 @@ The live site has a tour of the [features](https://wire-up.dev/features), the [b
 
 See [CHANGELOG.md](CHANGELOG.md) for the latest release and what each one changes.
 
-- Done: content model, public site, sign-in with two-factor and passkeys, the admin editors, media, forms and inbox, shop and bookings, self-update, backups, analytics and moving whole sites from the PHP app. Every PHP admin page has a Rust version except Remote MCP and the AI assistant.
-- Waiting for Laravel for Rust's MCP support: the MCP server, local and remote. `/mcp` answers 501 until then.
-- Not coming: the PHP app's in-admin AI assistant. An agent connected over MCP does the same work.
+AI agents can read a site, but they can't edit one yet. That needs an MCP server, which is planned for when Laravel for Rust supports MCP. `/mcp` answers 501 until then.
 
 ## Key features
 
@@ -186,7 +184,7 @@ A whole site travels as one zip bundle, from **Settings → System → Export / 
 ./wireup wireup:import /tmp/site.zip --dry-run
 ```
 
-The bundle format is the same as the PHP app's, so a site exported from PHP Wire Up (v0.10.3 or later for everything below) imports here. A plain bundle carries the content, media and settings. With `--with-secrets` it also carries API keys and mail credentials, user accounts and roles with their passwords, two-factor and passkeys, the inbox, revisions, the activity log, visitor stats, orders, subscriptions, bookings, webhooks and access tokens. Keep such a bundle private.
+The bundle format is the same as the PHP app's, so a site exported from PHP Wire Up (v0.10.3 or later for everything below) imports here. A plain bundle carries the content, media and settings. With `--with-secrets` it also carries API keys and mail credentials, user accounts and roles with their passwords, two-factor and passkeys, the inbox, revisions, the activity log, visitor stats, orders, subscriptions, bookings, webhooks and access tokens. Keep such a bundle private. Passkeys from a PHP site are not copied; people add theirs again on their account page.
 
 An import replaces the current site. When the bundle carries accounts, they replace every account here and everyone is signed out, so sign in again with your account from the bundle. Only owners and developers can import accounts from the admin.
 
