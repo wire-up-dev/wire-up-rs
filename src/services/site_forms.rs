@@ -266,13 +266,7 @@ pub fn recipients(content: &Value, settings: &SiteSettings) -> Vec<String> {
         return emails;
     }
 
-    let contact = settings.contact_email();
-    if !contact.is_empty() {
-        return vec![contact];
-    }
-
-    let from = laravel::config().mail.from.email().to_owned();
-    if from.is_empty() { Vec::new() } else { vec![from] }
+    settings.notification_email().into_iter().collect()
 }
 
 pub struct DomainEnding;

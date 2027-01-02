@@ -6,6 +6,8 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 
 - The llms-full.txt file keeps headings, lists, links and code, and puts each question above its answer. AI tools got the text in a jumbled order before.
 - The Markdown version of a page includes the headings of its accordions and galleries.
+- A site without a communication email no longer sends its form messages, orders and bookings to the sample address in the settings file. The dashboard says when the address is missing.
+- The From address can be on any subdomain you verified with your email provider, such as hello@notifications.example.com.
 
 ## v0.6.3 — 2027-01-01
 

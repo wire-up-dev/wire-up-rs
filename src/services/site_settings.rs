@@ -16,6 +16,7 @@ pub const BUILTIN_MENUS: [&str; 2] = ["header", "footer"];
 
 pub const SOCIAL_PLATFORMS: [&str; 7] = ["facebook", "linkedin", "github", "x", "youtube", "instagram", "tiktok"];
 
+const SAMPLE_DOMAIN: &str = "@example.com";
 pub const AUTH_LINK_PREFIX: &str = "auth:";
 
 pub const SOCIAL_ICON_VARIANTS: [&str; 2] = ["solid", "outline"];
@@ -443,6 +444,17 @@ impl SiteSettings {
 
     pub fn contact_email(&self) -> String {
         self.string("contact_email")
+    }
+
+    pub fn notification_email(&self) -> Option<String> {
+        let contact = self.contact_email();
+        if !contact.trim().is_empty() {
+            return Some(contact);
+        }
+
+        let sender = laravel::config().mail.from.email().to_owned();
+
+        (!sender.is_empty() && !sender.to_ascii_lowercase().ends_with(SAMPLE_DOMAIN)).then_some(sender)
     }
 
     pub fn noindex(&self) -> bool {

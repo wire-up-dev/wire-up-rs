@@ -349,8 +349,8 @@ async fn test_sends_report_failures_and_are_rate_limited(app: Application) {
 }
 
 #[laravel::test]
-async fn the_from_address_must_be_on_a_domain_that_can_receive_mail(_app: Application) {
-    use app::http::handlers::integrations::domain_receives_mail;
+async fn the_from_address_must_be_on_a_public_domain(_app: Application) {
+    use app::http::handlers::integrations::has_public_domain;
 
     for address in [
         "hello@wire-up-no-such-domain.invalid",
@@ -359,9 +359,10 @@ async fn the_from_address_must_be_on_a_domain_that_can_receive_mail(_app: Applic
         "hello@localhost",
         "hello@shop.example",
     ] {
-        assert!(!domain_receives_mail(address).await, "{address}");
+        assert!(!has_public_domain(address), "{address}");
     }
-    assert!(domain_receives_mail("hello@example.com").await);
+    assert!(has_public_domain("hello@example.com"));
+    assert!(has_public_domain("hello@no-address-record.example.com"));
 }
 
 fn resend_app() -> Application {

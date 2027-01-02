@@ -507,6 +507,15 @@ async fn recipients_fall_back_to_the_contact_email(_: Application) {
 }
 
 #[laravel::test]
+async fn nothing_is_sent_to_the_sample_address_of_a_new_install(_: Application) {
+    assert_eq!(laravel::config().mail.from.email(), "hello@example.com");
+
+    let recipients = site_forms::recipients(&json!({}), &SiteSettings::current().await.unwrap());
+
+    assert!(recipients.is_empty(), "{recipients:?}");
+}
+
+#[laravel::test]
 async fn slack_gets_the_rows_and_message_escaped(_: Application) {
     let submission = Submission::factory()
         .state(|submission, _| {

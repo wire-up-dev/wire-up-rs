@@ -696,6 +696,7 @@ async fn the_mail_warning_shows_to_settings_editors_until_smtp_is_saved(app: App
     let owner = user_with("owner").await;
 
     assert_eq!(visit(&app, &owner).await["mail_missing"], true);
+    assert_eq!(visit(&app, &owner).await["contact_missing"], false);
     assert_eq!(visit(&app, &user_with("editor").await).await["mail_missing"], false);
 
     settings::set(
@@ -711,6 +712,19 @@ async fn the_mail_warning_shows_to_settings_editors_until_smtp_is_saved(app: App
     .await
     .unwrap();
     assert_eq!(visit(&app, &owner).await["mail_missing"], false);
+}
+
+#[laravel::test(app = resend_app)]
+async fn the_contact_warning_shows_to_settings_editors_until_an_address_is_saved(app: Application) {
+    let owner = user_with("owner").await;
+
+    assert_eq!(visit(&app, &owner).await["contact_missing"], true);
+    assert_eq!(visit(&app, &user_with("editor").await).await["contact_missing"], false);
+
+    settings::set([("contact_email".to_owned(), json!("owner@acme.test"))])
+        .await
+        .unwrap();
+    assert_eq!(visit(&app, &owner).await["contact_missing"], false);
 }
 
 fn resend_app() -> Application {

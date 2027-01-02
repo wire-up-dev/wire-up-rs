@@ -58,6 +58,7 @@ interface Edit {
 const props = defineProps<{
     name: string;
     mail_missing: boolean;
+    contact_missing: boolean;
     update_available: string | null;
     can_dismiss: boolean;
     shows: {
@@ -257,6 +258,20 @@ function plural(count: number, one: string, many: string): string {
                 are written to a log file instead.
                 <template #actions>
                     <Button href="/admin/settings/integrations?connect=mail">Set up email</Button>
+                </template>
+            </Callout>
+
+            <Callout
+                v-if="contact_missing"
+                variant="warning"
+                color="orange"
+                icon="exclamation-triangle"
+                heading="No communication email is set"
+                data-contact-warning
+            >
+                New form messages, orders and bookings are saved, but you don’t get an email about them.
+                <template #actions>
+                    <Button href="/admin/settings/general">Add an email</Button>
                 </template>
             </Callout>
 

@@ -448,6 +448,7 @@ pub async fn show(auth: Auth<User>, headers: HeaderMap) -> laravel::Result<Inert
         shows_orders && (shop::is_open(&settings).await? || Order::awaiting_fulfilment_count().await? > 0);
     let can_edit_settings = viewer.may("settings.edit").await?;
     let mail_missing = can_edit_settings && !settings.mail_configured();
+    let contact_missing = can_edit_settings && !mail_missing && settings.notification_email().is_none();
     let update_available = if can_edit_settings {
         crate::services::updates::available().await
     } else {
@@ -463,6 +464,7 @@ pub async fn show(auth: Auth<User>, headers: HeaderMap) -> laravel::Result<Inert
         props! {
             name => viewer.name.clone(),
             mail_missing => mail_missing,
+            contact_missing => contact_missing,
             update_available => update_available,
             can_dismiss => is_developer,
             shows => json!({

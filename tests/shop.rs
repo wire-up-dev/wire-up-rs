@@ -1287,7 +1287,13 @@ async fn record_pages_show_the_buy_box_and_the_header_shows_the_cart(app: Applic
         .assert_see_html("aria-label=\"Cart (2)\"");
 }
 
-#[laravel::test]
+fn app_with_a_sender() -> Application {
+    app::testing::configure()
+        .with_config(|config, _| config.mail.from = mail::Address::new("shop@acme.test"))
+        .create()
+}
+
+#[laravel::test(app = app_with_a_sender)]
 async fn without_a_contact_address_the_owner_copy_goes_to_the_sender_and_replies_go_nowhere(_app: Application) {
     connect_stripe().await;
     configure_mail().await;
@@ -1302,7 +1308,7 @@ async fn without_a_contact_address_the_owner_copy_goes_to_the_sender_and_replies
 
     orders::fulfil("cs_alone").await.unwrap();
 
-    mail.assert_queued_where::<OrderReceived>(|email| email.has_to(laravel::config().mail.from.email()));
+    mail.assert_queued_where::<OrderReceived>(|email| email.has_to("shop@acme.test"));
     mail.assert_queued_times::<OrderConfirmation>(1);
     mail.assert_queued_where::<OrderConfirmation>(|email| {
         email.has_to("buyer@example.com") && email.reply_to().is_empty()
