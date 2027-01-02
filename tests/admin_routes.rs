@@ -68,6 +68,7 @@ const ROUTES: &[AdminRoute] = &[
     write("PUT", "/admin/users/{user}", Some("users.edit")),
     write("POST", "/admin/users/{user}/toggle", Some("users.edit")),
     write("POST", "/admin/users/{user}/invitation", Some("users.edit")),
+    write("POST", "/admin/users/{user}/two-factor/disable", Some("users.edit")),
     write("POST", "/admin/users/{user}/impersonate", Some("users.edit")),
     get("/admin/pages", Some("pages.view")),
     write("POST", "/admin/pages", Some("pages.create")),

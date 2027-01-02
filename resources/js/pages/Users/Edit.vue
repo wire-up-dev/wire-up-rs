@@ -6,6 +6,7 @@ import { computed } from 'vue';
 import { clearErrorsOnChange } from '@/lib/saving';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { warnWhenDirty } from '@/lib/dirty';
+import { modal } from '@/lib/modals';
 import { relativeTime } from '@/lib/time';
 import {
     Accordion,
@@ -23,9 +24,12 @@ import {
     Heading,
     Input,
     Label,
+    Modal,
+    ModalClose,
     Select,
     SelectOption,
     Separator,
+    Spacer,
     Switch,
     Text,
 } from '@/components/ui';
@@ -45,6 +49,7 @@ const props = defineProps<{
     roles: { id: number; name: string; access: string }[];
     lock_reason: string | null;
     is_self: boolean;
+    two_factor_on: boolean;
     can_impersonate: boolean;
 }>();
 
@@ -83,6 +88,15 @@ function update(): void {
 
 function sendInvitation(): void {
     router.post(`/admin/users/${props.user.id}/invitation`, {}, { preserveScroll: true });
+}
+
+const turningOff = useForm({});
+
+function turnOffTwoFactor(): void {
+    turningOff.post(`/admin/users/${props.user.id}/two-factor/disable`, {
+        preserveScroll: true,
+        onSuccess: () => modal('turn-off-two-factor').close(),
+    });
 }
 
 function impersonate(): void {
@@ -151,7 +165,7 @@ function impersonate(): void {
 
                 <Separator />
 
-                <fieldset class="grid gap-2">
+                <fieldset class="grid gap-2 pb-6">
                     <Heading :level="2">Change password</Heading>
                     <Description>Ensure the account is using a long, random password to stay secure.</Description>
 
@@ -173,6 +187,18 @@ function impersonate(): void {
                         />
                     </div>
                 </fieldset>
+
+                <template v-if="two_factor_on">
+                    <Separator />
+
+                    <section class="grid justify-items-start gap-2">
+                        <Heading :level="2">Two-factor authentication</Heading>
+                        <Description>Turn it off if this user can’t get codes anymore.</Description>
+                        <Button type="button" icon="lock-open" class="mt-4" @click="modal('turn-off-two-factor').show()"
+                            >Turn off two-factor</Button
+                        >
+                    </section>
+                </template>
             </div>
 
             <div class="mb-10 md:col-span-2 md:mb-0" data-side-card>
@@ -248,5 +274,24 @@ function impersonate(): void {
                 </Card>
             </div>
         </form>
+
+        <Modal label="Turn off two-factor authentication?" name="turn-off-two-factor">
+            <form class="space-y-6" @submit.prevent="turnOffTwoFactor">
+                <div>
+                    <Heading size="lg">Turn off two-factor authentication?</Heading>
+                    <Text class="mt-2">
+                        {{ user.name }} will sign in without a code until they set it up again. Make sure the request
+                        really came from them.
+                    </Text>
+                </div>
+                <div class="flex gap-3">
+                    <Spacer />
+                    <ModalClose>
+                        <Button variant="ghost" type="button">Cancel</Button>
+                    </ModalClose>
+                    <Button type="submit" variant="danger" :loading="turningOff.processing">Turn off</Button>
+                </div>
+            </form>
+        </Modal>
     </AdminLayout>
 </template>

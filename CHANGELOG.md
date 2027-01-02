@@ -9,6 +9,7 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - A site without a communication email no longer sends its form messages, orders and bookings to the sample address in the settings file. The dashboard says when the address is missing.
 - The From address can be on any subdomain you verified with your email provider, such as hello@notifications.example.com.
 - An account that tried a subscription with Stripe test keys can subscribe again after you switch to live keys.
+- You can turn off two-factor authentication for someone who lost their phone and recovery codes, on their page under Users. They get an email about it, and it is recorded in the activity log.
 
 ## v0.6.3 — 2027-01-01
 

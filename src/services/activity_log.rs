@@ -94,6 +94,7 @@ activity_events! {
     UserEnabled => "user.enabled", "Enabled account";
     UserDisabled => "user.disabled", "Disabled account";
     UserDeleted => "user.deleted", "Deleted account";
+    UserTwoFactorOff => "user.two_factor_off", "Turned off two-factor";
     ImpersonationStarted => "user.impersonation_started", "Logged in as user";
     ImpersonationStopped => "user.impersonation_stopped", "Returned to the admin";
     SignedIn => "auth.signed_in", "Signed in";

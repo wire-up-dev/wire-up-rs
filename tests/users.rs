@@ -1,11 +1,12 @@
 use app::http::handlers::users::{
     ADDED_WITHOUT_MAIL, INVITATION_SENT, INVITATION_TOO_SOON, MAIL_NOT_CONFIGURED, MANAGE_REFUSED, OWN_ROLE,
-    ROLE_TOO_HIGH,
+    ROLE_TOO_HIGH, TWO_FACTOR_TURNED_OFF,
 };
 use app::models::{Activity, Role, User};
+use app::services::account_emails::TwoFactorTurnedOff;
 use app::services::invitations::InvitationEmail;
-use app::services::settings;
 use app::services::user_guard::{LAST_FULL_ACCESS, SELF_LOCK};
+use app::services::{settings, two_factor};
 use laravel::db::Json;
 use laravel::hash;
 use laravel::mail;
@@ -713,4 +714,116 @@ async fn each_role_says_what_it_gives_access_to(app: Application) {
                     && access("Administrator").as_deref() == Some("Full access, except to owners’ accounts.")
             });
     }
+}
+
+async fn with_two_factor(mut user: User) -> User {
+    two_factor::enable(&mut user, false).await.unwrap();
+    update!(user {
+        two_factor_confirmed_at: laravel::now()
+    })
+    .await
+    .unwrap();
+
+    user
+}
+
+async fn still_has_two_factor(user: &User) -> bool {
+    User::find(user.id).await.unwrap().unwrap().has_enabled_two_factor()
+}
+
+#[laravel::test]
+async fn a_locked_out_persons_two_factor_can_be_turned_off(app: Application) {
+    let mail = mail::fake();
+    configure_mail().await;
+    let owner = user_with("owner", "Olive").await;
+    let editor = with_two_factor(user_with("editor", "Edna").await).await;
+    let edit = format!("/admin/users/{}/edit", editor.id);
+    let turn_off = format!("/admin/users/{}/two-factor/disable", editor.id);
+
+    app.get(&edit)
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .equals("two_factor_on", true);
+
+    let response = app.post(&turn_off).acting_as(&owner).from(&edit).await;
+
+    response.assert_redirect_to(&edit);
+    assert_eq!(toast_text(&response), TWO_FACTOR_TURNED_OFF.replace(":name", "Edna"));
+    assert!(!still_has_two_factor(&editor).await);
+    assert_eq!(events().await, ["user.two_factor_off"]);
+
+    let letters = mail.queued::<TwoFactorTurnedOff>();
+    assert_eq!(letters.len(), 1);
+    assert!(letters[0].mailable().url.ends_with("/login"));
+    assert_eq!(letters[0].subject(), "Two-factor authentication was turned off");
+    let html = letters[0].html().unwrap();
+    assert!(
+        html.contains("An administrator turned off two-factor authentication"),
+        "{html}"
+    );
+
+    app.get(&edit)
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .equals("two_factor_on", false);
+    app.post(&turn_off)
+        .acting_as(&owner)
+        .from(&edit)
+        .await
+        .assert_redirect_to(&edit);
+    assert_eq!(events().await.len(), 1);
+    assert_eq!(mail.queued::<TwoFactorTurnedOff>().len(), 1);
+
+    app.post("/login")
+        .form([("email", editor.email.as_str()), ("password", "password")])
+        .await
+        .assert_authenticated_as(&editor);
+}
+
+#[laravel::test]
+async fn two_factor_is_only_turned_off_for_accounts_you_can_manage(app: Application) {
+    let mail = mail::fake();
+    configure_mail().await;
+    let owner = with_two_factor(user_with("owner", "Olive").await).await;
+    let developer = with_two_factor(user_with("developer", "Dev").await).await;
+    let administrator = user_with("admin", "Ada").await;
+    let editor = user_with("editor", "Edna").await;
+
+    for (actor, target) in [
+        (&administrator, &owner),
+        (&owner, &developer),
+        (&editor, &owner),
+        (&owner, &owner),
+    ] {
+        app.post(format!("/admin/users/{}/two-factor/disable", target.id))
+            .acting_as(actor)
+            .await
+            .assert_forbidden();
+        assert!(still_has_two_factor(target).await);
+    }
+
+    app.get(format!("/admin/users/{}/edit", owner.id))
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .equals("two_factor_on", false);
+    assert!(events().await.is_empty());
+    assert!(mail.queued::<TwoFactorTurnedOff>().is_empty());
+}
+
+#[laravel::test]
+async fn two_factor_can_be_turned_off_without_a_mail_provider(app: Application) {
+    let mail = mail::fake();
+    let owner = user_with("owner", "Olive").await;
+    let editor = with_two_factor(user_with("editor", "Edna").await).await;
+
+    app.post(format!("/admin/users/{}/two-factor/disable", editor.id))
+        .acting_as(&owner)
+        .await
+        .assert_redirect();
+
+    assert!(!still_has_two_factor(&editor).await);
+    assert!(mail.queued::<TwoFactorTurnedOff>().is_empty());
 }

@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 
 use crate::localization;
 use crate::models::{Role, User};
+use crate::services::account_emails;
 use crate::services::activity_log::{ActivityEvent, entry};
 use crate::services::content_editor::CHANGES_SAVED;
 use crate::services::impersonation;
@@ -20,7 +21,7 @@ use crate::services::site_bundle::MEDIA_DISK;
 use crate::services::site_forms::DomainEnding;
 use crate::services::site_settings::SiteSettings;
 use crate::services::user_guard::UserGuard;
-use crate::services::viewer_clock;
+use crate::services::{two_factor, viewer_clock};
 
 pub const PER_PAGE: u64 = 20;
 pub const MANAGE_REFUSED: &str = "You can’t change an account with more access than yours.";
@@ -31,6 +32,7 @@ pub const ADDED_WITHOUT_MAIL: &str = ":name was added, but no invitation could b
 pub const MAIL_NOT_CONFIGURED: &str =
     "No email provider is set up, so the invitation cannot be sent. Set one up under Settings → Integrations.";
 pub const INVITATION_SENT: &str = "Invitation email sent to :email";
+pub const TWO_FACTOR_TURNED_OFF: &str = "Two-factor authentication is now off for :name.";
 pub const INVITATION_TOO_SOON: &str = "The invitation could not be sent just yet. Please try again in a minute.";
 
 pub async fn authorize(auth: &Auth<User>, ability: &str) -> laravel::Result<User> {
@@ -371,6 +373,7 @@ pub async fn edit(auth: Auth<User>, session: Session, Params(id): Params<i64>) -
             roles => role_options(&roles).await?,
             lock_reason => lock_reason,
             is_self => actor.id == user.id,
+            two_factor_on => actor.id != user.id && user.has_enabled_two_factor(),
             can_impersonate => impersonation::can_start(&actor, &user, &session).await?,
         },
     ))
@@ -510,4 +513,29 @@ pub async fn send_invitation(auth: Auth<User>, Params(id): Params<i64>) -> larav
     };
 
     Ok(Redirect::back().with("toast", message))
+}
+
+pub async fn turn_off_two_factor(auth: Auth<User>, Params(id): Params<i64>) -> laravel::Result<Redirect> {
+    let (actor, mut user, _) = manageable(&auth, id).await?;
+
+    if actor.id == user.id {
+        return Err(laravel::abort(403));
+    }
+    if !user.has_enabled_two_factor() {
+        return Ok(Redirect::back());
+    }
+
+    two_factor::disable(&mut user).await?;
+    entry(ActivityEvent::UserTwoFactorOff)
+        .user_subject(&user)
+        .record()
+        .await;
+
+    if SiteSettings::current().await?.mail_configured() {
+        account_emails::send_two_factor_turned_off(&user).await?;
+    }
+
+    let text = localization::t_with(TWO_FACTOR_TURNED_OFF, &[("name", &user.name)]).await;
+
+    Ok(Redirect::back().with("toast", toast(text, "success", None)))
 }

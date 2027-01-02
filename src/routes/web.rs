@@ -309,6 +309,7 @@ pub fn routes(route: &mut Router) {
             route.put("/admin/users/{user}", users::update).precognitive();
             route.post("/admin/users/{user}/toggle", users::toggle);
             route.post("/admin/users/{user}/invitation", users::send_invitation);
+            route.post("/admin/users/{user}/two-factor/disable", users::turn_off_two_factor);
             route.post("/admin/users/{user}/impersonate", admin::impersonate);
             route.get("/admin/settings/activity", admin::activity);
             route.get("/admin/settings/roles", roles::show);

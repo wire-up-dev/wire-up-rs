@@ -72,6 +72,31 @@ impl Mailable for EmailConfirmation {
     }
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TwoFactorTurnedOff {
+    pub url: String,
+    letter: AccountLetter,
+}
+
+impl Mailable for TwoFactorTurnedOff {
+    fn build(&self) -> laravel::Result<Message> {
+        Ok(self.letter.message(&self.url))
+    }
+}
+
+pub async fn send_two_factor_turned_off(user: &User) -> laravel::Result<()> {
+    let letter = AccountLetter::new(
+        phrase("Two-factor authentication was turned off"),
+        phrase("An administrator turned off two-factor authentication for your :app account. You now sign in without a code from your authenticator app."),
+        phrase("Sign in"),
+        phrase("After you sign in, you can turn it on again on your account page. If you didn't expect this email, contact the people who run the site."),
+    )
+    .await?;
+    let url = localization::url(&laravel::url::to("/login")).await;
+
+    mail::to(user).queue(TwoFactorTurnedOff { url, letter }).await
+}
+
 pub async fn send_reset_link(passwords: &Passwords<User>, email: &str) -> laravel::Result<()> {
     let letter = AccountLetter::new(
         phrase("Reset your password"),
