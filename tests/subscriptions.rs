@@ -343,6 +343,70 @@ async fn subscribing_is_refused_when_it_cannot_go_ahead(app: Application) {
 }
 
 #[laravel::test]
+async fn a_customer_stripe_does_not_know_can_subscribe_again_with_live_keys(app: Application) {
+    connect_stripe().await;
+    set(json!({ "stripe_publishable_key": "pk_live_shop", "stripe_secret_key": "sk_live_shop" })).await;
+    let (record, _) = subscription_record("Monthly").await;
+    let kind = format!("record-{}", record.id);
+
+    for (status, answer) in [
+        (404, json!({ "error": { "message": "No such customer: 'cus_old'" } })),
+        (200, json!({ "id": "cus_old", "object": "customer", "deleted": true })),
+    ] {
+        let user = member(Some("cus_old")).await;
+        subscription_of(&user, &kind, &format!("sub_old_{status}"), "active", None).await;
+        let mut routes = subscription_checkout();
+        routes.push(("GET", "/v1/customers/cus_old", status, answer));
+        let http = fake_stripe(routes);
+
+        app.post(format!("/subscribe/{}", record.id))
+            .acting_as(&user)
+            .await
+            .assert_redirect_to("https://checkout.stripe.com/c/pay/cs_sub");
+
+        assert_eq!(sent(&http, "POST", "/v1/checkout/sessions")[0]["customer"], "cus_new");
+        let mut user = User::find(user.id).await.unwrap().unwrap();
+        assert_eq!(user.stripe_id.as_deref(), Some("cus_new"));
+        assert_eq!(subscriptions::of(&user).await.unwrap()[0].stripe_status, "canceled");
+        update!(user { stripe_id: None }).await.unwrap();
+    }
+}
+
+#[laravel::test]
+async fn a_customer_is_kept_when_stripe_knows_them_or_cannot_be_reached(app: Application) {
+    connect_stripe().await;
+    set(json!({ "stripe_publishable_key": "pk_live_shop", "stripe_secret_key": "sk_live_shop" })).await;
+    let (record, _) = subscription_record("Monthly").await;
+    let user = member(Some("cus_ada")).await;
+    subscription_of(&user, &format!("record-{}", record.id), "sub_live", "active", None).await;
+
+    for (status, answer, message) in [
+        (
+            200,
+            json!({ "id": "cus_ada", "object": "customer" }),
+            "You already subscribe to this.",
+        ),
+        (
+            500,
+            json!({ "error": { "message": "Stripe is down" } }),
+            "Subscribing is not available right now. Please try again later.",
+        ),
+    ] {
+        let _http = fake_stripe(vec![("GET", "/v1/customers/cus_ada", status, answer)]);
+
+        app.post(format!("/subscribe/{}", record.id))
+            .acting_as(&user)
+            .from("/")
+            .await
+            .assert_invalid_messages(&[("subscribe", message)]);
+
+        let user = User::find(user.id).await.unwrap().unwrap();
+        assert_eq!(user.stripe_id.as_deref(), Some("cus_ada"));
+        assert_eq!(subscriptions::of(&user).await.unwrap()[0].stripe_status, "active");
+    }
+}
+
+#[laravel::test]
 async fn unverified_members_can_subscribe_while_email_is_not_set_up(_app: Application) {
     connect_stripe().await;
     let _http = fake_stripe(subscription_checkout());

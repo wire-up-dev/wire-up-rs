@@ -39,6 +39,31 @@ pub async fn subscribed(user: &User, kind: &str) -> laravel::Result<bool> {
         .is_some_and(|subscription| subscription.is_valid()))
 }
 
+async fn is_unknown_customer(stripe_id: &str) -> laravel::Result<bool> {
+    let secret_key = stripe::secret_key().await?;
+    if !stripe::is_live_key(&secret_key) {
+        return Ok(false);
+    }
+
+    match stripe::call(&secret_key, "GET", &format!("/v1/customers/{stripe_id}"), &json!({})).await {
+        Ok(customer) => Ok(customer["deleted"] == true),
+        Err(stripe::StripeError { status: Some(404), .. }) => Ok(true),
+        Err(error) => Err(error.into()),
+    }
+}
+
+async fn current_customer(user: &User) -> laravel::Result<User> {
+    if let Some(stripe_id) = user.stripe_id.as_deref().filter(|id| !id.is_empty())
+        && is_unknown_customer(stripe_id).await?
+    {
+        forget_customer(user).await?;
+
+        return User::query().find_or_fail(user.id).await;
+    }
+
+    Ok(user.clone())
+}
+
 async fn customer_id(user: &User) -> laravel::Result<String> {
     if let Some(stripe_id) = user.stripe_id.clone().filter(|id| !id.is_empty()) {
         return Ok(stripe_id);
@@ -68,6 +93,7 @@ pub async fn start_checkout(user: &User, record: &Record, record_type: &RecordTy
     if settings.mail_configured() && !user.has_verified_email() {
         return Err(refuse("Confirm your email address from your account page before subscribing.").await);
     }
+    let user = &current_customer(user).await?;
     let kind = Subscription::record_type_for(record.id);
     if subscribed(user, &kind).await? {
         return Err(refuse("You already subscribe to this.").await);
@@ -338,11 +364,15 @@ pub async fn record_deleted(data: &Value) -> laravel::Result<()> {
 }
 
 pub async fn customer_deleted(data: &Value) -> laravel::Result<()> {
-    let Some(user) = owner_of(&data["id"]).await? else {
-        return Ok(());
-    };
+    match owner_of(&data["id"]).await? {
+        Some(user) => forget_customer(&user).await,
+        None => Ok(()),
+    }
+}
+
+async fn forget_customer(user: &User) -> laravel::Result<()> {
     mark_cancelled(
-        of(&user)
+        of(user)
             .await?
             .into_iter()
             .map(|subscription| subscription.id)
