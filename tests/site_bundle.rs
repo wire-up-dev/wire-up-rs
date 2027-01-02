@@ -9,7 +9,7 @@ use app::models::{
     Webhook,
 };
 use app::services::site_bundle::{self, MediaManifest, TABLES};
-use app::services::{php_passkeys, settings, site_exporter, site_importer, svg_sanitizer, transfers};
+use app::services::{settings, site_exporter, site_importer, svg_sanitizer, transfers};
 use laravel::db::{self, Json};
 use laravel::model::{create, update};
 use laravel::queue;
@@ -1192,34 +1192,18 @@ async fn the_import_command_dry_runs_and_refuses_a_missing_bundle(app: Applicati
 }
 
 #[laravel::test]
-async fn the_import_command_can_skip_the_migration_check(app: Application) {
+async fn the_import_command_refuses_a_bundle_from_a_newer_install(app: Application) {
     let newer = make_bundle(
         json!({ "pages": [page_row(500, None)] }),
         &[],
         json!({ "migrations": 9999 }),
     )
     .await;
-    let other_format = make_bundle(json!({}), &[], json!({ "migrations": 9999, "format": 2 })).await;
 
     app.command(&format!("wireup:import {} --force", newer.display()))
         .await
         .assert_exit_code(1);
     assert!(Page::find(500).await.unwrap().is_none());
-
-    app.command(&format!(
-        "wireup:import {} --force --skip-version-check",
-        other_format.display()
-    ))
-    .await
-    .assert_exit_code(1);
-
-    app.command(&format!(
-        "wireup:import {} --force --skip-version-check",
-        newer.display()
-    ))
-    .await
-    .assert_successful();
-    assert!(Page::find(500).await.unwrap().is_some());
 }
 
 #[laravel::test]
@@ -1684,46 +1668,10 @@ async fn the_export_command_says_whether_secrets_are_included(app: Application) 
     std::fs::remove_dir_all(folder).unwrap();
 }
 
-fn base64url(bytes: &[u8]) -> String {
-    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
-
-    bytes
-        .chunks(3)
-        .flat_map(|chunk| {
-            let triple = chunk
-                .iter()
-                .enumerate()
-                .fold(0u32, |acc, (index, byte)| acc | (u32::from(*byte) << (16 - 8 * index)));
-
-            (0..=chunk.len()).map(move |position| char::from(ALPHABET[((triple >> (18 - 6 * position)) & 63) as usize]))
-        })
-        .collect()
-}
-
-fn php_passkey_row(user_id: i64) -> Value {
-    let public_key = [
-        vec![0xa5, 0x01, 0x02, 0x03, 0x26, 0x20, 0x01, 0x21, 0x58, 0x20],
-        vec![1; 32],
-        vec![0x22, 0x58, 0x20],
-        vec![2; 32],
-    ]
-    .concat();
-    let record = json!({
-        "publicKeyCredentialId": base64url(&[4; 16]),
-        "type": "public-key",
-        "transports": [],
-        "attestationType": "none",
-        "trustPath": [],
-        "aaguid": "00000000-0000-0000-0000-000000000000",
-        "credentialPublicKey": base64url(&public_key),
-        "userHandle": base64url(&[9; 32]),
-        "counter": 3,
-        "uvInitialized": true,
-    });
-
+fn passkey_row(id: i64, user_id: i64, credential: &Value) -> Value {
     json!({
-        "id": 1, "user_id": user_id, "name": "Phone", "credential_id": base64url(&[4; 16]),
-        "credential": record.to_string(), "last_used_at": null, "created_at": STAMP, "updated_at": STAMP,
+        "id": id, "user_id": user_id, "name": "Phone", "credential_id": format!("credential-{id}"),
+        "credential": credential.to_string(), "last_used_at": null, "created_at": STAMP, "updated_at": STAMP,
     })
 }
 
@@ -1755,7 +1703,10 @@ async fn a_bundle_with_accounts_replaces_them_with_their_secrets_and_history(_ap
             "pages": [page_row(500, Some(moved.id))],
             "submissions": table("submissions").await,
             "webhooks": webhooks,
-            "passkeys": [php_passkey_row(moved.id)],
+            "passkeys": [
+                passkey_row(1, moved.id, &json!({ "cred": { "counter": 3 } })),
+                passkey_row(2, moved.id, &json!({ "publicKeyCredentialId": "BAQEBA", "counter": 3 })),
+            ],
         }),
         &[],
         json!({}),
@@ -1776,7 +1727,7 @@ async fn a_bundle_with_accounts_replaces_them_with_their_secrets_and_history(_ap
     let passkey = Passkey::query().first().await.unwrap().unwrap();
 
     assert!(report.imported && report.accounts, "{:?}", report.problems);
-    assert_eq!(report.table("passkeys"), 1);
+    assert_eq!(Passkey::query().count().await.unwrap(), 1);
     assert!(User::find(stranger.id).await.unwrap().is_none());
     assert_eq!(user.role_id, Some(developer.id));
     assert_eq!(
@@ -1791,11 +1742,8 @@ async fn a_bundle_with_accounts_replaces_them_with_their_secrets_and_history(_ap
         Webhook::query().first().await.unwrap().unwrap().plain_secret(),
         "webhook-signing-secret"
     );
-    assert_eq!(passkey.credential_id.len(), 64);
-    assert_eq!(
-        php_passkeys::user_handle(&passkey.credential),
-        Some("09".repeat(32).as_str())
-    );
+    assert_eq!(passkey.credential_id, "credential-1");
+    assert_eq!(passkey.credential, json!({ "cred": { "counter": 3 } }));
     assert_eq!(db::table("sessions").count().await.unwrap(), 0);
     assert_eq!(db::table("password_reset_tokens").count().await.unwrap(), 0);
 

@@ -11,6 +11,8 @@ Release notes for Wire Up for Rust. Each release is a `## vX.Y.Z` section; the r
 - An account that tried a subscription with Stripe test keys can subscribe again after you switch to live keys.
 - You can turn off two-factor authentication for someone who lost their phone and recovery codes, on their page under Users. They get an email about it, and it is recorded in the activity log.
 - When someone else changes the email address of an account under Users, the old address gets an email about it. The activity log shows the change too.
+- Importing a site from the PHP version no longer brings its passkeys. People who signed in with one add it again on their account page. A passkey that came along in an earlier import stops working too: remove it there first, then add it again.
+- The wireup:import command no longer has the --skip-version-check option. Update the site first when an export comes from a newer version.
 
 ## v0.6.3 — 2027-01-01
 

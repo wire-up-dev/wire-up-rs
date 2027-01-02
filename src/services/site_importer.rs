@@ -14,7 +14,7 @@ use crate::localization;
 use crate::models::{Media, RecordType, Role};
 use crate::services::role_presets::{RECORD_TYPE_GRANTEES, record_type_actions};
 use crate::services::site_bundle::{self, MANIFEST_ENTRY, SITE_ENTRY, TableColumns, USERSTAMP_COLUMNS};
-use crate::services::{block_html_sanitizer, php_passkeys, redirects, settings, site_fonts, svg_sanitizer, webhooks};
+use crate::services::{block_html_sanitizer, redirects, settings, site_fonts, svg_sanitizer, webhooks};
 
 const INSERT_CHUNK: usize = 200;
 
@@ -53,23 +53,11 @@ struct MediaAudit {
 }
 
 pub async fn inspect(path: &Path, keep_private_settings: bool) -> laravel::Result<Report> {
-    run(path, None, true, keep_private_settings, true).await
+    run(path, None, true, keep_private_settings).await
 }
 
 pub async fn import(path: &Path, owner_id: Option<i64>, keep_private_settings: bool) -> laravel::Result<Report> {
-    run(path, owner_id, false, keep_private_settings, true).await
-}
-
-pub async fn inspect_any_version(path: &Path) -> laravel::Result<Report> {
-    run(path, None, true, false, false).await
-}
-
-pub async fn import_any_version(
-    path: &Path,
-    owner_id: Option<i64>,
-    keep_private_settings: bool,
-) -> laravel::Result<Report> {
-    run(path, owner_id, false, keep_private_settings, false).await
+    run(path, owner_id, false, keep_private_settings).await
 }
 
 async fn run(
@@ -77,14 +65,13 @@ async fn run(
     owner_id: Option<i64>,
     dry_run: bool,
     keep_private_settings: bool,
-    check_migrations: bool,
 ) -> laravel::Result<Report> {
     let unreadable = || laravel::Error::msg(format!("Unable to read the bundle at {}.", path.display()));
     let file = File::open(path).map_err(|_| unreadable())?;
     let mut zip = ZipArchive::new(file).map_err(|_| unreadable())?;
     let manifest = entry(&mut zip, MANIFEST_ENTRY)?;
     let site = entry(&mut zip, SITE_ENTRY)?;
-    let mut problems = site_bundle::incompatibilities_with(&manifest, check_migrations).await?;
+    let mut problems = site_bundle::incompatibilities(&manifest).await?;
     let accounts = site.get("users").is_some_and(Value::is_array) && !keep_private_settings;
     let tables = site_bundle::tables(accounts)
         .into_iter()
@@ -230,13 +217,7 @@ async fn replace(
             let rows = rows_of(site, table)
                 .iter()
                 .map(|row| row.as_object().cloned().unwrap_or_default())
-                .filter_map(|row| {
-                    if table == "passkeys" {
-                        php_passkeys::native_row(row)
-                    } else {
-                        Some(row)
-                    }
-                });
+                .filter(|row| table != "passkeys" || has_native_credential(row));
             let mut prepared = rows
                 .map(|row| prepare_row(table, row, owner_id, accounts))
                 .collect::<laravel::Result<Vec<_>>>()?;
@@ -380,6 +361,12 @@ fn prepare_row(
     }
 
     Ok(row)
+}
+
+fn has_native_credential(passkey: &Map<String, Value>) -> bool {
+    passkey
+        .get("credential")
+        .is_some_and(|credential| decoded(credential).get("cred").is_some())
 }
 
 fn decoded(value: &Value) -> Value {
